@@ -2,7 +2,7 @@
 
 ## Service en ligne et synchronisation
 
-La version web utilise Supabase Auth et synchronise par compte les sources, la source active, Ma liste, la progression et l’historique. Un même compte retrouve donc son espace sur ordinateur, tablette ou téléphone. Chaque table utilisateur est protégée par RLS ; les identifiants Xtream et les URL privées M3U sont stockés séparément dans Supabase Vault, chiffrés au repos, et ne sont jamais placés dans le navigateur ni dans Git.
+La version web utilise Supabase Auth et synchronise par compte les sources, la source active, Ma liste, la progression et l’historique. Un même compte retrouve donc son espace sur ordinateur, tablette ou téléphone. Chaque table utilisateur est protégée par RLS ; les identifiants Xtream et les URL privées M3U sont stockés séparément dans Supabase Vault, chiffrés au repos, et ne sont jamais enregistrés dans `localStorage`, dans les tables publiques ou dans Git.
 
 Le catalogue est importé par la fonction Supabase `iptv-api`. Une actualisation conserve les identifiants internes des contenus encore disponibles afin de ne pas perdre les favoris ou les reprises. Sur le service web, une playlist M3U doit être ajoutée par URL ; l’import d’un fichier local reste réservé aux applications installées.
 
