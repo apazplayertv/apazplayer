@@ -30,18 +30,20 @@ create table public.sources (
 create index sources_user_id_idx on public.sources(user_id);
 
 create table private.source_secrets (
-  source_id uuid primary key references public.sources(id) on delete cascade,
+  source_id uuid primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
   encrypted_credentials text not null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (source_id,user_id)
+  unique (source_id,user_id),
+  foreign key (source_id,user_id) references public.sources(id,user_id) on delete cascade
 );
 revoke all on all tables in schema private from public, anon, authenticated;
+alter table private.source_secrets enable row level security;
 
 create table public.media_items (
   id uuid primary key default gen_random_uuid(),
-  source_id uuid not null references public.sources(id) on delete cascade,
+  source_id uuid not null,
   user_id uuid not null references auth.users(id) on delete cascade,
   kind text not null check (kind in ('channels','movies','series','episodes')),
   provider_id text not null,
@@ -51,26 +53,32 @@ create table public.media_items (
   poster_url text,
   metadata jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
-  unique (source_id,kind,provider_id)
+  unique (source_id,kind,provider_id),
+  unique (id,user_id),
+  foreign key (source_id,user_id) references public.sources(id,user_id) on delete cascade
 );
 create index media_items_browse_idx on public.media_items(user_id,source_id,kind,category);
 create index media_items_title_idx on public.media_items using gin (to_tsvector('simple',title));
 
 create table public.favorites (
   user_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
-  media_id uuid not null references public.media_items(id) on delete cascade,
+  media_id uuid not null,
   created_at timestamptz not null default now(),
-  primary key (user_id,media_id)
+  primary key (user_id,media_id),
+  foreign key (media_id,user_id) references public.media_items(id,user_id) on delete cascade
 );
+create index favorites_media_id_idx on public.favorites(media_id);
 
 create table public.watch_progress (
   user_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
-  media_id uuid not null references public.media_items(id) on delete cascade,
+  media_id uuid not null,
   position_seconds integer not null default 0 check (position_seconds >= 0),
   duration_seconds integer check (duration_seconds is null or duration_seconds >= 0),
   updated_at timestamptz not null default now(),
-  primary key (user_id,media_id)
+  primary key (user_id,media_id),
+  foreign key (media_id,user_id) references public.media_items(id,user_id) on delete cascade
 );
+create index watch_progress_media_id_idx on public.watch_progress(media_id);
 
 alter table public.profiles enable row level security;
 alter table public.sources enable row level security;
@@ -78,23 +86,31 @@ alter table public.media_items enable row level security;
 alter table public.favorites enable row level security;
 alter table public.watch_progress enable row level security;
 
-create policy "profiles_select_own" on public.profiles for select using (id=auth.uid());
-create policy "profiles_update_own" on public.profiles for update using (id=auth.uid()) with check (id=auth.uid());
-create policy "sources_select_own" on public.sources for select using (user_id=auth.uid());
-create policy "sources_insert_own" on public.sources for insert with check (user_id=auth.uid());
-create policy "sources_update_own" on public.sources for update using (user_id=auth.uid()) with check (user_id=auth.uid());
-create policy "sources_delete_own" on public.sources for delete using (user_id=auth.uid());
-create policy "media_select_own" on public.media_items for select using (user_id=auth.uid());
-create policy "favorites_all_own" on public.favorites for all using (user_id=auth.uid()) with check (user_id=auth.uid());
-create policy "progress_all_own" on public.watch_progress for all using (user_id=auth.uid()) with check (user_id=auth.uid());
+create policy "profiles_select_own" on public.profiles for select to authenticated using (id=(select auth.uid()));
+create policy "profiles_update_own" on public.profiles for update to authenticated using (id=(select auth.uid())) with check (id=(select auth.uid()));
+create policy "sources_select_own" on public.sources for select to authenticated using (user_id=(select auth.uid()));
+create policy "sources_insert_own" on public.sources for insert to authenticated with check (user_id=(select auth.uid()));
+create policy "sources_update_own" on public.sources for update to authenticated using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
+create policy "sources_delete_own" on public.sources for delete to authenticated using (user_id=(select auth.uid()));
+create policy "media_select_own" on public.media_items for select to authenticated using (user_id=(select auth.uid()));
+create policy "favorites_all_own" on public.favorites for all to authenticated using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
+create policy "progress_all_own" on public.watch_progress for all to authenticated using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
 
-create or replace function public.touch_updated_at() returns trigger language plpgsql security invoker set search_path='' as $$
+grant usage on schema public to authenticated;
+grant select,update on public.profiles to authenticated;
+grant select,insert,update,delete on public.sources to authenticated;
+grant select on public.media_items to authenticated;
+grant select,insert,update,delete on public.favorites,public.watch_progress to authenticated;
+revoke all on public.profiles,public.sources,public.media_items,public.favorites,public.watch_progress from anon;
+
+create or replace function private.touch_updated_at() returns trigger language plpgsql security invoker set search_path='' as $$
 begin new.updated_at=now(); return new; end;
 $$;
-create trigger profiles_touch before update on public.profiles for each row execute function public.touch_updated_at();
-create trigger sources_touch before update on public.sources for each row execute function public.touch_updated_at();
+revoke all on function private.touch_updated_at() from public,anon,authenticated;
+create trigger profiles_touch before update on public.profiles for each row execute function private.touch_updated_at();
+create trigger sources_touch before update on public.sources for each row execute function private.touch_updated_at();
 
-create or replace function public.create_profile_for_new_user() returns trigger language plpgsql security definer set search_path='' as $$
+create or replace function private.create_profile_for_new_user() returns trigger language plpgsql security definer set search_path='' as $$
 declare requested text; final_name text;
 begin
   requested=trim(coalesce(new.raw_user_meta_data->>'username',''));
@@ -105,4 +121,5 @@ begin
   return new;
 end;
 $$;
-create trigger auth_user_profile after insert on auth.users for each row execute function public.create_profile_for_new_user();
+revoke all on function private.create_profile_for_new_user() from public,anon,authenticated;
+create trigger auth_user_profile after insert on auth.users for each row execute function private.create_profile_for_new_user();
