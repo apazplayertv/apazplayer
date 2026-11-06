@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
 const config=window.ApazCloudConfig||{};
+const emailRedirectTo='https://apazplayer.vercel.app/';
 const enabled=Boolean(config.url&&config.publishableKey);
 const client=enabled?createClient(config.url,config.publishableKey,{
   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true},
@@ -38,7 +39,9 @@ async function position(mediaId){const user=await currentUser();const {data,erro
 window.ApazCloud={
   enabled,
   async session(){if(!client)return null;const {data,error}=await client.auth.getSession();if(error)throw error;return data.session;},
-  async signUp(email,password,username){const {data,error}=await client.auth.signUp({email,password,options:{data:{username},emailRedirectTo:window.location.origin}});if(error)throw error;return data;},
+  async signUp(email,password,username){const {data,error}=await client.auth.signUp({email,password,options:{data:{username},emailRedirectTo}});if(error)throw error;return data;},
+  async resendConfirmation(email){const {error}=await client.auth.resend({type:'signup',email,options:{emailRedirectTo}});if(error)throw error;},
+  async admin(action,body={}){const {data,error}=await client.functions.invoke('admin-api',{body:{action,...body}});if(error){let message='Accès administrateur refusé ou service indisponible.';try{message=(await error.context.json()).error||message;}catch{}throw new Error(message);}return data;},
   async signIn(email,password){const {data,error}=await client.auth.signInWithPassword({email,password});if(error)throw error;return data;},
   async signOut(){if(!client)return;const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;},
   request,settings,setActiveSource,personalization,setFavorite,recordPlayback,saveProgress,position,

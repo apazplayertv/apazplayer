@@ -7,6 +7,7 @@ const root=join(dirname(fileURLToPath(import.meta.url)),'..');
 const source=join(root,'design');
 const output=join(root,'dist');
 const files=[
+  'admin.html','admin.css','admin.js',
   'index.html','styles.css','sources.css','library.css','player.css','cinema.css','brand.css','auth.css','mobile.css','navigation-motion.css',
   'app.js','sources.js','library.js','experience.js','player.js','navigation-motion.js','auth.js',
   'assets/apaz-bird.svg','vendor/hls.min.js','vendor/hls.LICENSE','vendor/VERSIONS.txt'
