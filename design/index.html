@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#00050d">
+  <link rel="icon" type="image/svg+xml" href="assets/apaz-bird.svg">
+  <title>ApazPlayer — Votre cinéma, votre télévision</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="sources.css">
+  <link rel="stylesheet" href="library.css">
+  <link rel="stylesheet" href="player.css">
+  <link rel="stylesheet" href="cinema.css">
+  <link rel="stylesheet" href="brand.css">
+  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="mobile.css">
+  <link rel="stylesheet" href="navigation-motion.css">
+</head>
+<body class="auth-pending">
+  <section class="auth-gate" id="auth-gate" aria-labelledby="auth-title">
+    <div class="auth-ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="auth-shell">
+      <div class="auth-brand">
+        <img src="assets/apaz-bird.svg" width="78" height="68" alt="">
+        <span>apaz<b>player</b><small>DONNEZ DES AILES À VOS ENVIES.</small></span>
+      </div>
+      <div class="auth-card">
+        <div class="auth-step" id="auth-step">VOTRE ESPACE</div>
+        <h1 id="auth-title">Bienvenue sur ApazPlayer</h1>
+        <p class="auth-intro" id="auth-intro">Préparation de votre espace privé…</p>
+        <form id="auth-form" autocomplete="on" novalidate>
+          <label class="auth-field">
+            <span>Nom d’utilisateur</span>
+            <span class="auth-input-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.4-4.1 2.8-6.2 7-6.2s6.6 2.1 7 6.2"/></svg>
+              <input id="auth-username" name="username" type="text" maxlength="32" autocomplete="username" spellcheck="false" placeholder="Votre nom" required>
+            </span>
+          </label>
+          <label class="auth-field">
+            <span>Mot de passe</span>
+            <span class="auth-input-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="3"/><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10"/></svg>
+              <input id="auth-password" name="password" type="password" maxlength="128" autocomplete="current-password" placeholder="Votre mot de passe" required>
+              <button class="auth-reveal" type="button" data-auth-action="reveal" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button>
+            </span>
+          </label>
+          <label class="auth-field auth-confirm" id="auth-confirm-row">
+            <span>Confirmer le mot de passe</span>
+            <span class="auth-input-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12 4 4 8-9"/></svg>
+              <input id="auth-confirm" name="confirm" type="password" maxlength="128" autocomplete="new-password" placeholder="Saisissez-le à nouveau">
+            </span>
+          </label>
+          <div class="auth-strength" id="auth-strength" aria-live="polite"><i></i><i></i><i></i><i></i><span>8 caractères minimum</span></div>
+          <p class="auth-error" id="auth-error" role="alert"></p>
+          <button class="auth-submit" id="auth-submit" type="submit"><span>Continuer</span><b aria-hidden="true">→</b></button>
+        </form>
+        <p class="auth-privacy"><span aria-hidden="true">◇</span> Profil conservé uniquement sur cet appareil. Votre mot de passe n’est jamais enregistré en clair.</p>
+      </div>
+      <p class="auth-footer">APAZPLAYER · VOTRE CINÉMA, VOTRE TÉLÉVISION</p>
+    </div>
+  </section>
+  <div class="app">
+    <aside class="sidebar" aria-label="Navigation principale">
+      <a class="brand" href="#accueil" aria-label="ApazPlayer, accueil"><img class="brand-bird" src="assets/apaz-bird.svg" width="43" height="38" alt=""><span>apaz<span class="brand-light">player</span><small>DONNEZ DES AILES À VOS ENVIES.</small></span></a>
+      <div class="source-label"><span class="status-dot"></span> Mon espace <span class="source-tag">DÉMO</span></div>
+      <button class="mobile-more" data-focus data-action="more" aria-label="Plus : sources et paramètres">•••</button>
+      <nav id="navigation"></nav>
+      <div class="sidebar-bottom"><span class="device-symbol" aria-hidden="true">▣</span><div><strong id="platform-name">Android TV</strong><span>Conception 01</span></div></div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div><span class="eyebrow">VOTRE SALON, VOS ENVIES</span><p id="page-heading">À regarder, à votre rythme.</p></div>
+        <div class="top-actions">
+          <button class="search-button" data-action="search" data-focus aria-label="Rechercher un contenu"><span aria-hidden="true">⌕</span> Rechercher</button>
+          <time id="clock"></time><button class="avatar" data-action="account" aria-label="Mon profil ApazPlayer">AP</button>
+        </div>
+      </header>
+      <main id="content" tabindex="-1"></main>
+      <footer><span class="prototype-label">MAQUETTE INTERACTIVE · CONTENUS FICTIFS</span><span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Naviguer <kbd>Entrée</kbd> Choisir <kbd>Échap</kbd> Retour</span></footer>
+    </div>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="vendor/hls.min.js"></script>
+  <script src="player.js"></script>
+  <script src="experience.js"></script>
+  <script src="library.js"></script>
+  <script src="sources.js"></script>
+  <script src="app.js"></script>
+  <script src="navigation-motion.js"></script>
+  <script src="auth.js"></script>
+</body>
+</html>

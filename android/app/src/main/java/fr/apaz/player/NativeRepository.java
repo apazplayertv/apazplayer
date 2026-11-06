@@ -1,0 +1,203 @@
+package fr.apaz.player;
+
+import android.content.Context;
+import android.net.Uri;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.AtomicFile;
+import org.json.*;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.security.*;
+import java.text.Normalizer;
+import java.util.*;
+import java.util.regex.*;
+import java.util.zip.GZIPInputStream;
+import javax.crypto.*;
+import javax.crypto.spec.GCMParameterSpec;
+
+/** Tous les secrets restent dans le stockage privé chiffré du téléphone. */
+final class NativeRepository {
+    private final AtomicFile file;
+    private final SecretKey injectedKey;
+    private JSONArray sources=new JSONArray();
+    private final Map<String,JSONObject> details=new LinkedHashMap<>();
+    NativeRepository(Context context)throws Exception {this(context,null);}
+    NativeRepository(Context context,SecretKey injectedKey)throws Exception {
+        this.injectedKey=injectedKey;
+        file=new AtomicFile(new File(context.getFilesDir(),"catalogue.enc"));
+        if(file.getBaseFile().exists()){
+            byte[] encrypted=file.readFully();
+            if(encrypted.length<28)throw new IOException("Sauvegarde illisible.");
+            Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Arrays.copyOfRange(encrypted,0,12)));
+            sources=new JSONArray(new String(cipher.doFinal(Arrays.copyOfRange(encrypted,12,encrypted.length)),StandardCharsets.UTF_8));
+        }
+    }
+    private SecretKey key()throws Exception {
+        if(injectedKey!=null)return injectedKey;
+        KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);
+        if(store.containsAlias("apaz.catalogue"))return (SecretKey)store.getKey("apaz.catalogue",null);
+        KeyGenerator generator=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder("apaz.catalogue",KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
+        return generator.generateKey();
+    }
+    private void save()throws Exception {
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key());
+        byte[] encrypted=cipher.doFinal(sources.toString().getBytes(StandardCharsets.UTF_8));
+        FileOutputStream stream=file.startWrite();
+        try{stream.write(cipher.getIV());stream.write(encrypted);file.finishWrite(stream);}catch(Exception e){file.failWrite(stream);throw e;}
+    }
+    static JSONObject obj(Object... pairs)throws JSONException {JSONObject o=new JSONObject();for(int i=0;i<pairs.length;i+=2)o.put((String)pairs[i],pairs[i+1]);return o;}
+    static String hash(String value)throws Exception {byte[] bytes=MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));StringBuilder b=new StringBuilder();for(byte v:bytes)b.append(String.format(Locale.ROOT,"%02x",v&255));return b.substring(0,24);}
+    static String norm(String s){return Normalizer.normalize(s,Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT);}
+    static String http(String value)throws Exception {
+        URI uri=new URI(value.trim());String scheme=uri.getScheme();
+        if(!("http".equalsIgnoreCase(scheme)||"https".equalsIgnoreCase(scheme))||uri.getHost()==null||uri.getUserInfo()!=null)throw new IOException("Adresse HTTP ou HTTPS invalide.");
+        return uri.toASCIIString();
+    }
+    static byte[] download(String address,int limit)throws Exception {
+        String next=http(address);
+        for(int hop=0;hop<6;hop++){
+            HttpURLConnection c=(HttpURLConnection)new URL(next).openConnection();
+            c.setConnectTimeout(15000);c.setReadTimeout(25000);c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent","ApazPlayer/0.1 Android");c.setRequestProperty("Accept-Encoding","gzip");
+            try{
+                int status=c.getResponseCode();
+                if(status>=300&&status<400){String location=c.getHeaderField("Location");if(location==null)throw new IOException("Redirection invalide.");next=http(new URI(next).resolve(location).toString());continue;}
+                if(status<200||status>=300)throw new IOException("Le fournisseur a refusé la connexion (HTTP "+status+").");
+                if(c.getContentLengthLong()>limit)throw new IOException("Catalogue trop volumineux.");
+                InputStream input=c.getInputStream();if("gzip".equalsIgnoreCase(c.getContentEncoding()))input=new GZIPInputStream(input);
+                try(InputStream in=input;ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                    byte[] b=new byte[16384];int n;
+                    while((n=in.read(b))!=-1){if(out.size()+n>limit)throw new IOException("Catalogue trop volumineux.");out.write(b,0,n);}return out.toByteArray();
+                }
+            }finally{c.disconnect();}
+        }throw new IOException("Trop de redirections.");
+    }
+    private Object api(JSONObject s,String action,String parameter,String value)throws Exception {
+        JSONObject c=s.getJSONObject("credentials");
+        Uri.Builder builder=Uri.parse(c.getString("server")+"player_api.php").buildUpon().appendQueryParameter("username",c.getString("username")).appendQueryParameter("password",c.getString("password"));
+        if(action!=null)builder.appendQueryParameter("action",action);
+        if(parameter!=null)builder.appendQueryParameter(parameter,value);
+        return new JSONTokener(new String(download(builder.build().toString(),64*1024*1024),StandardCharsets.UTF_8)).nextValue();
+    }
+    private JSONObject source(String id)throws Exception {for(int i=0;i<sources.length();i++){JSONObject s=sources.getJSONObject(i);if(s.getString("id").equals(id))return s;}throw new IOException("Source introuvable.");}
+    private JSONObject publicItem(JSONObject item)throws Exception {return obj("id",item.getString("id"),"name",item.optString("name"),"category",item.optString("category"),"year",item.optString("year"),"rating",item.optString("rating"),"hasPoster",item.optString("poster").matches("(?i)^https?://.*"));}
+    private JSONArray categories(JSONArray items)throws Exception {
+        TreeMap<String,Integer> groups=new TreeMap<>();for(int i=0;i<items.length();i++){String g=items.getJSONObject(i).optString("category","Autres");groups.put(g,groups.getOrDefault(g,0)+1);}
+        JSONArray result=new JSONArray();for(Map.Entry<String,Integer> g:groups.entrySet())result.put(obj("name",g.getKey(),"count",g.getValue()));return result;
+    }
+    private JSONObject metadata(JSONObject s)throws Exception {
+        JSONObject libs=s.getJSONObject("libraries");
+        return obj("id",s.getString("id"),"name",s.getString("name"),"type",s.getString("type"),"host",s.optString("host"),"channelCount",s.getJSONArray("channels").length(),"movieCount",libs.has("movies")?libs.getJSONArray("movies").length():JSONObject.NULL,"seriesCount",libs.has("series")?libs.getJSONArray("series").length():JSONObject.NULL,"categories",categories(s.getJSONArray("channels")),"warnings",new JSONArray());
+    }
+    private JSONArray xtreamRows(JSONObject s,String kind)throws Exception {
+        String action=kind.equals("channels")?"get_live_streams":kind.equals("movies")?"get_vod_streams":"get_series";
+        Object raw=api(s,action,null,null);if(!(raw instanceof JSONArray))throw new IOException("Catalogue invalide fourni par le serveur.");
+        JSONArray rows=(JSONArray)raw;if(rows.length()>150000)throw new IOException("Catalogue trop volumineux.");
+        Map<String,String> groups=new HashMap<>();
+        try{Object list=api(s,kind.equals("channels")?"get_live_categories":kind.equals("movies")?"get_vod_categories":"get_series_categories",null,null);if(list instanceof JSONArray)for(int i=0;i<((JSONArray)list).length();i++){JSONObject g=((JSONArray)list).optJSONObject(i);if(g!=null)groups.put(g.optString("category_id"),g.optString("category_name","Autres"));}}catch(Exception ignored){}
+        JSONArray result=new JSONArray();Set<String> seen=new HashSet<>();
+        for(int i=0;i<rows.length();i++){
+            JSONObject row=rows.optJSONObject(i);if(row==null)continue;
+            String provider=row.optString(kind.equals("series")?"series_id":"stream_id","");if(provider.isEmpty()||!seen.add(provider))continue;
+            result.put(obj("id",hash(s.getString("id")+"\0"+kind+"\0"+provider),"providerId",provider,"name",row.optString("name","Sans titre"),"category",groups.getOrDefault(row.optString("category_id"),"Autres"),"year",row.optString("year",row.optString("releaseDate",row.optString("release_date"))),"rating",row.optString("rating"),"poster",row.optString(kind.equals("series")?"cover":"stream_icon"),"extension",row.optString("container_extension","mp4")));
+        }return result;
+    }
+    static JSONArray parseM3u(String text,String base,String sourceId)throws Exception {
+        text=text.replace("\uFEFF","");
+        if(!text.replace("\uFEFF","").replaceFirst("^\\s+","").startsWith("#EXTM3U")||text.contains("#EXT-X-TARGETDURATION"))throw new IOException("Ce fichier n’est pas un catalogue M3U valide.");
+        JSONArray items=new JSONArray();Set<String> seen=new HashSet<>();String name="",group="Autres";
+        Pattern groups=Pattern.compile("group-title=\"([^\"]*)\"",Pattern.CASE_INSENSITIVE);
+        for(String raw:text.split("\\r?\\n")){
+            String line=raw.trim();
+            if(line.startsWith("#EXTINF:")){
+                boolean quoted=false;int comma=-1;for(int i=0;i<line.length();i++){char c=line.charAt(i);if(c=='\"')quoted=!quoted;else if(c==','&&!quoted){comma=i;break;}}
+                name=comma>=0?line.substring(comma+1).trim():"Sans titre";Matcher m=groups.matcher(line);group=m.find()?m.group(1):"Autres";
+            }else if(line.startsWith("#EXTGRP:"))group=line.substring(8).trim();
+            else if(!line.isEmpty()&&!line.startsWith("#")){
+                String url;try{url=http(base.isEmpty()?line:new URI(base).resolve(line).toString());}catch(Exception ignored){continue;}
+                if(seen.add(url))items.put(obj("id",hash(sourceId+"\0"+url),"name",name.isEmpty()?"Sans titre":name,"category",group,"url",url));
+                name="";group="Autres";if(items.length()>150000)throw new IOException("Trop d’entrées M3U.");
+            }
+        }if(items.length()==0)throw new IOException("Aucune vidéo HTTP/HTTPS trouvée.");return items;
+    }
+    private JSONObject importSource(JSONObject p,String id)throws Exception {
+        JSONObject s=obj("id",id,"name",p.optString("name","Ma source").trim(),"type",p.optString("type"),"libraries",new JSONObject());
+        if(s.getString("name").isEmpty())throw new IOException("Donnez un nom à la source.");
+        if(s.getString("type").equals("xtream")){
+            String server=http(p.getString("server")).replaceAll("(?:player_api|panel_api|get)\\.php.*$","");if(!server.endsWith("/"))server+="/";
+            s.put("credentials",obj("server",server,"username",p.getString("username"),"password",p.getString("password")));s.put("host",new URI(server).getHost());
+            Object raw=api(s,null,null,null);JSONObject user=raw instanceof JSONObject?((JSONObject)raw).optJSONObject("user_info"):null;
+            if(user==null||!user.optString("auth").equals("1")||!user.optString("status","Active").equalsIgnoreCase("Active"))throw new IOException("Compte refusé, expiré ou inactif.");
+            s.put("channels",xtreamRows(s,"channels"));
+        }else if(s.getString("type").equals("m3u")){
+            String url=p.optString("url");String text=p.has("text")?p.getString("text"):new String(download(url,64*1024*1024),StandardCharsets.UTF_8);
+            s.put("credentials",obj("url",url,"text",url.isEmpty()?text:""));s.put("host",url.isEmpty()?"Fichier M3U du téléphone":new URI(http(url)).getHost());s.put("channels",parseM3u(text,url,id));
+        }else throw new IOException("Type de source inconnu.");
+        return s;
+    }
+    private JSONArray library(JSONObject s,String kind)throws Exception {
+        if(kind.equals("channels"))return s.getJSONArray("channels");
+        if(!kind.equals("movies")&&!kind.equals("series"))throw new IOException("Catalogue inconnu.");
+        if(!s.getString("type").equals("xtream"))throw new IOException("Les rubriques Films et Séries nécessitent un compte Xtream. Les entrées M3U sont dans Direct.");
+        JSONObject libs=s.getJSONObject("libraries");if(!libs.has(kind)){libs.put(kind,xtreamRows(s,kind));save();}return libs.getJSONArray(kind);
+    }
+    private JSONObject entry(JSONObject s,String kind,String id)throws Exception {JSONArray items=library(s,kind);for(int i=0;i<items.length();i++){JSONObject item=items.getJSONObject(i);if(item.getString("id").equals(id))return item;}throw new IOException("Contenu introuvable.");}
+    private JSONObject rawDetail(JSONObject s,String kind,JSONObject item)throws Exception {
+        String key=s.getString("id")+kind+item.getString("id");JSONObject data=details.get(key);
+        if(data==null){Object raw=api(s,kind.equals("movies")?"get_vod_info":"get_series_info",kind.equals("movies")?"vod_id":"series_id",item.getString("providerId"));if(!(raw instanceof JSONObject))throw new IOException("Fiche indisponible.");data=(JSONObject)raw;if(details.size()>30)details.clear();details.put(key,data);}return data;
+    }
+    private JSONObject detail(JSONObject s,String kind,JSONObject item)throws Exception {
+        JSONObject raw=rawDetail(s,kind,item),info=raw.optJSONObject("info");if(info==null)info=new JSONObject();
+        JSONArray seasons=new JSONArray();JSONObject episodes=raw.optJSONObject("episodes");
+        if(kind.equals("series")&&episodes!=null){
+            List<String> numbers=new ArrayList<>();episodes.keys().forEachRemaining(numbers::add);numbers.sort(Comparator.comparingInt(NativeRepository::number));
+            for(String season:numbers){JSONArray rows=episodes.optJSONArray(season),out=new JSONArray();if(rows==null)continue;
+                for(int i=0;i<rows.length();i++){JSONObject e=rows.optJSONObject(i);if(e==null||!e.has("id"))continue;JSONObject ei=e.optJSONObject("info");if(ei==null)ei=new JSONObject();out.put(obj("id",hash(item.getString("id")+"\0"+e.getString("id")),"number",e.optString("episode_num",String.valueOf(i+1)),"title",e.optString("title","Épisode "+(i+1)),"duration",ei.optString("duration"),"plot",ei.optString("plot")));}
+                seasons.put(obj("number",season,"episodes",out));
+            }
+        }
+        return obj("item",publicItem(item),"plot",info.optString("plot",info.optString("description")),"genre",info.optString("genre"),"cast",info.optString("cast",info.optString("actors")),"director",info.optString("director"),"duration",info.optString("duration"),"seasons",seasons);
+    }
+    private static int number(String s){try{return Integer.parseInt(s);}catch(Exception ignored){return Integer.MAX_VALUE;}}
+    synchronized JSONObject call(String address,String method,JSONObject p)throws Exception {
+        Uri uri=Uri.parse(address);List<String> path=uri.getPathSegments();
+        if(path.size()==2&&path.get(1).equals("sources")){
+            if(method.equals("GET")){JSONArray out=new JSONArray();for(int i=0;i<sources.length();i++)out.put(metadata(sources.getJSONObject(i)));return obj("sources",out,"storage","android-keystore");}
+            if(!method.equals("POST"))throw new IOException("Action invalide.");
+            JSONObject imported=importSource(p,UUID.randomUUID().toString().replace("-",""));sources.put(imported);try{save();}catch(Exception e){sources.remove(sources.length()-1);throw e;}return obj("source",metadata(imported));
+        }
+        if(path.size()<4||!path.get(0).equals("api")||!path.get(1).equals("sources"))throw new IOException("Action inconnue.");
+        JSONObject s=source(path.get(2));String kind=path.get(3);
+        if(kind.equals("remove")&&method.equals("POST")){for(int i=0;i<sources.length();i++)if(sources.getJSONObject(i).getString("id").equals(s.getString("id"))){JSONObject old=sources.getJSONObject(i);sources.remove(i);try{save();}catch(Exception e){sources.put(old);throw e;}break;}details.clear();return obj("removed",true);}
+        if(kind.equals("refresh")&&method.equals("POST")){
+            JSONObject input=new JSONObject(s.getJSONObject("credentials").toString());input.put("name",s.getString("name"));input.put("type",s.getString("type"));if(input.optString("url").isEmpty()&&!input.optString("text").isEmpty())input.put("text",input.getString("text"));else input.remove("text");
+            JSONObject fresh=importSource(input,s.getString("id"));for(int i=0;i<sources.length();i++)if(sources.getJSONObject(i)==s){sources.put(i,fresh);try{save();}catch(Exception e){sources.put(i,s);throw e;}break;}details.clear();return obj("source",metadata(fresh));
+        }
+        if(!method.equals("GET"))throw new IOException("Action invalide.");
+        if(path.size()==5)return detail(s,kind,entry(s,kind,path.get(4)));
+        JSONArray all=library(s,kind);String q=norm(Optional.ofNullable(uri.getQueryParameter("q")).orElse("")),category=Optional.ofNullable(uri.getQueryParameter("category")).orElse("");List<JSONObject> filtered=new ArrayList<>();
+        for(int i=0;i<all.length();i++){JSONObject item=all.getJSONObject(i);if(norm(item.optString("name")).contains(q)&&(category.isEmpty()||item.optString("category").equals(category)))filtered.add(item);}
+        String sort=uri.getQueryParameter("sort");if("name".equals(sort))filtered.sort(Comparator.comparing(i->norm(i.optString("name"))));else if("year".equals(sort))filtered.sort(Comparator.comparing((JSONObject i)->i.optString("year")).reversed());
+        int size=kind.equals("channels")?50:36,page=Math.min(Math.max(1,number(Optional.ofNullable(uri.getQueryParameter("page")).orElse("1"))),Math.max(1,(filtered.size()+size-1)/size));JSONArray out=new JSONArray();
+        for(int i=(page-1)*size;i<Math.min(filtered.size(),page*size);i++)out.put(publicItem(filtered.get(i)));
+        return obj("items",out,"total",filtered.size(),"catalogueTotal",all.length(),"page",page,"pageSize",size,"categories",categories(all),"warning","");
+    }
+    synchronized String poster(String source,String kind,String id)throws Exception{return http(entry(source(source),kind,id).getString("poster"));}
+    synchronized JSONObject resolve(JSONObject p)throws Exception {
+        JSONObject s=source(p.getString("source"));String kind=p.getString("kind");JSONObject item=entry(s,kind,p.getString("id"));String title=item.getString("name");boolean live=kind.equals("channels");
+        if(s.getString("type").equals("m3u"))return obj("url",http(item.getString("url")),"title",title,"live",live);
+        String provider=item.getString("providerId"),ext=live?"ts":item.optString("extension","mp4");
+        if(!live){JSONObject raw=rawDetail(s,kind,item);if(kind.equals("movies")){JSONObject movie=raw.optJSONObject("movie_data");if(movie!=null)ext=movie.optString("container_extension",ext);}else{
+                JSONObject all=raw.optJSONObject("episodes");JSONObject match=null;
+                if(all!=null){Iterator<String> names=all.keys();while(names.hasNext()&&match==null){JSONArray rows=all.optJSONArray(names.next());if(rows==null)continue;for(int i=0;i<rows.length();i++){JSONObject e=rows.optJSONObject(i);if(e!=null&&hash(item.getString("id")+"\0"+e.optString("id")).equals(p.optString("episode"))){match=e;break;}}}}
+                if(match==null)throw new IOException("Épisode introuvable.");provider=match.getString("id");ext=match.optString("container_extension","mp4");title+=" — "+match.optString("title","Épisode");
+            }}
+        if(!ext.matches("[A-Za-z0-9]{1,10}"))ext="mp4";
+        JSONObject c=s.getJSONObject("credentials");String url=c.getString("server")+(live?"live/":kind.equals("movies")?"movie/":"series/")+Uri.encode(c.getString("username"))+"/"+Uri.encode(c.getString("password"))+"/"+Uri.encode(provider+"."+ext);
+        return obj("url",http(url),"title",title,"live",live);
+    }
+}

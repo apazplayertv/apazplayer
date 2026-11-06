@@ -1,0 +1,15 @@
+{
+  "name": "apazplayer",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-web.mjs",
+    "dev": "npx vercel@latest dev",
+    "test": "python -m unittest discover -s tests -p \"test_*.py\"",
+    "check": "node --check design/app.js && node --check design/auth.js && npm run build"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

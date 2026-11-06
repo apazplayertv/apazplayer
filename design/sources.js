@@ -1,0 +1,132 @@
+/* Sources réelles : les identifiants restent sur le service local, jamais dans localStorage. */
+(() => {
+  'use strict';
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function read(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
+  function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* État non sensible uniquement. */ } }
+  const state = {sources:[],active:read('apaz-active-source',null),online:false,initializing:true,error:'',items:[],total:0,page:1,q:'',category:'',sort:'provider',loading:false,channelError:'',importing:false,type:'m3u',inputMode:'url',abort:null};
+  let hooks, searchTimer;
+  const active = () => state.sources.find(s=>s.id===state.active);
+  function paint() {
+    const element=document.activeElement, id=element?.id, start=element?.selectionStart, end=element?.selectionEnd;
+    hooks.render();
+    if(id){const replacement=document.getElementById(id);replacement?.focus();if(replacement?.setSelectionRange&&typeof start==='number')replacement.setSelectionRange(start,end);}
+  }
+  async function request(path, options={}) {
+    if(location.protocol==='file:')throw new Error('Cette page a été ouverte comme un fichier. Lance Lancer-ApazPlayer.cmd puis utilise http://127.0.0.1:4174/ pour connecter ta source.');
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(), options.method==='POST'||/\/(movies|series)/.test(path)?100000:15000);
+    const {signal:external,...rest}=options;
+    const abort=()=>controller.abort(); external?.addEventListener('abort',abort,{once:true});
+    try {
+      const response=await fetch(path,{...rest,cache:'no-store',credentials:'same-origin',headers:{'Content-Type':'application/json',...(rest.headers||{})},signal:controller.signal});
+      let body;try{body=await response.json();}catch{throw new Error('Le service des sources est indisponible. Recharge cette page depuis l’application locale.');}
+      if(!response.ok)throw new Error(body.error||'L’opération n’a pas abouti. Réessaie.');
+      return body;
+    } catch(error) {
+      if(error.name==='AbortError')throw new Error(external?.aborted?'Requête remplacée.':'Le chargement prend trop de temps. Réessaie dans un instant.');
+      if(error instanceof TypeError)throw new Error('Le service local est injoignable. Vérifie qu’ApazPlayer est bien démarré puis recharge cette page.');
+      throw error;
+    } finally {clearTimeout(timer);external?.removeEventListener('abort',abort);}
+  }
+  async function sync() {
+    const body=await request('/api/sources');state.sources=body.sources;state.online=true;state.error='';
+    if(state.active&&!active()){state.active=null;save('apaz-active-source',null);}
+    try{if(!state.active&&state.sources.length===1&&localStorage.getItem('apaz-active-source')===null){state.active=state.sources[0].id;save('apaz-active-source',state.active);}}catch{}
+  }
+  async function loadChannels() {
+    state.abort?.abort();const controller=new AbortController();state.abort=controller;
+    if(!active()){state.loading=false;state.items=[];state.total=0;return paint();}
+    const sourceId=state.active;state.loading=true;state.channelError='';paint();
+    const query=new URLSearchParams({q:state.q,category:state.category,sort:state.sort,page:String(state.page)});
+    try {
+      const body=await request(`/api/sources/${sourceId}/channels?${query}`,{signal:controller.signal});
+      if(controller.signal.aborted||sourceId!==state.active)return;
+      state.items=body.items;state.total=body.total;state.page=body.page;
+    } catch(error) {if(!controller.signal.aborted&&sourceId===state.active){state.items=[];state.channelError=error.message;}}
+    finally {if(state.abort===controller){state.loading=false;paint();}}
+  }
+  function badge() {
+    const source=active();
+    const label=document.querySelector('.source-label');
+    if(label){label.innerHTML=`<span class="status-dot"></span><span class="active-source-name">${esc(source?.name||'Mon espace')}</span><span class="source-tag">${source?'CONNECTÉ':'DÉMO'}</span>`;label.title=source?.name||'Catalogue de démonstration';}
+    const footer=document.querySelector('.prototype-label');if(footer)footer.textContent=source?'APAZPLAYER · LECTEUR CONNECTÉ':'MAQUETTE INTERACTIVE · CONTENUS FICTIFS';
+  }
+  function summary(source) {return `<div class="source-card-top"><span class="pill">${source.type==='xtream'?'XTREAM':'M3U'}</span><span class="source-health">● Connectée</span></div><h2>${esc(source.name)}</h2><p>${esc(source.host)}</p><div class="source-stats"><strong>${Number(source.channelCount).toLocaleString('fr-FR')}</strong><span>chaînes / entrées importées</span></div><p>${source.movieCount==null?'Films à charger':source.movieCount.toLocaleString('fr-FR')+' films'} · ${source.seriesCount==null?'Séries à charger':source.seriesCount.toLocaleString('fr-FR')+' séries'}</p>${source.account?.expiresAt?`<p>Compte fournisseur jusqu’au ${esc(new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeZone:'Europe/Paris'}).format(new Date(source.account.expiresAt*1000)))}</p>`:''}${source.warnings?.map(w=>`<div class="source-warning">${esc(w)}</div>`).join('')||''}`;}
+  function sourcesPage() {
+    return `<div class="source-heading"><div><h1 class="page-title">Vos sources</h1><p class="page-intro">Ajoutez votre playlist ou votre compte fournisseur pour retrouver vos chaînes.</p></div><button class="primary" data-focus data-zone="content" data-source-action="add">+ Ajouter une source</button></div>${state.initializing?'<p role="status" class="source-note">Chargement des sources sauvegardées…</p>':''}${state.error?`<div class="source-error" role="alert">${esc(state.error)} <button class="text-button" data-focus data-source-action="retry">Réessayer</button></div>`:''}<div class="sources-grid">${state.sources.map(s=>`<section class="source-card ${s.id===state.active?'is-active':''}">${summary(s)}<div class="button-row"><button class="${s.id===state.active?'secondary':'primary'}" data-focus data-zone="content" data-source-action="activate" data-id="${s.id}">${s.id===state.active?'Voir les chaînes':'Utiliser cette source'}</button><button class="secondary" data-focus data-source-action="refresh" data-id="${s.id}">Actualiser</button><button class="text-button" data-focus data-source-action="remove" data-id="${s.id}">Retirer</button></div></section>`).join('')}${!state.initializing&&!state.sources.length?'<div class="empty-state"><h2>Votre première source.</h2><p>Une URL M3U ou les trois informations de votre compte Xtream suffisent pour commencer.</p><button class="primary" data-focus data-zone="content" data-source-action="add">Ajouter ma source</button></div>':''}</div><div class="source-local-note">Vos sources sont sauvegardées sur cet ordinateur, chiffrées avec votre compte Windows. Les liens et mots de passe ne sont pas stockés dans le navigateur.</div><button class="text-button" data-focus data-zone="content" data-source-action="demo">Revenir au catalogue de démonstration</button>`;
+  }
+  function channelButton(channel) {return `<button class="imported-channel" data-focus data-zone="content" data-source-action="channel-info" data-id="${channel.id}"><span class="channel-logo">${esc([...channel.name][0]||'▶')}</span><span><strong>${esc(channel.name)}</strong><small>${esc(channel.category)}</small></span><span class="imported-label">Importée</span></button>`;}
+  function realPage(page) {
+    const source=active();if(!source)return null;
+    if(page==='accueil')return window.ApazExperience.home(source);
+    if(page==='legacy-home')return `<section class="connected-hero"><span class="pill">VOTRE SOURCE EST CONNECTÉE</span><h1>${esc(source.name)}</h1><p>${source.channelCount.toLocaleString('fr-FR')} chaînes / entrées retrouvées · ${esc(source.host)}</p><div class="button-row"><button class="primary" data-focus data-zone="content" data-action="page" data-id="direct">Parcourir les chaînes →</button><button class="secondary" data-focus data-action="page" data-id="sources">Gérer mes sources</button></div></section><div class="section-heading"><h2>Votre catalogue importé</h2><span>Sans mélange avec la démonstration</span></div><div class="imported-grid">${state.items.slice(0,8).map(channelButton).join('')}</div>`;
+    if(page==='direct')return `<h1 class="page-title">Vos chaînes</h1><p class="page-intro">${esc(source.name)} · ${source.channelCount.toLocaleString('fr-FR')} chaînes / entrées importées</p><div class="catalog-toolbar"><label class="field"><span>Rechercher une chaîne</span><input id="source-channel-search" data-focus type="search" value="${esc(state.q)}" placeholder="Nom de chaîne…"></label><label class="field"><span>Catégorie</span><select id="source-category" data-focus><option value="">Toutes les catégories</option>${source.categories.map(c=>`<option value="${esc(c.name)}" ${state.category===c.name?'selected':''}>${esc(c.name)} (${c.count})</option>`).join('')}</select></label><label class="field"><span>Trier</span><select id="source-sort" data-focus><option value="provider" ${state.sort==='provider'?'selected':''}>Ordre du fournisseur</option><option value="name" ${state.sort==='name'?'selected':''}>Nom A–Z</option></select></label></div>${state.channelError?`<div class="source-error" role="alert">${esc(state.channelError)} <button class="text-button" data-focus data-source-action="reload-channels">Réessayer</button></div>`:''}${state.loading?'<div class="catalog-loading" role="status">Chargement des chaînes…</div>':`<div class="catalog-result" role="status">${state.total.toLocaleString('fr-FR')} résultat${state.total!==1?'s':''}</div><div class="imported-grid">${state.items.map(channelButton).join('')}</div>${!state.items.length?'<p class="source-note">Aucune chaîne ne correspond à cette recherche.</p>':''}`}<div class="pagination"><button class="secondary" data-focus data-source-action="previous" ${state.page<=1||state.loading?'disabled':''}>← Précédent</button><span>Page ${state.page} / ${Math.max(1,Math.ceil(state.total/50))}</span><button class="secondary" data-focus data-source-action="next" ${state.page*50>=state.total||state.loading?'disabled':''}>Suivant →</button></div><p class="source-note">Sélectionne une chaîne pour démarrer la lecture.</p>`;
+    if(page==='films'||page==='series')return window.ApazLibrary.render(page,source);
+    if(page==='favoris')return window.ApazExperience.favorites(source);
+    if(['legacy-favoris'].includes(page))return `<h1 class="page-title">${page==='films'?'Films':page==='series'?'Séries':'Favoris'}</h1><div class="empty-state"><h2>Votre source est bien connectée.</h2><p>${page==='favoris'?'Les favoris de vos chaînes seront intégrés avec le lecteur. Les favoris fictifs restent dans la démonstration.':'Cette étape importe le catalogue des chaînes. La connexion des films, séries et épisodes sera ajoutée ensuite.'}</p><button class="primary" data-focus data-action="page" data-id="direct">Voir mes chaînes</button></div>`;
+    return null;
+  }
+  function sourceForm() {
+    const previousName=document.querySelector('#source-form [name="name"]')?.value||'';
+    const type=state.type;
+    hooks.openDialog(`<div class="dialog-body"><div class="dialog-topline"><span class="pill">VOTRE CATALOGUE</span><button class="close-button" data-focus data-action="close" aria-label="Fermer l’ajout de source">×</button></div><h2 id="dialog-title">Ajouter une source</h2><p>Utilisez les informations fournies avec votre compte ou votre playlist.</p><div class="filter-row" aria-label="Type de source"><button class="chip" data-focus data-source-action="form-type" data-id="m3u" aria-pressed="${type==='m3u'}">Playlist M3U</button><button class="chip" data-focus data-source-action="form-type" data-id="xtream" aria-pressed="${type==='xtream'}">Compte Xtream</button></div><form id="source-form"><label class="field"><span>Nom de la source</span><input id="source-name" name="name" data-focus required maxlength="80" placeholder="Ex. Mon salon" autocomplete="off"></label>${type==='m3u'?`<div class="filter-row"><button type="button" class="chip" data-focus data-source-action="input-mode" data-id="url" aria-pressed="${state.inputMode==='url'}">Lien de playlist</button><button type="button" class="chip" data-focus data-source-action="input-mode" data-id="file" aria-pressed="${state.inputMode==='file'}">Fichier M3U</button></div>${state.inputMode==='url'?'<label class="field"><span>Adresse de la playlist M3U</span><input name="url" data-focus required type="url" inputmode="url" autocapitalize="none" placeholder="https://votre-fournisseur/playlist.m3u" autocomplete="off" spellcheck="false"><small>Collez le lien complet, avec ses paramètres éventuels.</small></label>':'<label class="field"><span>Fichier de playlist</span><input name="file" data-focus type="file" required accept=".m3u,.m3u8,text/plain,audio/x-mpegurl"><small>Le fichier est lu localement. Taille maximale : 64 Mo.</small></label>'}`:'<label class="field"><span>Adresse du serveur</span><input name="server" data-focus required type="url" inputmode="url" autocapitalize="none" placeholder="http://votre-serveur:8080" autocomplete="off" spellcheck="false"><small>Incluez le port si votre fournisseur en indique un.</small></label><div class="source-two-fields"><label class="field"><span>Nom d’utilisateur</span><input name="username" data-focus required autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false"></label><label class="field"><span>Mot de passe</span><input name="password" data-focus required autocapitalize="none" autocorrect="off" type="password" autocomplete="off"></label></div>'}<div id="source-form-error" class="source-error" role="alert" hidden></div><div id="source-form-status" class="source-note" role="status" aria-live="polite"></div><div class="button-row source-form-actions"><button type="submit" class="primary" data-focus>Vérifier et ajouter</button><button type="button" class="secondary" data-focus data-action="close">Annuler</button></div><small class="source-privacy">Les informations sont transmises à votre fournisseur par le service local, puis sauvegardées chiffrées sur ce PC.</small></form></div>`);
+    const nameInput=document.getElementById('source-name');if(nameInput)nameInput.value=previousName;nameInput?.focus();
+  }
+  async function submit(form) {
+    if(state.importing)return;
+    const fields=new FormData(form), payload={type:state.type,name:fields.get('name')?.trim()};
+    const error=document.getElementById('source-form-error'),status=document.getElementById('source-form-status');
+    error.hidden=true;state.importing=true;
+    const controls=[...document.getElementById('dialog').querySelectorAll('button,input')];controls.forEach(el=>el.disabled=true);
+    status.textContent='Connexion au fournisseur et vérification du catalogue… Cela peut prendre jusqu’à une minute.';
+    try {
+      if(state.type==='xtream'){payload.server=fields.get('server')?.trim();payload.username=fields.get('username')?.trim();payload.password=fields.get('password');}
+      else if(state.inputMode==='file'){const file=fields.get('file');if(!file?.size)throw new Error('Choisis un fichier M3U non vide.');if(file.size>64*1024*1024)throw new Error('Le fichier dépasse 64 Mo.');payload.text=await file.text();payload.filename=file.name;}
+      else payload.url=fields.get('url')?.trim();
+      const body=await request('/api/sources',{method:'POST',body:JSON.stringify(payload)});
+      state.sources=state.sources.filter(s=>s.id!==body.source.id).concat(body.source);state.online=true;state.error='';state.active=body.source.id;save('apaz-active-source',state.active);state.page=1;state.q='';state.category='';state.items=[];
+      state.importing=false;hooks.closeDialog();hooks.setPage('direct');await loadChannels();document.getElementById('source-channel-search')?.focus();hooks.toast(`${body.source.channelCount.toLocaleString('fr-FR')} chaînes / entrées importées`);
+    } catch(problem) {error.textContent=problem.message;error.hidden=false;status.textContent='';}
+    finally {state.importing=false;controls.forEach(el=>el.disabled=false);}
+  }
+  async function activate(id) {state.active=id;save('apaz-active-source',id);state.items=[];state.q='';state.category='';state.page=1;hooks.setPage('direct');await loadChannels();document.getElementById('source-channel-search')?.focus();}
+  async function refresh(id) {
+    const source=state.sources.find(s=>s.id===id);if(!source)return;
+    hooks.openDialog(`<div class="dialog-body"><span class="pill">ACTUALISATION</span><h2 id="dialog-title">${esc(source.name)}</h2><p id="refresh-status" role="status">Vérification du fournisseur et mise à jour du catalogue…</p><div id="refresh-actions"></div></div>`);
+    state.importing=true;
+    try {const body=await request(`/api/sources/${id}/refresh`,{method:'POST',body:'{}'});state.sources=state.sources.map(s=>s.id===id?body.source:s);window.ApazLibrary.invalidate(id);window.ApazExperience.invalidate(id);document.getElementById('refresh-status').textContent=`Catalogue actualisé : ${body.source.channelCount.toLocaleString('fr-FR')} chaînes / entrées.`;if(state.active===id)await loadChannels();}
+    catch(error){document.getElementById('refresh-status').textContent=error.message;}
+    finally {state.importing=false;document.getElementById('refresh-actions').innerHTML='<button class="primary" data-focus data-action="close">Fermer</button>';document.querySelector('#refresh-actions button')?.focus();paint();}
+  }
+  function askRemove(id) {const source=state.sources.find(s=>s.id===id);if(!source)return;hooks.openDialog(`<div class="dialog-body"><h2 id="dialog-title">Retirer ${esc(source.name)} ?</h2><p>Cette source sera retirée d’ApazPlayer sur cet ordinateur. Votre abonnement chez le fournisseur reste inchangé. Vous pourrez ajouter la source à nouveau.</p><div id="remove-error" role="alert" class="source-error" hidden></div><div class="button-row"><button class="secondary" data-focus data-action="close">Garder la source</button><button class="primary" data-focus data-source-action="confirm-remove" data-id="${id}">Retirer de cet ordinateur</button></div></div>`);}
+  async function remove(id) {if(state.importing)return;state.importing=true;try{await request(`/api/sources/${id}/remove`,{method:'POST',body:'{}'});state.sources=state.sources.filter(s=>s.id!==id);if(state.active===id){state.active=null;state.abort?.abort();save('apaz-active-source',null);}state.importing=false;hooks.closeDialog();hooks.setPage('sources');hooks.toast('Source retirée de cet ordinateur');}catch(error){const box=document.getElementById('remove-error');box.hidden=false;box.textContent=error.message;}finally{state.importing=false;}}
+  function channelInfo(id) { window.ApazPlayer.open({source:state.active,kind:'channels',id}); }
+  window.ApazSources = {
+    async init(callbacks) {hooks=callbacks;window.ApazLibrary.init({request,paint,openDialog:hooks.openDialog,active});window.ApazExperience.init({request,paint,active,openDialog:hooks.openDialog});if(location.protocol==='file:'){const notice=document.createElement('div');notice.className='source-launch-notice';notice.innerHTML='<strong>Ouvrir ApazPlayer pour connecter une source</strong><span>Cette copie affiche seulement l’interface. Lance Lancer-ApazPlayer.cmd, puis utilise l’application locale.</span><a href="http://127.0.0.1:4174/">Ouvrir l’application locale →</a>';document.body.prepend(notice);}try{await sync();}catch(error){state.error=error.message;}finally{state.initializing=false;paint();}if(active())await loadChannels();},
+    renderPage(page) {return page==='sources'?sourcesPage():realPage(page);},
+    isActive:()=>Boolean(active()), name:()=>esc(active()?.name||'Catalogue de démonstration'), badge,
+    isBusy:()=>state.importing,
+    search() {window.ApazExperience.search();},
+    add:()=>{state.type='m3u';state.inputMode='url';sourceForm();}
+  };
+  document.addEventListener('submit',event=>{if(event.target.id==='source-form'){event.preventDefault();submit(event.target);}});
+  document.addEventListener('click',async event=>{
+    const button=event.target.closest('[data-source-action]');if(!button||!hooks||state.importing)return;
+    const {sourceAction:action,id}=button.dataset;
+    if(action==='add')window.ApazSources.add();
+    else if(action==='form-type'){state.type=id;sourceForm();}
+    else if(action==='input-mode'){state.inputMode=id;sourceForm();}
+    else if(action==='activate')await activate(id);
+    else if(action==='refresh')await refresh(id);
+    else if(action==='remove')askRemove(id);
+    else if(action==='confirm-remove')await remove(id);
+    else if(action==='demo'){state.abort?.abort();state.active=null;state.items=[];save('apaz-active-source',null);hooks.setPage('accueil');}
+    else if(action==='channel-info')channelInfo(id);
+    else if(action==='reload-channels')await loadChannels();
+    else if(action==='previous'||action==='next'){state.page+=action==='next'?1:-1;await loadChannels();document.getElementById('source-channel-search')?.focus();}
+    else if(action==='retry'){try{await sync();}catch(error){state.error=error.message;}paint();}
+  });
+  document.addEventListener('input',event=>{if(event.target.id==='source-channel-search'){state.q=event.target.value;state.page=1;clearTimeout(searchTimer);searchTimer=setTimeout(loadChannels,300);}});
+  document.addEventListener('change',event=>{if(event.target.id==='source-category'){state.category=event.target.value;state.page=1;loadChannels();}else if(event.target.id==='source-sort'){state.sort=event.target.value;state.page=1;loadChannels();}});
+})();
