@@ -28,6 +28,6 @@ const publicConfig={
 await writeFile(join(output,'cloud-config.js'),`window.ApazCloudConfig=${JSON.stringify(publicConfig).replaceAll('<','\\u003c')};\n`);
 await build({entryPoints:[join(root,'web/cloud-entry.js')],bundle:true,minify:true,format:'iife',platform:'browser',target:['es2020'],outfile:join(output,'cloud.js')});
 html=await readFile(join(output,'index.html'),'utf8');
-html=html.replace('  <script src="auth.js"></script>','  <script src="cloud-config.js"></script>\n  <script src="cloud.js"></script>\n  <script src="auth.js"></script>');
+html=html.replace('  <script src="vendor/hls.min.js"></script>','  <script src="cloud-config.js"></script>\n  <script src="cloud.js"></script>\n  <script src="vendor/hls.min.js"></script>');
 await writeFile(join(output,'index.html'),html);
 console.log(`Build web prêt : ${files.length} fichiers publics, aucun secret local copié.`);

@@ -1,4 +1,14 @@
-# ApazPlayer — prototype local
+# ApazPlayer
+
+## Service en ligne et synchronisation
+
+La version web utilise Supabase Auth et synchronise par compte les sources, la source active, Ma liste, la progression et l’historique. Un même compte retrouve donc son espace sur ordinateur, tablette ou téléphone. Chaque table utilisateur est protégée par RLS ; les identifiants Xtream et les URL privées M3U sont stockés séparément dans Supabase Vault, chiffrés au repos, et ne sont jamais placés dans le navigateur ni dans Git.
+
+Le catalogue est importé par la fonction Supabase `iptv-api`. Une actualisation conserve les identifiants internes des contenus encore disponibles afin de ne pas perdre les favoris ou les reprises. Sur le service web, une playlist M3U doit être ajoutée par URL ; l’import d’un fichier local reste réservé aux applications installées.
+
+La lecture web directe dépend des formats, de HTTPS et des autorisations CORS du fournisseur. Les flux HLS et les vidéos compatibles navigateur peuvent être lus en ligne. L’APK final utilisera un moteur natif pour les flux HTTP, MPEG-TS et codecs non pris en charge par les navigateurs.
+
+## Prototype local Windows
 
 **APK Android autonome disponible :** voir [le projet Android](android/README.md) et `livraison/ApazPlayer-0.1.0-test.apk`. Chaque téléphone ajoute ses propres sources et lit directement les flux, sans PC. Les sections ci-dessous décrivent le prototype Windows séparé.
 
@@ -76,4 +86,4 @@ La lecture privilégie désormais la stabilité : préparation anticipée de 30 
 
 L’accueil de la source active propose une sélection de ses premiers films et séries, des rangées horizontales, Ma liste et les dernières lectures. La sélection suit l’ordre du fournisseur : elle ne prétend pas être une recommandation personnalisée. La recherche de l’en-tête interroge films, séries et chaînes. Les fiches donnent accès au lecteur, aux saisons et à Ma liste.
 
-Ma liste et l’historique restent propres à ce navigateur et à chaque source ; ils ne sont pas synchronisés entre appareils. L’historique est créé lorsque le service a préparé la lecture. Les contenus terminés ne sont pas encore retirés automatiquement de la rangée de reprise.
+Dans le prototype Windows local, Ma liste et l’historique restent propres au navigateur. Sur le service en ligne, ils sont synchronisés par Supabase avec la progression de lecture. L’historique est créé lorsque la lecture est préparée.
