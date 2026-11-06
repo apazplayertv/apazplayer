@@ -13,9 +13,11 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.119.0"
+    "@supabase/supabase-js": "2.119.0",
+    "mediabunny": "1.65.2"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.0",
     "esbuild": "0.28.2"
   }
 }

@@ -1,0 +1,12 @@
+.local/
+.tooling/
+android/
+livraison/
+__pycache__/
+node_modules/
+dist/
+tests/
+.env*
+*.log
+*.bin
+*.apk

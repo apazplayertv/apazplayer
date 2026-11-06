@@ -20,3 +20,13 @@ Voir `.env.example`. `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY` sont publiques
 5. Déployer d’abord une Preview et vérifier `/api/health` avant la Production.
 
 Le serveur Python actuel reste le moteur local pendant la migration. Il ne doit pas être considéré comme compatible Vercel : DPAPI, FFmpeg local et fichiers `.local` sont spécifiques au PC.
+
+## Lecture web
+
+`POST /api/media` vérifie la session Supabase et résout uniquement un média appartenant à cet utilisateur via `iptv-api`. Pour les sources HTTPS, le lecteur essaie la connexion directe. Le relais Vercel prend en charge les sources HTTP et le repli lorsque la connexion directe échoue.
+
+Le relais utilise des liens chiffrés temporaires, vérifie les destinations et les redirections, transmet les requêtes Range et réécrit les playlists HLS, variantes et clés. `MEDIA_RELAY_SECRET` doit être configuré uniquement côté serveur Vercel. La rotation de ce secret invalide les liens de lecture ouverts. Les transferts vidéo passent dans les quotas de bande passante de l’hébergement.
+
+`web/device-player.js` adapte les conteneurs MKV/TS compatibles vers du MP4 fragmenté sur l’appareil avec Mediabunny et Media Source Extensions. Les paquets vidéo et audio sont copiés sans réencodage, avec une mémoire tampon limitée. Les codecs absents du navigateur ne deviennent pas disponibles grâce à ce changement.
+
+Un fournisseur doit autoriser le point de lecture utilisé. Une limite de connexions occupée, un filtrage d’adresse IP ou un flux indisponible peut empêcher la lecture malgré un catalogue accessible. Les essais de navigateur sur des flux autorisés doivent être distingués des refus du fournisseur sur un compte particulier.

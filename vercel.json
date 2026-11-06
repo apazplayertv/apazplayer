@@ -4,6 +4,8 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,
+  "regions": ["cdg1"],
+  "functions": { "api/media.mjs": { "maxDuration": 300 } },
   "headers": [
     {
       "source": "/(.*)",

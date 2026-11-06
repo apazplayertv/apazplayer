@@ -38,6 +38,7 @@ async function position(mediaId){const user=await currentUser();const {data,erro
 
 window.ApazCloud={
   enabled,
+  async media(item){const {data,error}=await client.auth.getSession();if(error||!data.session)throw new Error('Reconnecte-toi pour lancer la lecture.');const response=await fetch('/api/media',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token},body:JSON.stringify(item)});const result=await response.json();if(!response.ok)throw new Error(result.error||'Le relais vidéo est indisponible.');return result;},
   async session(){if(!client)return null;const {data,error}=await client.auth.getSession();if(error)throw error;return data.session;},
   async signUp(email,password,username){const {data,error}=await client.auth.signUp({email,password,options:{data:{username},emailRedirectTo}});if(error)throw error;return data;},
   async resendConfirmation(email){const {error}=await client.auth.resend({type:'signup',email,options:{emailRedirectTo}});if(error)throw error;},
