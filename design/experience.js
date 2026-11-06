@@ -6,7 +6,7 @@
   const cloudMode=Boolean(window.ApazCloud?.enabled);
   function read(key){try{const a=JSON.parse(localStorage.getItem(key));return Array.isArray(a)?a.filter(x=>x&&/^[a-f0-9]{32}$/.test(x.source)&&/^[a-f0-9]{24}$/.test(x.id)&&['movies','series','channels'].includes(x.kind)).slice(0,100):[];}catch{return [];}}
   function save(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
-  let hooks,searchTimer,searchVersion=0;let searchItems=[];const caches=new Map();let list=read('apaz-my-list'),history=read('apaz-watch-history');
+  let hooks,searchTimer,searchVersion=0;let searchItems=[];const caches=new Map();let list=cloudMode?[]:read('apaz-my-list'),history=cloudMode?[]:read('apaz-watch-history');
   const same=(a,b)=>a.source===b.source&&a.kind===b.kind&&a.id===b.id;
   const listed=item=>list.some(x=>same(x,item));
   function poster(item){return item.kind==='channels'?'':item.posterUrl||`/api/sources/${item.source}/${item.kind}/${item.id}/poster`;}
