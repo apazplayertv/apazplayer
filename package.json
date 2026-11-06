@@ -7,7 +7,10 @@
     "build": "node scripts/build-web.mjs",
     "dev": "npx vercel@latest dev",
     "test": "python -m unittest discover -s tests -p \"test_*.py\"",
-    "check": "node --check design/app.js && node --check design/auth.js && npm run build"
+    "check": "node --check design/app.js && node --check design/auth.js && npm run build",
+    "windows:prepare": "node desktop/prepare.mjs",
+    "windows:dev": "electron desktop/main.cjs",
+    "windows:build": "npm run windows:prepare && electron-builder --config desktop/electron-builder.yml --win --x64"
   },
   "engines": {
     "node": ">=22"
@@ -18,6 +21,8 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.0",
+    "electron": "45.2.3",
+    "electron-builder": "26.18.0",
     "esbuild": "0.28.2"
   }
 }

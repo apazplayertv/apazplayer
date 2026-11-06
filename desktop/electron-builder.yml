@@ -1,0 +1,33 @@
+appId: fr.apaz.player.windows
+productName: ApazPlayer
+extraMetadata:
+  main: desktop/main.cjs
+  version: 0.6.0
+directories:
+  output: livraison/windows
+files:
+  - desktop/main.cjs
+  - desktop/preload.cjs
+  - package.json
+  - '!node_modules/**'
+extraResources:
+  - from: desktop/runtime
+    to: .
+asar: true
+win:
+  icon: desktop/runtime/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  signExecutable: false
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  artifactName: ApazPlayer-Setup-${version}-Windows-x64.exe
+portable:
+  artifactName: ApazPlayer-Portable-${version}-Windows-x64.exe

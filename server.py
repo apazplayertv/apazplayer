@@ -6,6 +6,7 @@ import base64
 import ctypes
 import gzip
 import hashlib
+import hmac
 import io
 import json
 import os
@@ -18,6 +19,7 @@ import uuid
 from collections import Counter
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.cookies import SimpleCookie
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urljoin, urlsplit, urlunsplit
@@ -155,6 +157,10 @@ def xtream_base(value):
 
 
 def load_source(config, downloader=download):
+    if os.environ.get('APAZ_DESKTOP_TOKEN') and config.get('type')=='m3u' and config.get('url'):
+        parts=urlsplit(checked_url(config['url']));query=parse_qs(parts.query)
+        if parts.path.rstrip('/').endswith('/get.php') and query.get('username') and query.get('password'):
+            config={**config,'type':'xtream','server':urlunsplit((parts.scheme,parts.netloc,parts.path.rsplit('/',1)[0]+'/', '', '')),'username':query['username'][0],'password':query['password'][0]}
     deadline = time.monotonic() + 65
     kind = config.get("type")
     name = str(config.get("name", "")).strip()
@@ -309,6 +315,7 @@ def metadata(source):
 
 class LocalServer(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 64
     allow_reuse_address = os.name != "nt"
 
     def server_bind(self):
@@ -341,6 +348,11 @@ class Handler(SimpleHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if host not in allowed or (origin and origin != "http://" + host) or self.headers.get("Sec-Fetch-Site") == "cross-site":
             raise SourceError("Cette API est réservée à l’application locale ApazPlayer.", "origin", 403)
+        secret = os.environ.get('APAZ_DESKTOP_TOKEN')
+        if secret:
+            cookie=SimpleCookie();cookie.load(self.headers.get('Cookie',''))
+            supplied=self.headers.get('X-Apaz-Desktop') or (cookie['apaz-desktop'].value if 'apaz-desktop' in cookie else '')
+            if not hmac.compare_digest(secret,supplied):raise SourceError('Accès réservé à ApazPlayer Windows.','desktop_session',403)
 
     def send_json(self, payload, status=200):
         encoded = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -470,6 +482,9 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json({'stopping':True})
                 threading.Thread(target=self.server.shutdown,daemon=True).start()
                 return
+            if route == '/api/playback/resolve' and os.environ.get('APAZ_DESKTOP_TOKEN'):
+                url,title,live,total=self.server.playback.resolve(payload)
+                return self.send_json({'url':url,'title':title,'live':live,'duration':total})
             if route == '/api/playback/start':return self.send_json(self.server.playback.start(payload))
             if route == '/api/playback/stop':
                 self.server.playback.stop(str(payload.get('token','')))
@@ -511,7 +526,7 @@ def main():
         server = LocalServer(("0.0.0.0" if args.mobile_host else "127.0.0.1", args.port), store,args.mobile_host)
     except (SourceError, OSError, ValueError) as exc:
         parser.exit(1, f"Démarrage impossible : {exc}\n")
-    print(f"ApazPlayer : http://127.0.0.1:{args.port} (sources chiffrées, usage local)", flush=True)
+    print(f"ApazPlayer : http://127.0.0.1:{server.server_port} (sources chiffrées, usage local)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

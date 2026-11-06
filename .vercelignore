@@ -10,3 +10,5 @@ tests/
 *.log
 *.bin
 *.apk
+
+desktop/
