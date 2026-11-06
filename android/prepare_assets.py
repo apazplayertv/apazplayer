@@ -8,7 +8,7 @@ project=Path(__file__).resolve().parent
 design=project.parent/'design'
 out=project/'app/src/main/assets/web'
 out.mkdir(parents=True,exist_ok=True)
-names=['index.html','styles.css','sources.css','library.css','player.css','cinema.css','brand.css','auth.css','mobile.css','navigation-motion.css','app.js','sources.js','library.js','experience.js','navigation-motion.js','auth.js']
+names=['browse.css','categories.js','index.html','styles.css','sources.css','library.css','player.css','cinema.css','brand.css','auth.css','mobile.css','navigation-motion.css','app.js','sources.js','library.js','experience.js','navigation-motion.js','auth.js']
 for name in names:
     text=(design/name).read_text(encoding='utf-8')
     if name=='index.html':
