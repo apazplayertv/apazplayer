@@ -10,6 +10,12 @@
     "check": "node --check design/app.js && node --check design/auth.js && npm run build"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.119.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

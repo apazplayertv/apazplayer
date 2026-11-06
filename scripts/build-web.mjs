@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
 const root=join(dirname(fileURLToPath(import.meta.url)),'..');
 const source=join(root,'design');
@@ -19,5 +20,14 @@ for(const name of files){
 }
 let html=await readFile(join(output,'index.html'),'utf8');
 html=html.replace('MAQUETTE INTERACTIVE · CONTENUS FICTIFS','APAZPLAYER · SERVICE EN LIGNE');
+await writeFile(join(output,'index.html'),html);
+const publicConfig={
+  url:process.env.SUPABASE_URL||'',
+  publishableKey:process.env.SUPABASE_PUBLISHABLE_KEY||''
+};
+await writeFile(join(output,'cloud-config.js'),`window.ApazCloudConfig=${JSON.stringify(publicConfig).replaceAll('<','\\u003c')};\n`);
+await build({entryPoints:[join(root,'web/cloud-entry.js')],bundle:true,minify:true,format:'iife',platform:'browser',target:['es2020'],outfile:join(output,'cloud.js')});
+html=await readFile(join(output,'index.html'),'utf8');
+html=html.replace('  <script src="auth.js"></script>','  <script src="cloud-config.js"></script>\n  <script src="cloud.js"></script>\n  <script src="auth.js"></script>');
 await writeFile(join(output,'index.html'),html);
 console.log(`Build web prêt : ${files.length} fichiers publics, aucun secret local copié.`);
