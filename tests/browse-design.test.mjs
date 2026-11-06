@@ -29,6 +29,24 @@ test('header tools, carousel arrows and real category filtering work at desktop 
   await page.locator('.category-card[data-kind="movies"][data-name="Action"]').click();await page.waitForFunction(()=>document.getElementById('library-category')?.value==='Action');assert.ok(requests.some(p=>p.includes('/movies?')&&p.includes('category=Action')));
   await page.getByRole('button',{name:'Explorer les catégories'}).click();await page.locator('.category-card[data-name="France"]').click();await page.waitForFunction(()=>document.getElementById('source-category')?.value==='France');assert.ok(requests.some(p=>p.includes('/channels?')&&p.includes('category=France')));
   for(const width of [1280,1024,390,360]){await page.setViewportSize({width,height:900});await page.locator('.nav-button[data-id="accueil"]').click();await page.locator('.feature-hero').waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));const button=await page.locator('#category-shortcut').boundingBox();assert.ok(button.x>=0&&button.x+button.width<=width);await page.getByRole('button',{name:'Sélection suivante',exact:true}).click();await page.getByRole('button',{name:'Explorer les catégories'}).click();await page.locator('.category-card').first().waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(width===390)await page.screenshot({path:'.local/design-preview/categories-mobile.png'});}
+  await page.locator('.mobile-more').click();
+  await page.locator('#dialog').getByRole('button',{name:'Paramètres',exact:true}).click();
+  assert.equal(await page.locator('#platform-select,#live-player-select,#vod-player-select').count(),0);
+  await page.getByRole('button',{name:'Violet',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Violet',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()),'#b18cff');
+  await page.reload();
+  await page.locator('.feature-hero').waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-theme'),'violet');
+  await page.getByRole('button',{name:'Explorer les catégories'}).click();
+  await page.locator('.category-card[data-name="Action"]').waitFor();
+  await page.locator('.mobile-more').click();
+  await page.locator('#dialog').getByRole('button',{name:'Paramètres',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Violet',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.screenshot({path:'.local/design-preview/settings-mobile.png'});
+  await page.setViewportSize({width:1920,height:1080});
+  await page.screenshot({path:'.local/design-preview/settings-desktop.png'});
   assert.deepEqual(errors,[]);
  }finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
 });
