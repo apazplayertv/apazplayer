@@ -28,7 +28,27 @@ test('header tools, carousel arrows and real category filtering work at desktop 
   await page.screenshot({path:'.local/design-preview/categories-desktop.png'});
   await page.locator('.category-card[data-kind="movies"][data-name="Action"]').click();await page.waitForFunction(()=>document.getElementById('library-category')?.value==='Action');assert.ok(requests.some(p=>p.includes('/movies?')&&p.includes('category=Action')));
   await page.getByRole('button',{name:'Explorer les catégories'}).click();await page.locator('.category-card[data-name="France"]').click();await page.waitForFunction(()=>document.getElementById('source-category')?.value==='France');assert.ok(requests.some(p=>p.includes('/channels?')&&p.includes('category=France')));
-  for(const width of [1280,1024,390,360]){await page.setViewportSize({width,height:900});await page.locator('.nav-button[data-id="accueil"]').click();await page.locator('.feature-hero').waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));const button=await page.locator('#category-shortcut').boundingBox();assert.ok(button.x>=0&&button.x+button.width<=width);await page.getByRole('button',{name:'Sélection suivante',exact:true}).click();await page.getByRole('button',{name:'Explorer les catégories'}).click();await page.locator('.category-card').first().waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(width===390)await page.screenshot({path:'.local/design-preview/categories-mobile.png'});}
+  for(const width of [1280,1024,390,360]){await page.setViewportSize({width,height:900});await page.locator('.nav-button[data-id="accueil"]').click();await page.locator('.feature-hero').waitFor();await page.evaluate(()=>window.scrollTo(0,0));await page.waitForFunction(()=>!document.documentElement.classList.contains('menu-away'));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));const button=await page.locator('#category-shortcut').boundingBox();assert.ok(button.x>=0&&button.x+button.width<=width);await page.getByRole('button',{name:'Sélection suivante',exact:true}).click();await page.getByRole('button',{name:'Explorer les catégories'}).click();await page.locator('.category-card').first().waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(width===390)await page.screenshot({path:'.local/design-preview/categories-mobile.png'});}
+  await page.locator('.nav-button[data-id="direct"]').click();
+  await page.locator('.live-favorite-toggle').first().click();
+  assert.equal(await page.locator('.live-favorites .live-channel-card').count(),1);
+  await page.reload();
+  await page.locator('.feature-hero').waitFor();await page.evaluate(()=>window.scrollTo(0,0));await page.waitForFunction(()=>!document.documentElement.classList.contains('menu-away'));
+  await page.locator('.nav-button[data-id="direct"]').click();
+  await page.locator('.live-favorites .live-channel-card').waitFor();
+  await page.evaluate(()=>window.ApazPlayer.open=item=>{window.lastPlayed=item;});
+  await page.locator('.live-favorites .imported-channel').click();
+  assert.deepEqual(await page.evaluate(()=>window.lastPlayed),{source,kind:'channels',id:'d'.repeat(24)});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.screenshot({path:'.local/design-preview/live-mobile.png'});
+  await page.setViewportSize({width:1920,height:1080});
+  await page.screenshot({path:'.local/design-preview/live-desktop.png'});
+  await page.locator('.live-favorites .live-favorite-toggle').click();
+  assert.equal(await page.locator('.live-favorites .live-channel-card').count(),0);
+  await page.reload();await page.locator('.feature-hero').waitFor();await page.evaluate(()=>window.scrollTo(0,0));await page.waitForFunction(()=>!document.documentElement.classList.contains('menu-away'));
+  await page.locator('.nav-button[data-id="direct"]').click();
+  assert.equal(await page.locator('.live-favorites .live-channel-card').count(),0);
+  await page.setViewportSize({width:360,height:900});
   await page.locator('.mobile-more').click();
   await page.locator('#dialog').getByRole('button',{name:'Paramètres',exact:true}).click();
   assert.equal(await page.locator('#platform-select,#live-player-select,#vod-player-select').count(),0);
@@ -36,7 +56,7 @@ test('header tools, carousel arrows and real category filtering work at desktop 
   assert.equal(await page.getByRole('button',{name:'Violet',exact:true}).getAttribute('aria-pressed'),'true');
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()),'#b18cff');
   await page.reload();
-  await page.locator('.feature-hero').waitFor();
+  await page.locator('.feature-hero').waitFor();await page.evaluate(()=>window.scrollTo(0,0));await page.waitForFunction(()=>!document.documentElement.classList.contains('menu-away'));
   assert.equal(await page.locator('html').getAttribute('data-theme'),'violet');
   await page.getByRole('button',{name:'Explorer les catégories'}).click();
   await page.locator('.category-card[data-name="Action"]').waitFor();
