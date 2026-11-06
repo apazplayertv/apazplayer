@@ -10,6 +10,16 @@ La lecture web directe dépend des formats, de HTTPS et des autorisations CORS d
 
 ## Prototype local Windows
 
+## Administration web
+
+L’espace `/admin` est réservé aux comptes inscrits dans `admin_members`. L’API `admin-api` vérifie le jeton auprès de Supabase Auth, l’adresse confirmée, l’appartenance administrateur et l’existence de la session sur chaque appel. Les clés serveur restent dans la fonction Supabase. Les tables de rôles et de journal ne sont pas accessibles aux clients ordinaires.
+
+Cette première version fournit les compteurs globaux, les listes paginées d’utilisateurs, la création de comptes à confirmer, les fiches avec sources, favoris et lectures récentes, les sessions Auth, les événements disponibles et les actions de suspension/réactivation. Elle empêche la suspension de son propre compte ou d’un autre administrateur. La suspension bloque les nouvelles connexions et le renouvellement ; un jeton déjà émis peut rester utilisable jusqu’à son expiration.
+
+Les métriques de présence en direct, de qualité vidéo, les graphiques temporels, la gestion de plusieurs rôles et l’enrôlement MFA dans le dashboard restent à développer. Les listes de sources et de journal affichent les 100 et 50 dernières entrées respectivement. Les événements Auth dépendent de leur conservation dans Supabase.
+
+Vérification des refus d’accès : `node --test tests/admin-api.test.mjs`.
+
 **APK Android autonome disponible :** voir [le projet Android](android/README.md) et `livraison/ApazPlayer-0.1.0-test.apk`. Chaque téléphone ajoute ses propres sources et lit directement les flux, sans PC. Les sections ci-dessous décrivent le prototype Windows séparé.
 
 Le prototype permet maintenant de vérifier une source M3U/Xtream et d'importer son catalogue. La lecture intégrée est disponible sur le PC via FFmpeg. Les paquets Android TV/Samsung/LG restent à développer.
