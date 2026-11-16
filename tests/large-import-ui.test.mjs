@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFile} from 'node:fs/promises';
+const code=await readFile(new URL('../design/library.js',import.meta.url),'utf8');
+test('library polls incremental imports, displays partial results and retries failed categories',async()=>{
+ const events={},timers=new Map(),requests=[];let sequence=0,html='',stage=0;
+ const source={id:'a'.repeat(32),name:'Test'};
+ const window={};
+ const document={querySelector:()=>({dataset:{id:'films'}}),addEventListener:(name,fn)=>events[name]=fn};
+ vm.runInNewContext(code,{window,document,URLSearchParams,setTimeout:fn=>{timers.set(++sequence,fn);return sequence;},clearTimeout:id=>timers.delete(id)});
+ const api=window.ApazLibrary;
+ api.init({active:()=>source,paint:()=>{html=api.render('films',source);},request:async path=>{requests.push(path);const status=path.includes('retry=1')?'complete':stage++===0?'loading':'partial';return {items:[{id:'b'.repeat(24),name:'Film disponible',hasPoster:false}],page:1,total:1,pageSize:36,catalogueTotal:1,categories:[],import:{status,processed:1,total:2,failedCount:status==='partial'?1:0,message:'1 / 2 catégories traitées'}};}});
+ html=api.render('films',source);
+ const tick=async()=>{const [id,fn]=timers.entries().next().value;timers.delete(id);fn();for(let i=0;i<4;i++)await new Promise(setImmediate);};
+ await tick();assert.match(html,/Import du catalogue en cours/);assert.match(html,/Film disponible/);assert.equal(timers.size,1);
+ await tick();assert.match(html,/Une partie du catalogue reste à charger/);assert.equal(timers.size,0);
+ const button={dataset:{library:'retry-import'},closest:()=>null};events.click({target:{closest:()=>button}});
+ for(let i=0;i<4;i++)await new Promise(setImmediate);
+ assert.ok(requests.at(-1).includes('retry=1'));assert.doesNotMatch(html,/Import du catalogue en cours|Une partie du catalogue reste à charger/);assert.match(html,/Film disponible/);
+});

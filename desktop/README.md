@@ -1,4 +1,4 @@
-# ApazPlayer Windows 0.6.0
+# ApazPlayer Windows 0.8.0
 
 Application Windows autonome, sans connexion ApazPlayer au démarrage. Elle embarque son interface, Python et MPV. Aucun navigateur séparé, serveur distant, Python installé ou FFmpeg installé sur le PC client n’est nécessaire.
 
@@ -6,8 +6,8 @@ Application Windows autonome, sans connexion ApazPlayer au démarrage. Elle emba
 
 Les fichiers sont générés dans `livraison/windows/` :
 
-- `ApazPlayer-Setup-0.6.0-Windows-x64.exe` : installation pour l’utilisateur Windows, raccourci et désinstallation.
-- `ApazPlayer-Portable-0.6.0-Windows-x64.exe` : lancement sans installation.
+- `ApazPlayer-Setup-0.8.0-Windows-x64.exe` : installation pour l’utilisateur Windows, raccourci et désinstallation.
+- Le paquet portable peut être généré avec `npm run windows:build` ; la livraison 0.8.0 proposée ici est l’installateur.
 
 Windows 10/11 x64 ; la version x64 peut également fonctionner sous l’émulation de Windows 11 ARM64. Cette première livraison n’a pas de certificat de signature commerciale.
 
@@ -15,7 +15,7 @@ Windows 10/11 x64 ; la version x64 peut également fonctionner sous l’émulati
 
 Au premier lancement, aucun catalogue ni compte fournisseur n’est livré. Dans **Sources**, ajouter un lien M3U, un fichier M3U ou un compte Xtream. Un lien `get.php` contenant un compte Xtream est reconnu automatiquement pour récupérer aussi films et séries.
 
-Le moteur MPV embarqué lit directement les flux HTTP/HTTPS depuis le PC, dans sa fenêtre de lecture native. Fermer cette fenêtre ou appuyer sur `Q` revient à l’interface. `F11`, `F` et le bouton du lecteur permettent le plein écran ; `Échap` quitte le plein écran. Les commandes du lecteur apparaissent en déplaçant la souris vers le bas. Espace met en pause, les flèches permettent le déplacement lorsque le flux le permet.
+Le moteur MPV embarqué lit directement les flux HTTP/HTTPS depuis le PC, dans sa fenêtre de lecture native. Fermer cette fenêtre ou appuyer sur `Q` revient à l’interface. `F11`, `F` et le bouton du lecteur permettent le plein écran ; `Échap` quitte le plein écran. A ouvre le choix de piste audio, S les sous-titres et N le prochain épisode lorsqu’il existe. Les commandes du lecteur apparaissent en déplaçant la souris vers le bas. Espace met en pause, les flèches permettent le déplacement lorsque le flux le permet.
 
 Les sources sont chiffrées avec Windows DPAPI dans le répertoire utilisateur de l’application. Favoris et reprises restent sur ce PC. Aucun compte Supabase n’est utilisé dans cette édition. Chaque client ajoute sa propre source et reste soumis à la limite de connexions de son fournisseur.
 

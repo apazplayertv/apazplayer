@@ -1,0 +1,36 @@
+APAZPLAYER LG WEBOS 0.1.0 — VERSION EXPERIMENTALE
+
+Fichier : fr.apaz.player_0.1.0_all.ipk
+Cible de préparation : LG C1, webOS 6 (2021).
+Le paquet contient l'application et son service local. Aucun compte fournisseur
+n'est fourni. Le PC est nécessaire à l'installation développeur.
+
+STATUT : paquet compilé et contrôlé avec les outils LG, mais installation,
+lancement et lecture NON VALIDES sur la TV réelle. Les essais initiaux ont été
+interrompus à l'étape Developer Mode. Ce n'est pas une application publiée
+sur LG Content Store, ni une compatibilité garantie avec toutes les TV LG.
+
+INSTALLATION DE TEST
+1. Sur la TV, installer et ouvrir l'application officielle Developer Mode.
+2. Se connecter avec un compte LG Developer et activer Dev Mode Status.
+3. Après le redémarrage demandé, rouvrir Developer Mode et activer Key Server.
+4. Garder la TV et le PC sur le même réseau ; relever l'IP locale de cette TV.
+5. Télécharger les sources du dépôt, lancer npm ci à leur racine et placer
+   le fichier IPK dans livraison/lg/.
+6. Dans PowerShell, depuis la racine du projet :
+   .\webos\install.ps1 -TvAddress ADRESSE_IP_DE_LA_TV
+7. Saisir la Passphrase affichée par la TV à l'invite de l'outil LG.
+   Ne pas partager son mot de passe LG ou sa clé développeur.
+
+L'installation en mode développeur est temporaire. Surveiller le temps restant
+et utiliser Extend Session Time dans Developer Mode.
+Une fois l'application installée, ajouter sa propre source M3U/Xtream.
+
+A VERIFIER SUR LA TV
+Clavier, télécommande Magic Remote, permissions du service et stockage DB8,
+TV en direct, films, épisodes, son, codecs, reprise et plein écran.
+Les fonctionnalités et formats disponibles dépendent du téléviseur et du flux.
+
+Empreinte du paquet : voir SHA256-LG-0.1.0.txt dans la même release.
+Documentation officielle LG :
+https://webostv.developer.lge.com/develop/getting-started/developer-mode-app

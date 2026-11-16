@@ -4,25 +4,33 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build-web.mjs",
-    "dev": "npx vercel@latest dev",
+    "build": "npm run windows:build",
+    "dev": "npm run windows:dev",
     "test": "python -m unittest discover -s tests -p \"test_*.py\"",
-    "check": "node --check design/app.js && node --check design/auth.js && npm run build",
+    "check": "node --check design/app.js && node --check design/sources.js && node --check design/library.js && node --check design/categories.js && node --check design/experience.js && node --check design/comfort.js && node --check android/android-tv.js && node --check android/native-player.js && node --check design/player.js && node --check desktop/native-player.js && node --check desktop/main.cjs",
     "windows:prepare": "node desktop/prepare.mjs",
+    "mac:prepare": "node desktop/mac/prepare.mjs",
+    "mac:dev": "npm run mac:prepare && electron desktop/main.cjs",
+    "mac:build": "npm run mac:prepare && electron-builder --config desktop/mac/electron-builder.yml --mac --arm64",
+    "test:mac": "node --test tests/mac-desktop.test.mjs",
     "windows:dev": "electron desktop/main.cjs",
-    "windows:build": "npm run windows:prepare && electron-builder --config desktop/electron-builder.yml --win --x64"
+    "windows:build": "npm run windows:prepare && electron-builder --config desktop/electron-builder.yml --win --x64",
+    "test:ui": "node --test tests/browse-design.test.mjs tests/empty-catalogue.test.mjs tests/playback-history.test.mjs tests/daily-features.test.mjs tests/large-import-ui.test.mjs tests/comfort.test.mjs",
+    "android:prepare": "python android/prepare_assets.py",
+    "test:tv": "npm run android:prepare && node --test tests/android-tv.test.mjs",
+    "webos:prepare": "node webos/prepare.mjs",
+    "webos:build": "npm run webos:prepare && ares-package webos/build/app webos/build/service -o livraison/lg",
+    "test:webos": "npm run webos:prepare && node webos/check-compat.mjs && node --test tests/webos*.test.mjs"
   },
   "engines": {
     "node": ">=22"
   },
-  "dependencies": {
-    "@supabase/supabase-js": "2.119.0",
-    "mediabunny": "1.65.2"
-  },
   "devDependencies": {
     "@playwright/test": "1.65.0",
+    "@webos-tools/cli": "3.2.6",
+    "acorn": "8.19.0",
     "electron": "45.2.3",
     "electron-builder": "26.18.0",
-    "esbuild": "0.28.2"
+    "esbuild": "0.25.12"
   }
 }

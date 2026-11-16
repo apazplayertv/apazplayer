@@ -1,0 +1,14 @@
+{
+  "id": "fr.apaz.player",
+  "version": "0.1.0",
+  "vendor": "ApazPlayer",
+  "type": "web",
+  "main": "index.html",
+  "title": "ApazPlayer",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "bgColor": "#00050d",
+  "requiredACG": ["database.operation"]
+}

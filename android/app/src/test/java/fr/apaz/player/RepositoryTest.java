@@ -30,6 +30,7 @@ public class RepositoryTest {
                 Object value;
                 if(!USER.equals(q.get("username"))||!PASSWORD.equals(q.get("password")))value=new JSONObject("{\"user_info\":{\"auth\":0}}");
                 else switch(q.getOrDefault("action","")){
+                    case "get_short_epg":long now=System.currentTimeMillis()/1000;value=NativeRepository.obj("epg_listings",new JSONArray().put(NativeRepository.obj("title",java.util.Base64.getEncoder().encodeToString("Journal du soir".getBytes(StandardCharsets.UTF_8)),"description","Programme de contrôle","start_timestamp",now-300,"stop_timestamp",now+900)).put(NativeRepository.obj("title","À suivre","start_timestamp",now+900,"stop_timestamp",now+1800)));break;
                     case "get_live_categories":case "get_vod_categories":case "get_series_categories":value=new JSONArray("[{\"category_id\":1,\"category_name\":\"Infos, France\"}]");break;
                     case "get_live_streams":value=new JSONArray("[{\"stream_id\":10,\"name\":\"Chaîne été\",\"category_id\":1}]");break;
                     case "get_vod_streams":JSONArray movies=new JSONArray();for(int i=0;i<40;i++)movies.put(new JSONObject().put("stream_id",i).put("name","Film été "+i).put("category_id",1).put("container_extension","mp4"));value=movies;break;
@@ -50,6 +51,10 @@ public class RepositoryTest {
             JSONObject input=NativeRepository.obj("type","xtream","name","Mon téléphone","server","http://127.0.0.1:"+server.port(),"username",USER,"password",PASSWORD);
             JSONObject source=repo.call("/api/sources","POST",input).getJSONObject("source");String prefix="/api/sources/"+source.getString("id");
             assertEquals(1,source.getInt("channelCount"));assertFalse(source.toString().contains(PASSWORD));
+            JSONObject channel=repo.call(prefix+"/channels","GET",new JSONObject()).getJSONArray("items").getJSONObject(0);
+            JSONObject guide=repo.call(prefix+"/channels/"+channel.getString("id")+"/epg","GET",new JSONObject());
+            assertTrue(guide.getBoolean("available"));assertEquals("Journal du soir",guide.getJSONObject("now").getString("title"));assertEquals("À suivre",guide.getJSONObject("next").getString("title"));assertFalse(guide.toString().contains(PASSWORD));
+            assertEquals(guide.toString(),repo.call(prefix+"/channels/"+channel.getString("id")+"/epg","GET",new JSONObject()).toString());
             JSONObject movies=repo.call(prefix+"/movies?page=2&q=ete","GET",new JSONObject());assertEquals(40,movies.getInt("total"));assertEquals(4,movies.getJSONArray("items").length());
             JSONObject movie=movies.getJSONArray("items").getJSONObject(0);JSONObject resolved=repo.resolve(NativeRepository.obj("source",source.getString("id"),"kind","movies","id",movie.getString("id")));
             assertEquals(PASSWORD,Uri.parse(resolved.getString("url")).getPathSegments().get(2));assertTrue(resolved.getString("url").endsWith(".mkv"));

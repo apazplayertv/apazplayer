@@ -5,10 +5,10 @@ import {chromium} from '@playwright/test';
 const project=resolve(fileURLToPath(new URL('..',import.meta.url))),runtime=join(project,'desktop','runtime');
 if(runtime!==resolve(project,'desktop/runtime'))throw Error('Invalid runtime directory');
 await rm(runtime,{recursive:true,force:true});await mkdir(join(runtime,'backend','design'),{recursive:true});
-for(const name of ['server.py','catalogues.py','playback.py','mobile_access.py'])await cp(join(project,name),join(runtime,'backend',name));
+for(const name of ['server.py','catalogues.py','playback.py','mobile_access.py','guide.py'])await cp(join(project,name),join(runtime,'backend',name));
 await cp(join(project,'design'),join(runtime,'backend','design'),{recursive:true});
 const design=join(runtime,'backend','design');let html=await readFile(join(design,'index.html'),'utf8');
-html=html.replace('  <script src="auth.js"></script>','').replace('  <script src="vendor/hls.min.js"></script>','').replace('MAQUETTE INTERACTIVE · CONTENUS FICTIFS','APAZPLAYER WINDOWS · VOS CONTENUS');
+html=html.replace('  <script src="vendor/hls.min.js"></script>','').replace('MAQUETTE INTERACTIVE · CONTENUS FICTIFS','APAZPLAYER WINDOWS · VOS CONTENUS');
 await writeFile(join(design,'index.html'),html);await cp(join(project,'desktop','native-player.js'),join(design,'player.js'));
 let ui=await readFile(join(design,'app.js'),'utf8');ui=ui.replace('Profil local · vos données restent sur cet appareil','Application Windows · données conservées sur cet ordinateur');await writeFile(join(design,'app.js'),ui);
 await cp(join(project,'.tooling','desktop','python'),join(runtime,'python'),{recursive:true});
@@ -16,6 +16,7 @@ await writeFile(join(runtime,'python','python314._pth'),'python314.zip\n.\n../ba
 await mkdir(join(runtime,'mpv'),{recursive:true});for(const name of ['mpv.exe','d3dcompiler_43.dll','doc','mpv'])await cp(join(project,'.tooling','desktop','mpv',name),join(runtime,'mpv',name),{recursive:true});
 await cp(join(project,'desktop','licenses'),join(runtime,'licenses'),{recursive:true});
 await writeFile(join(runtime,'input.conf'),'ESC set fullscreen no\nF11 cycle fullscreen\nf cycle fullscreen\nq quit\nCLOSE_WIN quit\n');
+await cp(join(project,'desktop','player-menu.lua'),join(runtime,'player-menu.lua'));
 const svg=await readFile(join(project,'design','assets','apaz-bird.svg'),'utf8');const browser=await chromium.launch({channel:'msedge',headless:true});try{const page=await browser.newPage({viewport:{width:256,height:256}});await page.setContent('<style>body{margin:0;background:transparent}svg{width:256px;height:256px}</style>'+svg);await page.screenshot({path:join(runtime,'icon.png'),omitBackground:true});}finally{await browser.close();}
 await writeFile(join(runtime,'THIRD-PARTY-NOTICES.txt'),`ApazPlayer Windows\n\nElectron ${JSON.parse(await readFile(join(project,'node_modules/electron/package.json'),'utf8')).version}: MIT, https://github.com/electron/electron\nPython 3.14.10: PSF License, license included in python/LICENSE.txt, https://www.python.org/downloads/release/python-31410/\nMPV build 20261106, commit 9028187538: GPL v2 or later; FFmpeg and bundled components have their respective licences.\nMPV source and licence: https://github.com/mpv-player/mpv/tree/9028187538\nReproducible Windows build scripts and component sources: https://github.com/shinchiro/mpv-winbuild-cmake/tree/20261106\nMPV manual: mpv/doc/manual.pdf\nElectron licence and Chromium notices are included in the application installation directory.\n`);
 console.log('Windows resources prepared: public UI, Python and MPV only. No account or private PC data copied.');

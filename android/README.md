@@ -1,10 +1,22 @@
-# ApazPlayer Android autonome — 0.1.0-test
+# ApazPlayer Android et Android TV — 0.4.0-test
+
+## Préparation Google Play
+
+La version de distribution 0.5.0 (code 6) compile et cible Android API 36. Un AAB signé avec la clé d'envoi dédiée est disponible dans `../livraison/android-play/`. La clé et ses identifiants sont conservés hors du dépôt dans `.signing/`, avec une copie dans `Documents/ApazPlayer-Play-Backup`. Le dossier `play-store/` contient le brouillon de fiche, la politique de confidentialité et les étapes restantes avant dépôt. L'APK 0.4.0-test décrit ci-dessous reste la dernière livraison de test installable directement.
 
 Cette version Android utilise l’interface ApazPlayer embarquée, un dépôt Java local et le lecteur Android Media3 1.9.3. Elle ne dépend ni de Python, ni de FFmpeg sur PC, ni d’une IP locale. Aucun contenu ni compte fournisseur n’est livré avec l’application.
 
+## Android TV / Google TV
+
+La même application détecte la télévision et active une présentation pour le salon. Elle figure dans le lanceur Android TV grâce à son intent Leanback et sa bannière. Les flèches déplacent le focus, OK choisit un élément ou commence la saisie, Retour revient en arrière. Les listes déroulantes ont un sélecteur utilisable à la télécommande. Pendant la lecture, Haut depuis les commandes donne accès aux pistes audio et sous-titres ; Bas revient au lecteur. Retour masque d’abord les commandes visibles puis quitte la vidéo. Le téléphone conserve son mode tactile et sa rotation libre.
+
+La livraison est un APK de test signé, non publié sur Google Play. Les étapes et limites des essais sont détaillées dans [le guide TV](../livraison/LIRE-MOI-Android-TV-0.4.0.txt). Les essais physiques de télécommande, de clavier système et de lecture restent nécessaires avant diffusion publique.
+
 ## Installer et tester
 
-L’APK final se trouve dans `../livraison/ApazPlayer-0.1.0-test.apk`. Transférer ce fichier sur le téléphone et l’ouvrir depuis le gestionnaire de fichiers. Autoriser l’installation depuis cette application si Android le demande. Android 8.0 minimum ; garder Android System WebView/Chrome à jour.
+L’APK final se trouve dans `../livraison/ApazPlayer-Android-TV-0.4.0-test.apk`. Transférer ce fichier sur le téléphone et l’ouvrir depuis le gestionnaire de fichiers. Autoriser l’installation depuis cette application si Android le demande. Android 8.0 minimum ; garder Android System WebView/Chrome à jour.
+
+Le lecteur occupe tout l'écran, avec barres système masquées. Les commandes sont superposées à l'image, apparaissent au toucher et se masquent après trois secondes pendant la lecture. Le bouton Remplir recadre l'image pour remplir l'écran ; Ajuster conserve le format et toute l'image. Retour quitte le lecteur ; le geste système de retour reste disponible. La rotation du téléphone reste libre.
 
 Dans **Sources → Ajouter une source**, saisir un compte Xtream (serveur avec port éventuel, utilisateur et mot de passe) ou une URL/un fichier M3U. Chaque installation conserve ses propres comptes. Pour Xtream : Direct, Films et Séries, catégories, recherche, pagination, fiches et saisons/épisodes. Pour M3U : toutes les entrées figurent actuellement dans Direct, sans classification automatique films/séries.
 

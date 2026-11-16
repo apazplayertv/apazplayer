@@ -1,0 +1,45 @@
+/* Interface salon, indépendante des seuils qui activent l'interface smartphone. */
+html[data-apaz-device=tv]{font-size:18px;scroll-padding:150px 40px 40px}
+html[data-apaz-device=tv] body{padding:0 0 20px}
+html[data-apaz-device=tv] .sidebar{position:sticky;top:20px;left:auto;right:auto;width:calc(100% - 80px);margin:20px 40px 0;padding:12px 20px;gap:8px 20px;flex-wrap:wrap;background:#111d2bf5;opacity:1;transform:none;pointer-events:auto;border-radius:16px}
+html[data-apaz-device=tv] .brand{font-size:28px;order:0}
+html[data-apaz-device=tv] .top-actions{order:1;margin-left:auto;gap:16px}
+html[data-apaz-device=tv] .sidebar nav{order:2;position:static;display:flex;flex:1 0 100%;width:100%;gap:4px;padding:6px 0;border:0;background:none;overflow-x:auto;transform:none;opacity:1;pointer-events:auto}
+html[data-apaz-device=tv] .sidebar .nav-button{display:flex;flex-direction:row;flex:1;min-height:46px;padding:10px 12px;font-size:16px;gap:0;justify-content:center}
+html[data-apaz-device=tv] .nav-button svg,html[data-apaz-device=tv] .mobile-more{display:none}
+html[data-apaz-device=tv] .search-button{width:auto;font-size:17px;padding:8px 12px;min-height:44px}
+html[data-apaz-device=tv] .search-label{display:inline}
+html[data-apaz-device=tv] .workspace{padding:24px 44px 0;max-width:1800px}
+html[data-apaz-device=tv] .topbar{display:none}
+html[data-apaz-device=tv] [data-focus]:focus,html[data-apaz-device=tv] .brand:focus{outline:3px solid var(--accent);outline-offset:4px;box-shadow:0 0 0 7px #0008;scroll-margin:160px 20px 40px}
+html[data-apaz-device=tv] input:focus,html[data-apaz-device=tv] select:focus{border-color:var(--accent)}
+html[data-apaz-device=tv].tv-editing input:focus{box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 25%,transparent)}
+html[data-apaz-device=tv] .feature-hero{min-height:340px;margin:0 0 28px;padding:34px 64px 54px;align-items:center}
+html[data-apaz-device=tv] .feature-picture{bottom:0}
+html[data-apaz-device=tv] .feature-copy{max-width:57%}
+html[data-apaz-device=tv] .feature-copy h1{font-size:42px}
+html[data-apaz-device=tv] .feature-copy p{font-size:16px}
+html[data-apaz-device=tv] .feature-meta,html[data-apaz-device=tv] .page-intro{font-size:16px}
+html[data-apaz-device=tv] .feature-poster{height:94%;max-width:44%;right:5%;opacity:1}
+html[data-apaz-device=tv] .feature-eyebrow{font-size:12px}
+html[data-apaz-device=tv] .content-rail{grid-auto-columns:minmax(210px,27%);gap:20px;scroll-snap-type:none;padding:14px}
+html[data-apaz-device=tv] .stream-card>strong,html[data-apaz-device=tv] .library-card>strong{font-size:17px}
+html[data-apaz-device=tv] .stream-card>small,html[data-apaz-device=tv] .library-card>small{font-size:14px}
+html[data-apaz-device=tv] .library-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:26px 20px}
+html[data-apaz-device=tv] .live-channel-text strong{font-size:18px}
+html[data-apaz-device=tv] .live-channel-text small,html[data-apaz-device=tv] .guide-button{font-size:14px}
+html[data-apaz-device=tv] .live-rail{grid-auto-columns:240px;scroll-snap-type:none;padding:14px}
+html[data-apaz-device=tv] .category-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+html[data-apaz-device=tv] .category-card{min-height:140px}
+html[data-apaz-device=tv] input,html[data-apaz-device=tv] select,html[data-apaz-device=tv] textarea{font-size:18px;min-height:48px}
+html[data-apaz-device=tv] .primary,html[data-apaz-device=tv] .secondary{font-size:17px;min-height:48px}
+html[data-apaz-device=tv] dialog{width:min(1000px,calc(100vw - 100px));max-width:calc(100vw - 100px);max-height:calc(100dvh - 80px);padding:0}
+html[data-apaz-device=tv] .dialog-body{padding:30px}
+html[data-apaz-device=tv] .content-detail .dialog-body{padding:180px 32px 30px}
+html[data-apaz-device=tv] .detail-cover{height:270px}
+html[data-apaz-device=tv] .tv-options{padding:28px}
+html[data-apaz-device=tv] .tv-options button{display:block;text-align:left;width:100%;padding:16px;margin:8px 0;background:#17283b;color:white;border-radius:8px;font-size:18px;min-height:50px}
+html[data-apaz-device=tv] .tv-options button[aria-pressed=true]{color:var(--accent)}
+html[data-apaz-device=tv] .tv-remote-hint{font-size:14px;color:#aac0d4}
+html[data-apaz-device=tv] footer>span:last-of-type{display:none}
+html[data-apaz-device=tv] .rail-arrow{display:inline-block}

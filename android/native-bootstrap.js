@@ -1,6 +1,7 @@
 /* Pont local vers Android : aucun appel au service du PC. */
 (() => {
   'use strict';
+  try{const info=JSON.parse(window.ApazAndroid.info());document.documentElement.dataset.apazDevice=info.television?'tv':'phone';}catch{/* Le mode tactile reste la valeur par défaut. */}
   const pending=new Map();let sequence=0;
   window.__apazReply=(id,status,body)=>{const request=pending.get(id);if(!request)return;pending.delete(id);clearTimeout(request.timer);request.cleanup();request.resolve(new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}}));};
   const original=window.fetch.bind(window);

@@ -1,0 +1,30 @@
+/* Replis pour Chromium 79 (LG C1 / webOS 6). */
+html[data-webos-dialog=open] body,html.lg-playing body{overflow:hidden}
+html[data-apaz-platform=webos] .stream-art{height:0;padding:56.25% 0 0}
+html[data-apaz-platform=webos] .library-poster{height:0;padding:150% 0 0}
+html[data-apaz-platform=webos] .category-card,html[data-apaz-platform=webos] .source-card,html[data-apaz-platform=webos] .settings-panel{background:#102235}
+html[data-apaz-platform=webos] .field input,html[data-apaz-platform=webos] .field select{background:#17283b}
+html[data-apaz-platform=webos] .button-row>*,html[data-apaz-platform=webos] .feature-actions>*,html[data-apaz-platform=webos] .detail-actions>*{margin-right:12px;margin-bottom:8px}
+html[data-apaz-platform=webos] .sidebar .top-actions>*{margin-left:16px}
+html[data-apaz-platform=webos] dialog{max-height:calc(100vh - 80px)}
+html[data-apaz-platform=webos] #source-form{padding-bottom:32vh}
+html[data-apaz-platform=webos] [data-source-action=input-mode][data-id=file]{display:none}
+html[data-apaz-platform=webos] .page-title{font-size:38px}
+html[data-apaz-platform=webos] .feature-copy h1{font-size:46px}
+.lg-player{position:fixed;inset:0;top:0;left:0;width:100vw;height:100vh;background:#000;z-index:1000;color:#fff}
+.lg-player video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;outline:none}
+.lg-player video.lg-fill{object-fit:cover}
+.lg-controls{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,#000e 40%);padding:80px 4vw 4vh}
+.lg-controls[hidden]{display:none}
+.lg-controls h2{font-size:28px;text-shadow:0 2px 4px #000;max-width:90%}
+.lg-timeline{display:flex;align-items:center;margin:18px 0}
+.lg-timeline span{white-space:nowrap;min-width:160px;font-size:18px}
+.lg-timeline input{flex:1;min-height:40px}
+.lg-actions{display:flex;flex-wrap:wrap}
+.lg-player button{padding:14px 20px;min-height:54px;margin:8px 12px 0 0;border:2px solid transparent;border-radius:8px;background:#263e55;color:white;font-size:19px}
+.lg-player button:focus,.lg-timeline input:focus{outline:3px solid var(--accent,#45b8ff);outline-offset:3px;background:#e8f5ff;color:#001320}
+.lg-status{position:absolute;top:5vh;left:5vw;max-width:80vw;background:#071522df;padding:15px 24px;border-radius:10px;font-size:20px}
+.lg-tracks{position:absolute;top:8vh;right:5vw;bottom:8vh;width:480px;max-width:80vw;overflow:auto;padding:25px;background:#0c1e30f5;border-radius:14px}
+.lg-tracks button{display:block;width:100%;text-align:left}
+html[data-apaz-platform=webos] .feature-picture,html[data-apaz-platform=webos] .feature-hero::after,html[data-apaz-platform=webos] .stream-art img,html[data-apaz-platform=webos] .stream-art::after,html[data-apaz-platform=webos] .detail-cover::after{top:0;left:0;right:0;bottom:0}
+html[data-apaz-platform=webos] dialog.lg-player{top:0;left:0;width:100vw;height:100vh;max-width:100vw;max-height:100vh;margin:0;padding:0;border:0}

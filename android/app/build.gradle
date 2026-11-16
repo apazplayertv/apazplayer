@@ -1,10 +1,34 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'fr.apaz.player'
-    compileSdk 35
-    defaultConfig { applicationId 'fr.apaz.player'; minSdk 26; targetSdk 35; versionCode 1; versionName '0.1.0-test'; testInstrumentationRunner 'android.test.InstrumentationTestRunner' }
+    compileSdk 36
+    defaultConfig { applicationId 'fr.apaz.player'; minSdk 26; targetSdk 36; versionCode 6; versionName '0.5.0'; testInstrumentationRunner 'android.test.InstrumentationTestRunner' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
-    buildTypes { debug { debuggable false } }
+    def uploadKeystore = System.getenv('APAZ_PLAY_KEYSTORE')
+    def uploadAlias = System.getenv('APAZ_PLAY_KEY_ALIAS')
+    def uploadStorePassword = System.getenv('APAZ_PLAY_STORE_PASSWORD')
+    def uploadKeyPassword = System.getenv('APAZ_PLAY_KEY_PASSWORD')
+    def uploadValues = [uploadKeystore, uploadAlias, uploadStorePassword, uploadKeyPassword]
+    if (uploadValues.any { it != null } && uploadValues.any { it == null || it.isEmpty() }) {
+        throw new GradleException('Signature Play incomplete : definir les quatre variables APAZ_PLAY_*.')
+    }
+    signingConfigs {
+        playUpload {
+            if (uploadKeystore) {
+                storeFile file(uploadKeystore)
+                storePassword uploadStorePassword
+                keyAlias uploadAlias
+                keyPassword uploadKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        debug { debuggable false }
+        release {
+            minifyEnabled false
+            if (uploadKeystore) signingConfig signingConfigs.playUpload
+        }
+    }
     lint { abortOnError true }
     testOptions { unitTests.includeAndroidResources = true }
 }

@@ -1,0 +1,40 @@
+import {cp,mkdir,readFile,writeFile,rm,chmod} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import {chromium} from '@playwright/test';
+const project=resolve(fileURLToPath(new URL('../..',import.meta.url)));
+const runtime=join(project,'desktop/runtime'),tools=join(project,'.tooling/mac');
+function run(command,args){return execFileSync(command,args,{cwd:project,stdio:'inherit'});}
+function output(command,args){return execFileSync(command,args,{cwd:project,encoding:'utf8'}).trim();}
+if(process.platform!=='darwin'||process.arch!=='arm64')throw Error('Construire sur un Mac Apple Silicon, avec Node ARM64 (sans Rosetta).');
+if(Number(output('sw_vers',['-productVersion']).split('.')[0])<14)throw Error('macOS 14 ou ultérieur requis pour ce premier paquet.');
+const prefix=output('brew',['--prefix']);
+const python=join(output('brew',['--prefix','python@3.13']),'bin/python3.13');
+const mpv=join(prefix,'bin/mpv');
+if(!output('lipo',['-archs',mpv]).includes('arm64'))throw Error('MPV doit contenir ARM64.');
+await mkdir(tools,{recursive:true});
+run(python,['-m','venv',join(tools,'venv')]);
+const vpython=join(tools,'venv/bin/python');
+run(vpython,['-m','pip','install','pyinstaller==6.16.0','certifi==2025.10.5']);
+if(runtime!==resolve(project,'desktop/runtime'))throw Error('Invalid output path');
+await rm(runtime,{recursive:true,force:true});await mkdir(runtime,{recursive:true});
+run(vpython,['-m','PyInstaller','--noconfirm','--clean','--onedir','--name','apaz-backend','--distpath',join(tools,'dist'),'--workpath',join(tools,'work'),'--specpath',tools,'--add-data','design:design','--hidden-import','certifi','--collect-data','certifi','server.py']);
+await cp(join(tools,'dist/apaz-backend'),join(runtime,'backend'),{recursive:true});
+const design=join(runtime,'backend/_internal/design');
+let html=await readFile(join(design,'index.html'),'utf8');
+html=html.replace('  <script src="vendor/hls.min.js"></script>','').replace('MAQUETTE INTERACTIVE · CONTENUS FICTIFS','APAZPLAYER · VOS CONTENUS');
+await writeFile(join(design,'index.html'),html);
+await cp(join(project,'desktop/native-player.js'),join(design,'player.js'));
+await mkdir(join(runtime,'mpv'),{recursive:true});
+await cp(mpv,join(runtime,'mpv/mpv'));await chmod(join(runtime,'mpv/mpv'),0o755);
+run('dylibbundler',['-od','-b','-x',join(runtime,'mpv/mpv'),'-d',join(runtime,'mpv/lib'),'-p','@executable_path/lib/']);
+await cp(join(project,'desktop/player-menu.lua'),join(runtime,'player-menu.lua'));
+await writeFile(join(runtime,'input.conf'),'ESC set fullscreen no\nF11 cycle fullscreen\nf cycle fullscreen\nq quit\nCLOSE_WIN quit\n');
+await cp(join(project,'desktop/licenses'),join(runtime,'licenses'),{recursive:true});
+const components=JSON.parse(output('brew',['info','--json=v2','--installed'])).formulae;
+await writeFile(join(runtime,'mac-components.json'),JSON.stringify(components,null,2));
+await writeFile(join(runtime,'THIRD-PARTY-NOTICES.txt'),'ApazPlayer macOS\nElectron: MIT, https://github.com/electron/electron\nPython: PSF, https://www.python.org\nMPV: GPL v2 or later, https://github.com/mpv-player/mpv\nFFmpeg and dependencies retain their respective licenses.\nComponent versions, source URLs and license identifiers: mac-components.json.\nLocal test build: review licenses and corresponding source distribution before public release.\n');
+const browser=await chromium.launch({channel:'chromium',headless:true});
+try{const page=await browser.newPage({viewport:{width:512,height:512}});await page.setContent('<style>body{margin:0}svg{width:512px;height:512px}</style>'+await readFile(join(project,'design/assets/apaz-bird.svg'),'utf8'));await page.screenshot({path:join(runtime,'icon.png'),omitBackground:true});}finally{await browser.close();}
+console.log('Ressources Mac ARM64 préparées. Compiler et vérifier sur ce Mac avant diffusion.');

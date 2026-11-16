@@ -13,6 +13,7 @@ import os
 import re
 import socket
 import ssl
+import sys
 import threading
 import time
 import uuid
@@ -26,8 +27,13 @@ from urllib.parse import parse_qs, quote, urlencode, urljoin, urlsplit, urlunspl
 from urllib.request import HTTPRedirectHandler, Request, build_opener, HTTPSHandler
 from catalogues import Libraries
 from playback import Playback
+from guide import Guide
 
 ROOT = Path(__file__).resolve().parent
+if sys.platform == 'darwin' and getattr(sys, 'frozen', False):
+    # Homebrew's system certificate path does not exist on customer Macs.
+    import certifi
+    os.environ['SSL_CERT_FILE'] = certifi.where()
 MAX_BYTES = 64 * 1024 * 1024
 MAX_ITEMS = 150_000
 
@@ -59,7 +65,8 @@ class CheckedRedirect(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, checked_url(newurl))
 
 
-def download(url, deadline=None):
+def download(url, deadline=None, limit=None):
+    limit = MAX_BYTES if limit is None else limit
     url = checked_url(url)
     timeout = min(20, (deadline - time.monotonic()) if deadline else 20)
     if timeout <= 0:
@@ -73,11 +80,11 @@ def download(url, deadline=None):
             while True:
                 if deadline and time.monotonic() >= deadline:
                     raise SourceError("Le chargement a dépassé le délai prévu. Réessaie.", "timeout", 504)
-                chunk = stream.read(min(256 * 1024, MAX_BYTES + 1 - size))
+                chunk = stream.read(min(256 * 1024, limit + 1 - size))
                 if not chunk:
                     break
                 size += len(chunk)
-                if size > MAX_BYTES:
+                if size > limit:
                     raise SourceError("Cette liste dépasse la limite d’import de 64 Mo.", "too_large", 413)
                 chunks.append(chunk)
             return b"".join(chunks), response.geturl(), response.headers.get_content_charset()
@@ -123,7 +130,7 @@ def parse_m3u(text, base_url=""):
                     break
             attributes = line[:split] if split >= 0 else line
             attrs = {m.group(1).lower(): next(v for v in m.groups()[1:] if v is not None) for m in re.finditer(r'([\w-]+)=(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s]+))', attributes)}
-            pending = {"name": (line[split + 1:].strip() if split >= 0 else "") or attrs.get("tvg-name", "Sans titre"), "category": attrs.get("group-title", "Autres"), "epgId": attrs.get("tvg-id", "")}
+            pending = {"name": (line[split + 1:].strip() if split >= 0 else "") or attrs.get("tvg-name", "Sans titre"), "category": attrs.get("group-title", "Autres"), "epgId": attrs.get("tvg-id", ""), "logo": attrs.get("tvg-logo", "")}
         elif line.upper().startswith("#EXTGRP:") and pending:
             pending["category"] = line[8:].strip() or "Autres"
         elif line and not line.startswith("#") and pending:
@@ -227,7 +234,7 @@ def load_source(config, downloader=download):
                 continue
             stream_id = str(stream["stream_id"])
             # URLs stay in encrypted local storage; no provider credentials are returned to the browser.
-            items.append({"name": str(stream.get("name") or "Sans titre"), "category": categories.get(str(stream.get("category_id")), "Autres"), "epgId": str(stream.get("epg_channel_id") or ""), "url": base + "live/" + "/".join(quote(v, safe="") for v in (username, password, stream_id + ".ts")), "providerId": stream_id})
+            items.append({"name": str(stream.get("name") or "Sans titre"), "category": categories.get(str(stream.get("category_id")), "Autres"), "epgId": str(stream.get("epg_channel_id") or ""), "logo": str(stream.get("stream_icon") or ""), "url": base + "live/" + "/".join(quote(v, safe="") for v in (username, password, stream_id + ".ts")), "providerId": stream_id})
         host = urlsplit(base).hostname
         if not items:
             warnings.append("Compte connecté, mais aucune chaîne en direct n’a été renvoyée.")
@@ -239,6 +246,19 @@ def load_source(config, downloader=download):
 
 
 def dpapi(data, decrypt=False):
+    if sys.platform == 'darwin':
+        endpoint = os.environ.get('APAZ_STORAGE_URL', '')
+        if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+', endpoint):
+            raise SourceError('Le trousseau macOS est indisponible.', 'storage', 500)
+        request = Request(endpoint + ('/decrypt' if decrypt else '/encrypt'), data=data,
+                          headers={'X-Apaz-Desktop': os.environ.get('APAZ_DESKTOP_TOKEN', '')}, method='POST')
+        try:
+            # Ignore machine proxy configuration for this local capability service.
+            from urllib.request import ProxyHandler
+            with build_opener(ProxyHandler({})).open(request, timeout=120) as response:
+                return response.read()
+        except Exception:
+            raise SourceError('Impossible d’accéder au stockage chiffré macOS.', 'storage', 500) from None
     if os.name != "nt":
         raise SourceError("La sauvegarde chiffrée de cette version nécessite Windows.", "storage", 500)
 
@@ -275,7 +295,7 @@ class SourceStore:
                 if not isinstance(self.sources, list):
                     raise ValueError()
             except Exception:
-                raise SourceError("Impossible de lire les sources sauvegardées avec ce compte Windows. Le fichier n’a pas été modifié.", "storage", 500) from None
+                raise SourceError("Impossible de lire les sources sauvegardées avec ce compte sur cet ordinateur. Le fichier n’a pas été modifié.", "storage", 500) from None
 
     def commit(self, sources):
         data = self.codec(json.dumps({"version": 1, "sources": sources}, ensure_ascii=False).encode("utf-8"))
@@ -330,6 +350,7 @@ class LocalServer(ThreadingHTTPServer):
         self.store = store
         self.import_lock = threading.Lock()
         self.libraries = Libraries(store, download, decode_text, SourceError)
+        self.guide = Guide(store, self.libraries, SourceError)
         self.playback = Playback(store, self.libraries, store.path.parent / 'playback', SourceError)
 
 
@@ -403,6 +424,24 @@ class Handler(SimpleHTTPRequestHandler):
             if parts.path == "/api/sources":
                 with self.server.store.lock:
                     return self.send_json({"sources": [metadata(s) for s in self.server.store.sources], "storage": "windows-dpapi"})
+            channel_extra = re.fullmatch(r"/api/sources/([a-f0-9]{32})/channels/([a-f0-9]{24})/(epg|logo)", parts.path)
+            if channel_extra:
+                source_id, item_id, action = channel_extra.groups()
+                if action == "epg":
+                    return self.send_json(self.server.guide.get(source_id, item_id))
+                _, channel = self.server.guide.channel(source_id, item_id)
+                image, _, _ = download(channel.get("logo", ""), limit=5*1024*1024)
+                mime = 'image/jpeg' if image.startswith(b'\xff\xd8\xff') else 'image/png' if image.startswith(b'\x89PNG') else 'image/webp' if image[:4] == b'RIFF' and image[8:12] == b'WEBP' else None
+                if not mime or len(image) > 5*1024*1024:
+                    raise SourceError('Logo indisponible.', 'image', 404)
+                self.send_response(200)
+                self.send_header('Content-Type', mime)
+                self.send_header('Content-Length', str(len(image)))
+                self.send_header('Cache-Control', 'private, max-age=3600')
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.end_headers()
+                self.wfile.write(image)
+                return
             library_match = re.fullmatch(r"/api/sources/([a-f0-9]{32})/(movies|series)(?:/([a-f0-9]{24})(/poster)?)?", parts.path)
             if library_match:
                 source_id, kind, item_id, poster = library_match.groups()
@@ -438,7 +477,7 @@ class Handler(SimpleHTTPRequestHandler):
                     items = sorted(items, key=lambda c: c["name"].casefold())
                 total = len(items)
                 page = min(page, max(1, (total + 49) // 50))
-                return self.send_json({"items": [{k: c[k] for k in ("id", "name", "category")} for c in items[(page - 1) * 50:page * 50]], "total": total, "page": page, "pageSize": 50})
+                return self.send_json({"items": [({k: c[k] for k in ("id", "name", "category")} | {"hasLogo": bool(c.get("logo"))}) for c in items[(page - 1) * 50:page * 50]], "total": total, "page": page, "pageSize": 50})
             if parts.path.startswith("/api/"):
                 raise SourceError("Action inconnue.", "not_found", 404)
             return super().do_GET()

@@ -4,6 +4,7 @@ import json
 import threading
 import time
 import unicodedata
+import uuid
 from urllib.parse import urlencode
 
 
@@ -16,6 +17,129 @@ class Libraries:
         self.store, self.download, self.decode, self.error = store, download, decode, error
         self.lock = threading.RLock()
         self.details = {}
+        self.catalogue_locks = {}
+        self.jobs = {}
+
+    def catalogue_lock(self, source_id, kind):
+        with self.lock:
+            return self.catalogue_locks.setdefault((source_id, kind), threading.RLock())
+
+    @staticmethod
+    def compact_item(source_id, kind, row, categories):
+        if not isinstance(row, dict):
+            return None
+        provider_id = row.get('stream_id' if kind == 'movies' else 'series_id')
+        if provider_id is None:
+            return None
+        provider_id = str(provider_id)
+        return {'id': hashlib.sha256((source_id+'\0'+kind+'\0'+provider_id).encode()).hexdigest()[:24], 'providerId': provider_id, 'name': str(row.get('name') or 'Sans titre'), 'category': categories.get(str(row.get('category_id')), 'Autres'), 'year': str(row.get('year') or row.get('releaseDate') or row.get('release_date') or '')[:10], 'rating': str(row.get('rating') or ''), 'poster': str(row.get('stream_icon') or row.get('cover') or ''), 'extension': str(row.get('container_extension') or 'mp4')}
+
+    def start_partitioned(self, source, kind, previous=None, retry=False):
+        key = (source['id'], kind)
+        if key in self.jobs and self.jobs[key].is_alive():
+            return self.store.get(source['id'])['libraries'][kind]
+        old = (previous or {}).get('import', {})
+        tasks = old.get('categories', [])
+        if retry and old.get('failed'):
+            tasks = old['failed']
+        state = {'token': uuid.uuid4().hex, 'status': 'loading', 'categories': tasks, 'next': 0 if retry else old.get('next', 0), 'failed': [] if retry else old.get('failed', []), 'processed': 0 if retry else old.get('processed', 0), 'total': len(tasks), 'message': 'Préparation de l’import par catégories…'}
+        library = {'items': list((previous or {}).get('items', [])), 'warning': '', 'loadedAt': 0, 'import': state}
+        with self.store.lock:
+            current = self.store.get(source['id'])
+            updated = {**current, 'libraries': {**current.get('libraries', {}), kind: library}}
+            self.store.commit([updated if s['id'] == source['id'] else s for s in self.store.sources])
+        thread = threading.Thread(target=self.partitioned_import, args=(source, kind, library), daemon=True)
+        self.jobs[key] = thread
+        thread.start()
+        return library
+
+    def partitioned_import(self, source, kind, initial):
+        state = {**initial['import'], 'failed': list(initial['import']['failed'])}
+        items = list(initial['items'])
+        seen = {i['providerId'] for i in items}
+        last_checkpoint = time.monotonic()
+        published_count = len(items)
+        def publish():
+            with self.store.lock:
+                current = self.store.get(source['id'])
+                existing = current.get('libraries', {}).get(kind, {})
+                if current['credentials'] != source['credentials'] or existing.get('import', {}).get('token') != state['token']:
+                    return False
+                snapshot = {'items': list(items), 'warning': state.get('warning', ''), 'loadedAt': time.time(), 'import': {**state, 'failed': list(state['failed'])}}
+                updated = {**current, 'libraries': {**current.get('libraries', {}), kind: snapshot}}
+                self.store.commit([updated if s['id'] == source['id'] else s for s in self.store.sources])
+                return True
+        try:
+            if not state['categories']:
+                values = self.api(source, 'get_vod_categories' if kind == 'movies' else 'get_series_categories')
+                categories = {}
+                if isinstance(values, list):
+                    categories = {str(c['category_id']): str(c.get('category_name') or 'Autres') for c in values if isinstance(c, dict) and c.get('category_id') is not None}
+                if not categories:
+                    raise self.error('Le fournisseur ne permet pas de fractionner ce catalogue. Les catégories sont indisponibles.', 'invalid_categories', 502)
+                state['categories'] = [{'id': key, 'name': value} for key, value in categories.items()]
+                state['total'] = len(categories)
+                state['message'] = 'Chargement des catégories…'
+                if not publish():
+                    return
+            categories = {c['id']: c['name'] for c in state['categories']}
+            # Rows are downloaded and compacted one category at a time. The complete
+            # raw provider response is never kept alongside all the other categories.
+            for index in range(state['next'], len(state['categories'])):
+                task = state['categories'][index]
+                try:
+                    rows = self.api(source, 'get_vod_streams' if kind == 'movies' else 'get_series', category_id=task['id'])
+                    if not isinstance(rows, list):
+                        raise self.error('Liste de catégorie invalide.', 'invalid_catalogue', 502)
+                    for row in rows:
+                        item = self.compact_item(source['id'], kind, row, categories)
+                        if item and item['providerId'] not in seen:
+                            if len(items) >= 150000:
+                                raise self.error('Le catalogue atteint la limite de 150 000 titres. Les titres déjà chargés restent accessibles.', 'item_limit', 413)
+                            seen.add(item['providerId'])
+                            items.append(item)
+                    del rows
+                except self.error as error:
+                    rows = None
+                    state['failed'].append(task)
+                    if getattr(error, 'code', '') == 'item_limit':
+                        state['failed'].extend(state['categories'][index+1:])
+                        state['next'] = len(state['categories'])
+                        state['processed'] = index+1
+                        state['message'] = str(error)
+                        break
+                state['next'] = index+1
+                state['processed'] = index+1
+                state['message'] = f"{state['processed']} / {state['total']} catégories traitées · {len(items)} titres chargés"
+                # Commit the first usable chunk immediately, then checkpoint in
+                # batches to avoid encrypting the whole store after every request.
+                if index == 0 or (items and published_count == 0) or (index+1) % 10 == 0 or time.monotonic()-last_checkpoint >= 5:
+                    if not publish():
+                        return
+                    last_checkpoint = time.monotonic()
+                    published_count = len(items)
+            state['status'] = 'partial' if state['failed'] else 'complete'
+            if state['failed']:
+                state['warning'] = f"Import partiel : {len(state['failed'])} catégorie(s) n’ont pas pu être chargées. Les titres reçus restent disponibles."
+            else:
+                state['message'] = 'Import terminé.'
+            publish()
+        except self.error as error:
+            state['status'] = 'error'
+            state['message'] = str(error)
+            state['warning'] = str(error)
+            try:
+                publish()
+            except self.error:
+                pass
+        except Exception:
+            state['status'] = 'error'
+            state['message'] = 'Import interrompu. Les titres sauvegardés sont conservés. Réessayez.'
+            state['warning'] = state['message']
+            try:
+                publish()
+            except Exception:
+                pass
 
     def api(self, source, action, **extra):
         c = source['credentials']
@@ -26,17 +150,26 @@ class Libraries:
         except (ValueError, TypeError):
             raise self.error('Le fournisseur a renvoyé une réponse de catalogue invalide.', 'invalid_catalogue', 502) from None
 
-    def ensure(self, source_id, kind):
+    def ensure(self, source_id, kind, retry=False):
         if kind not in ('movies', 'series'):
             raise self.error('Catalogue inconnu.')
-        with self.lock:
+        with self.catalogue_lock(source_id, kind):
             source = self.store.get(source_id)
             if source['type'] != 'xtream':
                 raise self.error('Les films et séries sont disponibles ici pour les comptes Xtream. La classification M3U sera ajoutée séparément.', 'not_xtream')
             if kind in source.get('libraries', {}):
-                return source['libraries'][kind]
+                library = source['libraries'][kind]
+                status = library.get('import', {}).get('status')
+                if status == 'loading' or (retry and status in ('partial', 'error')):
+                    return self.start_partitioned(source, kind, library, retry=retry)
+                return library
             action = 'get_vod_streams' if kind == 'movies' else 'get_series'
-            rows = self.api(source, action)
+            try:
+                rows = self.api(source, action)
+            except self.error as error:
+                if getattr(error, 'code', '') == 'too_large':
+                    return self.start_partitioned(source, kind)
+                raise
             if not isinstance(rows, list):
                 raise self.error('Le fournisseur n’a pas renvoyé une liste valide.', 'invalid_catalogue', 502)
             if len(rows) > 150000:
@@ -74,7 +207,7 @@ class Libraries:
         return item
 
     def page(self, source_id, kind, query):
-        library = self.ensure(source_id, kind)
+        library = self.ensure(source_id, kind, retry=query.get('retry', [''])[0] == '1')
         term = normalized(query.get('q', [''])[0].strip())
         category = query.get('category', [''])[0]
         try:
@@ -90,7 +223,10 @@ class Libraries:
         elif sort == 'year':
             items = sorted(items, key=lambda i: i['year'], reverse=True)
         page = min(page, max(1, (len(items)+35)//36))
-        return {'items': [self.public_item(i) for i in items[(page-1)*36:page*36]], 'total': len(items), 'catalogueTotal': len(library['items']), 'page': page, 'pageSize': 36, 'categories': [{'name': k, 'count': v} for k, v in sorted(groups.items())], 'warning': library['warning']}
+        state = library.get('import', {})
+        progress = {k: state[k] for k in ('status', 'processed', 'total', 'message') if k in state}
+        progress['failedCount'] = len(state.get('failed', []))
+        return {'items': [self.public_item(i) for i in items[(page-1)*36:page*36]], 'total': len(items), 'catalogueTotal': len(library['items']), 'page': page, 'pageSize': 36, 'categories': [{'name': k, 'count': v} for k, v in sorted(groups.items())], 'warning': library['warning'], 'import': progress}
 
     @staticmethod
     def public_item(item):
