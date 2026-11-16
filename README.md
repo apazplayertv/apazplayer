@@ -8,13 +8,13 @@ ApazPlayer is a media player for **PS5, Android (including Android TV / Google T
 
 ## Downloads
 
-All builds are on the [Releases page](https://github.com/dosclinique-code/apazplayer/releases). Each release includes SHA-256 checksums.
+Every platform has its own release on the [Releases page](https://github.com/dosclinique-code/apazplayer/releases), with SHA-256 checksums.
 
-| Platform | Package | Status |
-| --- | --- | --- |
-| Windows 10/11 (x64) | Installer and portable `.exe` | Test build |
-| Android 8+ / Android TV / Google TV | `.apk` | Test build |
-| PS5 | `PPSA88127` folder in a `.zip` | Test build, see the PS5 notes below |
+| Platform | Latest release | Package | Status |
+| --- | --- | --- | --- |
+| Windows 10/11 (x64) | [Windows 0.8.3](https://github.com/dosclinique-code/apazplayer/releases/tag/windows-v0.8.3) | Installer and portable `.exe` | Release |
+| Android 8+ / Android TV / Google TV | [Android 0.4.0](https://github.com/dosclinique-code/apazplayer/releases/tag/android-v0.4.0) | `.apk` | Test build |
+| PS5 | [PS5 0.3.1](https://github.com/dosclinique-code/apazplayer/releases/tag/ps5-v0.3.1) | `PPSA88127` folder in a `.zip` | Release, see the PS5 notes below |
 
 Builds are not signed by a store. Install over the previous version to keep your data; do not uninstall first.
 
@@ -26,7 +26,7 @@ Builds are not signed by a store. Install over the previous version to keep your
 - Preferred audio and subtitle languages remembered on each device.
 - TV guide ("Now / Next") when your source provides one.
 - Clear playback error messages.
-- Interface languages on PS5: French, English, Spanish, Portuguese, Arabic (right-to-left supported).
+- Interface languages: French and English on Windows (Settings → Your playback → App language); French, English, Spanish, Portuguese and Arabic (right-to-left supported) on PS5.
 - Your sources, favorites and history stay on your device.
 
 ### Windows shortcuts

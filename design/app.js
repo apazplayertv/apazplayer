@@ -74,7 +74,7 @@
     for(const el of targets){if(el===current)continue;const r=el.getBoundingClientRect(),dx=r.x+r.width/2-cx,dy=r.y+r.height/2-cy;const main=horizontal?dx:dy,cross=Math.abs(horizontal?dy:dx);if((positive?main:-main)<4)continue;const score=Math.abs(main)+cross*2.7;if(score<bestScore){best=el;bestScore=score;}}
     best?.focus();best?.scrollIntoView({block:'nearest',inline:'nearest'});
   });
-  function clock(){document.getElementById('clock').textContent=new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}).format(new Date());}
+  function clock(){document.getElementById('clock').textContent=new Intl.DateTimeFormat((globalThis.ApazI18n?.locale||'fr-FR'),{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}).format(new Date());}
   if(!['ocean','violet','sunset','forest','rose'].includes(state.theme))state.theme='ocean';document.documentElement.dataset.theme=state.theme;render();clock();setInterval(clock,60000);
   window.ApazSources?.init({render,setPage,toast,openDialog,closeDialog});
 })();

@@ -8,8 +8,8 @@ await rm(runtime,{recursive:true,force:true});await mkdir(join(runtime,'backend'
 for(const name of ['server.py','catalogues.py','playback.py','mobile_access.py','guide.py'])await cp(join(project,name),join(runtime,'backend',name));
 await cp(join(project,'design'),join(runtime,'backend','design'),{recursive:true});
 const design=join(runtime,'backend','design');let html=await readFile(join(design,'index.html'),'utf8');
-html=html.replace('  <script src="vendor/hls.min.js"></script>','').replace('MAQUETTE INTERACTIVE · CONTENUS FICTIFS','APAZPLAYER WINDOWS · VOS CONTENUS');
-await writeFile(join(design,'index.html'),html);await cp(join(project,'desktop','native-player.js'),join(design,'player.js'));
+html=html.replace('  <script src="vendor/hls.min.js"></script>','  <script src="i18n.js"></script>').replace('MAQUETTE INTERACTIVE · CONTENUS FICTIFS','APAZPLAYER WINDOWS · VOS CONTENUS');
+await writeFile(join(design,'index.html'),html);await cp(join(project,'desktop','native-player.js'),join(design,'player.js'));await cp(join(project,'desktop','i18n.js'),join(design,'i18n.js'));
 let ui=await readFile(join(design,'app.js'),'utf8');ui=ui.replace('Profil local · vos données restent sur cet appareil','Application Windows · données conservées sur cet ordinateur');await writeFile(join(design,'app.js'),ui);
 await cp(join(project,'.tooling','desktop','python'),join(runtime,'python'),{recursive:true});
 await writeFile(join(runtime,'python','python314._pth'),'python314.zip\n.\n../backend\n');
