@@ -97,6 +97,18 @@
     finally {state.importing=false;controls.forEach(el=>el.disabled=false);}
   }
   async function activate(id) {state.active=id;save('apaz-active-source',id);state.items=[];state.q='';state.category='';state.page=1;hooks.setPage('direct');await loadChannels();document.getElementById('source-channel-search')?.focus();}
+  async function autoRefresh() {
+    const source=active();if(!source||state.autoRefreshing||!(Date.now()-Date.parse(source.updatedAt)>=6*3600*1000))return;
+    state.autoRefreshing=true;
+    try {
+      const body=await request(`/api/sources/${source.id}/refresh`,{method:'POST',body:'{}'});
+      if(!state.sources.some(s=>s.id===source.id))return;
+      state.sources=state.sources.map(s=>s.id===source.id?body.source:s);
+      window.ApazLibrary.invalidate(source.id);window.ApazExperience.invalidate(source.id);window.ApazCategories?.invalidate(source.id);
+      paint();
+    } catch {/* L’actualisation automatique reste silencieuse : le catalogue déjà chargé continue de fonctionner. */}
+    finally {state.autoRefreshing=false;}
+  }
   async function refresh(id) {
     const source=state.sources.find(s=>s.id===id);if(!source)return;
     hooks.openDialog(`<div class="dialog-body"><span class="pill">ACTUALISATION</span><h2 id="dialog-title">${esc(source.name)}</h2><p id="refresh-status" role="status">Vérification du fournisseur et mise à jour du catalogue…</p><div id="refresh-actions"></div></div>`);
@@ -116,7 +128,7 @@
     return '<section class="empty-state"><span class="pill">BIENVENUE SUR APAZPLAYER</span><h1>Votre catalogue commence ici</h1><p>Ajoutez votre playlist M3U ou votre compte Xtream pour retrouver vos chaînes, films et séries.</p><button class="primary" data-focus data-source-action="add">+ Ajouter ma première source</button><p>Aucun contenu n’est fourni par ApazPlayer.</p></section>';
   }
   window.ApazSources = {
-    async init(callbacks) {hooks=callbacks;window.ApazComfort?.init({...hooks,request,paint,active});window.ApazLibrary.init({request,paint,openDialog:hooks.openDialog,active});window.ApazCategories?.init({request,paint,active,setPage:hooks.setPage,channels:category=>{state.category=category;state.q='';state.page=1;state.items=[];hooks.setPage('direct');loadChannels();}});window.ApazExperience.init({request,paint,active,openDialog:hooks.openDialog});if(location.protocol==='file:'){const notice=document.createElement('div');notice.className='source-launch-notice';notice.innerHTML='<strong>Ouvrir ApazPlayer pour connecter une source</strong><span>Cette copie affiche seulement l’interface. Lance Lancer-ApazPlayer.cmd, puis utilise l’application locale.</span><a href="http://127.0.0.1:4174/">Ouvrir l’application locale →</a>';document.body.prepend(notice);}try{await sync();}catch(error){state.error=error.message;}finally{state.initializing=false;paint();}if(active())await loadChannels();},
+    async init(callbacks) {hooks=callbacks;window.ApazComfort?.init({...hooks,request,paint,active});window.ApazLibrary.init({request,paint,openDialog:hooks.openDialog,active});window.ApazCategories?.init({request,paint,active,setPage:hooks.setPage,channels:category=>{state.category=category;state.q='';state.page=1;state.items=[];hooks.setPage('direct');loadChannels();}});window.ApazExperience.init({request,paint,active,openDialog:hooks.openDialog});if(location.protocol==='file:'){const notice=document.createElement('div');notice.className='source-launch-notice';notice.innerHTML='<strong>Ouvrir ApazPlayer pour connecter une source</strong><span>Cette copie affiche seulement l’interface. Lance Lancer-ApazPlayer.cmd, puis utilise l’application locale.</span><a href="http://127.0.0.1:4174/">Ouvrir l’application locale →</a>';document.body.prepend(notice);}try{await sync();}catch(error){state.error=error.message;}finally{state.initializing=false;paint();}if(active())await loadChannels();autoRefresh();},
     renderPage(page) {if(page==='sources')return sourcesPage();if(!active()&&['accueil','direct','films','series','favoris','categories'].includes(page))return emptyCatalogue();return realPage(page);},
     isActive:()=>Boolean(active()), name:()=>esc(active()?.name||'Aucune source'), badge,
     isBusy:()=>state.importing,

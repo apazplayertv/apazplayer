@@ -8,6 +8,17 @@ import uuid
 from urllib.parse import urlencode
 
 
+def added_at(row):
+    for key in ('added', 'last_modified'):
+        try:
+            value = int(float(row.get(key) or 0))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if value > 0:
+            return value
+    return 0
+
+
 def normalized(value):
     return ''.join(c for c in unicodedata.normalize('NFD', str(value).casefold()) if not unicodedata.combining(c))
 
@@ -32,7 +43,7 @@ class Libraries:
         if provider_id is None:
             return None
         provider_id = str(provider_id)
-        return {'id': hashlib.sha256((source_id+'\0'+kind+'\0'+provider_id).encode()).hexdigest()[:24], 'providerId': provider_id, 'name': str(row.get('name') or 'Sans titre'), 'category': categories.get(str(row.get('category_id')), 'Autres'), 'year': str(row.get('year') or row.get('releaseDate') or row.get('release_date') or '')[:10], 'rating': str(row.get('rating') or ''), 'poster': str(row.get('stream_icon') or row.get('cover') or ''), 'extension': str(row.get('container_extension') or 'mp4')}
+        return {'id': hashlib.sha256((source_id+'\0'+kind+'\0'+provider_id).encode()).hexdigest()[:24], 'providerId': provider_id, 'name': str(row.get('name') or 'Sans titre'), 'category': categories.get(str(row.get('category_id')), 'Autres'), 'year': str(row.get('year') or row.get('releaseDate') or row.get('release_date') or '')[:10], 'rating': str(row.get('rating') or ''), 'poster': str(row.get('stream_icon') or row.get('cover') or ''), 'extension': str(row.get('container_extension') or 'mp4'), 'added': added_at(row)}
 
     def start_partitioned(self, source, kind, previous=None, retry=False):
         key = (source['id'], kind)
@@ -190,7 +201,7 @@ class Libraries:
                     continue
                 provider_id = str(provider_id)
                 seen.add(provider_id)
-                items.append({'id': hashlib.sha256((source_id+'\0'+kind+'\0'+provider_id).encode()).hexdigest()[:24], 'providerId': provider_id, 'name': str(row.get('name') or 'Sans titre'), 'category': categories.get(str(row.get('category_id')), 'Autres'), 'year': str(row.get('year') or row.get('releaseDate') or row.get('release_date') or '')[:10], 'rating': str(row.get('rating') or ''), 'poster': str(row.get('stream_icon') or row.get('cover') or ''), 'extension': str(row.get('container_extension') or 'mp4')})
+                items.append({'id': hashlib.sha256((source_id+'\0'+kind+'\0'+provider_id).encode()).hexdigest()[:24], 'providerId': provider_id, 'name': str(row.get('name') or 'Sans titre'), 'category': categories.get(str(row.get('category_id')), 'Autres'), 'year': str(row.get('year') or row.get('releaseDate') or row.get('release_date') or '')[:10], 'rating': str(row.get('rating') or ''), 'poster': str(row.get('stream_icon') or row.get('cover') or ''), 'extension': str(row.get('container_extension') or 'mp4'), 'added': added_at(row)})
             library = {'items': items, 'warning': warning, 'loadedAt': time.time()}
             with self.store.lock:
                 current = self.store.get(source_id)
@@ -220,6 +231,8 @@ class Libraries:
         sort = query.get('sort', ['provider'])[0]
         if sort == 'name':
             items = sorted(items, key=lambda i: normalized(i['name']))
+        elif sort == 'added':
+            items = sorted(items, key=lambda i: i.get('added', 0), reverse=True)
         elif sort == 'year':
             items = sorted(items, key=lambda i: i['year'], reverse=True)
         page = min(page, max(1, (len(items)+35)//36))
@@ -230,7 +243,7 @@ class Libraries:
 
     @staticmethod
     def public_item(item):
-        return {k: item.get(k, '') for k in ('id', 'name', 'category', 'year', 'rating')} | {'hasPoster': item.get('poster', '').startswith(('http://', 'https://'))}
+        return {k: item.get(k, '') for k in ('id', 'name', 'category', 'year', 'rating')} | {'added': int(item.get('added') or 0), 'hasPoster': item.get('poster', '').startswith(('http://', 'https://'))}
 
     def detail(self, source_id, kind, item_id):
         item = self.entry(source_id, kind, item_id)

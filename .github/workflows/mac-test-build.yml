@@ -1,0 +1,57 @@
+name: ApazPlayer - Mac Apple Silicon
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apazplayer-mac-test
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          architecture: arm64
+          cache: npm
+      - name: Check Apple Silicon runner
+        run: |
+          test "$(uname -m)" = arm64
+          sw_vers
+      - name: Install build tools
+        run: brew install python@3.13 mpv dylibbundler
+      - name: Install locked JavaScript dependencies
+        run: npm ci
+      - name: Install icon renderer
+        run: npx playwright install chromium
+      - name: Test desktop transport and storage guards
+        run: npm run test:mac
+      - name: Build test DMG and ZIP
+        run: npm run mac:build
+      - name: Verify native bundle
+        run: node desktop/mac/verify.mjs
+      - name: Calculate download checksums
+        working-directory: livraison/mac
+        run: shasum -a 256 *.dmg *.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ApazPlayer-Mac-AppleSilicon-test
+          path: |
+            livraison/mac/*.dmg
+            livraison/mac/*.zip
+            livraison/mac/SHA256SUMS.txt
+            livraison/mac/verification.json
+          if-no-files-found: error
+          retention-days: 7

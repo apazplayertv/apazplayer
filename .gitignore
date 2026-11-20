@@ -25,3 +25,6 @@ Thumbs.db
 desktop/runtime/
 
 webos/build/
+
+# Site vitrine : dépôt Git séparé (apazplayer-site)
+site/
