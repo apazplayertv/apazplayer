@@ -2,6 +2,7 @@
 import hmac
 import ipaddress
 import secrets
+import threading
 import time
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qs, urlsplit
@@ -13,28 +14,31 @@ class MobileAccess:
         if address.version!=4 or not any(address in ipaddress.ip_network(net) for net in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16')):
             raise ValueError('Choisir une adresse IPv4 privée du réseau Wi-Fi.')
         self.host=str(address);self.token=secrets.token_urlsafe(32)
-        self.expires=time.monotonic()+8*3600;self.attempts={}
+        self.expires=time.monotonic()+8*3600;self.attempts={};self.lock=threading.Lock()
         self.renew()
 
     def renew(self):
-        if time.monotonic()>=self.expires:
-            self.token=secrets.token_urlsafe(32);self.expires=time.monotonic()+8*3600
-        self.code=f'{secrets.randbelow(1000000):06d}';self.code_expires=time.monotonic()+300
+        with self.lock:
+            if time.monotonic()>=self.expires:
+                self.token=secrets.token_urlsafe(32);self.expires=time.monotonic()+8*3600
+            self.code=f'{secrets.randbelow(1000000):06d}';self.code_expires=time.monotonic()+300
 
     def authenticated(self,cookie):
         try:
             jar=SimpleCookie();jar.load(cookie or '')
             value=jar['apaz_mobile'].value if 'apaz_mobile' in jar else ''
-            return time.monotonic()<self.expires and hmac.compare_digest(value,self.token)
+            with self.lock:
+                return time.monotonic()<self.expires and hmac.compare_digest(value,self.token)
         except Exception:return False
 
     def pair(self,peer,code):
-        now=time.monotonic()
-        self.attempts={ip:values for ip,values in self.attempts.items() if now-values[0]<60}
-        since,count=self.attempts.get(peer,(now,0))
-        if count>=5 or len(self.attempts)>=256:return False
-        self.attempts[peer]=(since,count+1)
-        return now<self.expires and now<self.code_expires and hmac.compare_digest(str(code),self.code)
+        with self.lock:
+            now=time.monotonic()
+            self.attempts={ip:values for ip,values in self.attempts.items() if now-values[0]<60}
+            since,count=self.attempts.get(peer,(now,0))
+            if count>=5 or len(self.attempts)>=256:return False
+            self.attempts[peer]=(since,count+1)
+            return now<self.expires and now<self.code_expires and hmac.compare_digest(str(code),self.code)
 
 
 def mobile_handler(base,error):

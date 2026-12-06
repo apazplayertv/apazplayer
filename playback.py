@@ -29,7 +29,7 @@ def duration(info):
 class Playback:
     def __init__(self,store,libraries,root,error):
         self.store,self.libraries,self.root,self.error=store,libraries,Path(root).resolve(),error
-        self.lock=threading.RLock();self.start_lock=threading.Lock();self.sessions={}
+        self.lock=threading.RLock();self.start_lock=threading.Lock();self.sessions={};self._series_cache={}
         threading.Thread(target=self.watch,daemon=True).start()
 
     def media_duration(self,url,fallback):
@@ -51,7 +51,18 @@ class Playback:
             return item['url'],item['name'],True,None
         if kind not in ('movies','series'):raise self.error('Type de contenu inconnu.')
         item=self.libraries.entry(source['id'],kind,item_id)
-        info=self.libraries.api(source,'get_vod_info' if kind=='movies' else 'get_series_info',**{('vod_id' if kind=='movies' else 'series_id'):item['providerId']})
+        info=None
+        if kind=='series':
+            cache_key=(source['id'],item['providerId'])
+            with self.lock:
+                cached=self._series_cache.get(cache_key)
+                if cached and cached[0]>time.monotonic()-300:info=cached[1]
+        if info is None:
+            info=self.libraries.api(source,'get_vod_info' if kind=='movies' else 'get_series_info',**{('vod_id' if kind=='movies' else 'series_id'):item['providerId']})
+            if kind=='series' and isinstance(info,dict):
+                with self.lock:
+                    if len(self._series_cache)>=32:self._series_cache.pop(next(iter(self._series_cache)))
+                    self._series_cache[(source['id'],item['providerId'])]=(time.monotonic(),info)
         if not isinstance(info,dict):raise self.error('Le fournisseur ne renvoie pas les informations de lecture.')
         provider_id,extension,title=item['providerId'],item['extension'],item['name']
         details=info.get('info') if isinstance(info.get('info'),dict) else {}
@@ -62,6 +73,7 @@ class Playback:
                 for e in values if isinstance(values,list) else []:
                     if isinstance(e,dict) and e.get('id') is not None and hashlib.sha256((item_id+'\0'+str(e['id'])).encode()).hexdigest()[:24]==payload.get('episode'):
                         episode=e;break
+                if episode is not None:break
             if episode is None:raise self.error('Épisode introuvable.','not_found',404)
             provider_id=str(episode['id']);extension=str(episode.get('container_extension') or 'mp4')
             title+=' — '+str(episode.get('title') or 'Épisode')

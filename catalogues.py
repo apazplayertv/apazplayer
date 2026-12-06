@@ -211,8 +211,28 @@ class Libraries:
                 self.store.commit([updated if s['id'] == source_id else s for s in self.store.sources])
             return library
 
+    def _index(self, source_id, kind, items):
+        key = (source_id, kind)
+        sig = (id(items), len(items))
+        cache = getattr(self, '_indexes', None)
+        if cache is None:
+            cache = self._indexes = {}
+        with self.lock:
+            cached = cache.get(key)
+            if cached and cached[0] == sig:
+                return cached[1]
+        from collections import Counter
+        by_id = {i['id']: i for i in items}
+        groups = Counter(i['category'] for i in items)
+        norms = [normalized(i['name']) for i in items]
+        index = {'by_id': by_id, 'groups': groups, 'norms': norms}
+        with self.lock:
+            cache[key] = (sig, index)
+        return index
+
     def entry(self, source_id, kind, item_id):
-        item = next((i for i in self.ensure(source_id, kind)['items'] if i['id'] == item_id), None)
+        library = self.ensure(source_id, kind)
+        item = self._index(source_id, kind, library['items'])['by_id'].get(item_id)
         if not item:
             raise self.error('Ce titre n’est plus dans le catalogue.', 'not_found', 404)
         return item
@@ -225,21 +245,27 @@ class Libraries:
             page = max(1, int(query.get('page', [1])[0]))
         except ValueError:
             raise self.error('Numéro de page invalide.') from None
-        from collections import Counter
-        groups = Counter(i['category'] for i in library['items'])
-        items = [i for i in library['items'] if (not term or term in normalized(i['name'])) and (not category or i['category'] == category)]
+        raw_items = library['items']
+        idx = self._index(source_id, kind, raw_items)
+        groups = idx['groups']
+        norms = idx['norms']
+        if term or category:
+            pairs = [(raw_items[n], norms[n]) for n in range(len(raw_items)) if (not term or term in norms[n]) and (not category or raw_items[n]['category'] == category)]
+        else:
+            pairs = list(zip(raw_items, norms))
         sort = query.get('sort', ['provider'])[0]
         if sort == 'name':
-            items = sorted(items, key=lambda i: normalized(i['name']))
+            pairs.sort(key=lambda p: p[1])
         elif sort == 'added':
-            items = sorted(items, key=lambda i: i.get('added', 0), reverse=True)
+            pairs.sort(key=lambda p: p[0].get('added', 0), reverse=True)
         elif sort == 'year':
-            items = sorted(items, key=lambda i: i['year'], reverse=True)
+            pairs.sort(key=lambda p: p[0]['year'], reverse=True)
+        items = [p[0] for p in pairs]
         page = min(page, max(1, (len(items)+35)//36))
         state = library.get('import', {})
         progress = {k: state[k] for k in ('status', 'processed', 'total', 'message') if k in state}
         progress['failedCount'] = len(state.get('failed', []))
-        return {'items': [self.public_item(i) for i in items[(page-1)*36:page*36]], 'total': len(items), 'catalogueTotal': len(library['items']), 'page': page, 'pageSize': 36, 'categories': [{'name': k, 'count': v} for k, v in sorted(groups.items())], 'warning': library['warning'], 'import': progress}
+        return {'items': [self.public_item(i) for i in items[(page-1)*36:page*36]], 'total': len(items), 'catalogueTotal': len(raw_items), 'page': page, 'pageSize': 36, 'categories': [{'name': k, 'count': v} for k, v in sorted(groups.items())], 'warning': library['warning'], 'import': progress}
 
     @staticmethod
     def public_item(item):

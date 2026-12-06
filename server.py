@@ -166,7 +166,7 @@ def xtream_base(value):
 def load_source(config, downloader=download):
     if os.environ.get('APAZ_DESKTOP_TOKEN') and config.get('type')=='m3u' and config.get('url'):
         parts=urlsplit(checked_url(config['url']));query=parse_qs(parts.query)
-        if parts.path.rstrip('/').endswith('/get.php') and query.get('username') and query.get('password'):
+        if parts.path.rstrip('/').lower().endswith('/get.php') and query.get('username') and query.get('password'):
             config={**config,'type':'xtream','server':urlunsplit((parts.scheme,parts.netloc,parts.path.rsplit('/',1)[0]+'/', '', '')),'username':query['username'][0],'password':query['password'][0]}
     deadline = time.monotonic() + 65
     kind = config.get("type")
@@ -333,6 +333,96 @@ def metadata(source):
     return {k: source.get(k) for k in ("id", "name", "type", "host", "account", "updatedAt", "warnings")} | {"channelCount": len(source["channels"]), "movieCount": len(source['libraries']['movies']['items']) if 'movies' in source.get('libraries', {}) else None, "seriesCount": len(source['libraries']['series']['items']) if 'series' in source.get('libraries', {}) else None, "categories": [{"name": name, "count": count} for name, count in sorted(groups.items(), key=lambda x: x[0].casefold())]}
 
 
+IMAGE_MAX_BYTES = 5 * 1024 * 1024
+
+
+def detect_image_mime(data):
+    if data.startswith(b'\xff\xd8\xff'):
+        return 'image/jpeg'
+    if data.startswith(b'\x89PNG'):
+        return 'image/png'
+    if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        return 'image/webp'
+    return None
+
+
+class ImageCache:
+    """Bounded disk cache for provider logos and posters (LRU by mtime)."""
+    def __init__(self, directory, max_bytes=128 * 1024 * 1024, max_files=2000, ttl=86400):
+        self.directory = Path(directory)
+        self.max_bytes = max_bytes
+        self.max_files = max_files
+        self.ttl = ttl
+        self.lock = threading.Lock()
+        self._writes = 0
+
+    def _path(self, url):
+        return self.directory / (hashlib.sha256(url.encode('utf-8')).hexdigest()[:32] + '.img')
+
+    def get(self, url, downloader=download):
+        if not url:
+            return None, None
+        path = self._path(url)
+        try:
+            stat = path.stat()
+            if time.time() - stat.st_mtime <= self.ttl and 0 < stat.st_size <= IMAGE_MAX_BYTES:
+                data = path.read_bytes()
+                mime = detect_image_mime(data)
+                if mime:
+                    try:
+                        os.utime(path, None)
+                    except OSError:
+                        pass
+                    return data, mime
+        except OSError:
+            pass
+        image, _, _ = downloader(url, limit=IMAGE_MAX_BYTES)
+        mime = detect_image_mime(image)
+        if not mime or len(image) > IMAGE_MAX_BYTES:
+            return None, None
+        try:
+            with self.lock:
+                self.directory.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_suffix(f'.{threading.get_ident()}.tmp')
+                tmp.write_bytes(image)
+                tmp.replace(path)
+                self._writes += 1
+                if self._writes % 50 == 0:
+                    self._prune()
+        except OSError:
+            pass
+        return image, mime
+
+    def _prune(self):
+        try:
+            entries = []
+            total = 0
+            for entry in self.directory.iterdir():
+                if not entry.is_file() or entry.suffix != '.img':
+                    continue
+                try:
+                    st = entry.stat()
+                    entries.append((st.st_mtime, st.st_size, entry))
+                    total += st.st_size
+                except OSError:
+                    continue
+            if total <= self.max_bytes and len(entries) <= self.max_files:
+                return
+            entries.sort(key=lambda item: item[0])
+            count = len(entries)
+            for _, size, entry in entries:
+                if total <= self.max_bytes and count <= self.max_files:
+                    break
+                try:
+                    entry.unlink()
+                    total -= size
+                    count -= 1
+                except OSError:
+                    pass
+        except OSError:
+            pass
+
+
 class LocalServer(ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 64
@@ -352,6 +442,7 @@ class LocalServer(ThreadingHTTPServer):
         self.libraries = Libraries(store, download, decode_text, SourceError)
         self.guide = Guide(store, self.libraries, SourceError)
         self.playback = Playback(store, self.libraries, store.path.parent / 'playback', SourceError)
+        self.image_cache = ImageCache(store.path.parent / 'image-cache')
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -399,12 +490,27 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_json({"error": "Une erreur locale a interrompu l’opération. Les sources déjà sauvegardées sont conservées.", "code": "internal"}, 500)
 
+    def send_image(self, url, not_found_message):
+        image, mime = self.server.image_cache.get(url, downloader=download)
+        if not mime or not image:
+            raise SourceError(not_found_message, 'image', 404)
+        self.send_response(200)
+        self.send_header('Content-Type', mime)
+        self.send_header('Content-Length', str(len(image)))
+        self.send_header('Cache-Control', 'private, max-age=3600')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.end_headers()
+        try:
+            self.wfile.write(image)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def do_GET(self):
         try:
             self.guard()
             parts = urlsplit(self.path)
             if parts.path == "/api/health":
-                return self.send_json({"application": "ApazPlayer", "version": "0.3", "status": "ready", "mobile":bool(self.server.mobile)})
+                return self.send_json({"application": "ApazPlayer", "version": "0.8.3", "status": "ready", "mobile":bool(self.server.mobile)})
             playback_match = re.fullmatch(r'/api/playback/([a-f0-9]{32})/(status|index.m3u8|seg[0-9]+\.ts)', parts.path)
             if playback_match:
                 token, name = playback_match.groups()
@@ -430,34 +536,14 @@ class Handler(SimpleHTTPRequestHandler):
                 if action == "epg":
                     return self.send_json(self.server.guide.get(source_id, item_id))
                 _, channel = self.server.guide.channel(source_id, item_id)
-                image, _, _ = download(channel.get("logo", ""), limit=5*1024*1024)
-                mime = 'image/jpeg' if image.startswith(b'\xff\xd8\xff') else 'image/png' if image.startswith(b'\x89PNG') else 'image/webp' if image[:4] == b'RIFF' and image[8:12] == b'WEBP' else None
-                if not mime or len(image) > 5*1024*1024:
-                    raise SourceError('Logo indisponible.', 'image', 404)
-                self.send_response(200)
-                self.send_header('Content-Type', mime)
-                self.send_header('Content-Length', str(len(image)))
-                self.send_header('Cache-Control', 'private, max-age=3600')
-                self.send_header('X-Content-Type-Options', 'nosniff')
-                self.end_headers()
-                self.wfile.write(image)
+                self.send_image(channel.get("logo", ""), 'Logo indisponible.')
                 return
             library_match = re.fullmatch(r"/api/sources/([a-f0-9]{32})/(movies|series)(?:/([a-f0-9]{24})(/poster)?)?", parts.path)
             if library_match:
                 source_id, kind, item_id, poster = library_match.groups()
                 if poster:
                     item = self.server.libraries.entry(source_id, kind, item_id)
-                    image, _, _ = download(item['poster'])
-                    mime = 'image/jpeg' if image.startswith(b'\xff\xd8\xff') else 'image/png' if image.startswith(b'\x89PNG') else 'image/webp' if image[:4] == b'RIFF' and image[8:12] == b'WEBP' else None
-                    if not mime or len(image) > 5*1024*1024:
-                        raise SourceError('Affiche indisponible.', 'image', 404)
-                    self.send_response(200)
-                    self.send_header('Content-Type', mime)
-                    self.send_header('Content-Length', str(len(image)))
-                    self.send_header('Cache-Control', 'private, max-age=3600')
-                    self.send_header('X-Content-Type-Options', 'nosniff')
-                    self.end_headers()
-                    self.wfile.write(image)
+                    self.send_image(item.get('poster', ''), 'Affiche indisponible.')
                     return
                 if item_id:
                     return self.send_json(self.server.libraries.detail(source_id, kind, item_id))
@@ -554,17 +640,46 @@ class Handler(SimpleHTTPRequestHandler):
             self.error(exc)
 
 
+def _pid_alive(pid):
+    if pid <= 0:
+        return True
+    if os.name == 'nt':
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        STILL_ACTIVE = 259
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        handle = kernel.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not handle:
+            return False
+        try:
+            code = ctypes.c_uint32()
+            return bool(kernel.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == STILL_ACTIVE
+        finally:
+            kernel.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=4174)
     parser.add_argument("--data-dir", type=Path, default=ROOT / ".local")
     parser.add_argument('--mobile-host',help='Adresse IPv4 privée autorisée en mode Wi-Fi')
+    parser.add_argument('--parent-pid', type=int, default=0, help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
         store = SourceStore(args.data_dir / "sources.bin")
         server = LocalServer(("0.0.0.0" if args.mobile_host else "127.0.0.1", args.port), store,args.mobile_host)
     except (SourceError, OSError, ValueError) as exc:
         parser.exit(1, f"Démarrage impossible : {exc}\n")
+    if args.parent_pid > 0:
+        def watch_parent():
+            while _pid_alive(args.parent_pid):
+                time.sleep(2)
+            server.shutdown()
+        threading.Thread(target=watch_parent, daemon=True).start()
     print(f"ApazPlayer : http://127.0.0.1:{server.server_port} (sources chiffrées, usage local)", flush=True)
     try:
         server.serve_forever()
