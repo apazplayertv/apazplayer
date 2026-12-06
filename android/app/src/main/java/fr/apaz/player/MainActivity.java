@@ -39,6 +39,7 @@ public final class MainActivity extends Activity {
     private JSONObject playing;
     private long savedPosition=0;
     private int playVersion=0;
+    private File imageCacheDir;
     private boolean destroyed=false,background=false,television=false,tvEditing=false;
     private ValueCallback<Uri[]> fileCallback;
     private String positionKey="";
@@ -46,6 +47,10 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);television=((android.app.UiModeManager)getSystemService(UI_MODE_SERVICE)).getCurrentModeType()==android.content.res.Configuration.UI_MODE_TYPE_TELEVISION||(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_TYPE_MASK)==android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;if(television)setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);getWindow().setStatusBarColor(Color.rgb(0,5,13));getWindow().setNavigationBarColor(Color.rgb(0,5,13));
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        imageCacheDir=new File(getCacheDir(),"image-cache");
+        if(Build.VERSION.SDK_INT>=33){
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::handleBack);
+        }
         root=new FrameLayout(this);root.setBackgroundColor(Color.rgb(0,5,13));setContentView(root);
         // Android 15 impose l'edge-to-edge : le contenu reste hors des barres système.
         root.setOnApplyWindowInsetsListener((v,insets)->{if(playerPanel!=null)v.setPadding(0,0,0,0);else v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});
@@ -62,15 +67,15 @@ public final class MainActivity extends Activity {
                 String path=uri.getPath();
                 try{
                     if(path!=null&&path.matches("/api/sources/[a-f0-9]{32}/(movies|series|channels)/[a-f0-9]{24}/(poster|logo)")){
-                        List<String> parts=uri.getPathSegments();byte[] bytes=NativeRepository.download(repository.poster(parts.get(2),parts.get(3),parts.get(4)),5*1024*1024);
-                        String mime=bytes.length>3&&bytes[0]==(byte)0xFF?"image/jpeg":bytes.length>8&&bytes[0]==(byte)0x89?"image/png":bytes.length>12&&bytes[0]=='R'&&bytes[8]=='W'?"image/webp":null;
-                        if(mime==null)return response("text/plain",404,new byte[0]);return response(mime,200,bytes);
+                        List<String> parts=uri.getPathSegments();byte[] bytes=cachedImage(repository.poster(parts.get(2),parts.get(3),parts.get(4)));
+                        String mime=bytes.length>3&&bytes[0]==(byte)0xFF&&bytes[1]==(byte)0xD8?"image/jpeg":bytes.length>8&&bytes[0]==(byte)0x89&&bytes[1]=='P'?"image/png":bytes.length>12&&bytes[0]=='R'&&bytes[8]=='W'?"image/webp":null;
+                        if(mime==null)return response("text/plain",404,new byte[0]);return imageResponse(mime,bytes);
                     }
                     if(path==null||path.equals("/"))path="/index.html";
                     if(path.contains("..")||!path.matches("/[A-Za-z0-9_./-]+"))return response("text/plain",403,new byte[0]);
                     InputStream input=getAssets().open("web"+path);
                     String mime=path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":path.endsWith(".svg")?"image/svg+xml":"text/html";
-                    Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");headers.put("X-Content-Type-Options","nosniff");headers.put("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'");
+                    Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");headers.put("X-Content-Type-Options","nosniff");headers.put("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'");
                     return new WebResourceResponse(mime,"UTF-8",200,"OK",headers,input);
                 }catch(Exception ignored){return response("text/plain",404,new byte[0]);}
             }
@@ -87,6 +92,33 @@ public final class MainActivity extends Activity {
     }
     private static boolean trusted(Uri uri){return "https".equals(uri.getScheme())&&"appassets.androidplatform.net".equals(uri.getHost())&&(uri.getPort()==-1||uri.getPort()==443);}
     private static WebResourceResponse response(String mime,int code,byte[] data){return new WebResourceResponse(mime,"UTF-8",code,code==200?"OK":"Unavailable",Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(data));}
+    private static WebResourceResponse imageResponse(String mime,byte[] data){Map<String,String> h=new HashMap<>();h.put("Cache-Control","private, max-age=3600");h.put("X-Content-Type-Options","nosniff");return new WebResourceResponse(mime,"UTF-8",200,"OK",h,new ByteArrayInputStream(data));}
+    private byte[] cachedImage(String url)throws Exception {
+        String key=NativeRepository.hash(url)+".img";
+        File target=new File(imageCacheDir,key);
+        if(target.isFile()&&target.length()>0&&target.length()<=5*1024*1024&&System.currentTimeMillis()-target.lastModified()<86400_000L){
+            try(FileInputStream in=new FileInputStream(target);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
+                target.setLastModified(System.currentTimeMillis());
+                return out.toByteArray();
+            }catch(IOException ignored){}
+        }
+        byte[] data=NativeRepository.download(url,5*1024*1024);
+        if(data.length>0&&data.length<=5*1024*1024){
+            try{
+                if(!imageCacheDir.exists())imageCacheDir.mkdirs();
+                File tmp=new File(imageCacheDir,key+".tmp");
+                try(FileOutputStream out=new FileOutputStream(tmp)){out.write(data);}
+                tmp.renameTo(target);
+                File[] files=imageCacheDir.listFiles();
+                if(files!=null&&files.length>400){
+                    Arrays.sort(files,Comparator.comparingLong(File::lastModified));
+                    for(int i=0;i<files.length-300;i++)files[i].delete();
+                }
+            }catch(IOException ignored){}
+        }
+        return data;
+    }
     private void javascript(String script){if(!destroyed&&web!=null)main.post(()->{if(!destroyed)web.evaluateJavascript(script,null);});}
     private void result(String id,int status,JSONObject value){javascript("window.__apazReply("+JSONObject.quote(id)+","+status+","+value.toString()+");");}
     private static String safe(Exception error){String m=error.getMessage();if(error instanceof IOException&&m!=null&&m.matches("^(Adresse|Le fournisseur|Catalogue|Ce fichier|Aucune vidéo|Trop de|Compte refusé|Donnez|Type de|Source introuvable|Contenu introuvable|Épisode introuvable|Fiche indisponible|Action inconnue|Les rubriques).*"))return m;return "Connexion au fournisseur impossible. Vérifiez le réseau, l’adresse et le compte, puis réessayez.";}
@@ -94,7 +126,8 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String info(){try{return NativeRepository.obj("platform","android","television",television,"version",getPackageManager().getPackageInfo(getPackageName(),0).versionName).toString();}catch(Exception ignored){return "{\"platform\":\"android\",\"version\":\"Inconnue\"}";}}
         @JavascriptInterface public void setTextEditing(boolean editing){if(!television)return;main.post(()->{tvEditing=editing;android.view.inputmethod.InputMethodManager keyboard=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(editing){web.requestFocus();keyboard.showSoftInput(web,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);}else keyboard.hideSoftInputFromWindow(web.getWindowToken(),0);});}
         @JavascriptInterface public void call(String id,String path,String method,String body){
-            if(id==null||!id.matches("[0-9]{1,9}")||path==null||!path.startsWith("/api/sources")||path.length()>4096||body==null||body.length()>64*1024*1024)return;
+            if(id==null||!id.matches("[0-9]{1,9}"))return;
+            if(path==null||!path.startsWith("/api/sources")||path.length()>4096||body==null||body.length()>64*1024*1024){try{result(id,400,NativeRepository.obj("error","Requête invalide."));}catch(Exception ignored){}return;}
             io.execute(()->{try{JSONObject answer=repository.call(path,method,new JSONObject(body.isEmpty()?"{}":body));result(id,200,answer);}catch(Exception e){try{result(id,400,NativeRepository.obj("error",safe(e)));}catch(Exception ignored){}}});
         }
         @JavascriptInterface public void play(String json){
@@ -108,7 +141,7 @@ public final class MainActivity extends Activity {
         positionKey="position:"+item.optString("source")+":"+item.optString("kind")+":"+item.optString("id")+":"+item.optString("episode");
         if(!item.optBoolean("restart")&&!item.optString("kind").equals("channels"))savedPosition=getPreferences(MODE_PRIVATE).getLong(positionKey,0);
         playerPanel=new FrameLayout(this);playerPanel.setBackgroundColor(Color.BLACK);
-        playerView=new PlayerView(this);playerView.setKeepContentOnPlayerReset(false);playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);playerView.setShowSubtitleButton(true);playerView.setShowNextButton(false);playerView.setShowPreviousButton(false);
+        playerView=new PlayerView(this);playerView.setKeepContentOnPlayerReset(false);playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);playerView.setShowSubtitleButton(false);playerView.setShowNextButton(false);playerView.setShowPreviousButton(false);
         playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
         playerView.setControllerShowTimeoutMs(3000);playerView.setControllerHideOnTouch(true);
         if(television)playerView.setControllerAnimationEnabled(false);
@@ -134,7 +167,7 @@ public final class MainActivity extends Activity {
         List<String> labels=new ArrayList<>();List<TrackSelectionOverride> choices=new ArrayList<>();List<String> languages=new ArrayList<>();
         labels.add(type==C.TRACK_TYPE_TEXT?"Désactivés":"Automatique");choices.add(null);languages.add(type==C.TRACK_TYPE_TEXT?"off":"auto");
         for(Tracks.Group group:player.getCurrentTracks().getGroups())if(group.getType()==type)for(int i=0;i<group.length;i++)if(group.isTrackSupported(i)){
-            Format format=group.getTrackFormat(i);String lang=format.language==null?"":format.language;String display=lang.isEmpty()?"Langue non renseignée":Locale.forLanguageTag(lang).getDisplayLanguage(Locale.FRENCH);
+            Format format=group.getTrackFormat(i);String lang=format.language==null?"":format.language;String display=lang.isEmpty()?"Langue non renseignée":Locale.forLanguageTag(lang).getDisplayLanguage(Locale.getDefault());
             labels.add(display+(format.label==null?"":" · "+format.label));choices.add(new TrackSelectionOverride(group.getMediaTrackGroup(),i));languages.add(lang);
         }
         new AlertDialog.Builder(this).setTitle(type==C.TRACK_TYPE_AUDIO?"Piste audio":"Sous-titres").setItems(labels.toArray(new String[0]),(dialog,index)->{
@@ -160,19 +193,20 @@ public final class MainActivity extends Activity {
         io.execute(()->{try{JSONObject media=repository.resolve(item);main.post(()->{
             if(destroyed||background||task!=playVersion||playerPanel==null)return;
             try{
-                DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory().setUserAgent("ApazPlayer/0.1 Android").setConnectTimeoutMs(15000).setReadTimeoutMs(25000);
-                DefaultLoadControl buffer=new DefaultLoadControl.Builder().setBufferDurationsMs(20000,60000,2500,5000).setTargetBufferBytes(64*1024*1024).build();
+                DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory().setUserAgent("ApazPlayer/0.5.1 Android").setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(15000).setReadTimeoutMs(25000);
+                DefaultLoadControl buffer=new DefaultLoadControl.Builder().setBufferDurationsMs(15000,45000,2500,5000).setTargetBufferBytes(32*1024*1024).build();
                 player=new ExoPlayer.Builder(this).setMediaSourceFactory(new DefaultMediaSourceFactory(http)).setLoadControl(buffer).build();playerView.setPlayer(player);
                 JSONObject prefs=item.optJSONObject("preferences");if(prefs!=null){TrackSelectionParameters.Builder parameters=player.getTrackSelectionParameters().buildUpon();String audio=prefs.optString("audioLanguage"),sub=prefs.optString("subtitleLanguage");if(!audio.equals("auto"))parameters.setPreferredAudioLanguage(audio);if(!sub.equals("auto")&&!sub.equals("off"))parameters.setPreferredTextLanguage(sub);parameters.setTrackTypeDisabled(C.TRACK_TYPE_TEXT,sub.equals("off"));player.setTrackSelectionParameters(parameters.build());}
                 player.setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true);player.setHandleAudioBecomingNoisy(true);
                 MediaItem.Builder builder=new MediaItem.Builder().setUri(media.getString("url")).setMediaMetadata(new MediaMetadata.Builder().setTitle(media.getString("title")).build());
                 player.setMediaItem(builder.build());if(!media.getBoolean("live")&&position>0)player.seekTo(position);
+                final boolean[] recorded={false};
                 player.addListener(new Player.Listener(){
-                    @Override public void onPlaybackStateChanged(int state){if(task!=playVersion)return;if(state==Player.STATE_READY){playerStatus.setVisibility(View.GONE);javascript("window.ApazExperience?.recordPlayback("+item.toString()+","+JSONObject.quote(media.optString("title"))+")");}if(state==Player.STATE_ENDED){getPreferences(MODE_PRIVATE).edit().remove(positionKey).apply();savedPosition=0;reportProgress(true);javascript("window.__apazPlayerEnded?.()");playerStatus.setVisibility(View.VISIBLE);playerStatus.setText("Lecture terminée.");playerView.showController();}}
+                    @Override public void onPlaybackStateChanged(int state){if(task!=playVersion)return;if(state==Player.STATE_READY){playerStatus.setVisibility(View.GONE);if(!recorded[0]){recorded[0]=true;javascript("window.ApazExperience?.recordPlayback("+item.toString()+","+JSONObject.quote(media.optString("title"))+")");}}if(state==Player.STATE_ENDED){getPreferences(MODE_PRIVATE).edit().remove(positionKey).apply();savedPosition=0;reportProgress(true);javascript("window.__apazPlayerEnded?.()");playerStatus.setVisibility(View.VISIBLE);playerStatus.setText("Lecture terminée.");playerView.showController();}}
                     @Override public void onPlayerError(PlaybackException error){if(task!=playVersion)return;playbackError(error);}
                 });
                 player.prepare();player.play();main.removeCallbacks(progressTick);main.postDelayed(progressTick,2000);
-            }catch(Exception ignored){playerStatus.setText("Le lecteur ne peut pas ouvrir ce contenu. Réessayez.");}
+            }catch(Exception error){playbackError(error);}
         });}catch(Exception error){main.post(()->{if(task==playVersion&&playerStatus!=null)playbackError(error);});}});
     }
     private void finishPlayer(){
@@ -186,9 +220,10 @@ public final class MainActivity extends Activity {
     }
     @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus&&playerPanel!=null)configurePlayerScreen(true);}
     @Override protected void onStop(){background=true;playVersion++;remember();release();super.onStop();}
-    @Override protected void onStart(){super.onStart();background=false;if(playing!=null&&player==null){configurePlayerScreen(true);playerStatus.setVisibility(View.VISIBLE);playerStatus.setText("Lecture en pause. Sélectionnez Reprendre.");if(resumeButton!=null)playerPanel.removeView(resumeButton);resumeButton=button("Reprendre",()->preparePlayer(savedPosition));playerPanel.addView(resumeButton,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));}}
+    @Override protected void onStart(){super.onStart();background=false;if(playing!=null&&player==null){configurePlayerScreen(true);playerStatus.setVisibility(View.GONE);if(resumeButton!=null)playerPanel.removeView(resumeButton);resumeButton=button("▶ Reprendre la lecture",()->preparePlayer(savedPosition));resumeButton.setFocusable(true);resumeButton.setFocusableInTouchMode(true);playerPanel.addView(resumeButton,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));resumeButton.requestFocus();}}
     @Override protected void onDestroy(){destroyed=true;playVersion++;remember();release();io.shutdownNow();if(web!=null){web.removeJavascriptInterface("ApazAndroid");web.destroy();}super.onDestroy();}
-    @Override public void onBackPressed(){if(playerPanel!=null){if(television&&playerView.isControllerFullyVisible()){playerView.hideController();playerView.requestFocus();}else finishPlayer();return;}if(tvEditing){tvEditing=false;javascript("window.ApazTV?.endEdit()");return;}if(web==null){super.onBackPressed();return;}if(television){web.evaluateJavascript("window.ApazTV?.back()===true",value->{if(!"true".equals(value))navigateBack();});return;}if(web.canGoBack()){web.goBack();return;}web.evaluateJavascript("(()=>{let d=document.querySelector('dialog[open]');if(d){d.querySelector('[data-action=close]')?.click();return true;}let current=document.querySelector('.nav-button[aria-current]');if(current?.dataset.id!=='accueil'){document.querySelector('.nav-button[data-id=accueil]')?.click();return true;}return false;})()",value->{if(!"true".equals(value))finish();});}
+    @Override public void onBackPressed(){handleBack();}
+    private void handleBack(){if(playerPanel!=null){if(television&&playerView.isControllerFullyVisible()){playerView.hideController();playerView.requestFocus();}else finishPlayer();return;}if(tvEditing){tvEditing=false;javascript("window.ApazTV?.endEdit()");return;}if(web==null){finish();return;}if(web.canGoBack()){web.goBack();return;}if(television){web.evaluateJavascript("window.ApazTV?.back()===true",value->{if(!"true".equals(value))navigateBack();});return;}navigateBack();}
     private void navigateBack(){if(web==null){finish();return;}web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){d.querySelector('[data-action=close]')?.click();return true;}const current=document.querySelector('.nav-button[aria-current]');if(current?.dataset.id!=='accueil'){document.querySelector('.nav-button[data-id=accueil]')?.click();return true;}return false;})()",value->{if(!"true".equals(value))finish();});}
     @Override public boolean dispatchKeyEvent(KeyEvent event){
         if(!television)return super.dispatchKeyEvent(event);

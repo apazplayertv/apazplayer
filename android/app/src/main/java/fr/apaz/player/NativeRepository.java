@@ -23,6 +23,7 @@ final class NativeRepository {
     private final SecretKey injectedKey;
     private JSONArray sources=new JSONArray();
     private final Map<String,JSONObject> details=new LinkedHashMap<>();
+    private final Map<String,Map<String,JSONObject>> entryIndex=new HashMap<>();
     NativeRepository(Context context)throws Exception {this(context,null);}
     NativeRepository(Context context,SecretKey injectedKey)throws Exception {
         this.injectedKey=injectedKey;
@@ -62,7 +63,7 @@ final class NativeRepository {
         for(int hop=0;hop<6;hop++){
             HttpURLConnection c=(HttpURLConnection)new URL(next).openConnection();
             c.setConnectTimeout(15000);c.setReadTimeout(25000);c.setInstanceFollowRedirects(false);
-            c.setRequestProperty("User-Agent","ApazPlayer/0.1 Android");c.setRequestProperty("Accept-Encoding","gzip");
+            c.setRequestProperty("User-Agent","ApazPlayer/0.5.1 Android");c.setRequestProperty("Accept-Encoding","gzip");
             try{
                 int status=c.getResponseCode();
                 if(status>=300&&status<400){String location=c.getHeaderField("Location");if(location==null)throw new IOException("Redirection invalide.");next=http(new URI(next).resolve(location).toString());continue;}
@@ -91,7 +92,9 @@ final class NativeRepository {
     }
     private JSONObject metadata(JSONObject s)throws Exception {
         JSONObject libs=s.getJSONObject("libraries");
-        return obj("id",s.getString("id"),"name",s.getString("name"),"type",s.getString("type"),"host",s.optString("host"),"channelCount",s.getJSONArray("channels").length(),"movieCount",libs.has("movies")?libs.getJSONArray("movies").length():JSONObject.NULL,"seriesCount",libs.has("series")?libs.getJSONArray("series").length():JSONObject.NULL,"categories",categories(s.getJSONArray("channels")),"warnings",new JSONArray());
+        JSONObject m=obj("id",s.getString("id"),"name",s.getString("name"),"type",s.getString("type"),"host",s.optString("host"),"updatedAt",s.optString("updatedAt",""),"channelCount",s.getJSONArray("channels").length(),"movieCount",libs.has("movies")?libs.getJSONArray("movies").length():JSONObject.NULL,"seriesCount",libs.has("series")?libs.getJSONArray("series").length():JSONObject.NULL,"categories",categories(s.getJSONArray("channels")),"warnings",new JSONArray());
+        if(s.has("account"))m.put("account",s.getJSONObject("account"));
+        return m;
     }
     private JSONArray xtreamRows(JSONObject s,String kind)throws Exception {
         String action=kind.equals("channels")?"get_live_streams":kind.equals("movies")?"get_vod_streams":"get_series";
@@ -126,13 +129,15 @@ final class NativeRepository {
         }if(items.length()==0)throw new IOException("Aucune vidéo HTTP/HTTPS trouvée.");return items;
     }
     private JSONObject importSource(JSONObject p,String id)throws Exception {
-        JSONObject s=obj("id",id,"name",p.optString("name","Ma source").trim(),"type",p.optString("type"),"libraries",new JSONObject());
+        JSONObject s=obj("id",id,"name",p.optString("name","Ma source").trim(),"type",p.optString("type"),"updatedAt",java.time.Instant.now().toString(),"libraries",new JSONObject());
         if(s.getString("name").isEmpty())throw new IOException("Donnez un nom à la source.");
         if(s.getString("type").equals("xtream")){
             String server=http(p.getString("server")).replaceAll("(?:player_api|panel_api|get)\\.php.*$","");if(!server.endsWith("/"))server+="/";
             s.put("credentials",obj("server",server,"username",p.getString("username"),"password",p.getString("password")));s.put("host",new URI(server).getHost());
             Object raw=api(s,null,null,null);JSONObject user=raw instanceof JSONObject?((JSONObject)raw).optJSONObject("user_info"):null;
             if(user==null||!user.optString("auth").equals("1")||!user.optString("status","Active").equalsIgnoreCase("Active"))throw new IOException("Compte refusé, expiré ou inactif.");
+            String exp=user.optString("exp_date","");
+            if(exp.matches("\\d+")&&Long.parseLong(exp)>0)s.put("account",obj("status","Actif","expiresAt",Long.parseLong(exp)));
             s.put("channels",xtreamRows(s,"channels"));
         }else if(s.getString("type").equals("m3u")){
             String url=p.optString("url");String text=p.has("text")?p.getString("text"):new String(download(url,64*1024*1024),StandardCharsets.UTF_8);
@@ -144,12 +149,22 @@ final class NativeRepository {
         if(kind.equals("channels"))return s.getJSONArray("channels");
         if(!kind.equals("movies")&&!kind.equals("series"))throw new IOException("Catalogue inconnu.");
         if(!s.getString("type").equals("xtream"))throw new IOException("Les rubriques Films et Séries nécessitent un compte Xtream. Les entrées M3U sont dans Direct.");
-        JSONObject libs=s.getJSONObject("libraries");if(!libs.has(kind)){libs.put(kind,xtreamRows(s,kind));save();}return libs.getJSONArray(kind);
+        JSONObject libs=s.getJSONObject("libraries");if(!libs.has(kind)){libs.put(kind,xtreamRows(s,kind));entryIndex.remove(s.getString("id")+":"+kind);save();}return libs.getJSONArray(kind);
     }
-    private JSONObject entry(JSONObject s,String kind,String id)throws Exception {JSONArray items=library(s,kind);for(int i=0;i<items.length();i++){JSONObject item=items.getJSONObject(i);if(item.getString("id").equals(id))return item;}throw new IOException("Contenu introuvable.");}
+    private JSONObject entry(JSONObject s,String kind,String id)throws Exception {
+        String key=s.getString("id")+":"+kind;JSONArray items=library(s,kind);
+        Map<String,JSONObject> map=entryIndex.get(key);
+        if(map==null||map.size()!=items.length()){
+            map=new HashMap<>(items.length()*4/3+1);
+            for(int i=0;i<items.length();i++){JSONObject item=items.getJSONObject(i);map.put(item.getString("id"),item);}
+            entryIndex.put(key,map);
+        }
+        JSONObject found=map.get(id);if(found!=null)return found;
+        throw new IOException("Contenu introuvable.");
+    }
     private JSONObject rawDetail(JSONObject s,String kind,JSONObject item)throws Exception {
         String key=s.getString("id")+kind+item.getString("id");JSONObject data=details.get(key);
-        if(data==null){Object raw=api(s,kind.equals("movies")?"get_vod_info":"get_series_info",kind.equals("movies")?"vod_id":"series_id",item.getString("providerId"));if(!(raw instanceof JSONObject))throw new IOException("Fiche indisponible.");data=(JSONObject)raw;if(details.size()>30)details.clear();guides.clear();details.put(key,data);}return data;
+        if(data==null){Object raw=api(s,kind.equals("movies")?"get_vod_info":"get_series_info",kind.equals("movies")?"vod_id":"series_id",item.getString("providerId"));if(!(raw instanceof JSONObject))throw new IOException("Fiche indisponible.");data=(JSONObject)raw;if(details.size()>30){details.clear();guides.clear();}details.put(key,data);}return data;
     }
     private JSONObject detail(JSONObject s,String kind,JSONObject item)throws Exception {
         JSONObject raw=rawDetail(s,kind,item),info=raw.optJSONObject("info");if(info==null)info=new JSONObject();
@@ -173,10 +188,10 @@ final class NativeRepository {
         }
         if(path.size()<4||!path.get(0).equals("api")||!path.get(1).equals("sources"))throw new IOException("Action inconnue.");
         JSONObject s=source(path.get(2));String kind=path.get(3);
-        if(kind.equals("remove")&&method.equals("POST")){for(int i=0;i<sources.length();i++)if(sources.getJSONObject(i).getString("id").equals(s.getString("id"))){JSONObject old=sources.getJSONObject(i);sources.remove(i);try{save();}catch(Exception e){sources.put(old);throw e;}break;}details.clear();guides.clear();return obj("removed",true);}
+        if(kind.equals("remove")&&method.equals("POST")){for(int i=0;i<sources.length();i++)if(sources.getJSONObject(i).getString("id").equals(s.getString("id"))){JSONObject old=sources.getJSONObject(i);sources.remove(i);try{save();}catch(Exception e){sources.put(old);throw e;}break;}details.clear();guides.clear();entryIndex.clear();return obj("removed",true);}
         if(kind.equals("refresh")&&method.equals("POST")){
             JSONObject input=new JSONObject(s.getJSONObject("credentials").toString());input.put("name",s.getString("name"));input.put("type",s.getString("type"));if(input.optString("url").isEmpty()&&!input.optString("text").isEmpty())input.put("text",input.getString("text"));else input.remove("text");
-            JSONObject fresh=importSource(input,s.getString("id"));for(int i=0;i<sources.length();i++)if(sources.getJSONObject(i)==s){sources.put(i,fresh);try{save();}catch(Exception e){sources.put(i,s);throw e;}break;}details.clear();guides.clear();return obj("source",metadata(fresh));
+            JSONObject fresh=importSource(input,s.getString("id"));for(int i=0;i<sources.length();i++)if(sources.getJSONObject(i)==s){sources.put(i,fresh);try{save();}catch(Exception e){sources.put(i,s);throw e;}break;}details.clear();guides.clear();entryIndex.clear();return obj("source",metadata(fresh));
         }
         if(!method.equals("GET"))throw new IOException("Action invalide.");
         if(path.size()==6&&kind.equals("channels")&&path.get(5).equals("epg"))return guide(s,entry(s,kind,path.get(4)));

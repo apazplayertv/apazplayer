@@ -3,5 +3,8 @@ contextBridge.exposeInMainWorld('ApazDesktop',{
  info:()=>ipcRenderer.invoke('apaz:info'),
  play:item=>ipcRenderer.invoke('apaz:play',item),
  close:()=>ipcRenderer.invoke('apaz:close-player'),
- onProgress:callback=>{const listener=(_event,data)=>callback(data);ipcRenderer.on('apaz:progress',listener);return()=>ipcRenderer.removeListener('apaz:progress',listener);}
+ onProgress:callback=>{const listener=(_event,data)=>callback(data);ipcRenderer.on('apaz:progress',listener);return()=>ipcRenderer.removeListener('apaz:progress',listener);},
+ checkUpdate:()=>ipcRenderer.invoke('apaz:check-update'),
+ installUpdate:()=>ipcRenderer.invoke('apaz:install-update'),
+ onUpdateState:callback=>{const listener=(_event,data)=>callback(data);ipcRenderer.on('apaz:update-state',listener);return()=>ipcRenderer.removeListener('apaz:update-state',listener);}
 });

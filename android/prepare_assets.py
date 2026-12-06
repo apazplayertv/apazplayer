@@ -26,9 +26,8 @@ for name in names:
         text=text.replace('MAQUETTE INTERACTIVE · CONTENUS FICTIFS','APAZPLAYER · VOTRE LECTEUR ANDROID')
     if name=='app.js':
         text=text.replace("page:'accueil',channel:","page:'sources',channel:")
-        text=text.replace("function search() { if(window.ApazSources?.isActive())", "function search() { if(!window.ApazSources?.isActive()){setPage('sources');toast('Ajoutez d’abord votre source.');return;}if(window.ApazSources?.isActive())")
         text=text.replace("const sourcePage=window.ApazSources?.renderPage(state.page);","const sourcePage=window.ApazSources?.renderPage(state.page)??(state.page!=='reglages'?window.ApazSources?.renderPage('sources'):null);")
-        text=text.replace('Gérer mes sources</button></section>', 'Gérer mes sources</button><p><a href="privacy.html">Confidentialité</a> · <a href="licenses.html">Licences des composants</a></p></section>')
+        text=text.replace('Gérer mes sources</button></section>', 'Gérer mes sources</button><p><a data-focus data-zone="content" href="privacy.html">Confidentialité</a> · <a data-focus data-zone="content" href="licenses.html">Licences des composants</a></p></section>')
     (out/name).write_text(text,encoding='utf-8')
 for name in ('android-tv.js','android-tv.css'):shutil.copyfile(project/name,out/name)
 for source,target in [('native-bootstrap.js','native-bootstrap.js'),('native-player.js','player.js')]:shutil.copyfile(project/source,out/target)

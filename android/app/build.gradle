@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'fr.apaz.player'
     compileSdk 36
-    defaultConfig { applicationId 'fr.apaz.player'; minSdk 26; targetSdk 36; versionCode 6; versionName '0.5.0'; testInstrumentationRunner 'android.test.InstrumentationTestRunner' }
+    defaultConfig { applicationId 'fr.apaz.player'; minSdk 26; targetSdk 36; versionCode 7; versionName '0.5.1'; testInstrumentationRunner 'android.test.InstrumentationTestRunner' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     def uploadKeystore = System.getenv('APAZ_PLAY_KEYSTORE')
     def uploadAlias = System.getenv('APAZ_PLAY_KEY_ALIAS')
