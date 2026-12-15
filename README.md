@@ -1,87 +1,78 @@
 # ApazPlayer
 
-**Give your ambitions wings.**
+**Donnez des ailes à vos envies · Give your ambitions wings.**
 
-ApazPlayer is a media player for **PS5, Android (including Android TV / Google TV) and Windows**, with the same clean interface on every device, designed for comfortable use with a TV remote or a controller.
+ApazPlayer est un lecteur multimédia moderne et rapide pour **Windows, Android / Android TV / Google TV, PlayStation 5, Samsung Tizen et LG webOS**, conçu pour une navigation fluide à la télécommande TV, à la manette ou à la souris.
 
-> **ApazPlayer is a player. It does not provide, host or sell any content.** You add your own sources (M3U playlists or Xtream accounts) and you are responsible for having the right to use them.
+- **Site officiel** : [apazplayer.com](https://apazplayer.com)
+- **Portail d'activation & Playlists (MAC + Key / QR Code)** : [panel.apazplayer.com](https://panel.apazplayer.com)
+- **Support** : [support@apazplayer.com](mailto:support@apazplayer.com)
 
-## Downloads
+> **ApazPlayer est exclusivement un lecteur logiciel.** Il ne fournit, n'héberge et ne vend aucun contenu, chaîne TV ou abonnement. Vous ajoutez librement vos propres playlists M3U ou comptes Xtream.
 
-Every platform has its own release on the [Releases page](https://github.com/dosclinique-code/apazplayer/releases), with SHA-256 checksums.
+---
 
-| Platform | Latest release | Package | Status |
+## Téléchargements (Dernières versions)
+
+Chaque plateforme dispose de sa release officielle sur la page [Releases](https://github.com/apazplayertv/apazplayer/releases) avec empreinte SHA-256 :
+
+| Plateforme | Dernière version | Paquet | Notes |
 | --- | --- | --- | --- |
-| Windows 10/11 (x64) | [Windows 0.8.3](https://github.com/dosclinique-code/apazplayer/releases/tag/windows-v0.8.3) | Installer and portable `.exe` | Release |
-| Android 8+ / Android TV / Google TV | [Android 0.4.0](https://github.com/dosclinique-code/apazplayer/releases/tag/android-v0.4.0) | `.apk` | Test build |
-| PS5 | [PS5 0.3.1](https://github.com/dosclinique-code/apazplayer/releases/tag/ps5-v0.3.1) | `PPSA88127` folder in a `.zip` | Release, see the PS5 notes below |
+| **Windows 10/11 (x64)** | [Windows 0.9.2](https://github.com/apazplayertv/apazplayer/releases/tag/windows-v0.9.2) | Installeur `Setup` & `Portable` `.exe` | Mise à jour automatique intégrée |
+| **Android 8+ / Android TV / Google TV** | [Android 0.9.1](https://github.com/apazplayertv/apazplayer/releases/tag/android-v0.9.1) | `.apk` | Compatible télécommande D-Pad & tactile |
+| **PlayStation 5** | [PS5 0.9.0](https://github.com/apazplayertv/apazplayer/releases/tag/ps5-v0.9.0) | Dossier `PPSA88127` (`.zip`) | Lecteur natif OpenGL 4K + QR Code intégré |
 
-Builds are not signed by a store. Install over the previous version to keep your data; do not uninstall first.
+> Installez toujours une nouvelle version par-dessus l'ancienne afin de conserver vos sources locales et préférences.
 
-## Features
+---
 
-- Home, Live TV, Movies, Series and Favorites in one interface.
-- Resume where you left off, with separate history for movies/episodes and live channels.
-- Next episode, with automatic chaining (on by default, can be turned off in Settings).
-- Preferred audio and subtitle languages remembered on each device.
-- TV guide ("Now / Next") when your source provides one.
-- Clear playback error messages.
-- Interface languages: French and English on Windows (Settings → Your playback → App language); French, English, Spanish, Portuguese and Arabic (right-to-left supported) on PS5.
-- Your sources, favorites and history stay on your device.
+## Fonctionnalités principales
 
-### Windows shortcuts
+- **Essai gratuit de 30 jours** inclus dès la première ouverture, sans carte bancaire.
+- **Activation simple par Adresse MAC, Device Key ou QR Code scannable** directement depuis votre téléphone sur [panel.apazplayer.com/portal](https://panel.apazplayer.com/portal).
+- **Gestion à distance des playlists M3U & Xtream** (chiffrées AES-256) : ajoutez vos sources depuis votre téléphone sans rien taper à la télécommande.
+- **Multilingue dès le premier démarrage** : Français, English, Español, Português et العربية (support RTL complet).
+- **TV en direct, Films, Séries, Catégories & Favoris** dans une interface sombre unifiée.
+- **Reprise de lecture** automatique, enchaînement d'épisodes, choix des pistes audio/sous-titres et guide TV (EPG).
+- **Confidentialité** : vos sources locales restent chiffrées sur votre appareil.
 
-`A` audio tracks · `S` subtitles · `N` next episode · `F` / `F11` fullscreen · `Esc` leave fullscreen.
+### Raccourcis clavier (Windows)
 
-## Add a source
+`A` pistes audio · `S` sous-titres · `N` épisode suivant · `F` / `F11` plein écran · `Échap` quitter le plein écran.
 
-1. Open **Sources → Add a source**.
-2. Choose **M3U playlist** or **Xtream account**.
-3. Paste the playlist URL (or pick a local file), or enter server, username and password.
-4. Click **Verify and add**. The first import can take up to a minute.
+---
 
-A refused connection or an invalid import never replaces a source you already saved.
+## Activation & Licences
 
-## PS5 notes
+1. Ouvrez **ApazPlayer** sur votre appareil et choisissez votre langue.
+2. Profitez immédiatement de vos **30 jours d'essai gratuit**.
+3. À tout moment (dès le 1er jour ou à la fin du mois), scannez le **QR Code** affiché à l'écran ou rendez-vous sur [panel.apazplayer.com/portal](https://panel.apazplayer.com/portal) avec votre **Adresse MAC** et votre **Device Key** pour activer votre appareil (paiement unique **1 An** ou **À Vie**, sans prélèvement automatique).
 
-The PS5 package is an unsigned homebrew build, not a PKG and not distributed through the PlayStation Store. It requires a console that can already run homebrew applications. Running unofficial software may go against Sony's terms of service; use it at your own risk. The PS5 port is based on [ProsperoTV](https://github.com/ThatGuyKalvin/ProsperoTV) (GPL-3.0-or-later). See the notices included in the package.
+---
 
-## Run from source (Windows)
+## Développement & Compilation
 
+### Lancer en local (Windows)
 ```powershell
 python server.py
 ```
 
-Or double-click `Lancer-ApazPlayer.cmd`, then open <http://127.0.0.1:4174/>. Python 3.10+ is enough; no extra package is needed. The service only listens on `127.0.0.1`.
-
-### Build the Windows app
-
+### Compiler l'application Windows
 ```powershell
 npm install
 npm run windows:build
 ```
 
-The build uses a local Python runtime and an mpv build placed in `.tooling/desktop/` (not versioned); see `desktop/README.md`.
-
-### Tests
-
+### Exécuter les tests
 ```powershell
 python -m unittest discover -s tests -v
-npm run test:ui
+node --test tests/i18n.test.mjs
 ```
 
-The tests use a local fake provider and no real account.
+---
 
-## Privacy
+## Licences & Support
 
-Sources, credentials, stream links and catalogues are encrypted on the device (Windows DPAPI on Windows) and are never sent by the catalogue API or stored in `localStorage`. Do not share your local `.local` folder.
+Les composants tiers conservent leurs licences respectives (Electron, mpv, FFmpeg, etc. — voir les notices incluses dans chaque paquet).
 
-## More documentation
-
-- [Android project](android/README.md)
-- [Mobile pairing guide](MOBILE.md) (French)
-- [Design and architecture notes](CONCEPTION.md) (French)
-
-## Licenses
-
-Third-party components keep their own licenses (mpv, FFmpeg, Electron, ProsperoTV and others); see the notices shipped with each package and `desktop/licenses/`.
+Pour toute question ou demande revendeur : **[support@apazplayer.com](mailto:support@apazplayer.com)** ou via le chat support sur [panel.apazplayer.com](https://panel.apazplayer.com).
