@@ -28,7 +28,7 @@ Chaque plateforme dispose de sa release officielle sur la page [Releases](https:
 
 ## Fonctionnalités principales
 
-- **Essai gratuit de 30 jours** inclus dès la première ouverture, sans carte bancaire.
+- **Essai gratuit de 14 jours** inclus dès la première ouverture, sans carte bancaire.
 - **Activation simple par Adresse MAC, Device Key ou QR Code scannable** directement depuis votre téléphone sur [panel.apazplayer.com/portal](https://panel.apazplayer.com/portal).
 - **Gestion à distance des playlists M3U & Xtream** (chiffrées AES-256) : ajoutez vos sources depuis votre téléphone sans rien taper à la télécommande.
 - **Multilingue dès le premier démarrage** : Français, English, Español, Português et العربية (support RTL complet).
@@ -45,7 +45,7 @@ Chaque plateforme dispose de sa release officielle sur la page [Releases](https:
 ## Activation & Licences
 
 1. Ouvrez **ApazPlayer** sur votre appareil et choisissez votre langue.
-2. Profitez immédiatement de vos **30 jours d'essai gratuit**.
+2. Profitez immédiatement de vos **14 jours d'essai gratuit**.
 3. À tout moment (dès le 1er jour ou à la fin du mois), scannez le **QR Code** affiché à l'écran ou rendez-vous sur [panel.apazplayer.com/portal](https://panel.apazplayer.com/portal) avec votre **Adresse MAC** et votre **Device Key** pour activer votre appareil (paiement unique **1 An** ou **À Vie**, sans prélèvement automatique).
 
 ---
