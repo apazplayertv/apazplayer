@@ -261,14 +261,26 @@ final class NativeRepository {
     private JSONObject guide(JSONObject s,JSONObject channel)throws Exception{
         String key=s.getString("id")+":"+channel.getString("id");JSONObject cached=guides.get(key);long now=System.currentTimeMillis()/1000;
         if(cached!=null&&cached.optLong("expires")>now)return cached;
-        JSONObject result=obj("channel",channel.optString("name"),"available",false,"now",JSONObject.NULL,"next",JSONObject.NULL,"message","Le fournisseur ne fournit pas de guide pour cette chaîne.","expires",now+120);
+        int archiveDays=channel.optBoolean("archive",false)?channel.optInt("archiveDays",0):0;
+        JSONObject result=obj("channel",channel.optString("name"),"available",false,"now",JSONObject.NULL,"next",JSONObject.NULL,"archive",archiveDays>0,"archiveDays",archiveDays,"catchup",new JSONArray(),"message","Le fournisseur ne fournit pas de guide pour cette chaîne.","expires",now+120);
         if(s.optString("type").equals("xtream")&&!channel.optString("providerId").isEmpty()){
             Object raw=api(s,"get_short_epg","stream_id",channel.getString("providerId"));JSONArray rows=raw instanceof JSONObject?((JSONObject)raw).optJSONArray("epg_listings"):null;List<JSONObject> programs=new ArrayList<>();
             if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null)continue;long start=row.optLong("start_timestamp"),end=row.optLong("stop_timestamp",row.optLong("end_timestamp"));if(start<=0||end<=start)continue;programs.add(obj("start",start,"end",end,"title",epgText(row.optString("title")),"description",epgText(row.optString("description"))));}
             programs.sort(Comparator.comparingLong(p->p.optLong("start")));JSONObject current=null,next=null;
             for(JSONObject p:programs)if(p.optLong("start")<=now&&p.optLong("end")>now){current=p;break;}
             for(JSONObject p:programs)if(p.optLong("start")>=(current==null?now:current.optLong("end"))){next=p;break;}
-            result.put("now",current==null?JSONObject.NULL:current);result.put("next",next==null?JSONObject.NULL:next);result.put("available",current!=null||next!=null);
+            JSONArray catchupArr=new JSONArray();
+            if(archiveDays>0){
+                try{
+                    Object fullRaw=api(s,"get_simple_data_table","stream_id",channel.getString("providerId"));
+                    JSONArray fullRows=fullRaw instanceof JSONObject?((JSONObject)fullRaw).optJSONArray("epg_listings"):null;
+                    long cutoff=now-(long)archiveDays*86400L;List<JSONObject> past=new ArrayList<>();
+                    if(fullRows!=null)for(int i=0;i<fullRows.length();i++){JSONObject row=fullRows.optJSONObject(i);if(row==null)continue;long start=row.optLong("start_timestamp"),end=row.optLong("stop_timestamp",row.optLong("end_timestamp"));if(start<=0||end<=start||end>now||start<cutoff)continue;past.add(obj("start",start,"end",end,"title",epgText(row.optString("title")),"description",epgText(row.optString("description"))));}
+                    past.sort(Comparator.comparingLong((JSONObject p)->p.optLong("start")).reversed());
+                    for(int i=0;i<Math.min(past.size(),12);i++)catchupArr.put(past.get(i));
+                }catch(Exception ignored){}
+            }
+            result.put("now",current==null?JSONObject.NULL:current);result.put("next",next==null?JSONObject.NULL:next);result.put("catchup",catchupArr);result.put("available",current!=null||next!=null||catchupArr.length()>0);
         }
         guides.put(key,result);while(guides.size()>100)guides.remove(guides.keySet().iterator().next());return result;
     }
@@ -277,6 +289,16 @@ final class NativeRepository {
         JSONObject s=source(p.getString("source"));String kind=p.getString("kind");JSONObject item=entry(s,kind,p.getString("id"));String title=item.getString("name");boolean live=kind.equals("channels");
         if(s.getString("type").equals("m3u"))return obj("url",http(item.getString("url")),"title",title,"live",live);
         String provider=item.getString("providerId"),ext=live?"ts":item.optString("extension","mp4");
+        JSONObject catchup=live?p.optJSONObject("catchup"):null;
+        if(catchup!=null&&catchup.optLong("start",0)>0){
+            long startTs=catchup.optLong("start");int durMin=Math.max(1,Math.min(720,catchup.optInt("durationMin",60)));
+            java.text.SimpleDateFormat sdf=new java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm",Locale.ROOT);sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
+            String startFmt=sdf.format(new Date(startTs*1000L));
+            JSONObject c=s.getJSONObject("credentials");
+            String url=c.getString("server")+"timeshift/"+Uri.encode(c.getString("username"))+"/"+Uri.encode(c.getString("password"))+"/"+durMin+"/"+startFmt+"/"+Uri.encode(provider+".ts");
+            String ct=catchup.optString("title","");
+            return obj("url",http(url),"title",title+(ct.isEmpty()?" (Replay)":" — "+ct),"live",false);
+        }
         if(!live){JSONObject raw=rawDetail(s,kind,item);if(kind.equals("movies")){JSONObject movie=raw.optJSONObject("movie_data");if(movie!=null)ext=movie.optString("container_extension",ext);}else{
                 JSONObject all=raw.optJSONObject("episodes");JSONObject match=null;
                 if(all!=null){Iterator<String> names=all.keys();while(names.hasNext()&&match==null){JSONArray rows=all.optJSONArray(names.next());if(rows==null)continue;for(int i=0;i<rows.length();i++){JSONObject e=rows.optJSONObject(i);if(e!=null&&hash(item.getString("id")+"\0"+e.optString("id")).equals(p.optString("episode"))){match=e;break;}}}}

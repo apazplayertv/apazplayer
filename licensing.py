@@ -195,7 +195,7 @@ class LicenseManager:
         data_dir: Path,
         panel_url: str | None = None,
         public_key_pem: str | None = None,
-        app_version: str = "0.9.6",
+        app_version: str = "1.0.0",
         opener=None,
         source_counts_provider=None,
     ):

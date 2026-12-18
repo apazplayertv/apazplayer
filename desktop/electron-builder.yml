@@ -2,7 +2,7 @@ appId: fr.apaz.player.windows
 productName: ApazPlayer
 extraMetadata:
   main: desktop/main.cjs
-  version: 0.9.6
+  version: 1.0.0
 directories:
   output: livraison/windows
 files:
