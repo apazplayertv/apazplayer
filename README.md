@@ -18,9 +18,9 @@ Chaque plateforme dispose de sa release officielle sur la page [Releases](https:
 
 | Plateforme | Dernière version | Paquet | Notes |
 | --- | --- | --- | --- |
-| **Windows 10/11 (x64)** | [Windows 0.9.2](https://github.com/apazplayertv/apazplayer/releases/tag/windows-v0.9.2) | Installeur `Setup` & `Portable` `.exe` | Mise à jour automatique intégrée |
-| **Android 8+ / Android TV / Google TV** | [Android 0.9.3](https://github.com/apazplayertv/apazplayer/releases/tag/android-v0.9.3) | `.apk` | Compatible télécommande D-Pad & tactile |
-| **PlayStation 5** | [PS5 0.9.0](https://github.com/apazplayertv/apazplayer/releases/tag/ps5-v0.9.0) | Dossier `PPSA88127` (`.zip`) | Lecteur natif OpenGL 4K + QR Code intégré |
+| **Windows 10/11 (x64)** | [Windows 0.9.6](https://github.com/apazplayertv/apazplayer/releases/tag/windows-v0.9.6) | Installeur `Setup` & `Portable` `.exe` | Mise à jour automatique intégrée |
+| **Android 8+ / Android TV / Google TV** | [Android 0.9.4](https://github.com/apazplayertv/apazplayer/releases/tag/android-v0.9.4) | `.apk` | Compatible télécommande D-Pad & tactile |
+| **PlayStation 5** | [PS5 0.9.3](https://github.com/apazplayertv/apazplayer/releases/tag/ps5-v0.9.3) | Dossier `PPSA88127` (`.zip`) | Lecteur natif OpenGL 4K + QR Code intégré |
 
 > Installez toujours une nouvelle version par-dessus l'ancienne afin de conserver vos sources locales et préférences.
 

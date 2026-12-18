@@ -526,7 +526,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.guard()
             parts = urlsplit(self.path)
             if parts.path == "/api/health":
-                return self.send_json({"application": "ApazPlayer", "version": "0.9.2", "status": "ready", "mobile":bool(self.server.mobile)})
+                return self.send_json({"application": "ApazPlayer", "version": "0.9.6", "status": "ready", "mobile":bool(self.server.mobile)})
             if parts.path == "/api/license":
                 return self.send_json(self.server.licensing.status())
             playback_match = re.fullmatch(r'/api/playback/([a-f0-9]{32})/(status|index.m3u8|seg[0-9]+\.ts)', parts.path)

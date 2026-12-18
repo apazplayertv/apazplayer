@@ -112,7 +112,7 @@
           hardware_fingerprint: fp,
           mac_address: cached?.mac_address || undefined,
           platform: plat,
-          app_version: '0.9.5',
+          app_version: '0.9.6',
           ...(counts || {}),
         }),
       });

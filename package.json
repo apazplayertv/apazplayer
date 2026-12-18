@@ -1,6 +1,6 @@
 {
   "name": "apazplayer",
-  "version": "0.8.5",
+  "version": "0.9.6",
   "private": true,
   "type": "module",
   "scripts": {
@@ -20,7 +20,10 @@
     "test:tv": "npm run android:prepare && node --test tests/android-tv.test.mjs",
     "webos:prepare": "node webos/prepare.mjs",
     "webos:build": "npm run webos:prepare && ares-package webos/build/app webos/build/service -o livraison/lg",
-    "test:webos": "npm run webos:prepare && node webos/check-compat.mjs && node --test tests/webos*.test.mjs"
+    "test:webos": "npm run webos:prepare && node webos/check-compat.mjs && node --test tests/webos*.test.mjs",
+    "tizen:prepare": "node tizen/prepare.mjs",
+    "tizen:build": "npm run tizen:prepare && node tizen/check-compat.mjs && node tizen/package-wgt.mjs",
+    "test:tizen": "npm run tizen:prepare && node tizen/check-compat.mjs && node --test tests/tizen*.test.mjs"
   },
   "engines": {
     "node": ">=22"

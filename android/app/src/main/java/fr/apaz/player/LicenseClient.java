@@ -97,7 +97,7 @@ final class LicenseClient {
         conn.setConnectTimeout(12000);
         conn.setReadTimeout(15000);
         conn.setRequestProperty("Accept", "application/json");
-        conn.setRequestProperty("User-Agent", "ApazPlayer/0.9.2 Android");
+        conn.setRequestProperty("User-Agent", "ApazPlayer/0.9.4 Android");
         if (bearer != null && !bearer.isEmpty()) {
             conn.setRequestProperty("Authorization", "Bearer " + bearer);
         }
@@ -170,7 +170,7 @@ final class LicenseClient {
         req.put("app_id", "apazplayer");
         req.put("hardware_fingerprint", fingerprint);
         req.put("platform", platform);
-        req.put("app_version", "0.9.2");
+        req.put("app_version", "0.9.4");
         if (cached != null && !cached.optString("mac_address", "").isEmpty()) {
             req.put("mac_address", cached.optString("mac_address"));
         }
