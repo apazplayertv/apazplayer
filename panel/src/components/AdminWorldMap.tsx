@@ -1,12 +1,12 @@
 "use client";
 
-import { Fragment, useCallback, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { geoGraticule10, geoNaturalEarth1, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import type { Topology, GeometryCollection } from "topojson-specification";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import worldAtlas from "world-atlas/countries-110m.json";
-import { Globe2, Maximize2, Minus, Plus, X } from "lucide-react";
+import { Globe2, MapPin, Maximize2, Minimize2, Minus, Plus, RotateCcw, X } from "lucide-react";
 import { ISO_NUMERIC_TO_ALPHA2, resolveDeviceCoords } from "@/lib/geo-coords";
 
 export interface WorldMapDevice {
@@ -185,6 +185,26 @@ export function AdminWorldMap({
   const [pinnedClusterKey, setPinnedClusterKey] = useState<string | null>(null);
   const [viewport, setViewport] = useState<Viewport>({ scale: 1, tx: 0, ty: 0 });
   const [isDragging, setIsDragging] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<"all" | PinStatus>("all");
+  const [showLabelsOverride, setShowLabelsOverride] = useState<boolean | null>(null);
+
+  const showCityLabels =
+    showLabelsOverride !== null ? showLabelsOverride : isFullscreen || viewport.scale >= 2.2;
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isFullscreen]);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<{
@@ -240,84 +260,106 @@ export function AdminWorldMap({
     };
   }, []);
 
-  const { clusters, countryCounts, locatedCount, unlocatedCount, active24hCount } = useMemo(() => {
-    const nowMs = Date.now();
-    const byKey = new Map<string, MapCluster>();
-    const byCountry = new Map<string, number>();
-    let located = 0;
-    let unlocated = 0;
-    let recent24 = 0;
+  // Quantize zoom scale so panning stays 60fps while zooming splits dense clusters cleanly
+  const clusterZoomBucket = Math.round(viewport.scale * 4) / 4;
 
-    for (const d of devices) {
-      const coords = resolveDeviceCoords(d);
-      const cc = d.country_code ? d.country_code.toUpperCase() : null;
-      if (cc) {
-        byCountry.set(cc, (byCountry.get(cc) || 0) + 1);
+  const { clusters, countryCounts, locatedCount, unlocatedCount, active24hCount, statusCounts } =
+    useMemo(() => {
+      const nowMs = Date.now();
+      const byKey = new Map<string, MapCluster & { sumX: number; sumY: number }>();
+      const byCountry = new Map<string, number>();
+      const counts: Record<PinStatus, number> = { paid: 0, active: 0, trial: 0 };
+      let located = 0;
+      let unlocated = 0;
+      let recent24 = 0;
+
+      // Dynamic grid shrinks as you zoom in so city pins separate smoothly
+      const clusterGrid = Math.max(0.6, 5.5 / Math.max(1, clusterZoomBucket));
+
+      for (const d of devices) {
+        const coords = resolveDeviceCoords(d);
+        const cc = d.country_code ? d.country_code.toUpperCase() : null;
+        if (cc) {
+          byCountry.set(cc, (byCountry.get(cc) || 0) + 1);
+        }
+
+        if (!coords) {
+          unlocated++;
+          continue;
+        }
+
+        const projected = projection(coords);
+        if (!projected) {
+          unlocated++;
+          continue;
+        }
+
+        located++;
+        const ageHours = d.last_seen_at ? (nowMs - Date.parse(d.last_seen_at)) / 3_600_000 : Infinity;
+        const is1h = Number.isFinite(ageHours) && ageHours <= 1;
+        const is24h = Number.isFinite(ageHours) && ageHours <= 24;
+        if (is24h) recent24++;
+
+        const isPaid = d.effective_status === "active_1y" || d.effective_status === "active_lifetime";
+        const deviceStatus: PinStatus = isPaid ? "paid" : is24h ? "active" : "trial";
+        counts[deviceStatus]++;
+
+        if (statusFilter !== "all" && deviceStatus !== statusFilter) {
+          continue;
+        }
+
+        const hasSource = Math.max(d.playlists_count || 0, d.local_sources_count || 0) > 0;
+
+        // Regrouper par position projetée proche (rayon adaptatif au zoom)
+        const clusterKey = `${Math.round(projected[0] / clusterGrid)}_${Math.round(projected[1] / clusterGrid)}_${cc || "xx"}`;
+
+        const existing = byKey.get(clusterKey);
+        if (existing) {
+          existing.devices.push(d);
+          existing.sumX += projected[0];
+          existing.sumY += projected[1];
+          existing.x = existing.sumX / existing.devices.length;
+          existing.y = existing.sumY / existing.devices.length;
+          if (d.city && !existing.city) existing.city = d.city;
+          if (isPaid) existing.paidCount++;
+          if (hasSource) existing.playlistCount++;
+          if (is1h) existing.recent1h = true;
+          if (is24h) existing.recent24h = true;
+        } else {
+          byKey.set(clusterKey, {
+            key: clusterKey,
+            x: projected[0],
+            y: projected[1],
+            sumX: projected[0],
+            sumY: projected[1],
+            city: d.city,
+            countryCode: cc,
+            devices: [d],
+            paidCount: isPaid ? 1 : 0,
+            playlistCount: hasSource ? 1 : 0,
+            recent1h: is1h,
+            recent24h: is24h,
+          });
+        }
       }
 
-      if (!coords) {
-        unlocated++;
-        continue;
-      }
+      // Toujours dessiner les clusters payants au-dessus des essais pour qu'ils restent bien visibles
+      const sortedClusters = Array.from(byKey.values()).sort((a, b) => {
+        const aPaid = a.paidCount > 0 ? 1 : 0;
+        const bPaid = b.paidCount > 0 ? 1 : 0;
+        if (aPaid !== bPaid) return aPaid - bPaid;
+        return a.devices.length - b.devices.length;
+      });
 
-      const projected = projection(coords);
-      if (!projected) {
-        unlocated++;
-        continue;
-      }
-
-      located++;
-      const ageHours = d.last_seen_at ? (nowMs - Date.parse(d.last_seen_at)) / 3_600_000 : Infinity;
-      const is1h = Number.isFinite(ageHours) && ageHours <= 1;
-      const is24h = Number.isFinite(ageHours) && ageHours <= 24;
-      if (is24h) recent24++;
-
-      const isPaid = d.effective_status === "active_1y" || d.effective_status === "active_lifetime";
-      const hasSource = Math.max(d.playlists_count || 0, d.local_sources_count || 0) > 0;
-
-      // Regrouper par position projetée proche pour éviter qu'un pin ne recouvre un autre au même endroit
-      const clusterKey = `${Math.round(projected[0] / 5)}_${Math.round(projected[1] / 5)}_${cc || "xx"}`;
-
-      const existing = byKey.get(clusterKey);
-      if (existing) {
-        existing.devices.push(d);
-        if (d.city && !existing.city) existing.city = d.city;
-        if (isPaid) existing.paidCount++;
-        if (hasSource) existing.playlistCount++;
-        if (is1h) existing.recent1h = true;
-        if (is24h) existing.recent24h = true;
-      } else {
-        byKey.set(clusterKey, {
-          key: clusterKey,
-          x: projected[0],
-          y: projected[1],
-          city: d.city,
-          countryCode: cc,
-          devices: [d],
-          paidCount: isPaid ? 1 : 0,
-          playlistCount: hasSource ? 1 : 0,
-          recent1h: is1h,
-          recent24h: is24h,
-        });
-      }
-    }
-
-    // Toujours dessiner les clusters payants au-dessus des essais pour qu'ils restent bien visibles
-    const sortedClusters = Array.from(byKey.values()).sort((a, b) => {
-      const aPaid = a.paidCount > 0 ? 1 : 0;
-      const bPaid = b.paidCount > 0 ? 1 : 0;
-      if (aPaid !== bPaid) return aPaid - bPaid;
-      return a.devices.length - b.devices.length;
-    });
-
-    return {
-      clusters: sortedClusters,
-      countryCounts: byCountry,
-      locatedCount: located,
-      unlocatedCount: unlocated,
-      active24hCount: recent24,
-    };
-  }, [devices, projection]);
+      return {
+        clusters: sortedClusters,
+        countryCounts: byCountry,
+        locatedCount: located,
+        unlocatedCount: unlocated,
+        active24hCount: recent24,
+        statusCounts: counts,
+      };
+    }, [devices, projection, clusterZoomBucket, statusFilter]);
 
   const topCountries = useMemo(
     () => Array.from(countryCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8),
@@ -415,6 +457,7 @@ export function AdminWorldMap({
     if (dragRef.current.moved) return;
     if (onSelectDevice && cluster.devices.length === 1) {
       setPinnedClusterKey(null);
+      setIsFullscreen(false);
       onSelectDevice(cluster.devices[0].id);
       return;
     }
@@ -442,7 +485,13 @@ export function AdminWorldMap({
   }, [activeCluster, viewport]);
 
   return (
-    <div className="glass-card relative overflow-hidden rounded-3xl border border-[#40baff]/20 p-4 sm:p-5">
+    <div
+      className={
+        isFullscreen
+          ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#030b18]/98 p-4 backdrop-blur-xl sm:p-5"
+          : "glass-card relative overflow-hidden rounded-3xl border border-[#40baff]/20 p-4 sm:p-5"
+      }
+    >
       {/* Subtle cyber-glass radial glow */}
       <div
         aria-hidden="true"
@@ -454,7 +503,7 @@ export function AdminWorldMap({
       />
 
       {/* Header */}
-      <div className="relative z-10 mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="relative z-10 mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-white">
             <span className="relative flex h-2 w-2">
@@ -480,8 +529,8 @@ export function AdminWorldMap({
           )}
         </div>
 
-        {/* Region presets + Legend */}
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Region presets + Clickable status legend + City labels + Fullscreen */}
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-0.5">
             {REGION_PRESETS.map((r) => (
               <button
@@ -495,26 +544,87 @@ export function AdminWorldMap({
             ))}
           </div>
 
-          <div className="hidden flex-wrap items-center gap-3 text-[11px] text-[#8e9bb5] md:flex">
-            <span className="inline-flex items-center gap-1.5">
-              <LegendBirdIcon status="paid" />
-              Payant
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <LegendBirdIcon status="active" />
-              Actif &lt; 24h
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <LegendBirdIcon status="trial" />
-              Essai
-            </span>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            {(
+              [
+                { status: "paid" as const, label: "Payant", activeCls: "border-emerald-400/50 bg-emerald-400/15 text-emerald-200" },
+                { status: "active" as const, label: "Actif < 24h", activeCls: "border-[#7dede5]/50 bg-[#7dede5]/15 text-[#c7fffb]" },
+                { status: "trial" as const, label: "Essai", activeCls: "border-[#40baff]/50 bg-[#40baff]/15 text-[#cfefff]" },
+              ] as const
+            ).map((item) => {
+              const isActive = statusFilter === item.status;
+              const isDimmed = statusFilter !== "all" && !isActive;
+              return (
+                <button
+                  key={item.status}
+                  type="button"
+                  title={`Filtrer : ${item.label}`}
+                  onClick={() => {
+                    setPinnedClusterKey(null);
+                    setStatusFilter((prev) => (prev === item.status ? "all" : item.status));
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 transition ${
+                    isActive
+                      ? item.activeCls
+                      : isDimmed
+                        ? "border-white/5 bg-white/[0.02] text-[#8e9bb5] opacity-45 hover:opacity-85"
+                        : "border-white/10 bg-white/[0.03] text-[#b4c5dc] hover:border-white/25 hover:text-white"
+                  }`}
+                >
+                  <LegendBirdIcon status={item.status} />
+                  <span>{item.label}</span>
+                  <span className="text-[10px] opacity-75">{statusCounts[item.status]}</span>
+                </button>
+              );
+            })}
           </div>
+
+          <button
+            type="button"
+            title={showCityLabels ? "Masquer les noms de villes" : "Afficher les noms de villes"}
+            onClick={() => setShowLabelsOverride((prev) => (prev === null ? !showCityLabels : !prev))}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${
+              showCityLabels
+                ? "border-[#7dede5]/45 bg-[#7dede5]/15 text-[#7dede5]"
+                : "border-white/10 bg-white/[0.03] text-[#8e9bb5] hover:border-white/25 hover:text-white"
+            }`}
+          >
+            <MapPin className="h-3 w-3" />
+            <span>Villes</span>
+          </button>
+
+          <button
+            type="button"
+            title={isFullscreen ? "Quitter le plein écran (Échap)" : "Afficher en plein écran"}
+            onClick={() => setIsFullscreen((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${
+              isFullscreen
+                ? "border-[#7dede5]/50 bg-[#7dede5]/15 text-white hover:bg-[#7dede5]/25"
+                : "border-[#40baff]/30 bg-[#40baff]/10 text-[#c5d9e8] hover:border-[#7dede5]/50 hover:text-white"
+            }`}
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize2 className="h-3 w-3" />
+                <span>Réduire</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3 w-3" />
+                <span>Plein écran</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 
       {/* Interactive SVG World Map with Zoom & Pan */}
-      <div className="relative z-10 w-full overflow-hidden rounded-2xl border border-white/[0.06] bg-[#040d1c]/70">
-        {/* Floating zoom controls */}
+      <div
+        className={`relative z-10 w-full overflow-hidden rounded-2xl border border-white/[0.06] bg-[#040d1c]/70 ${
+          isFullscreen ? "flex min-h-0 flex-1 items-center justify-center" : ""
+        }`}
+      >
+        {/* Floating zoom & fullscreen controls */}
         <div className="absolute right-3 top-3 z-20 flex flex-col gap-1 rounded-xl border border-white/10 bg-[#051226]/85 p-1 backdrop-blur-md">
           <button
             type="button"
@@ -541,9 +651,17 @@ export function AdminWorldMap({
               onClick={() => setViewport({ scale: 1, tx: 0, ty: 0 })}
               className="flex h-7 w-7 items-center justify-center rounded-lg border-t border-white/10 text-[#7dede5] transition hover:bg-white/10"
             >
-              <Maximize2 className="h-3 w-3" />
+              <RotateCcw className="h-3 w-3" />
             </button>
           )}
+          <button
+            type="button"
+            title={isFullscreen ? "Quitter le plein écran (Échap)" : "Plein écran"}
+            onClick={() => setIsFullscreen((prev) => !prev)}
+            className="flex h-7 w-7 items-center justify-center rounded-lg border-t border-white/10 text-[#c5d9e8] transition hover:bg-white/10 hover:text-white"
+          >
+            {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+          </button>
         </div>
 
         {/* Zoom level badge */}
@@ -553,10 +671,16 @@ export function AdminWorldMap({
           </div>
         )}
 
+        <div
+          className={isFullscreen ? "relative max-h-full max-w-full w-full" : "relative w-full"}
+          style={isFullscreen ? { aspectRatio: `${MAP_WIDTH} / ${MAP_HEIGHT}` } : undefined}
+        >
         <svg
           ref={svgRef}
           viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
-          className={`block h-auto w-full select-none touch-none ${
+          className={`block w-full select-none touch-none ${
+            isFullscreen ? "h-full" : "h-auto"
+          } ${
             viewport.scale > 1 ? (isDragging ? "cursor-grabbing" : "cursor-grab") : ""
           }`}
           role="img"
@@ -703,21 +827,21 @@ export function AdminWorldMap({
                       handlePinClick(cluster);
                     }}
                   >
-                    {/* Animated radar pulse for paid or recently active devices */}
-                    {(cluster.recent24h || cluster.paidCount > 0) && (
-                      <circle r={pulseStart} fill="none" stroke={color} strokeWidth={1.35} opacity={0.75}>
+                    {/* Lighter animated radar pulse reserved for Paid & Live (<1h) so dense regions stay crisp */}
+                    {(cluster.recent1h || cluster.paidCount > 0) && (
+                      <circle r={pulseStart} fill="none" stroke={color} strokeWidth={1.15} opacity={0.65}>
                         <animate
                           attributeName="r"
                           from={String(pulseStart)}
-                          to={String(pulseStart + 13.5)}
-                          dur={cluster.recent1h || cluster.paidCount > 0 ? "2.1s" : "3.2s"}
+                          to={String(pulseStart + 11)}
+                          dur={cluster.paidCount > 0 ? "2.1s" : "2.6s"}
                           repeatCount="indefinite"
                         />
                         <animate
                           attributeName="opacity"
-                          from="0.7"
+                          from="0.6"
                           to="0"
-                          dur={cluster.recent1h || cluster.paidCount > 0 ? "2.1s" : "3.2s"}
+                          dur={cluster.paidCount > 0 ? "2.1s" : "2.6s"}
                           repeatCount="indefinite"
                         />
                       </circle>
@@ -786,6 +910,24 @@ export function AdminWorldMap({
                         </text>
                       </g>
                     )}
+
+                    {/* Crisp city label when zoomed, in fullscreen, toggled on, or hovered */}
+                    {(showCityLabels || isHovered) && cluster.city && (
+                      <text
+                        y={birdHeight * 0.54 + 6.5}
+                        textAnchor="middle"
+                        fill={isHovered ? "#ffffff" : "#dbeafe"}
+                        stroke="#041022"
+                        strokeWidth={2.8}
+                        paintOrder="stroke"
+                        strokeLinejoin="round"
+                        fontSize={isHovered ? 8.2 : 7.2}
+                        fontWeight={isHovered ? 700 : 600}
+                        className="pointer-events-none select-none"
+                      >
+                        {cluster.city.length > 15 ? `${cluster.city.slice(0, 14)}…` : cluster.city}
+                      </text>
+                    )}
                   </g>
                 );
               })}
@@ -851,6 +993,7 @@ export function AdminWorldMap({
                     type="button"
                     onClick={() => {
                       setPinnedClusterKey(null);
+                      setIsFullscreen(false);
                       onSelectDevice(d.id);
                     }}
                     className="flex w-full items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2 py-1.5 text-left text-[11px] text-[#c5d9e8] transition hover:border-[#7dede5]/45 hover:bg-[#40baff]/15"
@@ -908,11 +1051,12 @@ export function AdminWorldMap({
             </div>
           </div>
         )}
+        </div>
       </div>
 
       {/* Bottom country quick-jump strip */}
       {topCountries.length > 0 && (
-        <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="relative z-10 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {topCountries.map(([cc, count]) => {
               const isSelected = selectedCountry === cc;
