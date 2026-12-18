@@ -90,7 +90,8 @@ export function AdminUpdateBroadcastModal({
   onClose,
   onSent,
 }: AdminUpdateBroadcastModalProps) {
-  const [version, setVersion] = useState("1.0.4");
+  const [version, setVersion] = useState("");
+  const [latestVersions, setLatestVersions] = useState<Record<string, string>>({});
   const [platform, setPlatform] = useState(defaultPlatform);
   const [customMode, setCustomMode] = useState(false);
   const [activeNoteTab, setActiveNoteTab] = useState<LocaleCode>("fr");
@@ -119,14 +120,35 @@ export function AdminUpdateBroadcastModal({
     return { uniqueCount: seen.size, byLocale, activeLocales };
   }, [selectedPayments]);
 
+  const inferredPlatform = useMemo(() => {
+    if (platform && platform !== "auto") return platform;
+    const firstPlat = selectedPayments.find((p) => p.device_platform)?.device_platform;
+    return firstPlat || "ps5";
+  }, [platform, selectedPayments]);
+
   useEffect(() => {
     if (!open) return;
-    setPlatform(defaultPlatform && defaultPlatform !== "all" ? defaultPlatform : "auto");
+    const initialPlat = defaultPlatform && defaultPlatform !== "all" ? defaultPlatform : "auto";
+    setPlatform(initialPlat);
     setError(null);
     if (recipientSummary.activeLocales.length > 0) {
       setPreviewLocale(recipientSummary.activeLocales[0]);
     }
+    fetch("/api/admin/latest-versions", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json && json.versions && typeof json.versions === "object") {
+          setLatestVersions(json.versions as Record<string, string>);
+        }
+      })
+      .catch(() => {});
   }, [open, defaultPlatform, recipientSummary.activeLocales]);
+
+  useEffect(() => {
+    if (!open) return;
+    const autoVer = latestVersions[inferredPlatform] || latestVersions.ps5 || latestVersions.windows;
+    if (autoVer) setVersion(autoVer);
+  }, [open, inferredPlatform, latestVersions]);
 
   useEffect(() => {
     if (!open) return;
@@ -139,7 +161,7 @@ export function AdminUpdateBroadcastModal({
 
   if (!open) return null;
 
-  const cleanVer = version.trim().replace(/^v/i, "") || "1.0.4";
+  const cleanVer = version.trim().replace(/^v/i, "") || "…";
   const previewTpl = PREVIEW_TEMPLATES[previewLocale];
   const previewBodyNotes =
     customMode &&
