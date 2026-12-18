@@ -23,13 +23,15 @@ run(vpython,['-m','PyInstaller','--noconfirm','--clean','--onedir','--name','apa
 await cp(join(tools,'dist/apaz-backend'),join(runtime,'backend'),{recursive:true});
 const design=join(runtime,'backend/_internal/design');
 let html=await readFile(join(design,'index.html'),'utf8');
-html=html.replace('  <script src="vendor/hls.min.js"></script>','').replace('MAQUETTE INTERACTIVE · CONTENUS FICTIFS','APAZPLAYER · VOS CONTENUS');
+html=html.replace('  <script src="vendor/hls.min.js"></script>','  <script src="i18n.js"></script>').replace('MAQUETTE INTERACTIVE · CONTENUS FICTIFS','APAZPLAYER MAC · VOS CONTENUS');
 await writeFile(join(design,'index.html'),html);
 await cp(join(project,'desktop/native-player.js'),join(design,'player.js'));
+await cp(join(project,'desktop/i18n.js'),join(design,'i18n.js'));
 await mkdir(join(runtime,'mpv'),{recursive:true});
 await cp(mpv,join(runtime,'mpv/mpv'));await chmod(join(runtime,'mpv/mpv'),0o755);
 run('dylibbundler',['-od','-b','-x',join(runtime,'mpv/mpv'),'-d',join(runtime,'mpv/lib'),'-p','@executable_path/lib/']);
 await cp(join(project,'desktop/player-menu.lua'),join(runtime,'player-menu.lua'));
+await cp(join(project,'desktop/apaz-osc.lua'),join(runtime,'apaz-osc.lua'));
 await writeFile(join(runtime,'input.conf'),'ESC set fullscreen no\nF11 cycle fullscreen\nf cycle fullscreen\nq quit\nCLOSE_WIN quit\n');
 await cp(join(project,'desktop/licenses'),join(runtime,'licenses'),{recursive:true});
 const components=JSON.parse(output('brew',['info','--json=v2','--installed'])).formulae;
