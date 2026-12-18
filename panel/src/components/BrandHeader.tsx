@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Shield, Tv, Users } from "lucide-react";
+import { LifeBuoy, LogOut, Shield, Tv, Users } from "lucide-react";
 import { LanguageSwitcher } from "@/components/PanelI18nProvider";
 
 interface BrandHeaderProps {
@@ -54,6 +54,15 @@ export function BrandHeader({ rightSlot, onLogout, userLabel, showAdminNav = fal
               </Link>
             );
           })}
+          <a
+            href="https://apazplayer.com/support"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium text-[#8e9bb5] transition hover:bg-white/5 hover:text-white"
+          >
+            <LifeBuoy className="h-4 w-4" />
+            Support
+          </a>
         </nav>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
@@ -101,6 +110,15 @@ export function BrandHeader({ rightSlot, onLogout, userLabel, showAdminNav = fal
             </Link>
           );
         })}
+        <a
+          href="https://apazplayer.com/support"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-[#8e9bb5] transition hover:bg-white/5 hover:text-white"
+        >
+          <LifeBuoy className="h-3.5 w-3.5" />
+          Support
+        </a>
       </nav>
     </header>
   );
