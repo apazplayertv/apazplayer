@@ -6,7 +6,19 @@ import { feature } from "topojson-client";
 import type { Topology, GeometryCollection } from "topojson-specification";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import worldAtlas from "world-atlas/countries-110m.json";
-import { Globe2, MapPin, Maximize2, Minimize2, Minus, Plus, RotateCcw, X } from "lucide-react";
+import {
+  Globe2,
+  MapPin,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { ISO_NUMERIC_TO_ALPHA2, resolveDeviceCoords } from "@/lib/geo-coords";
 
 export interface WorldMapDevice {
@@ -28,9 +40,68 @@ export interface WorldMapDevice {
 
 interface AdminWorldMapProps {
   devices: WorldMapDevice[];
+  allDevices?: WorldMapDevice[];
   selectedCountry: string;
   onSelectCountry: (countryCode: string) => void;
   onSelectDevice?: (deviceId: string) => void;
+  onRefresh?: () => Promise<void> | void;
+}
+
+type AutoRefreshMinutes = 0 | 5 | 30 | 60;
+
+const REFRESH_OPTIONS: Array<{ value: AutoRefreshMinutes; label: string }> = [
+  { value: 30, label: "30 min" },
+  { value: 60, label: "1 h" },
+  { value: 5, label: "5 min" },
+  { value: 0, label: "Off" },
+];
+
+const LS_REFRESH_KEY = "apaz_map_auto_refresh_min";
+const LS_SOUND_KEY = "apaz_map_sound_enabled";
+
+/** Soft, melodic ascending chime synthesized via Web Audio API (no external asset). */
+function playArrivalChime(ctxRef: React.MutableRefObject<AudioContext | null>) {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!ctxRef.current) {
+      ctxRef.current = new AudioCtx();
+    }
+    const ctx = ctxRef.current;
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+
+    const now = ctx.currentTime;
+    // Gentle E-major warm chime (E5 -> G#5 -> B5 -> E6)
+    const notes = [
+      { freq: 659.25, delay: 0, dur: 0.42, peak: 0.085 },
+      { freq: 830.61, delay: 0.11, dur: 0.45, peak: 0.085 },
+      { freq: 987.77, delay: 0.22, dur: 0.52, peak: 0.09 },
+      { freq: 1318.51, delay: 0.34, dur: 0.68, peak: 0.065 },
+    ];
+
+    for (const n of notes) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(n.freq, now + n.delay);
+
+      gain.gain.setValueAtTime(0.0001, now + n.delay);
+      gain.gain.linearRampToValueAtTime(n.peak, now + n.delay + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + n.delay + n.dur);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + n.delay);
+      osc.stop(now + n.delay + n.dur + 0.02);
+    }
+  } catch {
+    // Ignore audio restrictions silently
+  }
 }
 
 interface MapCluster {
@@ -177,9 +248,11 @@ function formatRelativeShort(iso: string): string {
 
 export function AdminWorldMap({
   devices,
+  allDevices,
   selectedCountry,
   onSelectCountry,
   onSelectDevice,
+  onRefresh,
 }: AdminWorldMapProps) {
   const [hoveredClusterKey, setHoveredClusterKey] = useState<string | null>(null);
   const [pinnedClusterKey, setPinnedClusterKey] = useState<string | null>(null);
@@ -188,6 +261,114 @@ export function AdminWorldMap({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"all" | PinStatus>("all");
   const [showLabelsOverride, setShowLabelsOverride] = useState<boolean | null>(null);
+  const [autoRefreshMin, setAutoRefreshMin] = useState<AutoRefreshMinutes>(30);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastRefreshLabel, setLastRefreshLabel] = useState<string | null>(null);
+  const [recentArrivals, setRecentArrivals] = useState<WorldMapDevice[]>([]);
+  const [highlightedIds, setHighlightedIds] = useState<Set<string>>(() => new Set());
+
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const knownDeviceIdsRef = useRef<Set<string> | null>(null);
+  const arrivalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
+
+  // Hydrate persisted auto-refresh & sound preferences
+  useEffect(() => {
+    try {
+      const savedMin = Number(localStorage.getItem(LS_REFRESH_KEY));
+      if (savedMin === 0 || savedMin === 5 || savedMin === 30 || savedMin === 60) {
+        setAutoRefreshMin(savedMin);
+      }
+      const savedSound = localStorage.getItem(LS_SOUND_KEY);
+      if (savedSound === "0") setSoundEnabled(false);
+      else if (savedSound === "1") setSoundEnabled(true);
+    } catch {
+      // ignore storage access issues
+    }
+  }, []);
+
+  // Unlock Web Audio context on first user interaction so future timed chimes always play
+  const unlockAudio = useCallback(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new AudioCtx();
+      }
+      if (audioCtxRef.current.state === "suspended") {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const triggerRefresh = useCallback(async () => {
+    if (!onRefresh) return;
+    setIsRefreshing(true);
+    try {
+      await onRefresh();
+      setLastRefreshLabel(
+        new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+      );
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [onRefresh]);
+
+  // Scheduled auto-refresh (every 30m / 1h / 5m)
+  useEffect(() => {
+    if (!onRefresh || autoRefreshMin <= 0) return;
+    const ms = autoRefreshMin * 60_000;
+    const id = setInterval(() => {
+      void triggerRefresh();
+    }, ms);
+    return () => clearInterval(id);
+  }, [onRefresh, autoRefreshMin, triggerRefresh]);
+
+  // Detect genuinely new device installations (using unfiltered allDevices when provided)
+  const trackedDevices = allDevices ?? devices;
+  useEffect(() => {
+    if (trackedDevices.length === 0) return;
+
+    if (knownDeviceIdsRef.current === null) {
+      knownDeviceIdsRef.current = new Set(trackedDevices.map((d) => d.id));
+      return;
+    }
+
+    const known = knownDeviceIdsRef.current;
+    const newcomers: WorldMapDevice[] = [];
+    for (const d of trackedDevices) {
+      if (!known.has(d.id)) {
+        known.add(d.id);
+        newcomers.push(d);
+      }
+    }
+
+    if (newcomers.length > 0) {
+      if (soundEnabledRef.current) {
+        playArrivalChime(audioCtxRef);
+      }
+      setRecentArrivals(newcomers);
+      setHighlightedIds(new Set(newcomers.map((d) => d.id)));
+      if (arrivalTimerRef.current) clearTimeout(arrivalTimerRef.current);
+      arrivalTimerRef.current = setTimeout(() => {
+        setRecentArrivals([]);
+        setHighlightedIds(new Set());
+      }, 15_000);
+    }
+  }, [trackedDevices]);
+
+  useEffect(() => {
+    return () => {
+      if (arrivalTimerRef.current) clearTimeout(arrivalTimerRef.current);
+    };
+  }, []);
 
   const showCityLabels =
     showLabelsOverride !== null ? showLabelsOverride : isFullscreen || viewport.scale >= 2.2;
@@ -486,6 +667,7 @@ export function AdminWorldMap({
 
   return (
     <div
+      onPointerDown={unlockAudio}
       className={
         isFullscreen
           ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#030b18]/98 p-4 backdrop-blur-xl sm:p-5"
@@ -579,6 +761,74 @@ export function AdminWorldMap({
             })}
           </div>
 
+          {onRefresh && (
+            <div className="inline-flex items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[10px]">
+              <button
+                type="button"
+                title={
+                  lastRefreshLabel
+                    ? `Actualiser maintenant (dernière màj ${lastRefreshLabel})`
+                    : "Actualiser la carte maintenant"
+                }
+                onClick={() => void triggerRefresh()}
+                disabled={isRefreshing}
+                className="flex h-5 w-5 items-center justify-center rounded-full text-[#7dede5] transition hover:bg-white/10 disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3 w-3 ${isRefreshing ? "animate-spin" : ""}`} />
+              </button>
+              <select
+                aria-label="Fréquence d'actualisation automatique"
+                title="Fréquence de mise à jour automatique de la carte"
+                value={autoRefreshMin}
+                onChange={(e) => {
+                  const val = Number(e.target.value) as AutoRefreshMinutes;
+                  setAutoRefreshMin(val);
+                  try {
+                    localStorage.setItem(LS_REFRESH_KEY, String(val));
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="cursor-pointer bg-transparent pr-1.5 text-[10px] font-semibold text-[#c5d9e8] outline-none"
+              >
+                {REFRESH_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value} className="bg-[#051226] text-white">
+                    Auto {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <button
+            type="button"
+            title={
+              soundEnabled
+                ? "Alerte sonore activée (cliquer pour couper)"
+                : "Alerte sonore coupée (cliquer pour activer et tester)"
+            }
+            onClick={() => {
+              const next = !soundEnabled;
+              setSoundEnabled(next);
+              try {
+                localStorage.setItem(LS_SOUND_KEY, next ? "1" : "0");
+              } catch {
+                // ignore
+              }
+              if (next) {
+                playArrivalChime(audioCtxRef);
+              }
+            }}
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold transition ${
+              soundEnabled
+                ? "border-[#7dede5]/40 bg-[#7dede5]/10 text-[#7dede5] hover:bg-[#7dede5]/20"
+                : "border-white/10 bg-white/[0.03] text-[#8e9bb5] hover:border-white/25 hover:text-white"
+            }`}
+          >
+            {soundEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+            <span className="hidden sm:inline">{soundEnabled ? "Son" : "Muet"}</span>
+          </button>
+
           <button
             type="button"
             title={showCityLabels ? "Masquer les noms de villes" : "Afficher les noms de villes"}
@@ -663,6 +913,33 @@ export function AdminWorldMap({
             {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           </button>
         </div>
+
+        {/* Floating arrival toast when a new installation lands on the map */}
+        {recentArrivals.length > 0 && (
+          <div className="absolute bottom-3 left-3 z-30 flex max-w-xs items-center gap-2.5 rounded-2xl border border-[#7dede5]/50 bg-[#051226]/95 px-3 py-2 text-xs shadow-2xl backdrop-blur-md">
+            <LegendBirdIcon status="active" />
+            <div className="min-w-0 flex-1">
+              <div className="font-bold text-white">
+                {recentArrivals.length === 1
+                  ? "Nouvelle installation !"
+                  : `${recentArrivals.length} nouvelles installations !`}
+              </div>
+              <div className="truncate text-[11px] text-[#7dede5]">
+                {countryCodeToFlag(recentArrivals[0].country_code)}{" "}
+                {[recentArrivals[0].city, recentArrivals[0].country_code].filter(Boolean).join(", ") ||
+                  "Nouvel appareil"}{" "}
+                · {formatPlatformShort(recentArrivals[0])}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRecentArrivals([])}
+              className="rounded-md p-0.5 text-[#8e9bb5] hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Zoom level badge */}
         {viewport.scale > 1.05 && (
@@ -793,6 +1070,8 @@ export function AdminWorldMap({
                 const isSelected = Boolean(
                   cluster.countryCode && selectedCountry === cluster.countryCode
                 );
+                const isNewArrival =
+                  highlightedIds.size > 0 && cluster.devices.some((d) => highlightedIds.has(d.id));
                 const status: PinStatus =
                   cluster.paidCount > 0
                     ? "paid"
@@ -827,6 +1106,29 @@ export function AdminWorldMap({
                       handlePinClick(cluster);
                     }}
                   >
+                    {/* Special golden-cyan arrival burst when a brand-new installation lands */}
+                    {isNewArrival && (
+                      <>
+                        <circle r={pulseStart} fill="none" stroke="#fde047" strokeWidth={2.1} opacity={0.95}>
+                          <animate
+                            attributeName="r"
+                            from={String(pulseStart)}
+                            to={String(pulseStart + 24)}
+                            dur="1.4s"
+                            repeatCount="indefinite"
+                          />
+                          <animate
+                            attributeName="opacity"
+                            from="0.95"
+                            to="0"
+                            dur="1.4s"
+                            repeatCount="indefinite"
+                          />
+                        </circle>
+                        <circle r={pulseStart * 0.8} fill="#fde047" opacity={0.22} />
+                      </>
+                    )}
+
                     {/* Lighter animated radar pulse reserved for Paid & Live (<1h) so dense regions stay crisp */}
                     {(cluster.recent1h || cluster.paidCount > 0) && (
                       <circle r={pulseStart} fill="none" stroke={color} strokeWidth={1.15} opacity={0.65}>

@@ -1518,9 +1518,11 @@ export default function AdminPage() {
             {showMap && (
               <AdminWorldMap
                 devices={filteredDevices}
+                allDevices={allDevices}
                 selectedCountry={countryFilter}
                 onSelectCountry={setCountryFilter}
                 onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)}
+                onRefresh={loadOverview}
               />
             )}
 
