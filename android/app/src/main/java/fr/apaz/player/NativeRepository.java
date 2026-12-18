@@ -225,6 +225,7 @@ final class NativeRepository {
                         save();synced++;
                     }catch(Exception ignored){}
                 }
+                if(synced>0)syncLicenseSourceCounts(true);
             }
             return obj("license",lic,"synced_playlists",synced);
         }

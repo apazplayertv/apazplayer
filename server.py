@@ -653,6 +653,8 @@ class Handler(SimpleHTTPRequestHandler):
                             synced += 1
                         except Exception:
                             pass
+                    if synced > 0:
+                        self.server.licensing.notify_sources_changed()
                 return self.send_json({'license': lic, 'synced_playlists': synced})
             if route == '/api/playback/stop':
                 self.server.playback.stop(str(payload.get('token','')))

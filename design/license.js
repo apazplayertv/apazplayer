@@ -9,6 +9,7 @@
   const CACHE_KEY = 'apaz-license-cache-v1';
   const SEED_KEY = 'apaz-device-seed-v1';
   const WELCOME_KEY = 'apaz-trial-welcomed-v1';
+  const SYNC_VER_KEY = 'apaz-playlists-synced-ver-v1';
 
   const esc = (v) =>
     String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -112,7 +113,7 @@
           hardware_fingerprint: fp,
           mac_address: cached?.mac_address || undefined,
           platform: plat,
-          app_version: '1.0.0',
+          app_version: '1.0.1',
           ...(counts || {}),
         }),
       });
@@ -252,6 +253,9 @@
         if (directMode) {
           const out = await directHandshake(true);
           state = out.license;
+          if (state?.usable && !state.offline && state.playlists_version) {
+            try { localStorage.setItem(SYNC_VER_KEY, String(state.playlists_version)); } catch {}
+          }
           applyState();
           if (out.synced > 0) window.location.reload();
         } else {
@@ -263,6 +267,9 @@
           if (res.ok) {
             const data = await res.json();
             state = data.license;
+            if (state?.usable && !state.offline && state.playlists_version) {
+              try { localStorage.setItem(SYNC_VER_KEY, String(state.playlists_version)); } catch {}
+            }
             applyState();
             if (data.synced_playlists > 0) window.location.reload();
           }
@@ -339,6 +346,44 @@
     }
   }
 
+  function readSyncedVersion() {
+    try { return Number(localStorage.getItem(SYNC_VER_KEY) || '0'); } catch { return 0; }
+  }
+
+  function writeSyncedVersion(ver) {
+    try { localStorage.setItem(SYNC_VER_KEY, String(ver)); } catch {}
+  }
+
+  async function maybeAutoSyncPlaylists(lic) {
+    if (!lic || !lic.usable || lic.offline) return;
+    const targetVer = Number(lic.playlists_version || 1);
+    if (readSyncedVersion() === targetVer) return;
+    try {
+      if (directMode) {
+        if (!lic.device_token) return;
+        const synced = await syncDirectPlaylists(lic.device_token);
+        writeSyncedVersion(targetVer);
+        if (synced > 0) window.location.reload();
+      } else {
+        const res = await fetch('/api/license/refresh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sync_playlists: true }),
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.license) {
+          state = data.license;
+          applyState();
+        }
+        writeSyncedVersion(Number(data.license?.playlists_version || targetVer));
+        if (data.synced_playlists > 0) window.location.reload();
+      }
+    } catch {
+      // Silencieux : ne bloque jamais l'interface si le réseau coupe.
+    }
+  }
+
   async function init() {
     if (location.protocol === 'file:' && !window.ApazTizen && !window.ApazWebOS) return;
     const plat = detectClientPlatform();
@@ -349,6 +394,7 @@
       const out = await directHandshake(false);
       state = out.license;
       applyState();
+      maybeAutoSyncPlaylists(state);
       return;
     }
     try {
@@ -356,6 +402,23 @@
       if (!res.ok) return;
       state = await res.json();
       applyState();
+      if (!state?.configured) return;
+      // Rafraîchit la licence en arrière-plan au démarrage pour capter les activations
+      // et les nouvelles playlists ajoutées depuis panel.apazplayer.com/portal.
+      fetch('/api/license/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sync_playlists: false }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.license) {
+            state = data.license;
+            applyState();
+            maybeAutoSyncPlaylists(state);
+          }
+        })
+        .catch(() => {});
     } catch {
       // Mode dev local sans panel configuré.
     }
