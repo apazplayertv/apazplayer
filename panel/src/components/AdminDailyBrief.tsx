@@ -1,0 +1,471 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  CreditCard,
+  Globe2,
+  ListVideo,
+  Sparkles,
+  Tv,
+} from "lucide-react";
+import { formatPrice } from "@/components/StatusBadge";
+
+export interface DailyBriefDevice {
+  id: string;
+  platform: string;
+  app_version: string;
+  country_code: string | null;
+  city: string | null;
+  handshake_count: number;
+  playlists_count: number;
+  local_sources_count: number;
+  local_xtream_count: number;
+  local_m3u_count: number;
+  effective_status: string;
+  days_remaining: number | null;
+  last_seen_at: string;
+  created_at: string;
+}
+
+export interface DailyBriefPayment {
+  id: string;
+  amount_cents: number;
+  currency: string;
+  kind: string;
+  created_at: string;
+  completed_at: string | null;
+}
+
+interface AdminDailyBriefProps {
+  devices: DailyBriefDevice[];
+  payments: DailyBriefPayment[];
+  pendingPaymentsCount: number;
+  supportUnread: number;
+  mailUnread: number;
+  onAction: (action: {
+    type:
+      | "filter_24h"
+      | "filter_7d"
+      | "filter_playlist"
+      | "filter_expiring"
+      | "filter_country"
+      | "filter_version"
+      | "tab_payments"
+      | "tab_support"
+      | "tab_mail";
+    value?: string;
+  }) => void;
+}
+
+type BriefWindow = "today" | "24h" | "7d";
+
+function countryCodeToFlag(code: string | null): string {
+  if (!code || !/^[A-Z]{2}$/i.test(code)) return "🌍";
+  return code
+    .toUpperCase()
+    .split("")
+    .map((c) => String.fromCodePoint(127397 + c.charCodeAt(0)))
+    .join("");
+}
+
+function getPlatformKey(d: { platform: string; app_version?: string | null }): string {
+  return /vega/i.test(d.app_version || "") ? "vega_os" : d.platform || "unknown";
+}
+
+function formatPlatformShort(key: string): string {
+  const labels: Record<string, string> = {
+    windows: "Win",
+    macos: "Mac",
+    android: "And",
+    android_tv: "ATV",
+    ps5: "PS5",
+    vega_os: "Vega",
+    tizen: "Tizen",
+    webos: "webOS",
+    ios: "iOS",
+  };
+  return labels[key] || key.toUpperCase();
+}
+
+export function AdminDailyBrief({
+  devices,
+  payments,
+  pendingPaymentsCount,
+  supportUnread,
+  mailUnread,
+  onAction,
+}: AdminDailyBriefProps) {
+  const [windowMode, setWindowMode] = useState<BriefWindow>("today");
+  const [collapsed, setCollapsed] = useState(false);
+
+  const brief = useMemo(() => {
+    const now = new Date();
+    const nowMs = now.getTime();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const cutoffMs =
+      windowMode === "today"
+        ? startOfToday
+        : windowMode === "24h"
+          ? nowMs - 24 * 3_600_000
+          : nowMs - 7 * 86_400_000;
+
+    let newDevicesCount = 0;
+    const newByPlat = new Map<string, number>();
+
+    let activeCount = 0;
+    let online1h = 0;
+    let activeWithPlaylist = 0;
+    let activeXtream = 0;
+    let activeM3u = 0;
+    let activePortal = 0;
+
+    const countryCounts = new Map<string, number>();
+    const versionCounts = new Map<string, number>();
+    let expiringSoon = 0;
+
+    for (const d of devices) {
+      const createdMs = Date.parse(d.created_at || "");
+      const lastSeenMs = Date.parse(d.last_seen_at || "");
+      const hasSource = Math.max(d.playlists_count || 0, d.local_sources_count || 0) > 0;
+
+      if (Number.isFinite(createdMs) && createdMs >= cutoffMs) {
+        newDevicesCount++;
+        const pk = getPlatformKey(d);
+        newByPlat.set(pk, (newByPlat.get(pk) || 0) + 1);
+      }
+
+      if (Number.isFinite(lastSeenMs) && lastSeenMs >= cutoffMs) {
+        activeCount++;
+        if (nowMs - lastSeenMs <= 3_600_000) online1h++;
+        if (hasSource) activeWithPlaylist++;
+        if ((d.local_xtream_count || 0) > 0) activeXtream++;
+        if ((d.local_m3u_count || 0) > 0) activeM3u++;
+        if ((d.playlists_count || 0) > 0) activePortal++;
+        if (d.country_code) {
+          const cc = d.country_code.toUpperCase();
+          countryCounts.set(cc, (countryCounts.get(cc) || 0) + 1);
+        }
+        if (d.app_version) {
+          versionCounts.set(d.app_version, (versionCounts.get(d.app_version) || 0) + 1);
+        }
+      }
+
+      if (
+        (d.effective_status === "trial" || d.effective_status === "active_1y") &&
+        typeof d.days_remaining === "number" &&
+        d.days_remaining >= 0 &&
+        d.days_remaining <= 3
+      ) {
+        expiringSoon++;
+      }
+    }
+
+    let salesCount = 0;
+    let salesCents = 0;
+    for (const p of payments) {
+      const ts = Date.parse(p.completed_at || p.created_at || "");
+      if (Number.isFinite(ts) && ts >= cutoffMs) {
+        salesCount++;
+        salesCents += p.amount_cents || 0;
+      }
+    }
+
+    const topNewPlats = Array.from(newByPlat.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3);
+    const countries = Array.from(countryCounts.entries()).sort((a, b) => b[1] - a[1]);
+    const versions = Array.from(versionCounts.entries())
+      .sort((a, b) => b[0].localeCompare(a[0], undefined, { numeric: true }))
+      .slice(0, 5);
+
+    const alertsTotal = pendingPaymentsCount + supportUnread + mailUnread + expiringSoon;
+
+    return {
+      newDevicesCount,
+      topNewPlats,
+      activeCount,
+      online1h,
+      activeWithPlaylist,
+      activeXtream,
+      activeM3u,
+      activePortal,
+      salesCount,
+      salesCents,
+      countries,
+      versions,
+      expiringSoon,
+      alertsTotal,
+    };
+  }, [devices, payments, windowMode, pendingPaymentsCount, supportUnread, mailUnread]);
+
+  const dateLabel = useMemo(
+    () =>
+      new Date().toLocaleDateString("fr-FR", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+      }),
+    []
+  );
+
+  return (
+    <section className="glass-card rounded-3xl border border-[#40baff]/25 p-4 sm:p-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#7dede5] opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#7dede5]" />
+          </span>
+          <Sparkles className="h-4 w-4 text-[#7dede5]" />
+          <h2 className="text-xs font-extrabold uppercase tracking-wider text-white">
+            Actualité du jour
+          </h2>
+          <span className="rounded-full bg-white/5 px-2.5 py-0.5 text-[11px] capitalize text-[#8e9bb5]">
+            {dateLabel}
+          </span>
+          {brief.online1h > 0 && (
+            <span className="rounded-full border border-[#7dede5]/30 bg-[#7dede5]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#7dede5]">
+              {brief.online1h} en ligne (&lt; 1 h)
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[11px]">
+            {(
+              [
+                { id: "today", label: "Aujourd'hui" },
+                { id: "24h", label: "24 h" },
+                { id: "7d", label: "7 jours" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setWindowMode(opt.id)}
+                className={`rounded-full px-2.5 py-0.5 font-semibold transition ${
+                  windowMode === opt.id
+                    ? "bg-[#40baff]/25 text-white"
+                    : "text-[#8e9bb5] hover:text-white"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setCollapsed((v) => !v)}
+            title={collapsed ? "Déplier le résumé" : "Réduire le résumé"}
+            className="rounded-xl border border-white/10 bg-white/5 p-1.5 text-[#8e9bb5] transition hover:bg-white/10 hover:text-white"
+          >
+            {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+      </div>
+
+      {!collapsed && (
+        <div className="mt-4 space-y-3.5">
+          {/* 5 compact clickable daily tiles */}
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+            {/* Tile 1: New installs */}
+            <button
+              type="button"
+              onClick={() =>
+                onAction({ type: windowMode === "7d" ? "filter_7d" : "filter_24h" })
+              }
+              className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-left transition hover:border-[#40baff]/40 hover:bg-white/[0.06]"
+            >
+              <div className="flex items-center justify-between text-[11px] text-[#8e9bb5]">
+                <span>Nouveaux appareils</span>
+                <Tv className="h-3.5 w-3.5 text-[#40baff]" />
+              </div>
+              <div className="mt-1 text-xl font-extrabold text-white">
+                +{brief.newDevicesCount}
+              </div>
+              <div className="mt-0.5 truncate text-[10px] text-[#8e9bb5]">
+                {brief.topNewPlats.length > 0
+                  ? brief.topNewPlats
+                      .map(([k, n]) => `${n} ${formatPlatformShort(k)}`)
+                      .join(" · ")
+                  : "Aucune nouvelle MAC"}
+              </div>
+            </button>
+
+            {/* Tile 2: Active devices */}
+            <button
+              type="button"
+              onClick={() =>
+                onAction({ type: windowMode === "7d" ? "filter_7d" : "filter_24h" })
+              }
+              className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-left transition hover:border-[#7dede5]/40 hover:bg-white/[0.06]"
+            >
+              <div className="flex items-center justify-between text-[11px] text-[#8e9bb5]">
+                <span>Appareils actifs</span>
+                <Activity className="h-3.5 w-3.5 text-[#7dede5]" />
+              </div>
+              <div className="mt-1 text-xl font-extrabold text-white">{brief.activeCount}</div>
+              <div className="mt-0.5 truncate text-[10px] text-[#8e9bb5]">
+                {brief.countries.length} pays différent{brief.countries.length > 1 ? "s" : ""}
+              </div>
+            </button>
+
+            {/* Tile 3: Playlists active */}
+            <button
+              type="button"
+              onClick={() => onAction({ type: "filter_playlist" })}
+              className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-left transition hover:border-emerald-400/40 hover:bg-white/[0.06]"
+            >
+              <div className="flex items-center justify-between text-[11px] text-[#8e9bb5]">
+                <span>Avec playlist</span>
+                <ListVideo className="h-3.5 w-3.5 text-emerald-400" />
+              </div>
+              <div className="mt-1 text-xl font-extrabold text-emerald-300">
+                {brief.activeWithPlaylist}
+              </div>
+              <div className="mt-0.5 truncate text-[10px] text-[#8e9bb5]">
+                {brief.activeWithPlaylist > 0
+                  ? `${brief.activeXtream} Xtream · ${brief.activeM3u} M3U · ${brief.activePortal} Port.`
+                  : "0 source active sur la période"}
+              </div>
+            </button>
+
+            {/* Tile 4: Sales */}
+            <button
+              type="button"
+              onClick={() => onAction({ type: "tab_payments" })}
+              className={`rounded-2xl border p-3 text-left transition ${
+                brief.salesCount > 0
+                  ? "border-emerald-400/35 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.13]"
+                  : "border-white/[0.08] bg-white/[0.03] hover:border-white/20 hover:bg-white/[0.06]"
+              }`}
+            >
+              <div className="flex items-center justify-between text-[11px] text-[#8e9bb5]">
+                <span>Ventes</span>
+                <CreditCard className="h-3.5 w-3.5 text-emerald-300" />
+              </div>
+              <div className="mt-1 text-xl font-extrabold text-emerald-300">
+                {formatPrice(brief.salesCents)}
+              </div>
+              <div className="mt-0.5 truncate text-[10px] text-[#c5d9e8]">
+                {brief.salesCount > 0
+                  ? `${brief.salesCount} paiement${brief.salesCount > 1 ? "s" : ""} validé${brief.salesCount > 1 ? "s" : ""}`
+                  : "Aucune vente sur la période"}
+              </div>
+            </button>
+
+            {/* Tile 5: Alerts / Action needed */}
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3">
+              <div className="flex items-center justify-between text-[11px] text-[#8e9bb5]">
+                <span>À surveiller</span>
+                {brief.alertsTotal > 0 ? (
+                  <AlertTriangle className="h-3.5 w-3.5 text-amber-300" />
+                ) : (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                )}
+              </div>
+              {brief.alertsTotal === 0 ? (
+                <div className="mt-2 text-xs font-semibold text-emerald-300">
+                  ✓ Tout est calme
+                </div>
+              ) : (
+                <div className="mt-1.5 flex flex-wrap gap-1 text-[10px]">
+                  {pendingPaymentsCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => onAction({ type: "tab_payments" })}
+                      className="rounded-md bg-amber-400/20 px-1.5 py-0.5 font-bold text-amber-200 hover:bg-amber-400/30"
+                    >
+                      {pendingPaymentsCount} PayPal.Me
+                    </button>
+                  )}
+                  {supportUnread > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => onAction({ type: "tab_support" })}
+                      className="rounded-md bg-[#7dede5]/20 px-1.5 py-0.5 font-bold text-[#7dede5] hover:bg-[#7dede5]/30"
+                    >
+                      {supportUnread} ticket{supportUnread > 1 ? "s" : ""}
+                    </button>
+                  )}
+                  {mailUnread > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => onAction({ type: "tab_mail" })}
+                      className="rounded-md bg-[#40baff]/20 px-1.5 py-0.5 font-bold text-[#c8f4ff] hover:bg-[#40baff]/30"
+                    >
+                      {mailUnread} mail{mailUnread > 1 ? "s" : ""}
+                    </button>
+                  )}
+                  {brief.expiringSoon > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => onAction({ type: "filter_expiring" })}
+                      className="rounded-md bg-rose-500/20 px-1.5 py-0.5 font-bold text-rose-200 hover:bg-rose-500/30"
+                    >
+                      {brief.expiringSoon} expire ≤ 3j
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Bottom strip: Active countries + Active versions */}
+          {(brief.countries.length > 0 || brief.versions.length > 0) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-3 text-[11px]">
+              {brief.countries.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#8e9bb5]">
+                    <Globe2 className="h-3.5 w-3.5 text-[#7dede5]" />
+                    Pays ({brief.countries.length}) :
+                  </span>
+                  {brief.countries.slice(0, 12).map(([cc, count]) => (
+                    <button
+                      key={cc}
+                      type="button"
+                      onClick={() => onAction({ type: "filter_country", value: cc })}
+                      className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-[#c5d9e8] transition hover:border-[#7dede5]/50 hover:text-white"
+                    >
+                      <span>{countryCodeToFlag(cc)}</span>
+                      <span>{cc}</span>
+                      <span className="text-[#7dede5]">{count}</span>
+                    </button>
+                  ))}
+                  {brief.countries.length > 12 && (
+                    <span className="text-[10px] text-[#8e9bb5]">
+                      +{brief.countries.length - 12} autres
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {brief.versions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold text-[#8e9bb5]">Versions :</span>
+                  {brief.versions.map(([ver, count]) => (
+                    <button
+                      key={ver}
+                      type="button"
+                      onClick={() => onAction({ type: "filter_version", value: ver })}
+                      className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-[#7dede5] transition hover:border-[#7dede5]/50 hover:bg-white/10"
+                    >
+                      v{ver} <span className="text-[#8e9bb5]">({count})</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

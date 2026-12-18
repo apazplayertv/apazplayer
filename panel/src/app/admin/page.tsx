@@ -38,6 +38,7 @@ import { AdminWorldMap } from "@/components/AdminWorldMap";
 import { AdminInsightsPanel } from "@/components/AdminInsightsPanel";
 import { AdminDeviceDrawer } from "@/components/AdminDeviceDrawer";
 import { AdminUpdateBroadcastModal } from "@/components/AdminUpdateBroadcastModal";
+import { AdminDailyBrief } from "@/components/AdminDailyBrief";
 import {
   formatDateFr,
   formatMacInput,
@@ -1082,6 +1083,37 @@ export default function AdminPage() {
             </div>
           </div>
         </section>
+
+        {/* Daily Brief / Actualité du jour */}
+        <AdminDailyBrief
+          devices={allDevices}
+          payments={allPayments}
+          pendingPaymentsCount={data.pending_payments?.length || 0}
+          supportUnread={supportUnread}
+          mailUnread={mailUnread}
+          onAction={(action) => {
+            if (action.type === "tab_payments") {
+              setTab("payments");
+              return;
+            }
+            if (action.type === "tab_support") {
+              setTab("support");
+              return;
+            }
+            if (action.type === "tab_mail") {
+              setTab("mail");
+              return;
+            }
+            setTab("devices");
+            resetAllFilters();
+            if (action.type === "filter_24h") setActivityFilter("24h");
+            else if (action.type === "filter_7d") setActivityFilter("7d");
+            else if (action.type === "filter_playlist") setSourceFilter("with");
+            else if (action.type === "filter_expiring") setExpiryFilter("3d");
+            else if (action.type === "filter_country" && action.value) setCountryFilter(action.value);
+            else if (action.type === "filter_version" && action.value) setVersionFilter(action.value);
+          }}
+        />
 
         {/* Platform breakdown strip */}
         {Object.keys(kpis.by_platform).length > 0 && (
