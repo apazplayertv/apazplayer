@@ -446,3 +446,84 @@ export async function sendSupportEmail(params: {
 
   return { messageId: info.messageId || "" };
 }
+
+export interface BulkEmailMessage {
+  to: string;
+  subject: string;
+  text: string;
+  replyTo?: string;
+  headline?: string;
+  badge?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  lang?: MailLocale;
+}
+
+export async function sendBulkSupportEmails(
+  messages: BulkEmailMessage[],
+  delayMs = 450
+): Promise<{ sent: number; failed: number; errors: Array<{ to: string; error: string }> }> {
+  const cfg = getMailConfig();
+  if (!cfg) {
+    throw new Error("Variables SUPPORT_MAIL_USER / SUPPORT_MAIL_PASS non configurées.");
+  }
+  if (messages.length === 0) {
+    return { sent: 0, failed: 0, errors: [] };
+  }
+
+  const transporter = nodemailer.createTransport({
+    host: cfg.host,
+    port: 465,
+    secure: true,
+    pool: true,
+    maxConnections: 1,
+    maxMessages: 100,
+    auth: { user: cfg.user, pass: cfg.pass },
+  });
+
+  let sent = 0;
+  let failed = 0;
+  const errors: Array<{ to: string; error: string }> = [];
+
+  try {
+    for (let i = 0; i < messages.length; i++) {
+      const m = messages[i];
+      const locale: MailLocale = m.lang || "fr";
+      const bodyText = `${m.text}${MAIL_CHROME[locale].plainSig}`;
+      const bodyHtml = buildBrandedEmailHtml({
+        text: m.text,
+        headline: m.headline,
+        badge: m.badge,
+        ctaLabel: m.ctaLabel,
+        ctaUrl: m.ctaUrl,
+        lang: locale,
+      });
+
+      try {
+        await transporter.sendMail({
+          from: `"Support ApazPlayer" <${cfg.user}>`,
+          to: m.to,
+          replyTo: m.replyTo || cfg.user,
+          subject: m.subject,
+          text: bodyText,
+          html: bodyHtml,
+        });
+        sent++;
+      } catch (err) {
+        failed++;
+        errors.push({
+          to: m.to,
+          error: err instanceof Error ? err.message : "Erreur d'envoi SMTP",
+        });
+      }
+
+      if (i < messages.length - 1 && delayMs > 0) {
+        await new Promise((r) => setTimeout(r, delayMs));
+      }
+    }
+  } finally {
+    transporter.close();
+  }
+
+  return { sent, failed, errors };
+}

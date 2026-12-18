@@ -17,6 +17,7 @@ import {
   Layers,
   LifeBuoy,
   Mail,
+  Megaphone,
   Plus,
   RotateCcw,
   Search,
@@ -35,6 +36,7 @@ import { AdminMailTab } from "@/components/AdminMailTab";
 import { AdminWorldMap } from "@/components/AdminWorldMap";
 import { AdminInsightsPanel } from "@/components/AdminInsightsPanel";
 import { AdminDeviceDrawer } from "@/components/AdminDeviceDrawer";
+import { AdminUpdateBroadcastModal } from "@/components/AdminUpdateBroadcastModal";
 import {
   formatDateFr,
   formatMacInput,
@@ -288,6 +290,9 @@ export default function AdminPage() {
   const [showMap, setShowMap] = useState(true);
   const [showInsights, setShowInsights] = useState(true);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const [paymentPlatformFilter, setPaymentPlatformFilter] = useState<string>("all");
+  const [selectedPaymentIds, setSelectedPaymentIds] = useState<string[]>([]);
+  const [showUpdateBroadcastModal, setShowUpdateBroadcastModal] = useState(false);
   const [banner, setBanner] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -616,6 +621,70 @@ export default function AdminPage() {
     () => (selectedDeviceId ? allDevices.find((d) => d.id === selectedDeviceId) || null : null),
     [allDevices, selectedDeviceId]
   );
+
+  const allPayments = data?.payments ?? [];
+  const paymentPlatforms = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of allPayments) {
+      if (p.device_platform) {
+        const key = getDevicePlatformKey({
+          platform: p.device_platform,
+          app_version: p.device_app_version,
+        });
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  }, [allPayments]);
+
+  const filteredPayments = useMemo(() => {
+    if (paymentPlatformFilter === "all") return allPayments;
+    return allPayments.filter((p) => {
+      if (!p.device_platform) return false;
+      return (
+        getDevicePlatformKey({
+          platform: p.device_platform,
+          app_version: p.device_app_version,
+        }) === paymentPlatformFilter
+      );
+    });
+  }, [allPayments, paymentPlatformFilter]);
+
+  const selectablePayments = useMemo(
+    () =>
+      filteredPayments.filter(
+        (p) => (p.kind === "b2c_1y" || p.kind === "b2c_lifetime") && Boolean(p.customer_email)
+      ),
+    [filteredPayments]
+  );
+
+  const selectedPaymentObjects = useMemo(() => {
+    const idSet = new Set(selectedPaymentIds);
+    return allPayments.filter(
+      (p) => idSet.has(p.id) && (p.kind === "b2c_1y" || p.kind === "b2c_lifetime") && Boolean(p.customer_email)
+    );
+  }, [allPayments, selectedPaymentIds]);
+
+  const allVisibleSelected =
+    selectablePayments.length > 0 &&
+    selectablePayments.every((p) => selectedPaymentIds.includes(p.id));
+
+  function toggleSelectAllPayments() {
+    if (allVisibleSelected) {
+      const visibleIds = new Set(selectablePayments.map((p) => p.id));
+      setSelectedPaymentIds((prev) => prev.filter((id) => !visibleIds.has(id)));
+    } else {
+      const next = new Set(selectedPaymentIds);
+      for (const p of selectablePayments) next.add(p.id);
+      setSelectedPaymentIds(Array.from(next));
+    }
+  }
+
+  function togglePaymentSelection(id: string) {
+    setSelectedPaymentIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
 
   const filterOptions = useMemo(() => {
     const platCounts = new Map<string, number>();
@@ -1642,9 +1711,77 @@ export default function AdminPage() {
                 Aucun paiement enregistré pour le moment. Dès qu&apos;un utilisateur paie sur Stripe à la fin de son essai, la vente apparaîtra ici en temps réel.
               </div>
             ) : (
+              <>
+                {/* Bulk Update Announcement Toolbar */}
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentPlatformFilter("all")}
+                      className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                        paymentPlatformFilter === "all"
+                          ? "bg-[#40baff]/20 text-white ring-1 ring-[#40baff]/50"
+                          : "bg-white/5 text-[#8e9bb5] hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      Tous ({allPayments.length})
+                    </button>
+                    {paymentPlatforms.map(([plat, count]) => (
+                      <button
+                        key={plat}
+                        type="button"
+                        onClick={() => setPaymentPlatformFilter(plat)}
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                          paymentPlatformFilter === plat
+                            ? "bg-[#40baff]/20 text-white ring-1 ring-[#40baff]/50"
+                            : "bg-white/5 text-[#8e9bb5] hover:bg-white/10 hover:text-white"
+                        }`}
+                      >
+                        {formatPlatformLabel(plat)} ({count})
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {selectablePayments.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={toggleSelectAllPayments}
+                        className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-[#c5d9e8] transition hover:bg-white/10 hover:text-white"
+                      >
+                        {allVisibleSelected ? "Tout désélectionner" : "Tout sélectionner"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={selectedPaymentObjects.length === 0}
+                      onClick={() => setShowUpdateBroadcastModal(true)}
+                      className="btn-apaz inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Megaphone className="h-3.5 w-3.5" />
+                      Annoncer une mise à jour
+                      {selectedPaymentObjects.length > 0 && (
+                        <span className="rounded-full bg-[#02101f]/30 px-1.5 py-0.2 text-[10px]">
+                          {selectedPaymentObjects.length}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-white/10 text-[#8e9bb5]">
                   <tr>
+                    <th className="w-8 pb-3 pr-2">
+                      <input
+                        type="checkbox"
+                        aria-label="Tout sélectionner"
+                        checked={allVisibleSelected}
+                        disabled={selectablePayments.length === 0}
+                        onChange={toggleSelectAllPayments}
+                        className="h-3.5 w-3.5 cursor-pointer accent-[#7dede5]"
+                      />
+                    </th>
                     <th className="pb-3 pr-4">Date</th>
                     <th className="pb-3 pr-4">Client (E-mail)</th>
                     <th className="pb-3 pr-4">Appareil / Revendeur</th>
@@ -1656,8 +1793,28 @@ export default function AdminPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {data.payments.map((p) => (
-                    <tr key={p.id} className="hover:bg-white/[0.02]">
+                  {filteredPayments.map((p) => {
+                    const canSelect =
+                      (p.kind === "b2c_1y" || p.kind === "b2c_lifetime") && Boolean(p.customer_email);
+                    const isChecked = selectedPaymentIds.includes(p.id);
+                    return (
+                    <tr
+                      key={p.id}
+                      className={`hover:bg-white/[0.02] ${isChecked ? "bg-[#40baff]/[0.06]" : ""}`}
+                    >
+                      <td className="py-3 pr-2">
+                        {canSelect ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`Sélectionner ${p.customer_email}`}
+                            checked={isChecked}
+                            onChange={() => togglePaymentSelection(p.id)}
+                            className="h-3.5 w-3.5 cursor-pointer accent-[#7dede5]"
+                          />
+                        ) : (
+                          <span className="text-[#8e9bb5]/40">—</span>
+                        )}
+                      </td>
                       <td className="py-3 pr-4 text-[#c5d9e8]">
                         {formatDateFr(p.completed_at || p.created_at)}
                       </td>
@@ -1732,9 +1889,11 @@ export default function AdminPage() {
                         )}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
+              </>
             )}
           </section>
           </div>
@@ -2218,6 +2377,17 @@ export default function AdminPage() {
         onClose={() => setSelectedDeviceId(null)}
         onDeviceUpdated={loadOverview}
         onRunDeviceAction={runDeviceAction}
+      />
+
+      <AdminUpdateBroadcastModal
+        open={showUpdateBroadcastModal}
+        selectedPayments={selectedPaymentObjects}
+        defaultPlatform={paymentPlatformFilter}
+        onClose={() => setShowUpdateBroadcastModal(false)}
+        onSent={(summaryText) => {
+          setBanner({ kind: "ok", text: summaryText });
+          setSelectedPaymentIds([]);
+        }}
       />
     </div>
   );
