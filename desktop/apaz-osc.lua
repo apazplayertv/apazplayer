@@ -105,7 +105,9 @@ local C = {
   bg_hover     = '3A2413', -- #13243a Hover surface
   border       = '6B4A2C', -- #2c4a6b Subtle glass border
   black        = '0A0602', -- #02060a Deep scrim
-  live_red     = '5E4DFF', -- #ff4d5e Live dot
+  live_red     = '5E4DFF', -- #ff4d5e Live dot / close hover
+  wing_light   = 'FFF4C8', -- #c8f4ff Apaz bird upper wing
+  wing_deep    = 'EB7C42', -- #427ceb Apaz bird lower wing
   track_bg     = 'FFFFFF', -- Track base (with alpha)
 }
 
@@ -148,6 +150,8 @@ local state = {
   muted = false,
   speed = 1.0,
   fullscreen = false,
+  maximized = false,
+  mbtn_captured = false,
   tracks = {},
   aid = 'auto',
   sid = 'no',
@@ -321,6 +325,14 @@ local ICONS = {
   fs_enter = 'm -8 -8 l -2 -8 l -2 -6 l -6 -6 l -6 -2 l -8 -2 m 2 -8 l 8 -8 l 8 -2 l 6 -2 l 6 -6 l 2 -6 m -8 2 l -6 2 l -6 6 l -2 6 l -2 8 l -8 8 m 6 2 l 8 2 l 8 8 l 2 8 l 2 6 l 6 6',
   -- Fullscreen exit (4 inward corners)
   fs_exit = 'm -8 -4 l -4 -4 l -4 -8 l -2 -8 l -2 -2 l -8 -2 m 2 -8 l 4 -8 l 4 -4 l 8 -4 l 8 -2 l 2 -2 m -8 2 l -2 2 l -2 8 l -4 8 l -4 4 l -8 4 m 2 2 l 8 2 l 8 4 l 4 4 l 4 8 l 2 8',
+  -- Window controls (minimize, maximize, restore, close)
+  win_min   = 'm -6 0 l 6 0 l 6 2 l -6 2',
+  win_max   = 'm -6 -6 l 6 -6 l 6 6 l -6 6 m -4 -4 l -4 4 l 4 4 l 4 -4',
+  win_close = 'm -6 -5 l -5 -6 l 0 -1 l 5 -6 l 6 -5 l 1 0 l 6 5 l 5 6 l 0 1 l -5 6 l -6 5 l -1 0',
+  -- ApazPlayer bird brand mark (viewBox 0 0 72 64 scaled cleanly)
+  bird_wing_top = 'm 5 7 b 20 9 34 17 42 29 l 28 38 b 25 24 13 18 5 7',
+  bird_wing_low = 'm 5 27 l 29 36 l 21 44 b 14 40 9 34 5 27',
+  bird_body     = 'm 12 57 l 26 36 l 36 30 l 41 23 b 45 17 53 17 57 24 l 67 29 l 55 32 b 51 42 40 49 25 50 l 12 57',
 }
 
 -- ---------------------------------------------------------------------------
@@ -567,55 +579,107 @@ local function render()
     for i = 0, 5 do
       local y1 = (top_h / 6) * i
       local y2 = (top_h / 6) * (i + 1) + 0.5
-      local step_op = (1 - i / 6) * 0.58 * alpha
+      local step_op = (1 - i / 6) * 0.68 * alpha
       table.insert(lines, draw_round_rect(0, y1, W, y2, 0, C.black, step_op))
     end
 
-    -- Bottom cinematic gradient scrim (10 steps)
-    local bot_h = 164
+    -- Bottom cinematic gradient scrim (8 steps)
+    local bot_h = 176
     local bot_start = H - bot_h
-    for i = 0, 9 do
-      local y1 = bot_start + (bot_h / 10) * i
-      local y2 = bot_start + (bot_h / 10) * (i + 1) + 0.5
-      local t = (i + 1) / 10
-      local step_op = (t * t) * 0.86 * alpha
+    for i = 0, 7 do
+      local y1 = bot_start + (bot_h / 8) * i
+      local y2 = bot_start + (bot_h / 8) * (i + 1) + 0.5
+      local t = (i + 1) / 8
+      local step_op = (t * t) * 0.72 * alpha
       table.insert(lines, draw_round_rect(0, y1, W, y2, 0, C.black, step_op))
     end
 
-    -- Top bar content
-    local pad_x = 34
-    local title_str = truncate(state.title, math.floor((W - 280) / 11))
+    -- Cohesive ApazPlayer Glass Cinema Dock at the bottom
+    local dock_mx = 24
+    local dock_y1 = live and (H - 82) or (H - 130)
+    local dock_y2 = H - 14
+    table.insert(lines, draw_round_rect(dock_mx, dock_y1, W - dock_mx, dock_y2, 18, C.bg_panel, 0.86 * alpha, C.border, 1.1, 0.72 * alpha))
+    -- Subtle cyan top accent sheen on the cinema dock
+    table.insert(lines, draw_round_rect(dock_mx + 24, dock_y1 + 0.5, W - dock_mx - 24, dock_y1 + 2.2, 1, C.accent, 0.34 * alpha))
+
+    -- Top bar content: ApazPlayer Bird Logo + Brand + Movie Title
+    local pad_x = 38
+    local top_cy = 34
+    -- Draw crisp 3-layer ApazPlayer bird icon (scaled to ~28x25px)
+    local logo_x, logo_y = 26, 20
+    table.insert(lines, draw_vector(logo_x, logo_y, ICONS.bird_wing_top, C.wing_light, 0.96 * alpha, 40))
+    table.insert(lines, draw_vector(logo_x, logo_y, ICONS.bird_wing_low, C.wing_deep, 0.96 * alpha, 40))
+    table.insert(lines, draw_vector(logo_x, logo_y, ICONS.bird_body, C.accent, 0.98 * alpha, 40))
+
+    table.insert(lines, draw_text(62, top_cy, 4, 15.5, 'ApazPlayer', C.accent_soft, 0.95 * alpha, true, true))
+
+    local title_str = truncate(state.title, math.floor((W - 460) / 10.5))
     if title_str ~= '' then
-      table.insert(lines, draw_text(pad_x, 26, 7, 21, title_str, C.white, 0.96 * alpha, true, true))
+      table.insert(lines, draw_text(152, top_cy, 4, 15.5, '·', C.border, 0.9 * alpha, true, false))
+      table.insert(lines, draw_text(168, top_cy, 4, 17, title_str, C.white, 0.96 * alpha, true, true))
     end
 
-    -- Top-right: LIVE badge OR Clock + Ends-at time
+    -- Top-right window controls: Close, Maximize/Restore, Minimize
+    local wx = W - 24
+    local function draw_win_btn(id, cx, cy, icon_key, is_close, on_click)
+      local r = 16
+      local rect = { x1 = cx - r, y1 = cy - r, x2 = cx + r, y2 = cy + r }
+      local hov = state.mouse_in_window and point_in_rect(state.mx, state.my, rect)
+      if hov then
+        local bg = is_close and C.live_red or C.white
+        local op = is_close and (0.88 * alpha) or (0.18 * alpha)
+        table.insert(lines, draw_circle(cx, cy, r, bg, op))
+      else
+        table.insert(lines, draw_circle(cx, cy, r, C.bg_panel, 0.55 * alpha, C.border, 0.8))
+      end
+      table.insert(lines, draw_vector(cx, cy, ICONS[icon_key], C.white, (hov and 1.0 or 0.88) * alpha, 82))
+      add_hit(id, rect.x1, rect.y1, rect.x2, rect.y2, on_click)
+    end
+
+    wx = wx - 16
+    draw_win_btn('win_close', wx, top_cy, 'win_close', true, function() mp.command('quit') end)
+    wx = wx - 40
+    if not state.fullscreen then
+      draw_win_btn('win_max', wx, top_cy, 'win_max', false, function()
+        mp.command('cycle window-maximized')
+        touch_activity()
+      end)
+      wx = wx - 40
+      draw_win_btn('win_min', wx, top_cy, 'win_min', false, function()
+        mp.set_property_bool('window-minimized', true)
+      end)
+      wx = wx - 32
+    else
+      wx = wx - 8
+    end
+
+    -- Top-right: LIVE badge OR Clock + Ends-at time (left of window buttons)
     if live then
       local badge_w = 104
-      local bx2 = W - pad_x
+      local bx2 = wx
       local bx1 = bx2 - badge_w
-      local by1, by2 = 22, 48
+      local by1, by2 = top_cy - 13, top_cy + 13
       table.insert(lines, draw_round_rect(bx1, by1, bx2, by2, 13, C.bg_panel, 0.78 * alpha, C.live_red, 1.2, 0.7 * alpha))
-      table.insert(lines, draw_circle(bx1 + 15, (by1 + by2) / 2, 4, C.live_red, alpha))
-      table.insert(lines, draw_text(bx1 + 26, (by1 + by2) / 2, 4, 12.5, T.live, C.white, 0.96 * alpha, true, false))
+      table.insert(lines, draw_circle(bx1 + 15, top_cy, 4, C.live_red, alpha))
+      table.insert(lines, draw_text(bx1 + 26, top_cy, 4, 12.5, T.live, C.white, 0.96 * alpha, true, false))
     else
       local clock_str = os.date('%H:%M')
-      local right_x = W - pad_x
+      local right_x = wx
       if state.duration > 0 and state.time_pos >= 0 then
         local rem = math.max(0, (state.duration - state.time_pos) / math.max(0.25, state.speed or 1))
         local ends_str = string.format(T.ends_at, os.date('%H:%M', os.time() + math.floor(rem)))
-        table.insert(lines, draw_text(right_x, 27, 9, 15, clock_str .. '  ·  ' .. ends_str, C.muted, 0.92 * alpha, false, true))
+        table.insert(lines, draw_text(right_x, top_cy, 6, 14, clock_str .. '  ·  ' .. ends_str, C.muted, 0.92 * alpha, false, true))
       else
-        table.insert(lines, draw_text(right_x, 27, 9, 15, clock_str, C.muted, 0.92 * alpha, false, true))
+        table.insert(lines, draw_text(right_x, top_cy, 6, 14, clock_str, C.muted, 0.92 * alpha, false, true))
       end
     end
 
     -- -----------------------------------------------------------------------
     -- Seekbar (only for VOD / seekable media)
     -- -----------------------------------------------------------------------
-    local bar_y = H - 102
+    local bar_y = H - 108
     if not live and state.duration > 0 then
-      local sx1, sx2 = pad_x, W - pad_x
+      local sx1, sx2 = pad_x + 6, W - pad_x - 6
       local hit_rect = { x1 = sx1, y1 = bar_y - 14, x2 = sx2, y2 = bar_y + 14 }
       state.seek_rect = hit_rect
 
@@ -691,7 +755,7 @@ local function render()
     -- -----------------------------------------------------------------------
     -- Bottom Control Row
     -- -----------------------------------------------------------------------
-    local ctrl_y = H - 40
+    local ctrl_y = H - 46
 
     local function draw_icon_btn(id, cx, cy, size, icon_key, opts)
       opts = opts or {}
@@ -873,7 +937,7 @@ local function render()
       local menu_h = header_h + math.max(1, max_rows) * row_h + pad_m
       local anchor_x = (state.menu_kind == 'sub') and sub_anchor_x or aud_anchor_x
       local mx1 = clamp(anchor_x - menu_w / 2, pad_x, W - pad_x - menu_w)
-      local my2 = H - 114
+      local my2 = H - 138
       local my1 = my2 - menu_h
 
       state.menu_rect = { x1 = mx1, y1 = my1, x2 = mx1 + menu_w, y2 = my2 }
@@ -989,7 +1053,7 @@ mp.add_periodic_timer(1 / 30, function()
     or state.dragging_seek
     or state.dragging_vol
     or (state.menu_kind ~= nil)
-    or (state.mouse_in_window and state.my >= state.vh - 120)
+    or (state.mouse_in_window and (state.my >= state.vh - 136 or state.my <= 64))
 
   if keep_visible then
     state.vis_target = 1.0
@@ -1020,6 +1084,29 @@ end)
 -- ---------------------------------------------------------------------------
 -- Mouse & Keyboard Handling
 -- ---------------------------------------------------------------------------
+local on_mbtn_left
+
+local function is_over_interactive(vx, vy)
+  if state.dragging_seek or state.dragging_vol or state.menu_kind ~= nil then return true end
+  if state.vis_alpha <= 0.1 then return false end
+  if point_in_rect(vx, vy, state.seek_rect) or point_in_rect(vx, vy, state.vol_rect) then return true end
+  for i = #state.hitboxes, 1, -1 do
+    if point_in_rect(vx, vy, state.hitboxes[i]) then return true end
+  end
+  return false
+end
+
+local function sync_mbtn_capture()
+  local want = is_over_interactive(state.mx, state.my)
+  if want == state.mbtn_captured then return end
+  state.mbtn_captured = want
+  if want then
+    mp.add_forced_key_binding('MBTN_LEFT', 'apaz-osc-left', on_mbtn_left, { complex = true })
+  else
+    mp.remove_key_binding('apaz-osc-left')
+  end
+end
+
 local function on_mouse_move()
   local mx, my = mp.get_mouse_pos()
   if not mx or not my then return end
@@ -1032,11 +1119,12 @@ local function on_mouse_move()
     elseif state.dragging_vol then
       vol_to_mouse_x(vx)
     end
+    sync_mbtn_capture()
     touch_activity()
   end
 end
 
-local function on_mbtn_left(tbl)
+on_mbtn_left = function(tbl)
   local event = tbl and tbl.event or 'down'
   local mx, my = mp.get_mouse_pos()
   if mx and my then
@@ -1131,14 +1219,16 @@ local function on_wheel(dir)
 end
 
 -- Bind mouse & ergonomic keyboard controls
+-- Note: MBTN_LEFT is dynamically captured only over interactive controls so
+-- dragging the top bar or video area moves the frameless window natively!
 mp.add_forced_key_binding('mouse_move', 'apaz-osc-mouse-move', on_mouse_move)
 mp.add_forced_key_binding('mouse_leave', 'apaz-osc-mouse-leave', function()
   state.mouse_in_window = false
   state.dragging_seek = false
   state.dragging_vol = false
+  sync_mbtn_capture()
   request_render()
 end)
-mp.add_forced_key_binding('MBTN_LEFT', 'apaz-osc-left', on_mbtn_left, { complex = true })
 mp.add_forced_key_binding('MBTN_RIGHT', 'apaz-osc-right', on_mbtn_right)
 mp.add_forced_key_binding('WHEEL_UP', 'apaz-osc-wheel-up', function() on_wheel(1) end)
 mp.add_forced_key_binding('WHEEL_DOWN', 'apaz-osc-wheel-down', function() on_wheel(-1) end)

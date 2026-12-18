@@ -1,4 +1,5 @@
 import {cp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from '@playwright/test';
@@ -15,9 +16,18 @@ await cp(join(project,'.tooling','desktop','python'),join(runtime,'python'),{rec
 await writeFile(join(runtime,'python','python314._pth'),'python314.zip\n.\n../backend\n');
 await mkdir(join(runtime,'mpv'),{recursive:true});for(const name of ['mpv.exe','d3dcompiler_43.dll','doc','mpv'])await cp(join(project,'.tooling','desktop','mpv',name),join(runtime,'mpv',name),{recursive:true});
 await cp(join(project,'desktop','licenses'),join(runtime,'licenses'),{recursive:true});
-await writeFile(join(runtime,'input.conf'),'ESC set fullscreen no\nF11 cycle fullscreen\nf cycle fullscreen\nq quit\nCLOSE_WIN quit\nPGUP script-message apaz-next\nPGDWN script-message apaz-prev\nb script-message apaz-last\n');
+await writeFile(join(runtime,'input.conf'),'ESC set fullscreen no\nF11 cycle fullscreen\nf cycle fullscreen\nq quit\nCLOSE_WIN quit\nMBTN_LEFT cycle pause\nMBTN_LEFT_DBL cycle fullscreen\nPGUP script-message apaz-next\nPGDWN script-message apaz-prev\nb script-message apaz-last\n');
 await cp(join(project,'desktop','player-menu.lua'),join(runtime,'player-menu.lua'));
 await cp(join(project,'desktop','apaz-osc.lua'),join(runtime,'apaz-osc.lua'));
 const svg=await readFile(join(project,'design','assets','apaz-bird.svg'),'utf8');const browser=await chromium.launch({channel:'msedge',headless:true});try{const page=await browser.newPage({viewport:{width:256,height:256}});await page.setContent('<style>body{margin:0;background:transparent}svg{width:256px;height:256px}</style>'+svg);await page.screenshot({path:join(runtime,'icon.png'),omitBackground:true});}finally{await browser.close();}
+const pngBuf=await readFile(join(runtime,'icon.png'));
+const icoHeader=Buffer.alloc(22);
+icoHeader.writeUInt16LE(0,0);icoHeader.writeUInt16LE(1,2);icoHeader.writeUInt16LE(1,4);
+icoHeader.writeUInt8(0,6);icoHeader.writeUInt8(0,7);icoHeader.writeUInt8(0,8);icoHeader.writeUInt8(0,9);
+icoHeader.writeUInt16LE(1,10);icoHeader.writeUInt16LE(32,12);icoHeader.writeUInt32LE(pngBuf.length,14);icoHeader.writeUInt32LE(22,18);
+const icoPath=join(runtime,'icon.ico');
+await writeFile(icoPath,Buffer.concat([icoHeader,pngBuf]));
+const rcedit=join(project,'node_modules','electron-winstaller','vendor','rcedit.exe');
+try{execFileSync(rcedit,[join(runtime,'mpv','mpv.exe'),'--set-icon',icoPath],{stdio:'ignore'});}catch(e){console.warn('Warning: could not patch mpv.exe icon:',e.message);}
 await writeFile(join(runtime,'THIRD-PARTY-NOTICES.txt'),`ApazPlayer Windows\n\nElectron ${JSON.parse(await readFile(join(project,'node_modules/electron/package.json'),'utf8')).version}: MIT, https://github.com/electron/electron\nPython 3.14.10: PSF License, license included in python/LICENSE.txt, https://www.python.org/downloads/release/python-31410/\nMPV build 20261106, commit 9028187538: GPL v2 or later; FFmpeg and bundled components have their respective licences.\nMPV source and licence: https://github.com/mpv-player/mpv/tree/9028187538\nReproducible Windows build scripts and component sources: https://github.com/shinchiro/mpv-winbuild-cmake/tree/20261106\nMPV manual: mpv/doc/manual.pdf\nElectron licence and Chromium notices are included in the application installation directory.\n`);
 console.log('Windows resources prepared: public UI, Python and MPV only. No account or private PC data copied.');
