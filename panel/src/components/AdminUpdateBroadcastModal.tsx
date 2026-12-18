@@ -386,7 +386,12 @@ export function AdminUpdateBroadcastModal({
                 ))}
               </div>
             </div>
-            <div dir={previewLocale === "ar" ? "rtl" : "ltr"} className="space-y-1.5 text-xs">
+            <div
+              key={previewLocale}
+              data-no-i18n="true"
+              dir={previewLocale === "ar" ? "rtl" : "ltr"}
+              className="space-y-1.5 text-xs"
+            >
               <div className="font-bold text-[#7dede5]">{previewTpl.subject(cleanVer)}</div>
               <div className="text-[#c5d9e8]">{previewTpl.intro(cleanVer)}</div>
               <div className="whitespace-pre-line rounded-xl bg-white/[0.03] px-3 py-2 text-[11px] text-[#dbe8f5]">
