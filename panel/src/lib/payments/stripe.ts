@@ -1,0 +1,86 @@
+import Stripe from "stripe";
+
+let stripeInstance: Stripe | null = null;
+
+export function isStripeConfigured(): boolean {
+  return Boolean(process.env.STRIPE_SECRET_KEY?.trim());
+}
+
+export function getStripe(): Stripe {
+  const key = process.env.STRIPE_SECRET_KEY?.trim();
+  if (!key) {
+    throw new Error("STRIPE_SECRET_KEY n'est pas configurée.");
+  }
+  if (!stripeInstance) {
+    stripeInstance = new Stripe(key);
+  }
+  return stripeInstance;
+}
+
+export async function createStripeCheckout(params: {
+  paymentId: string;
+  kind: "b2c_1y" | "b2c_lifetime" | "b2b_credits";
+  label: string;
+  description: string;
+  amountCents: number;
+  currency: string;
+  successUrl: string;
+  cancelUrl: string;
+  customerEmail?: string;
+  metadata: Record<string, string>;
+}): Promise<{ id: string; url: string }> {
+  const stripe = getStripe();
+  const isB2B = params.kind === "b2b_credits";
+  const session = await stripe.checkout.sessions.create({
+    mode: "payment",
+    billing_address_collection: isB2B ? "required" : "auto",
+    customer_email: params.customerEmail,
+    ...(isB2B
+      ? {
+          invoice_creation: { enabled: true },
+          tax_id_collection: { enabled: true },
+        }
+      : {}),
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: params.currency.toLowerCase(),
+          unit_amount: params.amountCents,
+          product_data: {
+            name: `ApazPlayer — ${params.label}`,
+            description: params.description || "Licence logicielle ApazPlayer (lecteur multimédia uniquement).",
+          },
+        },
+      },
+    ],
+    metadata: {
+      payment_id: params.paymentId,
+      kind: params.kind,
+      ...params.metadata,
+    },
+    success_url: params.successUrl,
+    cancel_url: params.cancelUrl,
+  });
+
+  if (!session.url) {
+    throw new Error("Impossible de créer la session Stripe Checkout.");
+  }
+  return { id: session.id, url: session.url };
+}
+
+export async function verifyStripeCheckoutSession(sessionId: string): Promise<{
+  paid: boolean;
+  paymentId: string | null;
+  kind: string | null;
+  customerEmail: string | null;
+}> {
+  const stripe = getStripe();
+  const session = await stripe.checkout.sessions.retrieve(sessionId);
+  return {
+    paid: session.payment_status === "paid",
+    paymentId: session.metadata?.payment_id || null,
+    kind: session.metadata?.kind || null,
+    customerEmail: session.customer_details?.email || session.customer_email || null,
+  };
+}

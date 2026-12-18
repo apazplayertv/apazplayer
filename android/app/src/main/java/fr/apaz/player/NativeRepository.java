@@ -21,12 +21,15 @@ import javax.crypto.spec.GCMParameterSpec;
 final class NativeRepository {
     private final AtomicFile file;
     private final SecretKey injectedKey;
+    private final LicenseClient license;
     private JSONArray sources=new JSONArray();
     private final Map<String,JSONObject> details=new LinkedHashMap<>();
     private final Map<String,Map<String,JSONObject>> entryIndex=new HashMap<>();
     NativeRepository(Context context)throws Exception {this(context,null);}
     NativeRepository(Context context,SecretKey injectedKey)throws Exception {
         this.injectedKey=injectedKey;
+        boolean tv=((android.app.UiModeManager)context.getSystemService(Context.UI_MODE_SERVICE)).getCurrentModeType()==android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
+        this.license=new LicenseClient(context,tv);
         file=new AtomicFile(new File(context.getFilesDir(),"catalogue.enc"));
         if(file.getBaseFile().exists()){
             byte[] encrypted=file.readFully();
@@ -35,6 +38,18 @@ final class NativeRepository {
             cipher.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Arrays.copyOfRange(encrypted,0,12)));
             sources=new JSONArray(new String(cipher.doFinal(Arrays.copyOfRange(encrypted,12,encrypted.length)),StandardCharsets.UTF_8));
         }
+        syncLicenseSourceCounts(false);
+    }
+    private void syncLicenseSourceCounts(boolean notify){
+        int total=sources.length(),xtream=0,m3u=0;
+        for(int i=0;i<total;i++){
+            JSONObject s=sources.optJSONObject(i);if(s==null)continue;
+            String t=s.optString("type","");
+            if("xtream".equals(t))xtream++;
+            else if("m3u".equals(t))m3u++;
+        }
+        if(notify)license.notifySourcesChanged(total,xtream,m3u);
+        else license.setLocalSourceCounts(total,xtream,m3u);
     }
     private SecretKey key()throws Exception {
         if(injectedKey!=null)return injectedKey;
@@ -181,14 +196,43 @@ final class NativeRepository {
     private static int number(String s){try{return Integer.parseInt(s);}catch(Exception ignored){return Integer.MAX_VALUE;}}
     synchronized JSONObject call(String address,String method,JSONObject p)throws Exception {
         Uri uri=Uri.parse(address);List<String> path=uri.getPathSegments();
+        if(path.size()==2&&path.get(0).equals("api")&&path.get(1).equals("license")&&method.equals("GET")){
+            syncLicenseSourceCounts(false);
+            return license.status();
+        }
+        if(path.size()==3&&path.get(0).equals("api")&&path.get(1).equals("license")&&path.get(2).equals("refresh")&&method.equals("POST")){
+            syncLicenseSourceCounts(false);
+            JSONObject lic=license.refresh();
+            int synced=0;
+            if(p!=null&&p.optBoolean("sync_playlists",false)&&lic.optBoolean("usable",false)){
+                JSONArray remote=license.fetchRemotePlaylists();
+                for(int i=0;i<remote.length();i++){
+                    JSONObject r=remote.optJSONObject(i);if(r==null)continue;
+                    try{
+                        String rType=r.optString("type","");
+                        JSONObject sp=new JSONObject();sp.put("name",r.optString("name","Playlist distante"));sp.put("type",rType);
+                        if("m3u".equals(rType))sp.put("url",r.optString("url",""));
+                        else if("xtream".equals(rType)){sp.put("server",r.optString("server",""));sp.put("username",r.optString("username",""));sp.put("password",r.optString("password",""));}
+                        else continue;
+                        String existingId=null;
+                        for(int j=0;j<sources.length();j++){JSONObject ex=sources.getJSONObject(j);if(ex.optString("name").equals(sp.optString("name"))&&ex.optString("type").equals(rType)){existingId=ex.getString("id");break;}}
+                        JSONObject imported=importSource(sp,existingId!=null?existingId:UUID.randomUUID().toString().replace("-",""));
+                        if(existingId!=null){for(int j=0;j<sources.length();j++)if(sources.getJSONObject(j).getString("id").equals(existingId)){sources.put(j,imported);break;}}
+                        else sources.put(imported);
+                        save();synced++;
+                    }catch(Exception ignored){}
+                }
+            }
+            return obj("license",lic,"synced_playlists",synced);
+        }
         if(path.size()==2&&path.get(1).equals("sources")){
             if(method.equals("GET")){JSONArray out=new JSONArray();for(int i=0;i<sources.length();i++)out.put(metadata(sources.getJSONObject(i)));return obj("sources",out,"storage","android-keystore");}
             if(!method.equals("POST"))throw new IOException("Action invalide.");
-            JSONObject imported=importSource(p,UUID.randomUUID().toString().replace("-",""));sources.put(imported);try{save();}catch(Exception e){sources.remove(sources.length()-1);throw e;}return obj("source",metadata(imported));
+            JSONObject imported=importSource(p,UUID.randomUUID().toString().replace("-",""));sources.put(imported);try{save();}catch(Exception e){sources.remove(sources.length()-1);throw e;}syncLicenseSourceCounts(true);return obj("source",metadata(imported));
         }
         if(path.size()<4||!path.get(0).equals("api")||!path.get(1).equals("sources"))throw new IOException("Action inconnue.");
         JSONObject s=source(path.get(2));String kind=path.get(3);
-        if(kind.equals("remove")&&method.equals("POST")){for(int i=0;i<sources.length();i++)if(sources.getJSONObject(i).getString("id").equals(s.getString("id"))){JSONObject old=sources.getJSONObject(i);sources.remove(i);try{save();}catch(Exception e){sources.put(old);throw e;}break;}details.clear();guides.clear();entryIndex.clear();return obj("removed",true);}
+        if(kind.equals("remove")&&method.equals("POST")){for(int i=0;i<sources.length();i++)if(sources.getJSONObject(i).getString("id").equals(s.getString("id"))){JSONObject old=sources.getJSONObject(i);sources.remove(i);try{save();}catch(Exception e){sources.put(old);throw e;}break;}details.clear();guides.clear();entryIndex.clear();syncLicenseSourceCounts(true);return obj("removed",true);}
         if(kind.equals("refresh")&&method.equals("POST")){
             JSONObject input=new JSONObject(s.getJSONObject("credentials").toString());input.put("name",s.getString("name"));input.put("type",s.getString("type"));if(input.optString("url").isEmpty()&&!input.optString("text").isEmpty())input.put("text",input.getString("text"));else input.remove("text");
             JSONObject fresh=importSource(input,s.getString("id"));for(int i=0;i<sources.length();i++)if(sources.getJSONObject(i)==s){sources.put(i,fresh);try{save();}catch(Exception e){sources.put(i,s);throw e;}break;}details.clear();guides.clear();entryIndex.clear();return obj("source",metadata(fresh));

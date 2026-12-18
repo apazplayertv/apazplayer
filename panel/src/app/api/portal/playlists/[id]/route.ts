@@ -1,0 +1,145 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getPortalDevice, writeAuditLog } from "@/lib/auth";
+import { encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
+import { createSupabaseAdmin } from "@/lib/supabase/server";
+import type { PlaylistPayload } from "@/lib/types";
+
+const PlaylistUpdateSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("m3u"),
+    name: z.string().trim().min(1).max(80),
+    url: z.string().trim().url().max(4096),
+    pin: z.string().trim().regex(/^\d{4,6}$/).optional().or(z.literal("")),
+  }),
+  z.object({
+    type: z.literal("xtream"),
+    name: z.string().trim().min(1).max(80),
+    server: z.string().trim().url().max(1024),
+    username: z.string().trim().min(1).max(256),
+    password: z.string().trim().min(1).max(256),
+    pin: z.string().trim().regex(/^\d{4,6}$/).optional().or(z.literal("")),
+  }),
+]);
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const device = await getPortalDevice();
+  if (!device) {
+    return NextResponse.json({ error: "Session expirée." }, { status: 401 });
+  }
+  const { id } = await context.params;
+  const admin = createSupabaseAdmin();
+
+  const { data: existing } = await admin
+    .from("device_playlists")
+    .select("*")
+    .eq("id", id)
+    .eq("device_id", device.id)
+    .maybeSingle();
+
+  if (!existing) {
+    return NextResponse.json({ error: "Playlist introuvable." }, { status: 404 });
+  }
+  if (existing.is_locked_by_reseller) {
+    return NextResponse.json(
+      { error: "Cette playlist est protégée par votre revendeur." },
+      { status: 403 }
+    );
+  }
+
+  let body: z.infer<typeof PlaylistUpdateSchema>;
+  try {
+    body = PlaylistUpdateSchema.parse(await request.json());
+  } catch {
+    return NextResponse.json({ error: "Champs de playlist invalides." }, { status: 400 });
+  }
+
+  const payload: PlaylistPayload =
+    body.type === "m3u"
+      ? { type: "m3u", url: body.url }
+      : {
+          type: "xtream",
+          server: body.server.replace(/\/+$/, ""),
+          username: body.username,
+          password: body.password,
+        };
+
+  const encrypted = encryptJson(payload);
+  const { error } = await admin
+    .from("device_playlists")
+    .update({
+      name: body.name,
+      type: body.type,
+      payload_enc: encrypted.enc,
+      payload_iv: encrypted.iv,
+      payload_tag: encrypted.tag,
+      host_preview: extractHostPreview(payload),
+      pin_hash: body.pin ? hashSecret(body.pin) : existing.pin_hash,
+    })
+    .eq("id", id)
+    .eq("device_id", device.id);
+
+  if (error) {
+    return NextResponse.json({ error: "Échec de la mise à jour." }, { status: 500 });
+  }
+
+  await admin
+    .from("devices")
+    .update({ playlists_version: device.playlists_version + 1 })
+    .eq("id", device.id);
+
+  return NextResponse.json({ ok: true });
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const device = await getPortalDevice();
+  if (!device) {
+    return NextResponse.json({ error: "Session expirée." }, { status: 401 });
+  }
+  const { id } = await context.params;
+  const admin = createSupabaseAdmin();
+
+  const { data: existing } = await admin
+    .from("device_playlists")
+    .select("id, is_locked_by_reseller")
+    .eq("id", id)
+    .eq("device_id", device.id)
+    .maybeSingle();
+
+  if (!existing) {
+    return NextResponse.json({ error: "Playlist introuvable." }, { status: 404 });
+  }
+  if (existing.is_locked_by_reseller) {
+    return NextResponse.json(
+      { error: "Cette playlist est protégée par votre revendeur." },
+      { status: 403 }
+    );
+  }
+
+  await admin
+    .from("device_playlists")
+    .delete()
+    .eq("id", id)
+    .eq("device_id", device.id);
+
+  await admin
+    .from("devices")
+    .update({ playlists_version: device.playlists_version + 1 })
+    .eq("id", device.id);
+
+  await writeAuditLog({
+    actorRole: "b2c_device",
+    action: "portal.playlist.delete",
+    targetType: "device",
+    targetId: device.id,
+    metadata: { playlist_id: id },
+  });
+
+  return NextResponse.json({ ok: true });
+}

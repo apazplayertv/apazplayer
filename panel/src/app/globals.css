@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #02050d;
+  --ink-2: #070d1a;
+  --ink-3: #0c1526;
+  --line: rgba(255, 255, 255, 0.085);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --text: #f5f8ff;
+  --muted: #8e9bb5;
+  --ice: #c8f4ff;
+  --mint: #7dede5;
+  --sky: #40baff;
+  --blue: #4884ff;
+  --indigo: #4870f4;
+  --grad: linear-gradient(120deg, #c8f4ff 0%, #7dede5 28%, #40baff 62%, #4870f4 100%);
+}
+
+html {
+  color-scheme: dark;
+  background-color: var(--ink);
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+body {
+  background: var(--ink);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "Inter", "Segoe UI Variable Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  min-height: 100vh;
+  overflow-x: clip;
+  max-width: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+.aurora-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.aurora-bg::before,
+.aurora-bg::after {
+  content: "";
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(120px);
+  opacity: 0.42;
+}
+
+.aurora-bg::before {
+  width: 55vw;
+  height: 55vw;
+  left: -16vw;
+  top: -22vw;
+  background: radial-gradient(circle, rgba(42, 107, 255, 0.48), transparent 65%);
+  animation: auroraDriftA 22s ease-in-out infinite alternate;
+}
+
+.aurora-bg::after {
+  width: 48vw;
+  height: 48vw;
+  right: -14vw;
+  bottom: -18vw;
+  background: radial-gradient(circle, rgba(125, 237, 229, 0.34), transparent 65%);
+  animation: auroraDriftB 26s ease-in-out infinite alternate;
+}
+
+@keyframes auroraDriftA {
+  to {
+    transform: translate3d(6vw, 5vh, 0) scale(1.12);
+  }
+}
+
+@keyframes auroraDriftB {
+  to {
+    transform: translate3d(-5vw, -4vh, 0) scale(1.1);
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 6.5s ease-in-out infinite;
+}
+
+.glass-hover {
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+.glass-hover:hover {
+  transform: translateY(-4px);
+  border-color: rgba(125, 237, 229, 0.32);
+  box-shadow: 0 24px 60px -24px rgba(64, 186, 255, 0.32);
+}
+
+.icon-orb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 10px 26px -8px rgba(64, 186, 255, 0.45);
+}
+
+.grad-text {
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.glass-card {
+  background: rgba(12, 21, 38, 0.72);
+  border: 1px solid var(--line);
+  backdrop-filter: saturate(160%) blur(20px);
+  -webkit-backdrop-filter: saturate(160%) blur(20px);
+}
+
+.btn-apaz {
+  background: var(--grad);
+  color: #02101f;
+  font-weight: 700;
+  box-shadow: 0 10px 30px -10px rgba(64, 186, 255, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.btn-apaz:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 36px -10px rgba(64, 186, 255, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.btn-apaz:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.input-apaz {
+  background: rgba(5, 11, 24, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.input-apaz:focus {
+  outline: none;
+  border-color: var(--sky);
+  box-shadow: 0 0 0 3px rgba(64, 186, 255, 0.18);
+}
+
+.mac-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: 0.06em;
+}

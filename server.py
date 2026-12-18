@@ -28,6 +28,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener, HTTPSHand
 from catalogues import Libraries
 from playback import Playback
 from guide import Guide
+from licensing import LicenseManager
 
 ROOT = Path(__file__).resolve().parent
 if sys.platform == 'darwin' and getattr(sys, 'frozen', False):
@@ -443,6 +444,21 @@ class LocalServer(ThreadingHTTPServer):
         self.guide = Guide(store, self.libraries, SourceError)
         self.playback = Playback(store, self.libraries, store.path.parent / 'playback', SourceError)
         self.image_cache = ImageCache(store.path.parent / 'image-cache')
+        self.licensing = LicenseManager(
+            store.path.parent,
+            source_counts_provider=self._local_source_counts,
+        )
+
+    def _local_source_counts(self):
+        with self.store.lock:
+            total = len(self.store.sources)
+            xtream = sum(1 for s in self.store.sources if s.get("type") == "xtream")
+            m3u = sum(1 for s in self.store.sources if s.get("type") == "m3u")
+        return {
+            "local_sources_count": total,
+            "local_xtream_count": xtream,
+            "local_m3u_count": m3u,
+        }
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -510,7 +526,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.guard()
             parts = urlsplit(self.path)
             if parts.path == "/api/health":
-                return self.send_json({"application": "ApazPlayer", "version": "0.8.5", "status": "ready", "mobile":bool(self.server.mobile)})
+                return self.send_json({"application": "ApazPlayer", "version": "0.9.2", "status": "ready", "mobile":bool(self.server.mobile)})
+            if parts.path == "/api/license":
+                return self.send_json(self.server.licensing.status())
             playback_match = re.fullmatch(r'/api/playback/([a-f0-9]{32})/(status|index.m3u8|seg[0-9]+\.ts)', parts.path)
             if playback_match:
                 token, name = playback_match.groups()
@@ -611,6 +629,29 @@ class Handler(SimpleHTTPRequestHandler):
                 url,title,live,total=self.server.playback.resolve(payload)
                 return self.send_json({'url':url,'title':title,'live':live,'duration':total})
             if route == '/api/playback/start':return self.send_json(self.server.playback.start(payload))
+            if route == '/api/license/refresh':
+                lic = self.server.licensing.refresh()
+                synced = 0
+                if payload.get('sync_playlists') and lic.get('usable'):
+                    for remote in self.server.licensing.fetch_remote_playlists():
+                        try:
+                            pl_type = remote.get('type')
+                            src_payload = {'name': remote.get('name', 'Playlist distante'), 'type': pl_type}
+                            if pl_type == 'm3u':
+                                src_payload['url'] = remote.get('url', '')
+                            elif pl_type == 'xtream':
+                                src_payload['server'] = remote.get('server', '')
+                                src_payload['username'] = remote.get('username', '')
+                                src_payload['password'] = remote.get('password', '')
+                            else:
+                                continue
+                            candidate = load_source(src_payload)
+                            existing = next((s['id'] for s in self.server.store.sources if s['name'] == candidate['name'] and s['type'] == candidate['type']), None)
+                            self.server.store.add(candidate, existing)
+                            synced += 1
+                        except Exception:
+                            pass
+                return self.send_json({'license': lic, 'synced_playlists': synced})
             if route == '/api/playback/stop':
                 self.server.playback.stop(str(payload.get('token','')))
                 return self.send_json({'stopped':True})
@@ -619,6 +660,7 @@ class Handler(SimpleHTTPRequestHandler):
                 with self.server.store.lock:
                     self.server.store.get(match[1])
                     self.server.store.commit([s for s in self.server.store.sources if s["id"] != match[1]])
+                self.server.licensing.notify_sources_changed()
                 return self.send_json({"removed": True})
             if route != "/api/sources" and not match:
                 raise SourceError("Action inconnue.", "not_found", 404)
@@ -633,6 +675,8 @@ class Handler(SimpleHTTPRequestHandler):
                 saved = self.server.store.add(candidate, existing_id)
                 with self.server.libraries.lock:
                     self.server.libraries.details = {key: value for key, value in self.server.libraries.details.items() if key[0] != saved['id']}
+                if not existing_id:
+                    self.server.licensing.notify_sources_changed()
                 return self.send_json({"source": saved}, 200 if existing_id else 201)
             finally:
                 self.server.import_lock.release()
