@@ -30,6 +30,21 @@ local STRINGS = {
     muted = 'Muet',
     volume = 'Volume',
     no_tracks = 'Aucune piste disponible',
+    fill = 'Remplir',
+    fit = 'Ajuster',
+    tip_play = 'Lecture / Pause (Espace)',
+    tip_rw = 'Reculer 10s · Clic droit -30s',
+    tip_ff = 'Avancer 10s · Clic droit +30s',
+    tip_mute = 'Muet (M)',
+    tip_speed = 'Vitesse · Clic droit 1x',
+    tip_format = 'Format image (C)',
+    tip_audio = 'Piste audio (A)',
+    tip_sub = 'Sous-titres (S)',
+    tip_next = 'Épisode suivant (N)',
+    tip_fs = 'Plein écran (F)',
+    tip_min = 'Réduire',
+    tip_max = 'Agrandir / Restaurer',
+    tip_close = 'Fermer (Q)',
   },
   en = {
     live = 'LIVE',
@@ -45,6 +60,21 @@ local STRINGS = {
     muted = 'Muted',
     volume = 'Volume',
     no_tracks = 'No tracks available',
+    fill = 'Fill',
+    fit = 'Fit',
+    tip_play = 'Play / Pause (Space)',
+    tip_rw = 'Back 10s · Right-click -30s',
+    tip_ff = 'Forward 10s · Right-click +30s',
+    tip_mute = 'Mute (M)',
+    tip_speed = 'Speed · Right-click 1x',
+    tip_format = 'Aspect Fill / Fit (C)',
+    tip_audio = 'Audio track (A)',
+    tip_sub = 'Subtitles (S)',
+    tip_next = 'Next episode (N)',
+    tip_fs = 'Fullscreen (F)',
+    tip_min = 'Minimize',
+    tip_max = 'Maximize / Restore',
+    tip_close = 'Close (Q)',
   },
   es = {
     live = 'EN DIRECTO',
@@ -146,12 +176,14 @@ local state = {
   time_pos = 0,
   duration = 0,
   cache_end = 0,
-  volume = 100,
+  volume = 50,
   muted = false,
   speed = 1.0,
   fullscreen = false,
   maximized = false,
+  panscan = 0.0,
   mbtn_captured = false,
+  dock_rect = nil,
   tracks = {},
   aid = 'auto',
   sid = 'no',
@@ -510,6 +542,21 @@ local function cycle_speed(reset)
   touch_activity()
 end
 
+local function toggle_mute()
+  local next_mute = not state.muted
+  mp.set_property_bool('mute', next_mute)
+  show_center_hud('vol', next_mute and T.muted or string.format('%d%%', math.floor((state.volume or 50) + 0.5)), 0.75)
+  touch_activity()
+end
+
+local function toggle_format()
+  local next_ps = (state.panscan or 0) > 0.5 and 0.0 or 1.0
+  mp.set_property_number('panscan', next_ps)
+  state.panscan = next_ps
+  show_center_hud('speed', next_ps > 0.5 and (T.fill or 'Remplir') or (T.fit or 'Ajuster'), 0.85)
+  touch_activity()
+end
+
 local function adjust_volume(delta)
   local v = clamp((state.volume or 100) + delta, 0, 100)
   mp.set_property_bool('mute', false)
@@ -555,6 +602,8 @@ local function render()
   state.seek_rect = nil
   state.vol_rect = nil
   state.menu_rect = nil
+  state.dock_rect = nil
+  local active_tip = nil
 
   local function add_hit(id, x1, y1, x2, y2, on_click, on_rclick)
     table.insert(state.hitboxes, {
@@ -598,6 +647,7 @@ local function render()
     local dock_mx = 24
     local dock_y1 = live and (H - 82) or (H - 130)
     local dock_y2 = H - 14
+    state.dock_rect = { x1 = dock_mx, y1 = dock_y1, x2 = W - dock_mx, y2 = dock_y2 }
     table.insert(lines, draw_round_rect(dock_mx, dock_y1, W - dock_mx, dock_y2, 18, C.bg_panel, 0.86 * alpha, C.border, 1.1, 0.72 * alpha))
     -- Subtle cyan top accent sheen on the cinema dock
     table.insert(lines, draw_round_rect(dock_mx + 24, dock_y1 + 0.5, W - dock_mx - 24, dock_y1 + 2.2, 1, C.accent, 0.34 * alpha))
@@ -621,11 +671,12 @@ local function render()
 
     -- Top-right window controls: Close, Maximize/Restore, Minimize
     local wx = W - 24
-    local function draw_win_btn(id, cx, cy, icon_key, is_close, on_click)
+    local function draw_win_btn(id, cx, cy, icon_key, is_close, tip, on_click)
       local r = 16
       local rect = { x1 = cx - r, y1 = cy - r, x2 = cx + r, y2 = cy + r }
       local hov = state.mouse_in_window and point_in_rect(state.mx, state.my, rect)
       if hov then
+        if tip then active_tip = { text = tip, cx = cx, cy = cy + 34 } end
         local bg = is_close and C.live_red or C.white
         local op = is_close and (0.88 * alpha) or (0.18 * alpha)
         table.insert(lines, draw_circle(cx, cy, r, bg, op))
@@ -637,15 +688,15 @@ local function render()
     end
 
     wx = wx - 16
-    draw_win_btn('win_close', wx, top_cy, 'win_close', true, function() mp.command('quit') end)
+    draw_win_btn('win_close', wx, top_cy, 'win_close', true, T.tip_close, function() mp.command('quit') end)
     wx = wx - 40
     if not state.fullscreen then
-      draw_win_btn('win_max', wx, top_cy, 'win_max', false, function()
+      draw_win_btn('win_max', wx, top_cy, 'win_max', false, T.tip_max, function()
         mp.command('cycle window-maximized')
         touch_activity()
       end)
       wx = wx - 40
-      draw_win_btn('win_min', wx, top_cy, 'win_min', false, function()
+      draw_win_btn('win_min', wx, top_cy, 'win_min', false, T.tip_min, function()
         mp.set_property_bool('window-minimized', true)
       end)
       wx = wx - 32
@@ -762,7 +813,10 @@ local function render()
       local r = size / 2
       local rect = { x1 = cx - r, y1 = cy - r, x2 = cx + r, y2 = cy + r }
       local hov = state.mouse_in_window and point_in_rect(state.mx, state.my, rect)
-      if hov then hover_id = id end
+      if hov then
+        hover_id = id
+        if opts.tip and not state.menu_kind then active_tip = { text = opts.tip, cx = cx, cy = dock_y1 - 20 } end
+      end
 
       if opts.primary then
         local bg = hov and C.accent_soft or C.accent
@@ -795,7 +849,10 @@ local function render()
       local x2 = x1 + w
       local rect = { x1 = x1, y1 = y1, x2 = x2, y2 = y2 }
       local hov = state.mouse_in_window and point_in_rect(state.mx, state.my, rect)
-      if hov then hover_id = id end
+      if hov then
+        hover_id = id
+        if opts.tip and not state.menu_kind then active_tip = { text = opts.tip, cx = (x1 + x2) / 2, cy = dock_y1 - 20 } end
+      end
 
       local bg_col = opts.active and C.bg_hover or (hov and C.white or C.bg_panel)
       local bg_op = opts.active and (0.92 * alpha) or (hov and (0.20 * alpha) or (0.55 * alpha))
@@ -813,11 +870,12 @@ local function render()
       add_hit(id, x1, y1, x2, y2, opts.on_click, opts.on_rclick)
     end
 
-    -- Left controls: Play/Pause, -10s, +10s, Volume icon + slider
+    -- Left controls: Play/Pause, -10s, +10s, Volume icon + slider + %
     local lx = pad_x + 21
     draw_icon_btn('play', lx, ctrl_y, 42, (state.paused or state.eof) and 'play' or 'pause', {
       primary = true,
       scale = 82,
+      tip = T.tip_play,
       on_click = toggle_pause,
     })
     lx = lx + 50
@@ -826,6 +884,7 @@ local function render()
       draw_icon_btn('rw10', lx, ctrl_y, 40, 'rw', {
         scale = 76,
         sub_label = '-10s',
+        tip = T.tip_rw,
         on_click = function() trigger_seek(-10) end,
         on_rclick = function() trigger_seek(-30) end,
       })
@@ -834,43 +893,45 @@ local function render()
       draw_icon_btn('ff10', lx, ctrl_y, 40, 'ff', {
         scale = 76,
         sub_label = '+10s',
+        tip = T.tip_ff,
         on_click = function() trigger_seek(10) end,
         on_rclick = function() trigger_seek(30) end,
       })
       lx = lx + 52
     end
 
-    -- Volume mute toggle + sleek inline slider
+    -- Volume mute toggle + sleek inline slider + percentage label
     local vol_icon = (state.muted or state.volume <= 0) and 'vol_mute' or (state.volume < 50 and 'vol_low' or 'vol_high')
     draw_icon_btn('mute', lx, ctrl_y, 36, vol_icon, {
       scale = 86,
-      on_click = function()
-        mp.command('cycle mute')
-        touch_activity()
-      end,
+      tip = T.tip_mute,
+      on_click = toggle_mute,
     })
     lx = lx + 26
 
-    local vx1, vx2 = lx, lx + 88
+    local vx1, vx2 = lx, lx + 86
     local vol_rect = { x1 = vx1, y1 = ctrl_y - 14, x2 = vx2, y2 = ctrl_y + 14 }
     state.vol_rect = vol_rect
     local vol_hov = state.dragging_vol or (state.mouse_in_window and point_in_rect(state.mx, state.my, vol_rect))
     local vh_bar = vol_hov and 6 or 4
-    local v_pct = state.muted and 0 or clamp((state.volume or 100) / 100, 0, 1)
+    local v_pct = state.muted and 0 or clamp((state.volume or 50) / 100, 0, 1)
     local vpx = vx1 + (vx2 - vx1) * v_pct
     table.insert(lines, draw_round_rect(vx1, ctrl_y - vh_bar / 2, vx2, ctrl_y + vh_bar / 2, vh_bar / 2, C.track_bg, 0.24 * alpha))
     if vpx > vx1 + 1 then
       table.insert(lines, draw_round_rect(vx1, ctrl_y - vh_bar / 2, vpx, ctrl_y + vh_bar / 2, vh_bar / 2, C.accent, 0.94 * alpha))
     end
     table.insert(lines, draw_circle(vpx, ctrl_y, vol_hov and 6 or 4.5, C.white, alpha))
+    local vol_lbl = state.muted and T.muted or string.format('%d%%', math.floor((state.volume or 50) + 0.5))
+    table.insert(lines, draw_text(vx2 + 12, ctrl_y, 4, 12.5, vol_lbl, vol_hov and C.white or C.muted, (vol_hov and 0.96 or 0.78) * alpha, vol_hov, false))
 
-    -- Right controls (built right-to-left): Fullscreen, Next, Subtitles, Audio, Speed
+    -- Right controls (built right-to-left): Fullscreen, Next, Subtitles, Audio, Format, Speed
     local rx = W - pad_x
 
     -- Fullscreen
     rx = rx - 19
     draw_icon_btn('fullscreen', rx, ctrl_y, 38, state.fullscreen and 'fs_exit' or 'fs_enter', {
       scale = 88,
+      tip = T.tip_fs,
       on_click = function()
         mp.command('cycle fullscreen')
         touch_activity()
@@ -883,6 +944,7 @@ local function render()
       local nw = 90
       rx = rx - nw
       draw_pill_btn('next', rx, ctrl_y, nw, 32, T.next_ep, 'next', {
+        tip = T.tip_next,
         on_click = function() mp.commandv('script-message', 'apaz-next') end,
       })
       rx = rx - 10
@@ -896,6 +958,7 @@ local function render()
     local sub_anchor_x = rx + sub_w / 2
     draw_pill_btn('sub', rx, ctrl_y, sub_w, 32, sub_label, 'sub', {
       active = (state.menu_kind == 'sub') or (sub_badge ~= nil),
+      tip = T.tip_sub,
       on_click = function() open_menu('sub') end,
     })
     rx = rx - 10
@@ -908,7 +971,20 @@ local function render()
     local aud_anchor_x = rx + aud_w / 2
     draw_pill_btn('audio', rx, ctrl_y, aud_w, 32, aud_label, 'audio', {
       active = (state.menu_kind == 'audio'),
+      tip = T.tip_audio,
       on_click = function() open_menu('audio') end,
+    })
+    rx = rx - 10
+
+    -- Format (Fit / Fill) pill
+    local is_fill = (state.panscan or 0) > 0.5
+    local fmt_label = is_fill and (T.fit or 'Ajuster') or (T.fill or 'Remplir')
+    local fmt_w = math.max(68, 24 + #fmt_label * 7.5)
+    rx = rx - fmt_w
+    draw_pill_btn('format', rx, ctrl_y, fmt_w, 32, fmt_label, nil, {
+      active = is_fill,
+      tip = T.tip_format,
+      on_click = toggle_format,
     })
     rx = rx - 10
 
@@ -919,9 +995,20 @@ local function render()
       rx = rx - sp_w
       draw_pill_btn('speed', rx, ctrl_y, sp_w, 32, sp_label, nil, {
         active = math.abs((state.speed or 1.0) - 1.0) > 0.05,
+        tip = T.tip_speed,
         on_click = function() cycle_speed(false) end,
         on_rclick = function() cycle_speed(true) end,
       })
+    end
+
+    -- Hover tooltip pill (clean, unobtrusive discovery for shortcuts & right-click)
+    if active_tip and active_tip.text and active_tip.text ~= '' then
+      local tw = math.max(74, #active_tip.text * 7.4 + 22)
+      local th = 26
+      local tx = clamp(active_tip.cx, 24 + tw / 2, W - 24 - tw / 2)
+      local ty = active_tip.cy
+      table.insert(lines, draw_round_rect(tx - tw / 2, ty - th / 2, tx + tw / 2, ty + th / 2, 8, C.bg_panel, 0.94 * alpha, C.border, 1, 0.85 * alpha))
+      table.insert(lines, draw_text(tx, ty, 5, 12.5, active_tip.text, C.accent_soft, alpha, false, false))
     end
 
     -- -----------------------------------------------------------------------
@@ -1089,7 +1176,7 @@ local on_mbtn_left
 local function is_over_interactive(vx, vy)
   if state.dragging_seek or state.dragging_vol or state.menu_kind ~= nil then return true end
   if state.vis_alpha <= 0.1 then return false end
-  if point_in_rect(vx, vy, state.seek_rect) or point_in_rect(vx, vy, state.vol_rect) then return true end
+  if point_in_rect(vx, vy, state.dock_rect) or point_in_rect(vx, vy, state.seek_rect) or point_in_rect(vx, vy, state.vol_rect) then return true end
   for i = #state.hitboxes, 1, -1 do
     if point_in_rect(vx, vy, state.hitboxes[i]) then return true end
   end
@@ -1165,11 +1252,17 @@ on_mbtn_left = function(tbl)
         return
       end
     end
+    -- Consume empty clicks on the glass dock background so they never accidentally pause playback
+    if point_in_rect(state.mx, state.my, state.dock_rect) then
+      touch_activity()
+      return
+    end
   end
 
   -- Clicking outside an open popover menu closes it
   if state.menu_kind and not point_in_rect(state.mx, state.my, state.menu_rect) then
     close_menu()
+    sync_mbtn_capture()
     return
   end
 
@@ -1243,6 +1336,9 @@ mp.add_key_binding('DOWN', 'apaz-osc-vol-down', function() adjust_volume(-5) end
 mp.add_key_binding('a', 'apaz-osc-audio', function() open_menu('audio') end)
 mp.add_key_binding('s', 'apaz-osc-sub', function() open_menu('sub') end)
 mp.add_key_binding('n', 'apaz-osc-next', function() mp.commandv('script-message', 'apaz-next') end)
+mp.add_key_binding('m', 'apaz-osc-mute', toggle_mute)
+mp.add_key_binding('c', 'apaz-osc-format', toggle_format)
+mp.add_key_binding('HOME', 'apaz-osc-restart', function() if not is_live_stream() then mp.commandv('seek', 0, 'absolute'); show_center_hud('play', '00:00', 0.75) end end)
 
 -- ---------------------------------------------------------------------------
 -- Property Observers
@@ -1271,6 +1367,7 @@ end)
 mp.observe_property('mute', 'bool', function(_, v) state.muted = (v == true); request_render() end)
 mp.observe_property('speed', 'number', function(_, v) state.speed = v or 1.0; request_render() end)
 mp.observe_property('fullscreen', 'bool', function(_, v) state.fullscreen = (v == true); request_render() end)
+mp.observe_property('panscan', 'number', function(_, v) state.panscan = v or 0.0; request_render() end)
 mp.observe_property('track-list', 'native', function(_, v)
   state.tracks = v or {}
   if state.menu_kind then state.menu_items = build_menu_items(state.menu_kind) end

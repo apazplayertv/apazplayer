@@ -16,6 +16,25 @@ const apiLimit=makeLimiter(8),mediaLimit=makeLimiter(8);
 const isMediaPath=pathname=>/\/(logo|poster)$/.test(pathname);
 async function localResponse(path,options,media=false){return (media?mediaLimit:apiLimit)(async()=>{const response=await fetch(base+path,options);return{status:response.status,headers:response.headers,body:await response.arrayBuffer()};});}
 function windowStatePath(){return join(app.getPath('userData'),'window-state.json');}
+function playerPrefsPath(){return join(app.getPath('userData'),'player-prefs.json');}
+function loadPlayerPrefs(){
+ try{
+  const saved=JSON.parse(readFileSync(playerPrefsPath(),'utf8'));
+  const v=Number(saved.volume);
+  return {volume:Number.isFinite(v)?Math.max(0,Math.min(100,Math.round(v))):50,maximized:Boolean(saved.maximized)};
+ }catch{}
+ return {volume:50,maximized:false};
+}
+let prefsSaveTimer=null,playerPrefs=null;
+function savePlayerPrefs(patch={},immediate=false){
+ if(!playerPrefs)playerPrefs=loadPlayerPrefs();
+ if(Number.isFinite(patch.volume))playerPrefs.volume=Math.max(0,Math.min(100,Math.round(patch.volume)));
+ if(typeof patch.maximized==='boolean')playerPrefs.maximized=patch.maximized;
+ if(prefsSaveTimer){clearTimeout(prefsSaveTimer);prefsSaveTimer=null;}
+ const write=()=>{try{writeFileSync(playerPrefsPath(),JSON.stringify(playerPrefs));}catch{}};
+ if(immediate)write();
+ else{prefsSaveTimer=setTimeout(write,400);prefsSaveTimer.unref?.();}
+}
 function loadWindowBounds(){
  try{
   const saved=JSON.parse(readFileSync(windowStatePath(),'utf8'));
@@ -46,6 +65,7 @@ else {
  const send=data=>{data={requestId:current?.requestId,...data};if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('apaz:progress',data);};
  const command=value=>{if(socket&&!socket.destroyed)socket.write(JSON.stringify({command:value})+'\n');};
  function closePlayer(keepFullscreen=false){
+  if(playerPrefs)savePlayerPrefs({},true);
   if(current)send({position:lastPosition,completed,closed:true});current=null;
   const child=mpv;mpv=null;
   const sock=socket;socket=null;
@@ -72,15 +92,16 @@ else {
   const generation=++launchVersion;closePlayer(keepFullscreen);failureCode='unknown';const media=await request('/api/playback/resolve',item);if(generation!==launchVersion)throw Error('cancelled');current=item;lastPosition=Math.max(0,Number(item.position)||0);completed=false;
   const pipe=ipcPath(process.platform,process.platform==='darwin'?'/tmp':app.getPath('temp'),randomBytes(12).toString('hex'));playerPipe=pipe;
   const uiLang=/^(fr|en|es|pt|ar)$/.test(item.uiLanguage)?item.uiLanguage:'fr';
-  mpv=spawn(paths.mpv,['--no-config','--no-terminal','--idle=yes','--force-window=yes','--no-border','--window-dragging=yes','--geometry=1280x720',...(keepFullscreen?['--fullscreen']:[]),'--input-ipc-server='+pipe,'--input-conf='+join(root,'input.conf'),'--hwdec=auto-safe','--osc=no','--osd-bar=no','--cache=yes','--demuxer-max-bytes=64MiB','--demuxer-max-back-bytes=16MiB','--network-timeout=25','--title=ApazPlayer - '+media.title,'--force-media-title='+media.title,'--keep-open=yes','--script='+join(root,'player-menu.lua'),'--script='+join(root,'apaz-osc.lua'),'--script-opts=apaz-lang='+uiLang+',apaz-live='+(media.live?'yes':'no')+',apaz-has-next='+(item.nextEpisode?'yes':'no'),'--alang='+((/^(fr|en|es|de|it|pt|ar)$/.test(item.preferences?.audioLanguage))?item.preferences.audioLanguage:''),'--slang='+((/^(fr|en|es|de|it|pt|ar)$/.test(item.preferences?.subtitleLanguage))?item.preferences.subtitleLanguage:''),...(item.preferences?.subtitleLanguage==='off'?['--sid=no']:[])],{windowsHide:false,stdio:'ignore'});
+  if(!playerPrefs)playerPrefs=loadPlayerPrefs();
+  mpv=spawn(paths.mpv,['--no-config','--no-terminal','--idle=yes','--force-window=yes','--no-border','--window-dragging=yes','--geometry=1280x720',...(keepFullscreen?['--fullscreen']:(playerPrefs.maximized?['--window-maximized=yes']:[])),'--volume='+String(playerPrefs.volume),'--input-ipc-server='+pipe,'--input-conf='+join(root,'input.conf'),'--hwdec=auto-safe','--osc=no','--osd-bar=no','--cache=yes','--demuxer-max-bytes=64MiB','--demuxer-max-back-bytes=16MiB','--network-timeout=25','--title=ApazPlayer - '+media.title,'--force-media-title='+media.title,'--keep-open=yes','--script='+join(root,'player-menu.lua'),'--script='+join(root,'apaz-osc.lua'),'--script-opts=apaz-lang='+uiLang+',apaz-live='+(media.live?'yes':'no')+',apaz-has-next='+(item.nextEpisode?'yes':'no'),'--alang='+((/^(fr|en|es|de|it|pt|ar)$/.test(item.preferences?.audioLanguage))?item.preferences.audioLanguage:''),'--slang='+((/^(fr|en|es|de|it|pt|ar)$/.test(item.preferences?.subtitleLanguage))?item.preferences.subtitleLanguage:''),...(item.preferences?.subtitleLanguage==='off'?['--sid=no']:[])],{windowsHide:false,stdio:'ignore'});
   const child=mpv;mpv.once('error',()=>{failureCode='engine';playbackFailure();});mpv.once('exit',()=>{if(mpv===child)closePlayer();});
   await new Promise((resolve,reject)=>{
    let attempts=0;
    function connect(){if(mpv!==child)return reject(Error('Lecture annulée.'));const candidate=net.createConnection(pipe);candidate.once('error',()=>{candidate.destroy();if(++attempts>80){closePlayer();reject(Error('Le lecteur ne répond pas.'));}else setTimeout(connect,100);});candidate.once('connect',()=>{socket=candidate;resolve();});}connect();
   });
-  const resume=lastPosition;let pending='';socket.on('data',chunk=>{pending+=chunk.toString();let end;while((end=pending.indexOf('\n'))>=0){const line=pending.slice(0,end);pending=pending.slice(end+1);try{const data=JSON.parse(line);if(data.event==='file-loaded'&&!media.live&&resume>0)command(['seek',resume,'absolute']);if(data.event==='property-change'&&data.name==='fullscreen'){fullscreen=Boolean(data.data);send({fullscreen});}if(data.event==='property-change'&&data.name==='time-pos'&&Number.isFinite(data.data)){lastPosition=data.data;send({position:lastPosition,closed:false});}if(data.event==='property-change'&&data.name==='duration'&&Number.isFinite(data.data))send({duration:data.data});if((data.event==='property-change'&&data.name==='eof-reached'&&data.data===true)||(data.event==='end-file'&&data.reason==='eof'))finishMedia();if(data.event==='end-file'&&data.reason==='error')playbackFailure();if(data.event==='log-message'){const message=String(data.text||'');if(/\b(401|403|404|429)\b/.test(message))failureCode=message.match(/\b(401|403|404|429)\b/)[1];else if(failureCode==='unknown'&&/codec|decoder|unsupported format/i.test(message))failureCode='codec';else if(failureCode==='unknown'&&/timed out|connection|network|resolve host/i.test(message))failureCode='network';}if(data.event==='client-message'){if(data.args?.[0]==='apaz-next')send({nextRequested:true});if(data.args?.[0]==='apaz-prev')send({prevRequested:true});if(data.args?.[0]==='apaz-last')send({lastRequested:true});if(data.args?.[0]==='apaz-track')send({trackSelection:{type:data.args[1],language:data.args[2],enabled:data.args[3]==='yes'}});}}catch{}}});
+  const resume=lastPosition;let pending='';socket.on('data',chunk=>{pending+=chunk.toString();let end;while((end=pending.indexOf('\n'))>=0){const line=pending.slice(0,end);pending=pending.slice(end+1);try{const data=JSON.parse(line);if(data.event==='file-loaded'&&!media.live&&resume>0)command(['seek',resume,'absolute']);if(data.event==='property-change'&&data.name==='fullscreen'){fullscreen=Boolean(data.data);send({fullscreen});}if(data.event==='property-change'&&data.name==='window-maximized'&&typeof data.data==='boolean'&&!fullscreen){savePlayerPrefs({maximized:data.data});}if(data.event==='property-change'&&data.name==='volume'&&Number.isFinite(data.data)){savePlayerPrefs({volume:data.data});}if(data.event==='property-change'&&data.name==='time-pos'&&Number.isFinite(data.data)){lastPosition=data.data;send({position:lastPosition,closed:false});}if(data.event==='property-change'&&data.name==='duration'&&Number.isFinite(data.data))send({duration:data.data});if((data.event==='property-change'&&data.name==='eof-reached'&&data.data===true)||(data.event==='end-file'&&data.reason==='eof'))finishMedia();if(data.event==='end-file'&&data.reason==='error')playbackFailure();if(data.event==='log-message'){const message=String(data.text||'');if(/\b(401|403|404|429)\b/.test(message))failureCode=message.match(/\b(401|403|404|429)\b/)[1];else if(failureCode==='unknown'&&/codec|decoder|unsupported format/i.test(message))failureCode='codec';else if(failureCode==='unknown'&&/timed out|connection|network|resolve host/i.test(message))failureCode='network';}if(data.event==='client-message'){if(data.args?.[0]==='apaz-next')send({nextRequested:true});if(data.args?.[0]==='apaz-prev')send({prevRequested:true});if(data.args?.[0]==='apaz-last')send({lastRequested:true});if(data.args?.[0]==='apaz-track')send({trackSelection:{type:data.args[1],language:data.args[2],enabled:data.args[3]==='yes'}});}}catch{}}});
   command(['request_log_messages','warn']);
-  command(['observe_property',1,'time-pos']);command(['observe_property',2,'duration']);command(['observe_property',3,'fullscreen']);command(['observe_property',4,'eof-reached']);command(['loadfile',media.url,'replace']);
+  command(['observe_property',1,'time-pos']);command(['observe_property',2,'duration']);command(['observe_property',3,'fullscreen']);command(['observe_property',4,'eof-reached']);command(['observe_property',5,'volume']);command(['observe_property',6,'window-maximized']);command(['loadfile',media.url,'replace']);
   return {title:media.title};
  }
 let pendingUpdate=null,updateBusy=false;
