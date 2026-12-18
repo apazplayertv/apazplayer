@@ -1139,7 +1139,12 @@ export default function AdminPage() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id as AdminTab)}
+                onClick={() => {
+                  if (item.id === "devices" && unseenDeviceIds.size > 0) {
+                    markAllDevicesSeen();
+                  }
+                  setTab(item.id as AdminTab);
+                }}
                 className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition ${
                   tab === item.id
                     ? "bg-[#40baff]/20 text-white ring-1 ring-[#40baff]/50"
