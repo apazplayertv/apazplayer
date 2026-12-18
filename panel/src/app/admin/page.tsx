@@ -9,6 +9,7 @@ import {
   ArrowUpDown,
   Ban,
   BarChart3,
+  Check,
   CheckCircle2,
   Coins,
   CreditCard,
@@ -293,6 +294,9 @@ export default function AdminPage() {
   const [paymentPlatformFilter, setPaymentPlatformFilter] = useState<string>("all");
   const [selectedPaymentIds, setSelectedPaymentIds] = useState<string[]>([]);
   const [showUpdateBroadcastModal, setShowUpdateBroadcastModal] = useState(false);
+  const [onlyNewDevices, setOnlyNewDevices] = useState(false);
+  const [seenDeviceIds, setSeenDeviceIds] = useState<Set<string> | null>(null);
+  const [seenPaymentIds, setSeenPaymentIds] = useState<Set<string> | null>(null);
   const [banner, setBanner] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -617,12 +621,93 @@ export default function AdminPage() {
   }
 
   const allDevices = data?.devices ?? [];
+  const allPayments = data?.payments ?? [];
+
+  // Initialize seen sets from localStorage once data arrives
+  useEffect(() => {
+    if (!data) return;
+    if (seenDeviceIds === null) {
+      try {
+        const raw = window.localStorage.getItem("apaz_admin_seen_devices_v1");
+        if (raw) {
+          const arr = JSON.parse(raw);
+          setSeenDeviceIds(new Set(Array.isArray(arr) ? arr : []));
+        } else {
+          // First visit: mark devices older than 24h as already seen so only recent arrivals show as new
+          const cutoff = Date.now() - 24 * 3_600_000;
+          const initial = allDevices
+            .filter((d) => {
+              const created = Date.parse(d.created_at || "");
+              return Number.isFinite(created) && created < cutoff;
+            })
+            .map((d) => d.id);
+          window.localStorage.setItem("apaz_admin_seen_devices_v1", JSON.stringify(initial));
+          setSeenDeviceIds(new Set(initial));
+        }
+      } catch {
+        setSeenDeviceIds(new Set());
+      }
+    }
+    if (seenPaymentIds === null) {
+      try {
+        const raw = window.localStorage.getItem("apaz_admin_seen_payments_v1");
+        if (raw) {
+          const arr = JSON.parse(raw);
+          setSeenPaymentIds(new Set(Array.isArray(arr) ? arr : []));
+        } else {
+          setSeenPaymentIds(new Set());
+        }
+      } catch {
+        setSeenPaymentIds(new Set());
+      }
+    }
+  }, [data, allDevices, seenDeviceIds, seenPaymentIds]);
+
+  const unseenDeviceIds = useMemo(() => {
+    if (!seenDeviceIds) return new Set<string>();
+    const s = new Set<string>();
+    for (const d of allDevices) {
+      if (!seenDeviceIds.has(d.id)) s.add(d.id);
+    }
+    return s;
+  }, [allDevices, seenDeviceIds]);
+
+  const unseenPaymentIds = useMemo(() => {
+    if (!seenPaymentIds) return new Set<string>();
+    const s = new Set<string>();
+    for (const p of allPayments) {
+      if (!seenPaymentIds.has(p.id)) s.add(p.id);
+    }
+    return s;
+  }, [allPayments, seenPaymentIds]);
+
+  function markAllDevicesSeen() {
+    const next = new Set(seenDeviceIds || []);
+    for (const d of allDevices) next.add(d.id);
+    setSeenDeviceIds(next);
+    setOnlyNewDevices(false);
+    try {
+      window.localStorage.setItem("apaz_admin_seen_devices_v1", JSON.stringify(Array.from(next)));
+    } catch {
+      // ignore
+    }
+  }
+
+  function markPaymentsSeen(ids: string[]) {
+    const next = new Set(seenPaymentIds || []);
+    for (const id of ids) next.add(id);
+    setSeenPaymentIds(next);
+    try {
+      window.localStorage.setItem("apaz_admin_seen_payments_v1", JSON.stringify(Array.from(next)));
+    } catch {
+      // ignore
+    }
+  }
+
   const selectedDevice = useMemo(
     () => (selectedDeviceId ? allDevices.find((d) => d.id === selectedDeviceId) || null : null),
     [allDevices, selectedDeviceId]
   );
-
-  const allPayments = data?.payments ?? [];
   const paymentPlatforms = useMemo(() => {
     const counts = new Map<string, number>();
     for (const p of allPayments) {
@@ -748,6 +833,7 @@ export default function AdminPage() {
     sourceFilter !== "all" ||
     platformFilter !== "all" ||
     statusFilter !== "all" ||
+    onlyNewDevices ||
     advancedFiltersCount > 0;
 
   function resetAllFilters() {
@@ -759,11 +845,14 @@ export default function AdminPage() {
     setExpiryFilter("all");
     setCountryFilter("all");
     setVersionFilter("all");
+    setOnlyNewDevices(false);
   }
 
-  function applyPreset(preset: "all" | "with_playlist" | "hot" | "expiring" | "paid") {
+  function applyPreset(preset: "all" | "new" | "with_playlist" | "hot" | "expiring" | "paid") {
     resetAllFilters();
-    if (preset === "with_playlist") {
+    if (preset === "new") {
+      setOnlyNewDevices(true);
+    } else if (preset === "with_playlist") {
       setSourceFilter("with");
     } else if (preset === "hot") {
       setSourceFilter("with");
@@ -784,13 +873,14 @@ export default function AdminPage() {
       countryFilter === "all" &&
       versionFilter === "all"
     ) {
-      if (sourceFilter === "with" && statusFilter === "all" && expiryFilter === "all") return "with_playlist";
-      if (sourceFilter === "with" && statusFilter === "trial" && expiryFilter === "all") return "hot";
-      if (sourceFilter === "all" && statusFilter === "all" && expiryFilter === "3d") return "expiring";
-      if (sourceFilter === "all" && statusFilter === "paid" && expiryFilter === "all") return "paid";
+      if (onlyNewDevices && sourceFilter === "all" && statusFilter === "all" && expiryFilter === "all") return "new";
+      if (!onlyNewDevices && sourceFilter === "with" && statusFilter === "all" && expiryFilter === "all") return "with_playlist";
+      if (!onlyNewDevices && sourceFilter === "with" && statusFilter === "trial" && expiryFilter === "all") return "hot";
+      if (!onlyNewDevices && sourceFilter === "all" && statusFilter === "all" && expiryFilter === "3d") return "expiring";
+      if (!onlyNewDevices && sourceFilter === "all" && statusFilter === "paid" && expiryFilter === "all") return "paid";
     }
     return null;
-  }, [hasAnyFilter, q, platformFilter, activityFilter, countryFilter, versionFilter, sourceFilter, statusFilter, expiryFilter]);
+  }, [hasAnyFilter, onlyNewDevices, q, platformFilter, activityFilter, countryFilter, versionFilter, sourceFilter, statusFilter, expiryFilter]);
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) {
@@ -806,6 +896,9 @@ export default function AdminPage() {
     const nowMs = Date.now();
 
     const list = allDevices.filter((d) => {
+      if (onlyNewDevices && !unseenDeviceIds.has(d.id)) {
+        return false;
+      }
       if (needle) {
         const platLabel = formatPlatformLabel(getDevicePlatformKey(d));
         const haystack =
@@ -893,6 +986,8 @@ export default function AdminPage() {
     });
   }, [
     allDevices,
+    onlyNewDevices,
+    unseenDeviceIds,
     q,
     sourceFilter,
     platformFilter,
@@ -1020,14 +1115,24 @@ export default function AdminPage() {
         {/* Navigation tabs */}
         <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3">
           {[
-            { id: "devices", label: "Appareils", icon: Tv, badge: 0 },
-            { id: "payments", label: "Paiements", icon: CreditCard, badge: (data.pending_payments?.length || 0) > 0 ? (data.pending_payments?.length || 0) : (data.payments?.length || 0) },
-            { id: "support", label: "Support & Tickets", icon: LifeBuoy, badge: supportUnread },
-            { id: "mail", label: "Boîte Mail", icon: Mail, badge: mailUnread },
-            { id: "resellers", label: "Revendeurs & Crédits", icon: Users, badge: 0 },
-            { id: "vouchers", label: "Codes Vouchers", icon: Ticket, badge: 0 },
-            { id: "pricing", label: "Tarifs & Multi-Apps", icon: Settings, badge: 0 },
-            { id: "audit", label: "Journal d'Audit", icon: Shield, badge: 0 },
+            { id: "devices", label: "Appareils", icon: Tv, badge: unseenDeviceIds.size, badgeTone: "cyan" as const },
+            {
+              id: "payments",
+              label: "Paiements",
+              icon: CreditCard,
+              badge:
+                (data.pending_payments?.length || 0) > 0
+                  ? data.pending_payments?.length || 0
+                  : unseenPaymentIds.size,
+              badgeTone:
+                (data.pending_payments?.length || 0) > 0 ? ("amber" as const) : ("cyan" as const),
+            },
+            { id: "support", label: "Support & Tickets", icon: LifeBuoy, badge: supportUnread, badgeTone: "cyan" as const },
+            { id: "mail", label: "Boîte Mail", icon: Mail, badge: mailUnread, badgeTone: "cyan" as const },
+            { id: "resellers", label: "Revendeurs & Crédits", icon: Users, badge: 0, badgeTone: "cyan" as const },
+            { id: "vouchers", label: "Codes Vouchers", icon: Ticket, badge: 0, badgeTone: "cyan" as const },
+            { id: "pricing", label: "Tarifs & Multi-Apps", icon: Settings, badge: 0, badgeTone: "cyan" as const },
+            { id: "audit", label: "Journal d'Audit", icon: Shield, badge: 0, badgeTone: "cyan" as const },
           ].map((item) => {
             const Icon = item.icon;
             return (
@@ -1044,7 +1149,11 @@ export default function AdminPage() {
                 <Icon className="h-4 w-4" />
                 {item.label}
                 {item.badge > 0 && (
-                  <span className="rounded-full bg-[#7dede5] px-1.5 py-0.2 text-[10px] font-extrabold text-[#02101f]">
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-extrabold text-[#02101f] ${
+                      item.badgeTone === "amber" ? "bg-amber-400" : "bg-[#7dede5]"
+                    }`}
+                  >
                     {item.badge}
                   </span>
                 )}
@@ -1305,6 +1414,9 @@ export default function AdminPage() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   {[
                     { id: "all", label: "Tous", count: presetCounts.total },
+                    ...(unseenDeviceIds.size > 0
+                      ? [{ id: "new", label: "Nouveaux", count: unseenDeviceIds.size }]
+                      : []),
                     { id: "with_playlist", label: "Avec playlist", count: presetCounts.withPlaylist },
                     { id: "hot", label: "Prospects chauds", count: presetCounts.hotProspects },
                     { id: "expiring", label: "Expire ≤ 3j", count: presetCounts.expiringSoon },
@@ -1316,7 +1428,9 @@ export default function AdminPage() {
                         key={p.id}
                         type="button"
                         onClick={() =>
-                          applyPreset(p.id as "all" | "with_playlist" | "hot" | "expiring" | "paid")
+                          applyPreset(
+                            p.id as "all" | "new" | "with_playlist" | "hot" | "expiring" | "paid"
+                          )
                         }
                         className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
                           active
@@ -1337,11 +1451,20 @@ export default function AdminPage() {
                   })}
                 </div>
 
-                <div className="flex items-center gap-3 text-[11px] text-[#8e9bb5]">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#8e9bb5]">
                   <span>
                     <strong className="text-white">{filteredDevices.length}</strong> / {allDevices.length} appareil
                     {allDevices.length > 1 ? "s" : ""}
                   </span>
+                  {unseenDeviceIds.size > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllDevicesSeen}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                    >
+                      <Check className="h-3 w-3" /> Marquer comme vus ({unseenDeviceIds.size})
+                    </button>
+                  )}
                   {hasAnyFilter && (
                     <button
                       type="button"
@@ -1502,6 +1625,11 @@ export default function AdminPage() {
                           <div className="mac-mono font-bold text-white transition group-hover:text-[#7dede5]">
                             {d.mac_address}
                           </div>
+                          {unseenDeviceIds.has(d.id) && (
+                            <span className="rounded-full bg-[#7dede5]/15 px-1.5 py-0.2 text-[9px] font-extrabold uppercase tracking-wider text-[#7dede5]">
+                              Nouveau
+                            </span>
+                          )}
                         </div>
                         {d.note && <div className="pl-4 text-[11px] text-[#8e9bb5]">{d.note}</div>}
                       </td>
@@ -1724,9 +1852,21 @@ export default function AdminPage() {
                   Chaque paiement validé active automatiquement l&apos;appareil, envoie un mail de bienvenue au client dans sa langue et une alerte sur support@apazplayer.com.
                 </p>
               </div>
-              <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
-                Total encaissé : {formatPrice(kpis.total_revenue_cents)}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {unseenPaymentIds.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => markPaymentsSeen(Array.from(unseenPaymentIds))}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Tout marquer comme vu ({unseenPaymentIds.size})
+                  </button>
+                )}
+                <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
+                  Total encaissé : {formatPrice(kpis.total_revenue_cents)}
+                </span>
+              </div>
             </div>
 
             {(!data.payments || data.payments.length === 0) ? (
@@ -1839,7 +1979,14 @@ export default function AdminPage() {
                         )}
                       </td>
                       <td className="py-3 pr-4 text-[#c5d9e8]">
-                        {formatDateFr(p.completed_at || p.created_at)}
+                        <div className="flex items-center gap-2">
+                          <span>{formatDateFr(p.completed_at || p.created_at)}</span>
+                          {unseenPaymentIds.has(p.id) && (
+                            <span className="rounded-full bg-[#7dede5]/15 px-1.5 py-0.2 text-[9px] font-extrabold uppercase tracking-wider text-[#7dede5]">
+                              Nouveau
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 pr-4 font-medium text-white">
                         {p.customer_email || <span className="text-[#8e9bb5]">—</span>}
@@ -1897,19 +2044,32 @@ export default function AdminPage() {
                         {formatPrice(p.amount_cents, p.currency)}
                       </td>
                       <td className="py-3 text-right">
-                        {(p.kind === "b2c_1y" || p.kind === "b2c_lifetime") && p.customer_email ? (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => handleSendWelcomeEmail(p.id, p.customer_email!)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#7dede5]/30 bg-[#7dede5]/10 px-2.5 py-1 text-[11px] font-semibold text-[#7dede5] transition hover:bg-[#7dede5]/20 disabled:opacity-40"
-                          >
-                            <Mail className="h-3 w-3" />
-                            Bienvenue
-                          </button>
-                        ) : (
-                          <span className="text-[#8e9bb5]">—</span>
-                        )}
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {unseenPaymentIds.has(p.id) && (
+                            <button
+                              type="button"
+                              onClick={() => markPaymentsSeen([p.id])}
+                              title="Marquer ce paiement comme vu"
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                            >
+                              <Check className="h-3 w-3" />
+                              Vu
+                            </button>
+                          )}
+                          {(p.kind === "b2c_1y" || p.kind === "b2c_lifetime") && p.customer_email ? (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleSendWelcomeEmail(p.id, p.customer_email!)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#7dede5]/30 bg-[#7dede5]/10 px-2.5 py-1 text-[11px] font-semibold text-[#7dede5] transition hover:bg-[#7dede5]/20 disabled:opacity-40"
+                            >
+                              <Mail className="h-3 w-3" />
+                              Bienvenue
+                            </button>
+                          ) : (
+                            !unseenPaymentIds.has(p.id) && <span className="text-[#8e9bb5]">—</span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                     );
