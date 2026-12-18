@@ -56,12 +56,19 @@ public final class MainActivity extends Activity {
         root.setOnApplyWindowInsetsListener((v,insets)->{if(playerPanel!=null)v.setPadding(0,0,0,0);else v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});
         try{repository=new NativeRepository(this);}catch(Exception e){TextView error=new TextView(this);error.setText("Impossible de déchiffrer les sources enregistrées. Aucune donnée n’a été remplacée. Réinstallez uniquement si vous acceptez de les effacer.");error.setTextColor(Color.WHITE);error.setPadding(24,48,24,24);root.addView(error);return;}
         web=new WebView(this);web.setBackgroundColor(Color.rgb(0,5,13));root.addView(web,new FrameLayout.LayoutParams(-1,-1));
-        WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);settings.setJavaScriptCanOpenWindowsAutomatically(false);settings.setSupportMultipleWindows(false);
+        WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);settings.setJavaScriptCanOpenWindowsAutomatically(false);settings.setSupportMultipleWindows(false);settings.setSupportZoom(false);settings.setBuiltInZoomControls(false);settings.setDisplayZoomControls(false);
         CookieManager.getInstance().setAcceptCookie(false);
         web.addJavascriptInterface(new Bridge(),"ApazAndroid");
         web.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView view,String url){if(television)javascript("window.ApazTV?.restoreFocus()");}
-            @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){return !trusted(request.getUrl());}
+            @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
+                Uri u=request.getUrl();
+                if("https".equals(u.getScheme())&&("panel.apazplayer.com".equals(u.getHost())||"apazplayer-panel.vercel.app".equals(u.getHost()))){
+                    try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}
+                    return true;
+                }
+                return !trusted(u);
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){
                 Uri uri=request.getUrl();if(!trusted(uri))return response("text/plain",403,new byte[0]);
                 String path=uri.getPath();
@@ -127,7 +134,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void setTextEditing(boolean editing){if(!television)return;main.post(()->{tvEditing=editing;android.view.inputmethod.InputMethodManager keyboard=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(editing){web.requestFocus();keyboard.showSoftInput(web,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);}else keyboard.hideSoftInputFromWindow(web.getWindowToken(),0);});}
         @JavascriptInterface public void call(String id,String path,String method,String body){
             if(id==null||!id.matches("[0-9]{1,9}"))return;
-            if(path==null||!path.startsWith("/api/sources")||path.length()>4096||body==null||body.length()>64*1024*1024){try{result(id,400,NativeRepository.obj("error","Requête invalide."));}catch(Exception ignored){}return;}
+            if(path==null||!(path.startsWith("/api/sources")||path.startsWith("/api/license"))||path.length()>4096||body==null||body.length()>64*1024*1024){try{result(id,400,NativeRepository.obj("error","Requête invalide."));}catch(Exception ignored){}return;}
             io.execute(()->{try{JSONObject answer=repository.call(path,method,new JSONObject(body.isEmpty()?"{}":body));result(id,200,answer);}catch(Exception e){try{result(id,400,NativeRepository.obj("error",safe(e)));}catch(Exception ignored){}}});
         }
         @JavascriptInterface public void play(String json){
@@ -152,6 +159,9 @@ public final class MainActivity extends Activity {
         Button size=button("Remplir",()->{});size.setOnClickListener(v->{boolean zoom=playerView.getResizeMode()!=AspectRatioFrameLayout.RESIZE_MODE_ZOOM;playerView.setResizeMode(zoom?AspectRatioFrameLayout.RESIZE_MODE_ZOOM:AspectRatioFrameLayout.RESIZE_MODE_FIT);size.setText(zoom?"Ajuster":"Remplir");});playerToolbar.addView(size);
         playerToolbar.addView(button("Audio",()->trackMenu(C.TRACK_TYPE_AUDIO)));
         playerToolbar.addView(button("Sous-titres",()->trackMenu(C.TRACK_TYPE_TEXT)));
+        if(item.optJSONObject("prevChannel")!=null)playerToolbar.addView(button("‹ Chaîne",()->javascript("window.__apazPrevChannel()")));
+        if(item.optJSONObject("nextChannel")!=null)playerToolbar.addView(button("Chaîne ›",()->javascript("window.__apazNextChannel()")));
+        if(item.optJSONObject("lastChannel")!=null)playerToolbar.addView(button("↺ Précédente",()->javascript("window.__apazLastChannel()")));
         if(item.optJSONObject("nextEpisode")!=null)playerToolbar.addView(button("Suivant ›",()->javascript("window.__apazNextEpisode()")));
         toolbarContainer=new HorizontalScrollView(this);toolbarContainer.setHorizontalScrollBarEnabled(false);toolbarContainer.addView(playerToolbar);
         playerPanel.addView(toolbarContainer,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
@@ -230,6 +240,8 @@ public final class MainActivity extends Activity {
         int code=event.getKeyCode();boolean down=event.getAction()==KeyEvent.ACTION_DOWN;
         if(code==KeyEvent.KEYCODE_BUTTON_B){if(down&&event.getRepeatCount()==0)onBackPressed();return true;}if(code==KeyEvent.KEYCODE_BACK)return super.dispatchKeyEvent(event);
         if(playerPanel!=null&&playerView!=null){
+            if(down&&code==KeyEvent.KEYCODE_CHANNEL_UP){javascript("window.__apazNextChannel()");return true;}
+            if(down&&code==KeyEvent.KEYCODE_CHANNEL_DOWN){javascript("window.__apazPrevChannel()");return true;}
             boolean direction=code>=KeyEvent.KEYCODE_DPAD_UP&&code<=KeyEvent.KEYCODE_DPAD_RIGHT;
             if(toolbarContainer!=null&&toolbarContainer.hasFocus()){
                 if(down&&code==KeyEvent.KEYCODE_DPAD_DOWN){playerView.setControllerShowTimeoutMs(3000);playerView.showController();playerView.requestFocus();return true;}

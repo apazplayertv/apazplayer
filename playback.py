@@ -48,6 +48,17 @@ class Playback:
         if kind=='channels':
             item=next((c for c in source['channels'] if c['id']==item_id),None)
             if not item:raise self.error('Chaîne introuvable.','not_found',404)
+            catchup=payload.get('catchup')
+            if isinstance(catchup,dict) and source.get('type')=='xtream' and item.get('providerId'):
+                start_ts=int(catchup.get('start') or 0)
+                dur_min=max(1,min(720,int(catchup.get('durationMin') or 60)))
+                if start_ts>0:
+                    from datetime import datetime,timezone
+                    start_fmt=datetime.fromtimestamp(start_ts,tz=timezone.utc).strftime('%Y-%m-%d:%H-%M')
+                    c=source['credentials']
+                    url=c['server']+'timeshift/'+'/'.join(quote(str(v),safe='') for v in (c['username'],c['password'],str(dur_min),start_fmt,str(item['providerId'])+'.ts'))
+                    title=item['name']+(' — '+str(catchup.get('title')) if catchup.get('title') else ' (Replay)')
+                    return url,title,False,dur_min*60
             return item['url'],item['name'],True,None
         if kind not in ('movies','series'):raise self.error('Type de contenu inconnu.')
         item=self.libraries.entry(source['id'],kind,item_id)

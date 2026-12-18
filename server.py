@@ -235,7 +235,9 @@ def load_source(config, downloader=download):
                 continue
             stream_id = str(stream["stream_id"])
             # URLs stay in encrypted local storage; no provider credentials are returned to the browser.
-            items.append({"name": str(stream.get("name") or "Sans titre"), "category": categories.get(str(stream.get("category_id")), "Autres"), "epgId": str(stream.get("epg_channel_id") or ""), "logo": str(stream.get("stream_icon") or ""), "url": base + "live/" + "/".join(quote(v, safe="") for v in (username, password, stream_id + ".ts")), "providerId": stream_id})
+            archive_flag = bool(int(stream.get("tv_archive") or 0)) if str(stream.get("tv_archive") or "0").isdigit() else False
+            archive_days = int(stream.get("tv_archive_duration") or 0) if str(stream.get("tv_archive_duration") or "0").isdigit() else 0
+            items.append({"name": str(stream.get("name") or "Sans titre"), "category": categories.get(str(stream.get("category_id")), "Autres"), "epgId": str(stream.get("epg_channel_id") or ""), "logo": str(stream.get("stream_icon") or ""), "url": base + "live/" + "/".join(quote(v, safe="") for v in (username, password, stream_id + ".ts")), "providerId": stream_id, "archive": archive_flag, "archiveDays": archive_days})
         host = urlsplit(base).hostname
         if not items:
             warnings.append("Compte connecté, mais aucune chaîne en direct n’a été renvoyée.")
@@ -581,7 +583,7 @@ class Handler(SimpleHTTPRequestHandler):
                     items = sorted(items, key=lambda c: c["name"].casefold())
                 total = len(items)
                 page = min(page, max(1, (total + 49) // 50))
-                return self.send_json({"items": [({k: c[k] for k in ("id", "name", "category")} | {"hasLogo": bool(c.get("logo"))}) for c in items[(page - 1) * 50:page * 50]], "total": total, "page": page, "pageSize": 50})
+                return self.send_json({"items": [({k: c[k] for k in ("id", "name", "category")} | {"hasLogo": bool(c.get("logo")), "archive": bool(c.get("archive")), "archiveDays": int(c.get("archiveDays") or 0)}) for c in items[(page - 1) * 50:page * 50]], "total": total, "page": page, "pageSize": 50})
             if parts.path.startswith("/api/"):
                 raise SourceError("Action inconnue.", "not_found", 404)
             return super().do_GET()
@@ -655,6 +657,10 @@ class Handler(SimpleHTTPRequestHandler):
             if route == '/api/playback/stop':
                 self.server.playback.stop(str(payload.get('token','')))
                 return self.send_json({'stopped':True})
+            epg_batch = re.fullmatch(r"/api/sources/([a-f0-9]{32})/epg/batch", route)
+            if epg_batch:
+                ids = payload.get("ids") if isinstance(payload.get("ids"), list) else []
+                return self.send_json({"items": self.server.guide.batch(epg_batch[1], [str(x) for x in ids[:24]])})
             match = re.fullmatch(r"/api/sources/([a-f0-9]{32})/(refresh|remove)", route)
             if match and match[2] == "remove":
                 with self.server.store.lock:

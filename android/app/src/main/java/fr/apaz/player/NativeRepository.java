@@ -100,7 +100,7 @@ final class NativeRepository {
         return new JSONTokener(new String(download(builder.build().toString(),64*1024*1024),StandardCharsets.UTF_8)).nextValue();
     }
     private JSONObject source(String id)throws Exception {for(int i=0;i<sources.length();i++){JSONObject s=sources.getJSONObject(i);if(s.getString("id").equals(id))return s;}throw new IOException("Source introuvable.");}
-    private JSONObject publicItem(JSONObject item)throws Exception {return obj("id",item.getString("id"),"name",item.optString("name"),"category",item.optString("category"),"year",item.optString("year"),"rating",item.optString("rating"),"hasLogo",item.optString("poster").matches("(?i)^https?://.*"),"hasPoster",item.optString("poster").matches("(?i)^https?://.*"));}
+    private JSONObject publicItem(JSONObject item)throws Exception {return obj("id",item.getString("id"),"name",item.optString("name"),"category",item.optString("category"),"year",item.optString("year"),"rating",item.optString("rating"),"hasLogo",item.optString("poster").matches("(?i)^https?://.*"),"hasPoster",item.optString("poster").matches("(?i)^https?://.*"),"archive",item.optBoolean("archive",false),"archiveDays",item.optInt("archiveDays",0));}
     private JSONArray categories(JSONArray items)throws Exception {
         TreeMap<String,Integer> groups=new TreeMap<>();for(int i=0;i<items.length();i++){String g=items.getJSONObject(i).optString("category","Autres");groups.put(g,groups.getOrDefault(g,0)+1);}
         JSONArray result=new JSONArray();for(Map.Entry<String,Integer> g:groups.entrySet())result.put(obj("name",g.getKey(),"count",g.getValue()));return result;
@@ -121,7 +121,10 @@ final class NativeRepository {
         for(int i=0;i<rows.length();i++){
             JSONObject row=rows.optJSONObject(i);if(row==null)continue;
             String provider=row.optString(kind.equals("series")?"series_id":"stream_id","");if(provider.isEmpty()||!seen.add(provider))continue;
-            result.put(obj("id",hash(s.getString("id")+"\0"+kind+"\0"+provider),"providerId",provider,"name",row.optString("name","Sans titre"),"category",groups.getOrDefault(row.optString("category_id"),"Autres"),"year",row.optString("year",row.optString("releaseDate",row.optString("release_date"))),"rating",row.optString("rating"),"poster",row.optString(kind.equals("series")?"cover":"stream_icon"),"extension",row.optString("container_extension","mp4")));
+            long addedVal=0;try{addedVal=Long.parseLong(row.optString("added",row.optString("last_modified","0")).replaceAll("\\..*",""));}catch(Exception ignored){}
+            boolean arch="1".equals(row.optString("tv_archive","0"))||row.optBoolean("tv_archive",false);
+            int archDays=row.optInt("tv_archive_duration",0);
+            result.put(obj("id",hash(s.getString("id")+"\0"+kind+"\0"+provider),"providerId",provider,"name",row.optString("name","Sans titre"),"category",groups.getOrDefault(row.optString("category_id"),"Autres"),"year",row.optString("year",row.optString("releaseDate",row.optString("release_date"))),"rating",row.optString("rating"),"poster",row.optString(kind.equals("series")?"cover":"stream_icon"),"extension",row.optString("container_extension","mp4"),"added",addedVal,"archive",arch,"archiveDays",archDays));
         }return result;
     }
     static JSONArray parseM3u(String text,String base,String sourceId)throws Exception {
@@ -237,12 +240,18 @@ final class NativeRepository {
             JSONObject input=new JSONObject(s.getJSONObject("credentials").toString());input.put("name",s.getString("name"));input.put("type",s.getString("type"));if(input.optString("url").isEmpty()&&!input.optString("text").isEmpty())input.put("text",input.getString("text"));else input.remove("text");
             JSONObject fresh=importSource(input,s.getString("id"));for(int i=0;i<sources.length();i++)if(sources.getJSONObject(i)==s){sources.put(i,fresh);try{save();}catch(Exception e){sources.put(i,s);throw e;}break;}details.clear();guides.clear();entryIndex.clear();return obj("source",metadata(fresh));
         }
+        if(kind.equals("epg")&&path.size()==5&&path.get(4).equals("batch")&&method.equals("POST")){
+            JSONObject outMap=new JSONObject();
+            JSONArray ids=p!=null?p.optJSONArray("ids"):null;
+            if(ids!=null)for(int i=0;i<Math.min(ids.length(),20);i++){try{String cid=ids.optString(i,"");if(cid.isEmpty())continue;JSONObject g=guide(s,entry(s,"channels",cid));outMap.put(cid,obj("now",g.opt("now"),"next",g.opt("next")));}catch(Exception ignored){}}
+            return obj("items",outMap);
+        }
         if(!method.equals("GET"))throw new IOException("Action invalide.");
         if(path.size()==6&&kind.equals("channels")&&path.get(5).equals("epg"))return guide(s,entry(s,kind,path.get(4)));
         if(path.size()==5)return detail(s,kind,entry(s,kind,path.get(4)));
         JSONArray all=library(s,kind);String q=norm(Optional.ofNullable(uri.getQueryParameter("q")).orElse("")),category=Optional.ofNullable(uri.getQueryParameter("category")).orElse("");List<JSONObject> filtered=new ArrayList<>();
         for(int i=0;i<all.length();i++){JSONObject item=all.getJSONObject(i);if(norm(item.optString("name")).contains(q)&&(category.isEmpty()||item.optString("category").equals(category)))filtered.add(item);}
-        String sort=uri.getQueryParameter("sort");if("name".equals(sort))filtered.sort(Comparator.comparing(i->norm(i.optString("name"))));else if("year".equals(sort))filtered.sort(Comparator.comparing((JSONObject i)->i.optString("year")).reversed());
+        String sort=uri.getQueryParameter("sort");if("name".equals(sort))filtered.sort(Comparator.comparing(i->norm(i.optString("name"))));else if("added".equals(sort))filtered.sort(Comparator.comparingLong((JSONObject i)->i.optLong("added",0)).reversed());else if("year".equals(sort))filtered.sort(Comparator.comparing((JSONObject i)->i.optString("year")).reversed());
         int size=kind.equals("channels")?50:36,page=Math.min(Math.max(1,number(Optional.ofNullable(uri.getQueryParameter("page")).orElse("1"))),Math.max(1,(filtered.size()+size-1)/size));JSONArray out=new JSONArray();
         for(int i=(page-1)*size;i<Math.min(filtered.size(),page*size);i++)out.put(publicItem(filtered.get(i)));
         return obj("items",out,"total",filtered.size(),"catalogueTotal",all.length(),"page",page,"pageSize",size,"categories",categories(all),"warning","");

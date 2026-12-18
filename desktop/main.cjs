@@ -1,4 +1,4 @@
-const {app,BrowserWindow,ipcMain,session,dialog,protocol,screen}=require('electron');
+const {app,BrowserWindow,ipcMain,session,dialog,protocol,screen,shell}=require('electron');
 const {spawn}=require('node:child_process');
 const {randomBytes}=require('node:crypto');
 const {join}=require('node:path');
@@ -55,7 +55,8 @@ else {
   if(!quitting&&!keepFullscreen){mainWindow?.show();mainWindow?.focus();}
  }
  function backend(){return new Promise((resolve,reject)=>{
-  service=spawn(paths.backend,[...paths.args,'--port','0','--data-dir',join(app.getPath('userData'),'catalogue'),'--parent-pid',String(process.pid)],{windowsHide:true,env:{...process.env,APAZ_DESKTOP_TOKEN:secret,...(storage?{APAZ_STORAGE_URL:storage.url}:{})},stdio:['ignore','pipe','pipe']});
+  const prodLicenseEnv=app.isPackaged?{APAZ_PANEL_URL:process.env.APAZ_PANEL_URL||'https://panel.apazplayer.com',APAZ_LICENSE_PUBLIC_KEY_B64:process.env.APAZ_LICENSE_PUBLIC_KEY_B64||'LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQWZFMDUvRHhNalZqMS9Ma1BrSEdLZm9RbkJHcTl3OFIweUZjMlJZMDF2SU09Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo='}:{};
+  service=spawn(paths.backend,[...paths.args,'--port','0','--data-dir',join(app.getPath('userData'),'catalogue'),'--parent-pid',String(process.pid)],{windowsHide:true,env:{...prodLicenseEnv,...process.env,APAZ_DESKTOP_TOKEN:secret,...(storage?{APAZ_STORAGE_URL:storage.url}:{})},stdio:['ignore','pipe','pipe']});
   let out='';const timer=setTimeout(()=>reject(Error('Le service local ne démarre pas.')),20000);
   service.stderr.on('data',()=>{});
   service.stdout.on('data',chunk=>{if(base)return;out+=chunk.toString();if(out.length>8192)out=out.slice(-4096);const match=out.match(/http:\/\/127\.0\.0\.1:(\d+)/);if(match){base=match[0];out='';clearTimeout(timer);resolve();}});
@@ -76,7 +77,7 @@ else {
    let attempts=0;
    function connect(){if(mpv!==child)return reject(Error('Lecture annulée.'));const candidate=net.createConnection(pipe);candidate.once('error',()=>{candidate.destroy();if(++attempts>80){closePlayer();reject(Error('Le lecteur ne répond pas.'));}else setTimeout(connect,100);});candidate.once('connect',()=>{socket=candidate;resolve();});}connect();
   });
-  const resume=lastPosition;let pending='';socket.on('data',chunk=>{pending+=chunk.toString();let end;while((end=pending.indexOf('\n'))>=0){const line=pending.slice(0,end);pending=pending.slice(end+1);try{const data=JSON.parse(line);if(data.event==='file-loaded'&&!media.live&&resume>0)command(['seek',resume,'absolute']);if(data.event==='property-change'&&data.name==='fullscreen'){fullscreen=Boolean(data.data);send({fullscreen});}if(data.event==='property-change'&&data.name==='time-pos'&&Number.isFinite(data.data)){lastPosition=data.data;send({position:lastPosition,closed:false});}if(data.event==='property-change'&&data.name==='duration'&&Number.isFinite(data.data))send({duration:data.data});if((data.event==='property-change'&&data.name==='eof-reached'&&data.data===true)||(data.event==='end-file'&&data.reason==='eof'))finishMedia();if(data.event==='end-file'&&data.reason==='error')playbackFailure();if(data.event==='log-message'){const message=String(data.text||'');if(/\b(401|403|404|429)\b/.test(message))failureCode=message.match(/\b(401|403|404|429)\b/)[1];else if(failureCode==='unknown'&&/codec|decoder|unsupported format/i.test(message))failureCode='codec';else if(failureCode==='unknown'&&/timed out|connection|network|resolve host/i.test(message))failureCode='network';}if(data.event==='client-message'){if(data.args?.[0]==='apaz-next')send({nextRequested:true});if(data.args?.[0]==='apaz-track')send({trackSelection:{type:data.args[1],language:data.args[2],enabled:data.args[3]==='yes'}});}}catch{}}});
+  const resume=lastPosition;let pending='';socket.on('data',chunk=>{pending+=chunk.toString();let end;while((end=pending.indexOf('\n'))>=0){const line=pending.slice(0,end);pending=pending.slice(end+1);try{const data=JSON.parse(line);if(data.event==='file-loaded'&&!media.live&&resume>0)command(['seek',resume,'absolute']);if(data.event==='property-change'&&data.name==='fullscreen'){fullscreen=Boolean(data.data);send({fullscreen});}if(data.event==='property-change'&&data.name==='time-pos'&&Number.isFinite(data.data)){lastPosition=data.data;send({position:lastPosition,closed:false});}if(data.event==='property-change'&&data.name==='duration'&&Number.isFinite(data.data))send({duration:data.data});if((data.event==='property-change'&&data.name==='eof-reached'&&data.data===true)||(data.event==='end-file'&&data.reason==='eof'))finishMedia();if(data.event==='end-file'&&data.reason==='error')playbackFailure();if(data.event==='log-message'){const message=String(data.text||'');if(/\b(401|403|404|429)\b/.test(message))failureCode=message.match(/\b(401|403|404|429)\b/)[1];else if(failureCode==='unknown'&&/codec|decoder|unsupported format/i.test(message))failureCode='codec';else if(failureCode==='unknown'&&/timed out|connection|network|resolve host/i.test(message))failureCode='network';}if(data.event==='client-message'){if(data.args?.[0]==='apaz-next')send({nextRequested:true});if(data.args?.[0]==='apaz-prev')send({prevRequested:true});if(data.args?.[0]==='apaz-last')send({lastRequested:true});if(data.args?.[0]==='apaz-track')send({trackSelection:{type:data.args[1],language:data.args[2],enabled:data.args[3]==='yes'}});}}catch{}}});
   command(['request_log_messages','warn']);
   command(['observe_property',1,'time-pos']);command(['observe_property',2,'duration']);command(['observe_property',3,'fullscreen']);command(['observe_property',4,'eof-reached']);command(['loadfile',media.url,'replace']);
   return {title:media.title};
@@ -113,9 +114,17 @@ async function checkForUpdates(){
   return state;
  }catch{return {status:'idle'};}
 }
-async function installUpdate(){
+async function installUpdate(lang='fr'){
  if(!pendingUpdate||updateBusy||process.platform!=='win32')return {ok:false};
  updateBusy=true;
+ const splashI18n={
+  fr:{t:v=>`Mise à jour d’ApazPlayer v${v}…`,b:'Installation en cours. ApazPlayer va se relancer automatiquement dans quelques secondes, merci de patienter…'},
+  en:{t:v=>`Updating ApazPlayer to v${v}…`,b:'Installing the update. ApazPlayer will restart automatically in a few seconds, please wait…'},
+  es:{t:v=>`Actualizando ApazPlayer a v${v}…`,b:'Instalación en curso. ApazPlayer se reiniciará automáticamente en unos segundos, por favor espera…'},
+  pt:{t:v=>`A atualizar o ApazPlayer para v${v}…`,b:'Instalação em curso. O ApazPlayer vai reiniciar automaticamente dentro de alguns segundos, aguarde…'},
+  ar:{t:v=>`جارٍ تحديث ApazPlayer إلى v${v}…`,b:'جارٍ التثبيت. سيعيد ApazPlayer التشغيل تلقائياً خلال بضع ثوانٍ، يرجى الانتظار…'}
+ };
+ const loc=splashI18n[lang]?lang:'fr';
  const {version,url,filename,portable}=pendingUpdate;
  const partPath=join(app.getPath('temp'),filename+'.part');
  const finalPath=join(app.getPath('temp'),filename);
@@ -139,15 +148,61 @@ async function installUpdate(){
   try{unlinkSync(finalPath);}catch{}
   renameSync(partPath,finalPath);
   emitUpdate({status:'installing',version});
-  const helper=join(app.getPath('temp'),'apaz-update-'+randomBytes(6).toString('hex')+'.cmd');
+  const token=randomBytes(6).toString('hex');
+  const helper=join(app.getPath('temp'),'apaz-update-'+token+'.js');
+  const splash=join(app.getPath('temp'),'apaz-splash-'+token+'.ps1');
+  const flag=join(app.getPath('temp'),'apaz-updating-'+token+'.flag');
+  const psStr=s=>"'"+String(s).replace(/'/g,"''")+"'";
+  const splashTitle=splashI18n[loc].t(version);
+  const splashBody=splashI18n[loc].b;
+  const rtlLines=loc==='ar'?"$f.RightToLeft = 'Yes'\n$f.RightToLeftLayout = $true\n":'';
+  const psScript=`Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+[System.Windows.Forms.Application]::EnableVisualStyles()
+$flag = ${psStr(flag)}
+$f = New-Object System.Windows.Forms.Form
+$f.FormBorderStyle = 'None'
+$f.StartPosition = 'CenterScreen'
+$f.Size = New-Object System.Drawing.Size(450, 168)
+$f.BackColor = [System.Drawing.Color]::FromArgb(7, 20, 38)
+$f.TopMost = $true
+$f.ShowInTaskbar = $true
+$f.Text = 'ApazPlayer'
+${rtlLines}$f.Add_Paint({ param($s,$e); $p = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(69,184,255),1); $e.Graphics.DrawRectangle($p,0,0,$s.Width-1,$s.Height-1); $p.Dispose() })
+$t1 = New-Object System.Windows.Forms.Label
+$t1.Text = ${psStr(splashTitle)}
+$t1.Font = New-Object System.Drawing.Font('Segoe UI', 12, [System.Drawing.FontStyle]::Bold)
+$t1.ForeColor = [System.Drawing.Color]::FromArgb(237, 247, 255)
+$t1.SetBounds(24, 24, 402, 28)
+$t2 = New-Object System.Windows.Forms.Label
+$t2.Text = ${psStr(splashBody)}
+$t2.Font = New-Object System.Drawing.Font('Segoe UI', 9.5)
+$t2.ForeColor = [System.Drawing.Color]::FromArgb(165, 198, 224)
+$t2.SetBounds(24, 58, 402, 46)
+$bar = New-Object System.Windows.Forms.ProgressBar
+$bar.Style = 'Marquee'
+$bar.MarqueeAnimationSpeed = 28
+$bar.SetBounds(24, 120, 402, 16)
+$f.Controls.AddRange(@($t1, $t2, $bar))
+$ticks = 0
+$timer = New-Object System.Windows.Forms.Timer
+$timer.Interval = 300
+$timer.Add_Tick({ $script:ticks++; if (-not (Test-Path $flag) -or $script:ticks -gt 400) { $timer.Stop(); $f.Close() } })
+$timer.Start()
+[System.Windows.Forms.Application]::Run($f)
+`;
+  writeFileSync(flag,'1','utf8');
+  writeFileSync(splash,'\ufeff'+psScript,'utf8');
+  const jsStr=s=>JSON.stringify(String(s)).replace(/[^\x20-\x7e]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+  const launchSplash=`try{sh.Run('powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "'+splash+'"',0,false);}catch(e){}`;
+  const cleanup=`WScript.Sleep(1500);try{fso.DeleteFile(flag,true);}catch(e){}WScript.Sleep(600);try{fso.DeleteFile(splash,true);}catch(e){}try{fso.DeleteFile(WScript.ScriptFullName,true);}catch(e){}`;
   const script=portable
-   ?`@echo off\r\nping 127.0.0.1 -n 3 >nul\r\nmove /y "${finalPath}" "${process.env.PORTABLE_EXECUTABLE_FILE}" >nul\r\nstart "" "${process.env.PORTABLE_EXECUTABLE_FILE}"\r\ndel "%~f0"\r\n`
-   :`@echo off\r\nping 127.0.0.1 -n 3 >nul\r\nstart /wait "" "${finalPath}" /S\r\nstart "" "${process.execPath}"\r\ndel /f /q "${finalPath}" >nul 2>&1\r\ndel "%~f0"\r\n`;
+   ?`var sh=new ActiveXObject('WScript.Shell'),fso=new ActiveXObject('Scripting.FileSystemObject'),src=${jsStr(finalPath)},dst=${jsStr(process.env.PORTABLE_EXECUTABLE_FILE)},splash=${jsStr(splash)},flag=${jsStr(flag)};${launchSplash}WScript.Sleep(2200);for(var i=0;i<20;i++){try{fso.CopyFile(src,dst,true);break;}catch(e){WScript.Sleep(500);}}try{fso.DeleteFile(src,true);}catch(e){}try{sh.Run('"'+dst+'"',1,false);}catch(e){}${cleanup}\r\n`
+   :`var sh=new ActiveXObject('WScript.Shell'),fso=new ActiveXObject('Scripting.FileSystemObject'),installer=${jsStr(finalPath)},appExe=${jsStr(process.execPath)},splash=${jsStr(splash)},flag=${jsStr(flag)};${launchSplash}WScript.Sleep(2200);try{sh.Run('"'+installer+'" /S',0,true);}catch(e){}try{sh.Run('"'+appExe+'"',1,false);}catch(e){}try{fso.DeleteFile(installer,true);}catch(e){}${cleanup}\r\n`;
   writeFileSync(helper,script,'utf8');
-  const updater=spawn('cmd.exe',['/c',helper],{detached:true,windowsHide:true,stdio:'ignore'});
+  const updater=spawn('wscript.exe',['//B','//NoLogo',helper],{detached:true,windowsHide:true,stdio:'ignore'});
   updater.unref();
   quitting=true;closePlayer();service?.kill();
-  setTimeout(()=>app.quit(),250);
+  setTimeout(()=>app.quit(),900);
   return {ok:true};
  }catch{
   try{unlinkSync(partPath);}catch{}
@@ -160,7 +215,7 @@ async function installUpdate(){
  ipcMain.handle('apaz:play',(event,item)=>{if(!trusted(event))throw Error('Accès refusé.');return play(item);});
  ipcMain.handle('apaz:close-player',event=>{if(!trusted(event))throw Error('Accès refusé.');launchVersion++;closePlayer();});
  ipcMain.handle('apaz:check-update',event=>{if(!trusted(event))throw Error('Accès refusé.');return checkForUpdates();});
- ipcMain.handle('apaz:install-update',event=>{if(!trusted(event))throw Error('Accès refusé.');return installUpdate();});
+ ipcMain.handle('apaz:install-update',(event,lang)=>{if(!trusted(event))throw Error('Accès refusé.');return installUpdate(lang);});
  app.whenReady().then(async()=>{try{
   if(process.platform==='darwin')storage=await startStorage(require('electron').safeStorage,secret);
   await backend();await session.defaultSession.clearCache();protocol.handle('apaz',async request=>{const url=new URL(request.url);if(url.hostname!=='player')return new Response(null,{status:403});const media=isMediaPath(url.pathname);try{const result=await localResponse(url.pathname+url.search,{method:request.method,headers:{'X-Apaz-Desktop':secret,...(request.headers.has('content-type')?{'Content-Type':request.headers.get('content-type')}:{})},body:['GET','HEAD'].includes(request.method)?undefined:await request.arrayBuffer()},media);const headers=new Headers(result.headers);if(!media)headers.set('Cache-Control','no-store');if(url.pathname.endsWith('.js'))headers.set('Content-Type','text/javascript');if(url.pathname.endsWith('.svg'))headers.set('Content-Type','image/svg+xml');if(url.pathname.endsWith('.css'))headers.set('Content-Type','text/css');return new Response(result.body,{status:result.status,headers});}catch{return Response.json({error:'Le service local est indisponible.'},{status:502});}});
@@ -169,7 +224,10 @@ async function installUpdate(){
   mainWindow=new BrowserWindow({title:'ApazPlayer',width:bounds.width,height:bounds.height,...(bounds.x!==undefined?{x:bounds.x,y:bounds.y}:{}),minWidth:800,minHeight:600,backgroundColor:'#00050d',autoHideMenuBar:true,icon:join(root,'icon.png'),webPreferences:{preload:join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
   if(bounds.maximized)mainWindow.maximize();
   mainWindow.on('close',()=>saveWindowBounds(mainWindow));
-  mainWindow.setMenu(null);mainWindow.webContents.setWindowOpenHandler(()=>({action:'deny'}));mainWindow.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith('apaz://player/'))event.preventDefault();});mainWindow.webContents.on('will-attach-webview',event=>event.preventDefault());
+  const allowedExternalOrigins=new Set(['https://panel.apazplayer.com','https://apazplayer-panel.vercel.app','https://apazplayer.com','https://www.apazplayer.com']);
+  if(process.env.APAZ_PANEL_URL){try{const u=new URL(process.env.APAZ_PANEL_URL);if(u.protocol==='https:'||(u.protocol==='http:'&&(u.hostname==='localhost'||u.hostname==='127.0.0.1')))allowedExternalOrigins.add(u.origin);}catch{}}
+  const isAllowedExternalUrl=raw=>{try{const u=new URL(String(raw||''));return (u.protocol==='https:'||(u.protocol==='http:'&&(u.hostname==='localhost'||u.hostname==='127.0.0.1')))&&allowedExternalOrigins.has(u.origin);}catch{return false;}};
+  mainWindow.setMenu(null);mainWindow.webContents.setWindowOpenHandler(({url})=>{if(isAllowedExternalUrl(url))shell.openExternal(url).catch(()=>{});return {action:'deny'};});mainWindow.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith('apaz://player/')){event.preventDefault();if(isAllowedExternalUrl(url))shell.openExternal(url).catch(()=>{});}});mainWindow.webContents.on('will-attach-webview',event=>event.preventDefault());
   await mainWindow.loadURL('apaz://player/');
   if(process.platform==='win32'&&!process.env.APAZ_TEST_DATA){setTimeout(()=>{checkForUpdates().catch(()=>{});},2000);}
  }catch{dialog.showErrorBox('ApazPlayer','Impossible de démarrer l’application. Réinstallez-la puis réessayez.');app.quit();}});
