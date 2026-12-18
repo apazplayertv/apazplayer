@@ -200,14 +200,13 @@ export function AdminWorldMap({
       const isPaid = d.effective_status === "active_1y" || d.effective_status === "active_lifetime";
       const hasSource = Math.max(d.playlists_count || 0, d.local_sources_count || 0) > 0;
 
-      const clusterKey =
-        d.city && cc
-          ? `${d.city.trim().toLowerCase()}|${cc}`
-          : `${Math.round(projected[0] / 6)}_${Math.round(projected[1] / 6)}_${cc || "xx"}`;
+      // Regrouper par position projetée proche pour éviter qu'un pin ne recouvre un autre au même endroit
+      const clusterKey = `${Math.round(projected[0] / 5)}_${Math.round(projected[1] / 5)}_${cc || "xx"}`;
 
       const existing = byKey.get(clusterKey);
       if (existing) {
         existing.devices.push(d);
+        if (d.city && !existing.city) existing.city = d.city;
         if (isPaid) existing.paidCount++;
         if (hasSource) existing.playlistCount++;
         if (is1h) existing.recent1h = true;
@@ -228,9 +227,13 @@ export function AdminWorldMap({
       }
     }
 
-    const sortedClusters = Array.from(byKey.values()).sort(
-      (a, b) => a.devices.length - b.devices.length
-    );
+    // Toujours dessiner les clusters payants au-dessus des essais pour qu'ils restent bien visibles
+    const sortedClusters = Array.from(byKey.values()).sort((a, b) => {
+      const aPaid = a.paidCount > 0 ? 1 : 0;
+      const bPaid = b.paidCount > 0 ? 1 : 0;
+      if (aPaid !== bPaid) return aPaid - bPaid;
+      return a.devices.length - b.devices.length;
+    });
 
     return {
       clusters: sortedClusters,
@@ -564,7 +567,7 @@ export function AdminWorldMap({
                 const baseRadius = Math.min(9.5, 4.2 + Math.sqrt(count - 1) * 2.1);
                 const color =
                   cluster.paidCount > 0
-                    ? "#34d399"
+                    ? "#22c55e"
                     : cluster.recent24h
                       ? "#7dede5"
                       : "#40baff";
@@ -582,21 +585,21 @@ export function AdminWorldMap({
                       handlePinClick(cluster);
                     }}
                   >
-                    {/* Animated radar pulse for recently active devices */}
-                    {cluster.recent24h && (
-                      <circle r={baseRadius} fill="none" stroke={color} strokeWidth={1.4} opacity={0.85}>
+                    {/* Animated radar pulse for paid or recently active devices */}
+                    {(cluster.recent24h || cluster.paidCount > 0) && (
+                      <circle r={baseRadius} fill="none" stroke={color} strokeWidth={1.6} opacity={0.9}>
                         <animate
                           attributeName="r"
                           from={String(baseRadius)}
-                          to={String(baseRadius + 15)}
-                          dur={cluster.recent1h ? "1.8s" : "3s"}
+                          to={String(baseRadius + 16)}
+                          dur={cluster.recent1h || cluster.paidCount > 0 ? "2s" : "3s"}
                           repeatCount="indefinite"
                         />
                         <animate
                           attributeName="opacity"
-                          from="0.8"
+                          from="0.85"
                           to="0"
-                          dur={cluster.recent1h ? "1.8s" : "3s"}
+                          dur={cluster.recent1h || cluster.paidCount > 0 ? "2s" : "3s"}
                           repeatCount="indefinite"
                         />
                       </circle>
