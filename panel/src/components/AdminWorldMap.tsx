@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import { geoGraticule10, geoNaturalEarth1, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import type { Topology, GeometryCollection } from "topojson-specification";
@@ -50,6 +50,81 @@ interface Viewport {
   scale: number;
   tx: number;
   ty: number;
+}
+
+type PinStatus = "paid" | "active" | "trial";
+
+const PIN_PALETTES: Record<
+  PinStatus,
+  {
+    color: string;
+    wingStart: string;
+    wingEnd: string;
+    accent: string;
+    bodyStart: string;
+    bodyMid: string;
+    bodyEnd: string;
+  }
+> = {
+  paid: {
+    color: "#22c55e",
+    wingStart: "#dcfce7",
+    wingEnd: "#16a34a",
+    accent: "#15803d",
+    bodyStart: "#86efac",
+    bodyMid: "#22c55e",
+    bodyEnd: "#15803d",
+  },
+  active: {
+    color: "#7dede5",
+    wingStart: "#e6fffa",
+    wingEnd: "#2dd4bf",
+    accent: "#0d9488",
+    bodyStart: "#99f6e4",
+    bodyMid: "#7dede5",
+    bodyEnd: "#14b8a6",
+  },
+  trial: {
+    color: "#40baff",
+    wingStart: "#d6f5ff",
+    wingEnd: "#3b82f6",
+    accent: "#2563eb",
+    bodyStart: "#7dd3fc",
+    bodyMid: "#40baff",
+    bodyEnd: "#2563eb",
+  },
+};
+
+function LegendBirdIcon({ status }: { status: PinStatus }) {
+  const p = PIN_PALETTES[status];
+  const uid = `legend-bird-${status}`;
+  return (
+    <svg
+      viewBox="0 0 72 64"
+      className="h-3.5 w-4 shrink-0"
+      style={{ filter: `drop-shadow(0 0 4px ${p.color}88)` }}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={`${uid}-w`} x1="5" y1="7" x2="39" y2="40" gradientUnits="userSpaceOnUse">
+          <stop stopColor={p.wingStart} />
+          <stop offset="1" stopColor={p.wingEnd} />
+        </linearGradient>
+        <linearGradient id={`${uid}-b`} x1="62" y1="22" x2="17" y2="55" gradientUnits="userSpaceOnUse">
+          <stop stopColor={p.bodyStart} />
+          <stop offset="0.48" stopColor={p.bodyMid} />
+          <stop offset="1" stopColor={p.bodyEnd} />
+        </linearGradient>
+      </defs>
+      <path d="M5 7c15 2 29 10 37 22L28 38C25 24 13 18 5 7Z" fill={`url(#${uid}-w)`} />
+      <path d="m5 27 24 9-8 8C14 40 9 34 5 27Z" fill={p.accent} />
+      <path
+        d="m12 57 14-21 10-6 5-7c4-6 12-6 16 1l10 5-12 3c-4 10-15 17-30 18L12 57Z"
+        fill={`url(#${uid}-b)`}
+      />
+      <path d="m35 32 10 5-10 5z" fill="#041022" opacity={0.8} />
+    </svg>
+  );
 }
 
 const MAP_WIDTH = 960;
@@ -422,15 +497,15 @@ export function AdminWorldMap({
 
           <div className="hidden flex-wrap items-center gap-3 text-[11px] text-[#8e9bb5] md:flex">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+              <LegendBirdIcon status="paid" />
               Payant
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#7dede5] shadow-[0_0_8px_#7dede5]" />
+              <LegendBirdIcon status="active" />
               Actif &lt; 24h
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#40baff]" />
+              <LegendBirdIcon status="trial" />
               Essai
             </span>
           </div>
@@ -498,12 +573,42 @@ export function AdminWorldMap({
         >
           <defs>
             <filter id="apazPinGlow" x="-80%" y="-80%" width="260%" height="260%">
-              <feGaussianBlur stdDeviation="3" result="blur" />
+              <feGaussianBlur stdDeviation="2.2" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
                 <feMergeNode in="SourceGraphic" />
               </feMerge>
             </filter>
+            {(Object.keys(PIN_PALETTES) as PinStatus[]).map((status) => {
+              const p = PIN_PALETTES[status];
+              return (
+                <Fragment key={status}>
+                  <linearGradient
+                    id={`apazBirdWing-${status}`}
+                    x1="5"
+                    y1="7"
+                    x2="39"
+                    y2="40"
+                    gradientUnits="userSpaceOnUse"
+                  >
+                    <stop stopColor={p.wingStart} />
+                    <stop offset="1" stopColor={p.wingEnd} />
+                  </linearGradient>
+                  <linearGradient
+                    id={`apazBirdBody-${status}`}
+                    x1="62"
+                    y1="22"
+                    x2="17"
+                    y2="55"
+                    gradientUnits="userSpaceOnUse"
+                  >
+                    <stop stopColor={p.bodyStart} />
+                    <stop offset="0.48" stopColor={p.bodyMid} />
+                    <stop offset="1" stopColor={p.bodyEnd} />
+                  </linearGradient>
+                </Fragment>
+              );
+            })}
           </defs>
 
           <g
@@ -556,7 +661,7 @@ export function AdminWorldMap({
               })}
             </g>
 
-            {/* Device city pins */}
+            {/* Device city pins (Apaz bird markers) */}
             <g>
               {clusters.map((cluster) => {
                 const count = cluster.devices.length;
@@ -564,13 +669,26 @@ export function AdminWorldMap({
                 const isSelected = Boolean(
                   cluster.countryCode && selectedCountry === cluster.countryCode
                 );
-                const baseRadius = Math.min(9.5, 4.2 + Math.sqrt(count - 1) * 2.1);
-                const color =
+                const status: PinStatus =
                   cluster.paidCount > 0
-                    ? "#22c55e"
+                    ? "paid"
                     : cluster.recent24h
-                      ? "#7dede5"
-                      : "#40baff";
+                      ? "active"
+                      : "trial";
+                const palette = PIN_PALETTES[status];
+                const color = palette.color;
+
+                // Compact, crisp bird sizing: ~15.5px for single device, gently larger for clusters
+                const baseWidth =
+                  count === 1
+                    ? 15.5
+                    : Math.min(23.5, 16.5 + Math.sqrt(count - 1) * 2.7);
+                const birdWidth = isHovered ? baseWidth * 1.18 : baseWidth;
+                const birdScale = birdWidth / 72;
+                const birdHeight = birdWidth * (64 / 72);
+                const pulseStart = baseWidth * 0.34;
+                const badgeX = birdWidth * 0.36;
+                const badgeY = -birdHeight * 0.34;
 
                 return (
                   <g
@@ -587,53 +705,86 @@ export function AdminWorldMap({
                   >
                     {/* Animated radar pulse for paid or recently active devices */}
                     {(cluster.recent24h || cluster.paidCount > 0) && (
-                      <circle r={baseRadius} fill="none" stroke={color} strokeWidth={1.6} opacity={0.9}>
+                      <circle r={pulseStart} fill="none" stroke={color} strokeWidth={1.35} opacity={0.75}>
                         <animate
                           attributeName="r"
-                          from={String(baseRadius)}
-                          to={String(baseRadius + 16)}
-                          dur={cluster.recent1h || cluster.paidCount > 0 ? "2s" : "3s"}
+                          from={String(pulseStart)}
+                          to={String(pulseStart + 13.5)}
+                          dur={cluster.recent1h || cluster.paidCount > 0 ? "2.1s" : "3.2s"}
                           repeatCount="indefinite"
                         />
                         <animate
                           attributeName="opacity"
-                          from="0.85"
+                          from="0.7"
                           to="0"
-                          dur={cluster.recent1h || cluster.paidCount > 0 ? "2s" : "3s"}
+                          dur={cluster.recent1h || cluster.paidCount > 0 ? "2.1s" : "3.2s"}
                           repeatCount="indefinite"
                         />
                       </circle>
                     )}
 
-                    {/* Soft halo */}
+                    {/* Soft ambient halo */}
                     <circle
-                      r={baseRadius + (isHovered || isSelected ? 6 : 3.5)}
+                      r={birdWidth * (isHovered || isSelected ? 0.62 : 0.45)}
                       fill={color}
-                      opacity={isHovered || isSelected ? 0.32 : 0.16}
+                      opacity={isHovered || isSelected ? 0.28 : 0.14}
                     />
 
-                    {/* Core dot */}
-                    <circle
-                      r={isHovered ? baseRadius + 1.2 : baseRadius}
-                      fill={color}
-                      stroke="#041022"
-                      strokeWidth={1.3}
-                      filter="url(#apazPinGlow)"
-                    />
-
-                    {/* Cluster count badge */}
-                    {count > 1 && (
-                      <text
-                        y={0.5}
-                        textAnchor="middle"
-                        dominantBaseline="central"
-                        fill="#02101f"
-                        fontSize={count >= 10 ? 7.5 : 8.5}
-                        fontWeight={800}
-                        className="pointer-events-none"
+                    {/* Apaz bird vector logo, centered on the pin coordinates */}
+                    <g
+                      transform={`scale(${birdScale}) translate(-36, -32)`}
+                      filter={isHovered || status === "paid" ? "url(#apazPinGlow)" : undefined}
+                    >
+                      {/* Dark crisp silhouette outline so overlapping birds stay readable */}
+                      <g
+                        fill="none"
+                        stroke="#041022"
+                        strokeWidth={5.5}
+                        strokeLinejoin="round"
+                        strokeLinecap="round"
                       >
-                        {count}
-                      </text>
+                        <path d="M5 7c15 2 29 10 37 22L28 38C25 24 13 18 5 7Z" />
+                        <path d="m5 27 24 9-8 8C14 40 9 34 5 27Z" />
+                        <path d="m12 57 14-21 10-6 5-7c4-6 12-6 16 1l10 5-12 3c-4 10-15 17-30 18L12 57Z" />
+                      </g>
+
+                      {/* Colored bird fills with status gradient */}
+                      <path
+                        d="M5 7c15 2 29 10 37 22L28 38C25 24 13 18 5 7Z"
+                        fill={`url(#apazBirdWing-${status})`}
+                      />
+                      <path
+                        d="m5 27 24 9-8 8C14 40 9 34 5 27Z"
+                        fill={palette.accent}
+                      />
+                      <path
+                        d="m12 57 14-21 10-6 5-7c4-6 12-6 16 1l10 5-12 3c-4 10-15 17-30 18L12 57Z"
+                        fill={`url(#apazBirdBody-${status})`}
+                      />
+                      {/* Iconic play cutout */}
+                      <path d="m35 32 10 5-10 5z" fill="#041022" opacity={0.82} />
+                    </g>
+
+                    {/* Cluster count pill badge in top-right corner */}
+                    {count > 1 && (
+                      <g transform={`translate(${badgeX}, ${badgeY})`} className="pointer-events-none">
+                        <circle
+                          r={count >= 10 ? 5.6 : 4.8}
+                          fill="#041022"
+                          stroke={color}
+                          strokeWidth={1.15}
+                        />
+                        <text
+                          y={0.4}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fill="#ffffff"
+                          fontSize={count >= 10 ? 6.5 : 7.2}
+                          fontWeight={800}
+                        >
+                          {count}
+                        </text>
+                      </g>
                     )}
                   </g>
                 );
