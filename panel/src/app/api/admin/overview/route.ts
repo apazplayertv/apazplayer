@@ -19,6 +19,7 @@ export async function GET(request: Request) {
     playlistsRes,
     resellersRes,
     paymentsRes,
+    pendingPaymentsRes,
     vouchersRes,
     plansRes,
     appsRes,
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
     admin
       .from("devices")
       .select(
-        "id, app_id, mac_address, platform, app_version, country_code, city, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, transfer_count, last_seen_at, created_at"
+        "id, app_id, mac_address, platform, app_version, country_code, city, latitude, longitude, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, transfer_count, last_seen_at, created_at"
       )
       .order("last_seen_at", { ascending: false })
       .limit(300),
@@ -44,6 +45,16 @@ export async function GET(request: Request) {
       .eq("status", "completed")
       .order("created_at", { ascending: false })
       .limit(200),
+    admin
+      .from("payments")
+      .select(
+        "id, provider, provider_order_id, kind, amount_cents, currency, status, credits_amount, device_id, reseller_id, customer_email, metadata, created_at"
+      )
+      .eq("provider", "paypal")
+      .eq("status", "pending")
+      .like("provider_order_id", "paypalme_%")
+      .order("created_at", { ascending: false })
+      .limit(50),
     admin
       .from("vouchers")
       .select("id, code, app_id, plan, redeemed_by_device_id, redeemed_at, expires_at, note, created_at")
@@ -69,11 +80,26 @@ export async function GET(request: Request) {
     playlistCounts.set(row.device_id, (playlistCounts.get(row.device_id) || 0) + 1);
   }
 
+  let deviceRows = (devicesRes.data || []) as Array<Record<string, unknown>>;
+  if (devicesRes.error && /latitude|longitude/i.test(devicesRes.error.message || "")) {
+    const fallbackRes = await admin
+      .from("devices")
+      .select(
+        "id, app_id, mac_address, platform, app_version, country_code, city, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, transfer_count, last_seen_at, created_at"
+      )
+      .order("last_seen_at", { ascending: false })
+      .limit(300);
+    deviceRows = (fallbackRes.data || []) as Array<Record<string, unknown>>;
+  }
+
   const now = new Date();
-  const allDevices = (devicesRes.data || []).map((d) => {
-    const eff = computeEffectiveLicense(d as unknown as DeviceRow, now);
+  const allDevices = deviceRows.map((raw) => {
+    const d = raw as unknown as DeviceRow;
+    const eff = computeEffectiveLicense(d, now);
     return {
       ...d,
+      latitude: typeof d.latitude === "number" ? d.latitude : null,
+      longitude: typeof d.longitude === "number" ? d.longitude : null,
       playlists_count: playlistCounts.get(d.id) || 0,
       local_sources_count: Number(d.local_sources_count || 0),
       local_xtream_count: Number(d.local_xtream_count || 0),
@@ -91,7 +117,8 @@ export async function GET(request: Request) {
   let bannedCount = 0;
 
   for (const d of allDevices) {
-    byPlatform[d.platform] = (byPlatform[d.platform] || 0) + 1;
+    const platKey = /vega/i.test(d.app_version || "") ? "vega_os" : d.platform;
+    byPlatform[platKey] = (byPlatform[platKey] || 0) + 1;
     if (d.effective_status === "trial") trialCount++;
     else if (d.effective_status === "active_1y") active1yCount++;
     else if (d.effective_status === "active_lifetime") activeLifetimeCount++;
@@ -123,9 +150,11 @@ export async function GET(request: Request) {
       )
     : allDevices;
 
-  const deviceMacById = new Map<string, string>();
+  const deviceById = new Map<string, (typeof allDevices)[number]>();
+  const deviceByMac = new Map<string, (typeof allDevices)[number]>();
   for (const d of allDevices) {
-    deviceMacById.set(d.id, d.mac_address);
+    deviceById.set(d.id, d);
+    deviceByMac.set(d.mac_address, d);
   }
   const resellerNameById = new Map<string, string>();
   for (const r of resellersRes.data || []) {
@@ -133,14 +162,39 @@ export async function GET(request: Request) {
   }
   const enrichedPayments = (paymentsRes.data || []).map((p) => {
     const meta = (p.metadata || {}) as Record<string, unknown>;
-    const mac =
-      (p.device_id ? deviceMacById.get(p.device_id) : null) ||
-      (typeof meta.mac_address === "string" ? meta.mac_address : null);
+    const metaMac = typeof meta.mac_address === "string" ? meta.mac_address : null;
+    const matchedDevice =
+      (p.device_id ? deviceById.get(p.device_id) : undefined) ||
+      (metaMac ? deviceByMac.get(metaMac) : undefined) ||
+      null;
+    const mac = matchedDevice?.mac_address || metaMac;
     const resellerName = p.reseller_id ? resellerNameById.get(p.reseller_id) || null : null;
+    return {
+      ...p,
+      device_id: matchedDevice?.id || p.device_id || null,
+      mac_address: mac,
+      device_country_code: matchedDevice?.country_code || null,
+      device_city: matchedDevice?.city || null,
+      device_platform: matchedDevice?.platform || null,
+      device_app_version: matchedDevice?.app_version || null,
+      reseller_name: resellerName,
+    };
+  });
+
+  const enrichedPendingPayments = (pendingPaymentsRes.data || []).map((p) => {
+    const meta = (p.metadata || {}) as Record<string, unknown>;
+    const mac =
+      (p.device_id ? deviceById.get(p.device_id)?.mac_address : null) ||
+      (typeof meta.mac_address === "string" ? meta.mac_address : null);
+    const resellerName =
+      (p.reseller_id ? resellerNameById.get(p.reseller_id) : null) ||
+      (typeof meta.reseller_name === "string" ? meta.reseller_name : null);
     return {
       ...p,
       mac_address: mac,
       reseller_name: resellerName,
+      reference: typeof meta.reference === "string" ? meta.reference : null,
+      payer_note: typeof meta.payer_note === "string" ? meta.payer_note : null,
     };
   });
 
@@ -164,6 +218,7 @@ export async function GET(request: Request) {
     devices: filteredDevices,
     resellers: resellersRes.data || [],
     payments: enrichedPayments,
+    pending_payments: enrichedPendingPayments,
     vouchers: vouchersRes.data || [],
     plans: plansRes.data || [],
     apps: appsRes.data || [],

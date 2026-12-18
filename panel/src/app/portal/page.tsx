@@ -18,6 +18,7 @@ import {
   Tv,
 } from "lucide-react";
 import { BrandHeader } from "@/components/BrandHeader";
+import { PayPalMeModal, type PayPalMeSession } from "@/components/PayPalMeModal";
 import {
   formatDateFr,
   formatMacInput,
@@ -60,7 +61,12 @@ interface PortalData {
     price_cents: number;
     currency: string;
   }>;
-  providers: { stripe: boolean; paypal: boolean };
+  providers: {
+    stripe: boolean;
+    paypal: boolean;
+    paypal_mode?: "api" | "paypal_me" | "none";
+    paypal_me_handle?: string;
+  };
 }
 
 function PortalContent() {
@@ -90,7 +96,10 @@ function PortalContent() {
 
   // Checkout / Key regen state
   const [checkoutBusy, setCheckoutBusy] = useState<string | null>(null);
+  const [paypalMeSession, setPaypalMeSession] = useState<PayPalMeSession | null>(null);
   const [newGeneratedKey, setNewGeneratedKey] = useState<string | null>(null);
+  const [confirmOwnPlaylist, setConfirmOwnPlaylist] = useState(false);
+  const [highlightDisclaimer, setHighlightDisclaimer] = useState(false);
 
   const fetchMe = useCallback(async () => {
     try {
@@ -264,10 +273,22 @@ function PortalContent() {
         body: JSON.stringify({ plan_code: planCode, provider }),
       });
       const json = await res.json();
-      if (!res.ok || !json.checkout_url) {
+      if (!res.ok) {
         setBanner({ kind: "err", text: json.error || "Impossible de lancer le paiement." });
-      } else {
+      } else if (json.mode === "paypal_me" && json.paypal_me_url) {
+        setPaypalMeSession({
+          paypal_me_url: json.paypal_me_url,
+          paypal_me_handle: json.paypal_me_handle || "ApazPlayer",
+          plan_code: json.plan_code,
+          plan_label: json.plan_label,
+          amount_cents: json.amount_cents,
+          currency: json.currency,
+          reference: json.reference,
+        });
+      } else if (json.checkout_url) {
         window.location.href = json.checkout_url;
+      } else {
+        setBanner({ kind: "err", text: "Impossible de lancer le paiement." });
       }
     } finally {
       setCheckoutBusy(null);
@@ -394,7 +415,7 @@ function PortalContent() {
                   <div className="glass-card glass-hover rounded-2xl p-4">
                     <div className="text-xs font-bold text-[#7dede5]">Paiement unique</div>
                     <p className="mt-1 text-xs text-[#8e9bb5]">
-                      Stripe sécurisé ou code Voucher — aucun prélèvement caché.
+                      Stripe sécurisé, PayPal ou code Voucher — aucun prélèvement caché.
                     </p>
                   </div>
                   <div className="glass-card glass-hover rounded-2xl p-4">
@@ -525,10 +546,63 @@ function PortalContent() {
               Licence <strong>À Vie</strong> activée définitivement sur cet appareil.
             </div>
           )}
+
+          {(device.status === "active_1y" || device.status === "active_lifetime") &&
+            playlists.length === 0 && (
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#7dede5]/35 bg-[#7dede5]/10 px-4 py-3.5 text-xs text-[#d6f6ff]">
+                <div>
+                  <div className="font-bold text-white">
+                    Dernière étape : ajoutez votre playlist M3U ou Xtream
+                  </div>
+                  <div className="mt-0.5 text-[#b6dce8]">
+                    Votre licence est active ! Envoyez votre source ci-dessous pour qu&apos;elle se synchronise automatiquement sur votre appareil.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    document
+                      .getElementById("portal-add-playlist")
+                      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  }}
+                  className="btn-apaz shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold"
+                >
+                  Ajouter ma playlist ↓
+                </button>
+              </div>
+            )}
         </section>
 
         {/* Section Activation / Paiement (si pas encore Lifetime) */}
         {device.status !== "active_lifetime" && device.status !== "banned" && (
+          <div className="space-y-4">
+            <label
+              id="portal-disclaimer-box"
+              className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3 text-xs transition ${
+                highlightDisclaimer
+                  ? "border-amber-400/70 bg-amber-400/10 text-amber-100"
+                  : confirmOwnPlaylist
+                    ? "border-emerald-400/35 bg-emerald-500/[0.07] text-emerald-100"
+                    : "border-white/10 bg-white/[0.03] text-[#c5d9e8] hover:border-white/20"
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={confirmOwnPlaylist}
+                onChange={(e) => {
+                  setConfirmOwnPlaylist(e.target.checked);
+                  if (e.target.checked) setHighlightDisclaimer(false);
+                }}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#7dede5]"
+              />
+              <span>
+                Je confirme utiliser ma propre playlist M3U ou Xtream —{" "}
+                <strong className="text-white">
+                  ApazPlayer est exclusivement un lecteur logiciel et ne fournit aucune chaîne TV.
+                </strong>
+              </span>
+            </label>
+
           <section className="grid gap-6 lg:grid-cols-3">
             {plans.map((plan) => {
               const isLifetime = plan.code === "b2c_lifetime";
@@ -573,24 +647,57 @@ function PortalContent() {
                     <button
                       type="button"
                       disabled={!providers.stripe || checkoutBusy !== null}
-                      onClick={() => handleCheckout(plan.code, "stripe")}
+                      onClick={() => {
+                        if (!confirmOwnPlaylist) {
+                          setHighlightDisclaimer(true);
+                          setBanner({
+                            kind: "err",
+                            text: "Veuillez cocher la case ci-dessus confirmant qu'ApazPlayer est un lecteur logiciel (aucune chaîne incluse).",
+                          });
+                          document
+                            .getElementById("portal-disclaimer-box")
+                            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                          return;
+                        }
+                        handleCheckout(plan.code, "stripe");
+                      }}
                       className="btn-apaz flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm"
                     >
                       <CreditCard className="h-4 w-4" />
                       {checkoutBusy === `${plan.code}:stripe`
                         ? "Redirection Stripe…"
-                        : "Payer par Carte (Stripe)"}
+                        : "Payer (Carte · PayPal · Apple Pay)"}
                     </button>
-                    <button
-                      type="button"
-                      disabled={!providers.paypal || checkoutBusy !== null}
-                      onClick={() => handleCheckout(plan.code, "paypal")}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#40baff]/35 bg-[#40baff]/10 py-2.5 text-sm font-semibold text-[#c8f4ff] transition hover:bg-[#40baff]/20 disabled:opacity-40"
-                    >
-                      {checkoutBusy === `${plan.code}:paypal`
-                        ? "Redirection PayPal…"
-                        : "Payer avec PayPal"}
-                    </button>
+                    {providers.stripe && (
+                      <p className="text-center text-[11px] text-[#8e9bb5]">
+                        Activation instantanée 24h/24 · Paiement sécurisé Stripe
+                      </p>
+                    )}
+                    {providers.paypal && (
+                      <button
+                        type="button"
+                        disabled={checkoutBusy !== null}
+                        onClick={() => {
+                          if (!confirmOwnPlaylist) {
+                            setHighlightDisclaimer(true);
+                            setBanner({
+                              kind: "err",
+                              text: "Veuillez cocher la case ci-dessus confirmant qu'ApazPlayer est un lecteur logiciel (aucune chaîne incluse).",
+                            });
+                            document
+                              .getElementById("portal-disclaimer-box")
+                              ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                            return;
+                          }
+                          handleCheckout(plan.code, "paypal");
+                        }}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#40baff]/35 bg-[#40baff]/10 py-2.5 text-sm font-semibold text-[#c8f4ff] transition hover:bg-[#40baff]/20 disabled:opacity-40"
+                      >
+                        {checkoutBusy === `${plan.code}:paypal`
+                          ? "Redirection PayPal…"
+                          : "Payer avec PayPal"}
+                      </button>
+                    )}
                     {!providers.stripe && !providers.paypal && (
                       <p className="text-center text-[11px] text-amber-300/90">
                         Configurez vos clés Stripe / PayPal dans .env.local pour activer le paiement en ligne.
@@ -631,10 +738,11 @@ function PortalContent() {
               </form>
             </div>
           </section>
+          </div>
         )}
 
         {/* Section Gestion à distance des Playlists M3U & Xtream */}
-        <section className="grid gap-6 lg:grid-cols-5">
+        <section id="portal-add-playlist" className="grid gap-6 lg:grid-cols-5">
           <div className="glass-card rounded-3xl p-6 lg:col-span-2">
             <h2 className="flex items-center gap-2 text-lg font-bold text-white">
               <Plus className="h-5 w-5 text-[#7dede5]" />
@@ -797,6 +905,15 @@ function PortalContent() {
           </div>
         </section>
       </main>
+      <PayPalMeModal
+        session={paypalMeSession}
+        declareEndpoint="/api/portal/paypal-me/declare"
+        onClose={() => setPaypalMeSession(null)}
+        onDeclared={(message) => {
+          setPaypalMeSession(null);
+          setBanner({ kind: "ok", text: message });
+        }}
+      />
       </div>
     </div>
   );

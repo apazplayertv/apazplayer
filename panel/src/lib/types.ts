@@ -67,6 +67,8 @@ export interface DeviceRow {
   playlists_version: number;
   country_code: string | null;
   city: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   device_model: string | null;
   handshake_count: number;
   local_sources_count: number;

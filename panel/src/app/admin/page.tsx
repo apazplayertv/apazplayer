@@ -1,29 +1,40 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Activity,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Ban,
+  BarChart3,
   CheckCircle2,
   Coins,
   CreditCard,
   Download,
+  Globe2,
   Layers,
   LifeBuoy,
   Mail,
   Plus,
+  RotateCcw,
   Search,
   Settings,
   Shield,
+  SlidersHorizontal,
   Ticket,
   TrendingUp,
   Tv,
   Users,
+  X,
 } from "lucide-react";
 import { BrandHeader } from "@/components/BrandHeader";
 import { AdminSupportTab } from "@/components/AdminSupportTab";
 import { AdminMailTab } from "@/components/AdminMailTab";
+import { AdminWorldMap } from "@/components/AdminWorldMap";
+import { AdminInsightsPanel } from "@/components/AdminInsightsPanel";
+import { AdminDeviceDrawer } from "@/components/AdminDeviceDrawer";
 import {
   formatDateFr,
   formatMacInput,
@@ -56,6 +67,8 @@ interface AdminOverview {
     app_version: string;
     country_code: string | null;
     city: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
     device_model: string | null;
     handshake_count: number;
     playlists_count: number;
@@ -88,10 +101,35 @@ interface AdminOverview {
     status: string;
     credits_amount: number;
     customer_email: string | null;
+    device_id?: string | null;
     mac_address: string | null;
+    device_country_code?: string | null;
+    device_city?: string | null;
+    device_platform?: string | null;
+    device_app_version?: string | null;
     reseller_name: string | null;
     created_at: string;
     completed_at: string | null;
+  }>;
+  pending_payments?: Array<{
+    id: string;
+    provider: string;
+    kind: string;
+    amount_cents: number;
+    currency: string;
+    status: string;
+    credits_amount: number;
+    customer_email: string | null;
+    device_id?: string | null;
+    mac_address: string | null;
+    device_country_code?: string | null;
+    device_city?: string | null;
+    device_platform?: string | null;
+    device_app_version?: string | null;
+    reseller_name: string | null;
+    reference: string | null;
+    payer_note: string | null;
+    created_at: string;
   }>;
   vouchers: Array<{
     id: string;
@@ -132,6 +170,35 @@ interface AdminOverview {
 }
 
 type AdminTab = "devices" | "payments" | "support" | "mail" | "resellers" | "vouchers" | "pricing" | "audit";
+type SourceFilter = "all" | "with" | "without" | "xtream" | "m3u" | "portal";
+type ActivityFilter = "all" | "24h" | "7d" | "inactive_7d" | "engaged";
+type ExpiryFilter = "all" | "3d" | "7d";
+type SortKey = "last_seen" | "opens" | "expires" | "platform";
+type SortDir = "desc" | "asc";
+
+function getDevicePlatformKey(d: { platform: string; app_version?: string | null }): string {
+  return /vega/i.test(d.app_version || "") ? "vega_os" : d.platform || "unknown";
+}
+
+function formatPlatformLabel(key: string): string {
+  const labels: Record<string, string> = {
+    windows: "Windows",
+    macos: "macOS",
+    android: "Android",
+    android_tv: "Android TV",
+    ps5: "PS5",
+    vega_os: "Vega OS",
+    tizen: "Samsung Tizen",
+    webos: "LG webOS",
+    ios: "iOS",
+    unknown: "Inconnu",
+  };
+  return labels[key] || key.toUpperCase();
+}
+
+function getDeviceTotalSources(d: { playlists_count: number; local_sources_count: number }): number {
+  return Math.max(d.playlists_count || 0, d.local_sources_count || 0);
+}
 
 function countryCodeToFlag(code: string | null): string {
   if (!code || !/^[A-Z]{2}$/i.test(code)) return "🌍";
@@ -207,6 +274,20 @@ export default function AdminPage() {
       .catch(() => {});
   }, []);
   const [q, setQ] = useState("");
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
+  const [platformFilter, setPlatformFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
+  const [expiryFilter, setExpiryFilter] = useState<ExpiryFilter>("all");
+  const [countryFilter, setCountryFilter] = useState<string>("all");
+  const [versionFilter, setVersionFilter] = useState<string>("all");
+  const [sortKey, setSortKey] = useState<SortKey>("last_seen");
+  const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [showCreateDevice, setShowCreateDevice] = useState(false);
+  const [showMap, setShowMap] = useState(true);
+  const [showInsights, setShowInsights] = useState(true);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -242,15 +323,14 @@ export default function AdminPage() {
   const [appTrialDays, setAppTrialDays] = useState(14);
 
   const loadOverview = useCallback(async () => {
-    const qs = q ? `?q=${encodeURIComponent(q)}` : "";
-    const res = await fetch(`/api/admin/overview${qs}`, { cache: "no-store" });
+    const res = await fetch("/api/admin/overview", { cache: "no-store" });
     if (res.status === 401 || res.status === 403) {
       router.push("/login?space=admin");
       return;
     }
     if (res.ok) setData(await res.json());
     setLoading(false);
-  }, [router, q]);
+  }, [router]);
 
   useEffect(() => {
     loadOverview();
@@ -478,6 +558,284 @@ export default function AdminPage() {
     }
   }
 
+  async function handleSendWelcomeEmail(paymentId: string, customerEmail: string) {
+    setBusy(true);
+    setBanner(null);
+    try {
+      const res = await fetch(`/api/admin/payments/${paymentId}/welcome`, {
+        method: "POST",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setBanner({ kind: "err", text: json.error || "Impossible d'envoyer le mail de bienvenue." });
+      } else {
+        setBanner({
+          kind: "ok",
+          text: `Mail de bienvenue envoyé à ${customerEmail} (langue : ${String(json.locale || "en").toUpperCase()}).`,
+        });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePendingPaymentAction(paymentId: string, action: "approve" | "reject") {
+    const label =
+      action === "approve"
+        ? "Valider ce paiement PayPal.Me et activer la licence / créditer le compte ?"
+        : "Rejeter et annuler cette déclaration PayPal.Me ?";
+    if (!confirm(label)) return;
+    setBusy(true);
+    setBanner(null);
+    try {
+      const res = await fetch(`/api/admin/payments/${paymentId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setBanner({ kind: "err", text: json.error || "Erreur lors du traitement du paiement." });
+      } else {
+        setBanner({
+          kind: "ok",
+          text:
+            action === "approve"
+              ? "Paiement PayPal.Me validé ! La licence a été activée / les crédits ont été ajoutés."
+              : "Déclaration PayPal.Me rejetée.",
+        });
+        await loadOverview();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const allDevices = data?.devices ?? [];
+  const selectedDevice = useMemo(
+    () => (selectedDeviceId ? allDevices.find((d) => d.id === selectedDeviceId) || null : null),
+    [allDevices, selectedDeviceId]
+  );
+
+  const filterOptions = useMemo(() => {
+    const platCounts = new Map<string, number>();
+    const countryCounts = new Map<string, number>();
+    const versionSet = new Set<string>();
+    let unknownLocationCount = 0;
+
+    for (const d of allDevices) {
+      const pKey = getDevicePlatformKey(d);
+      platCounts.set(pKey, (platCounts.get(pKey) || 0) + 1);
+      if (d.country_code) {
+        const cc = d.country_code.toUpperCase();
+        countryCounts.set(cc, (countryCounts.get(cc) || 0) + 1);
+      } else {
+        unknownLocationCount++;
+      }
+      if (d.app_version) versionSet.add(d.app_version);
+    }
+
+    const platforms = Array.from(platCounts.entries()).sort((a, b) => b[1] - a[1]);
+    const countries = Array.from(countryCounts.entries()).sort((a, b) => b[1] - a[1]);
+    const versions = Array.from(versionSet).sort((a, b) =>
+      b.localeCompare(a, undefined, { numeric: true, sensitivity: "base" })
+    );
+
+    return { platforms, countries, versions, unknownLocationCount };
+  }, [allDevices]);
+
+  const presetCounts = useMemo(() => {
+    let withPlaylist = 0;
+    let hotProspects = 0;
+    let expiringSoon = 0;
+    let paid = 0;
+
+    for (const d of allDevices) {
+      const hasSource = getDeviceTotalSources(d) > 0;
+      if (hasSource) withPlaylist++;
+      if (d.effective_status === "trial" && hasSource) hotProspects++;
+      if (
+        (d.effective_status === "trial" || d.effective_status === "active_1y") &&
+        typeof d.days_remaining === "number" &&
+        d.days_remaining >= 0 &&
+        d.days_remaining <= 3
+      ) {
+        expiringSoon++;
+      }
+      if (d.effective_status === "active_1y" || d.effective_status === "active_lifetime") paid++;
+    }
+
+    return { total: allDevices.length, withPlaylist, hotProspects, expiringSoon, paid };
+  }, [allDevices]);
+
+  const advancedFiltersCount =
+    (activityFilter !== "all" ? 1 : 0) +
+    (expiryFilter !== "all" ? 1 : 0) +
+    (countryFilter !== "all" ? 1 : 0) +
+    (versionFilter !== "all" ? 1 : 0);
+
+  const hasAnyFilter =
+    q.trim() !== "" ||
+    sourceFilter !== "all" ||
+    platformFilter !== "all" ||
+    statusFilter !== "all" ||
+    advancedFiltersCount > 0;
+
+  function resetAllFilters() {
+    setQ("");
+    setSourceFilter("all");
+    setPlatformFilter("all");
+    setStatusFilter("all");
+    setActivityFilter("all");
+    setExpiryFilter("all");
+    setCountryFilter("all");
+    setVersionFilter("all");
+  }
+
+  function applyPreset(preset: "all" | "with_playlist" | "hot" | "expiring" | "paid") {
+    resetAllFilters();
+    if (preset === "with_playlist") {
+      setSourceFilter("with");
+    } else if (preset === "hot") {
+      setSourceFilter("with");
+      setStatusFilter("trial");
+    } else if (preset === "expiring") {
+      setExpiryFilter("3d");
+    } else if (preset === "paid") {
+      setStatusFilter("paid");
+    }
+  }
+
+  const activePreset = useMemo(() => {
+    if (!hasAnyFilter) return "all";
+    if (
+      q.trim() === "" &&
+      platformFilter === "all" &&
+      activityFilter === "all" &&
+      countryFilter === "all" &&
+      versionFilter === "all"
+    ) {
+      if (sourceFilter === "with" && statusFilter === "all" && expiryFilter === "all") return "with_playlist";
+      if (sourceFilter === "with" && statusFilter === "trial" && expiryFilter === "all") return "hot";
+      if (sourceFilter === "all" && statusFilter === "all" && expiryFilter === "3d") return "expiring";
+      if (sourceFilter === "all" && statusFilter === "paid" && expiryFilter === "all") return "paid";
+    }
+    return null;
+  }, [hasAnyFilter, q, platformFilter, activityFilter, countryFilter, versionFilter, sourceFilter, statusFilter, expiryFilter]);
+
+  function toggleSort(key: SortKey) {
+    if (sortKey === key) {
+      setSortDir((prev) => (prev === "desc" ? "asc" : "desc"));
+    } else {
+      setSortKey(key);
+      setSortDir(key === "expires" || key === "platform" ? "asc" : "desc");
+    }
+  }
+
+  const filteredDevices = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const nowMs = Date.now();
+
+    const list = allDevices.filter((d) => {
+      if (needle) {
+        const platLabel = formatPlatformLabel(getDevicePlatformKey(d));
+        const haystack =
+          `${d.mac_address} ${d.platform} ${platLabel} ${d.app_version || ""} ${d.country_code || ""} ${d.city || ""} ${d.device_model || ""} ${d.note || ""} ${d.effective_status}`.toLowerCase();
+        if (!haystack.includes(needle)) return false;
+      }
+
+      if (sourceFilter !== "all") {
+        const total = getDeviceTotalSources(d);
+        if (sourceFilter === "with" && total === 0) return false;
+        if (sourceFilter === "without" && total > 0) return false;
+        if (sourceFilter === "xtream" && (d.local_xtream_count || 0) === 0) return false;
+        if (sourceFilter === "m3u" && (d.local_m3u_count || 0) === 0) return false;
+        if (sourceFilter === "portal" && (d.playlists_count || 0) === 0) return false;
+      }
+
+      if (platformFilter !== "all" && getDevicePlatformKey(d) !== platformFilter) {
+        return false;
+      }
+
+      if (statusFilter !== "all") {
+        if (statusFilter === "paid") {
+          if (d.effective_status !== "active_1y" && d.effective_status !== "active_lifetime") return false;
+        } else if (d.effective_status !== statusFilter) {
+          return false;
+        }
+      }
+
+      if (activityFilter !== "all") {
+        const lastMs = d.last_seen_at ? Date.parse(d.last_seen_at) : 0;
+        const ageHours = Number.isFinite(lastMs) && lastMs > 0 ? (nowMs - lastMs) / 3_600_000 : Infinity;
+        if (activityFilter === "24h" && ageHours > 24) return false;
+        if (activityFilter === "7d" && ageHours > 24 * 7) return false;
+        if (activityFilter === "inactive_7d" && ageHours <= 24 * 7) return false;
+        if (activityFilter === "engaged" && (d.handshake_count || 1) < 3) return false;
+      }
+
+      if (expiryFilter !== "all") {
+        const maxDays = expiryFilter === "3d" ? 3 : 7;
+        const expirable = d.effective_status === "trial" || d.effective_status === "active_1y";
+        if (!expirable || typeof d.days_remaining !== "number" || d.days_remaining < 0 || d.days_remaining > maxDays) {
+          return false;
+        }
+      }
+
+      if (countryFilter !== "all") {
+        if (countryFilter === "__none__") {
+          if (d.country_code) return false;
+        } else if ((d.country_code || "").toUpperCase() !== countryFilter) {
+          return false;
+        }
+      }
+
+      if (versionFilter !== "all" && (d.app_version || "") !== versionFilter) {
+        return false;
+      }
+
+      return true;
+    });
+
+    const dir = sortDir === "asc" ? 1 : -1;
+    return [...list].sort((a, b) => {
+      if (sortKey === "opens") {
+        return ((a.handshake_count || 1) - (b.handshake_count || 1)) * dir;
+      }
+      if (sortKey === "platform") {
+        return formatPlatformLabel(getDevicePlatformKey(a)).localeCompare(
+          formatPlatformLabel(getDevicePlatformKey(b))
+        ) * dir;
+      }
+      if (sortKey === "expires") {
+        const aEnd =
+          a.effective_status === "active_lifetime"
+            ? Number.MAX_SAFE_INTEGER
+            : Date.parse(a.license_expires_at || a.trial_ends_at || "") || 0;
+        const bEnd =
+          b.effective_status === "active_lifetime"
+            ? Number.MAX_SAFE_INTEGER
+            : Date.parse(b.license_expires_at || b.trial_ends_at || "") || 0;
+        return (aEnd - bEnd) * dir;
+      }
+      const aSeen = Date.parse(a.last_seen_at || "") || 0;
+      const bSeen = Date.parse(b.last_seen_at || "") || 0;
+      return (aSeen - bSeen) * dir;
+    });
+  }, [
+    allDevices,
+    q,
+    sourceFilter,
+    platformFilter,
+    statusFilter,
+    activityFilter,
+    expiryFilter,
+    countryFilter,
+    versionFilter,
+    sortKey,
+    sortDir,
+  ]);
+
   if (loading || !data) {
     return (
       <div className="min-h-screen">
@@ -565,14 +923,28 @@ export default function AdminPage() {
         {Object.keys(kpis.by_platform).length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#8e9bb5]">
             <span className="font-semibold text-white">Plateformes :</span>
-            {Object.entries(kpis.by_platform).map(([plat, count]) => (
-              <span
-                key={plat}
-                className="rounded-full border border-white/10 bg-white/5 px-3 py-1 uppercase text-[#c5d9e8]"
-              >
-                {plat} : <strong className="text-white">{count}</strong>
-              </span>
-            ))}
+            {Object.entries(kpis.by_platform)
+              .sort((a, b) => b[1] - a[1])
+              .map(([plat, count]) => {
+                const isSelected = tab === "devices" && platformFilter === plat;
+                return (
+                  <button
+                    key={plat}
+                    type="button"
+                    onClick={() => {
+                      setTab("devices");
+                      setPlatformFilter((prev) => (prev === plat ? "all" : plat));
+                    }}
+                    className={`rounded-full border px-3 py-1 transition ${
+                      isSelected
+                        ? "border-[#7dede5]/60 bg-[#7dede5]/15 text-white"
+                        : "border-white/10 bg-white/5 text-[#c5d9e8] hover:border-white/25 hover:bg-white/10"
+                    }`}
+                  >
+                    {formatPlatformLabel(plat)} : <strong className="text-white">{count}</strong>
+                  </button>
+                );
+              })}
           </div>
         )}
 
@@ -580,7 +952,7 @@ export default function AdminPage() {
         <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3">
           {[
             { id: "devices", label: "Appareils", icon: Tv, badge: 0 },
-            { id: "payments", label: "Paiements", icon: CreditCard, badge: data.payments?.length || 0 },
+            { id: "payments", label: "Paiements", icon: CreditCard, badge: (data.pending_payments?.length || 0) > 0 ? (data.pending_payments?.length || 0) : (data.payments?.length || 0) },
             { id: "support", label: "Support & Tickets", icon: LifeBuoy, badge: supportUnread },
             { id: "mail", label: "Boîte Mail", icon: Mail, badge: mailUnread },
             { id: "resellers", label: "Revendeurs & Crédits", icon: Users, badge: 0 },
@@ -620,71 +992,434 @@ export default function AdminPage() {
 
         {/* TAB: DEVICES */}
         {tab === "devices" && (
-          <section className="space-y-5">
-            <div className="glass-card flex flex-wrap items-end justify-between gap-4 rounded-2xl p-5">
-              <div className="relative w-full max-w-xs">
-                <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#8e9bb5]" />
-                <input
-                  type="search"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  placeholder="Filtrer MAC, OS, statut…"
-                  className="input-apaz w-full rounded-xl py-2 pl-9 pr-3 text-xs"
-                />
-              </div>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  runDeviceAction(
-                    { action: "create_manual", mac_address: manualMac, platform: manualPlatform },
-                    `Appareil ${manualMac} créé`
-                  ).then(() => setManualMac(""));
-                }}
-                className="flex flex-wrap items-center gap-2"
-              >
-                <input
-                  type="text"
-                  required
-                  value={manualMac}
-                  onChange={(e) => setManualMac(formatMacInput(e.target.value))}
-                  placeholder="Créer MAC test (AA:BB:CC:…)"
-                  className="input-apaz mac-mono rounded-xl px-3 py-2 text-xs"
-                />
+          <section className="space-y-4">
+            {/* Streamlined filter bar */}
+            <div className="glass-card space-y-3 rounded-2xl p-4">
+              {/* Row 1: Search + 3 core filters + More + Create MAC toggle */}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative min-w-[210px] flex-1">
+                  <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#8e9bb5]" />
+                  <input
+                    type="search"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder="Rechercher MAC, modèle, ville, note…"
+                    className="input-apaz w-full rounded-xl py-2 pl-9 pr-3 text-xs"
+                  />
+                </div>
+
                 <select
-                  value={manualPlatform}
-                  onChange={(e) => setManualPlatform(e.target.value)}
-                  className="input-apaz rounded-xl px-3 py-2 text-xs"
+                  aria-label="Filtrer par playlist ou source"
+                  value={sourceFilter}
+                  onChange={(e) => setSourceFilter(e.target.value as SourceFilter)}
+                  className={`input-apaz rounded-xl px-3 py-2 text-xs ${
+                    sourceFilter !== "all" ? "!border-[#7dede5]/60 text-white" : ""
+                  }`}
                 >
-                  <option value="windows">Windows</option>
-                  <option value="android_tv">Android TV</option>
-                  <option value="ps5">PS5</option>
-                  <option value="tizen">Samsung Tizen</option>
-                  <option value="webos">LG webOS</option>
+                  <option value="all">Sources : Toutes</option>
+                  <option value="with">Avec playlist (≥ 1)</option>
+                  <option value="without">Sans playlist (0)</option>
+                  <option value="xtream">Xtream uniquement</option>
+                  <option value="m3u">M3U uniquement</option>
+                  <option value="portal">Via portail</option>
                 </select>
-                <button type="submit" disabled={busy} className="btn-apaz inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs">
-                  <Plus className="h-3.5 w-3.5" /> Créer
+
+                <select
+                  aria-label="Filtrer par matériel ou OS"
+                  value={platformFilter}
+                  onChange={(e) => setPlatformFilter(e.target.value)}
+                  className={`input-apaz rounded-xl px-3 py-2 text-xs ${
+                    platformFilter !== "all" ? "!border-[#7dede5]/60 text-white" : ""
+                  }`}
+                >
+                  <option value="all">Matériel : Tous</option>
+                  {filterOptions.platforms.map(([plat, count]) => (
+                    <option key={plat} value={plat}>
+                      {formatPlatformLabel(plat)} ({count})
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Filtrer par statut"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className={`input-apaz rounded-xl px-3 py-2 text-xs ${
+                    statusFilter !== "all" ? "!border-[#7dede5]/60 text-white" : ""
+                  }`}
+                >
+                  <option value="all">Statut : Tous</option>
+                  <option value="trial">Essai gratuit</option>
+                  <option value="paid">Payants (1 An + À Vie)</option>
+                  <option value="active_1y">Actif (1 An)</option>
+                  <option value="active_lifetime">À Vie</option>
+                  <option value="expired">Expiré</option>
+                  <option value="banned">Banni</option>
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => setShowMoreFilters((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    showMoreFilters || advancedFiltersCount > 0
+                      ? "border-[#7dede5]/50 bg-[#7dede5]/10 text-[#7dede5]"
+                      : "border-white/10 bg-white/5 text-[#c5d9e8] hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  Plus
+                  {advancedFiltersCount > 0 && (
+                    <span className="rounded-full bg-[#7dede5] px-1.5 text-[10px] font-extrabold text-[#02101f]">
+                      {advancedFiltersCount}
+                    </span>
+                  )}
                 </button>
-              </form>
+
+                <button
+                  type="button"
+                  onClick={() => setShowMap((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    showMap
+                      ? "border-[#7dede5]/50 bg-[#7dede5]/10 text-[#7dede5]"
+                      : "border-white/10 bg-white/5 text-[#c5d9e8] hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <Globe2 className="h-3.5 w-3.5" />
+                  Carte
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowInsights((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    showInsights
+                      ? "border-[#7dede5]/50 bg-[#7dede5]/10 text-[#7dede5]"
+                      : "border-white/10 bg-white/5 text-[#c5d9e8] hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <BarChart3 className="h-3.5 w-3.5" />
+                  Analytics
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowCreateDevice((v) => !v)}
+                  className={`ml-auto inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                    showCreateDevice
+                      ? "border border-white/15 bg-white/10 text-white"
+                      : "btn-apaz"
+                  }`}
+                >
+                  {showCreateDevice ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                  MAC test
+                </button>
+              </div>
+
+              {/* Optional Row: Advanced filters */}
+              {showMoreFilters && (
+                <div className="flex flex-wrap items-center gap-2.5 border-t border-white/10 pt-3">
+                  <select
+                    aria-label="Filtrer par activité"
+                    value={activityFilter}
+                    onChange={(e) => setActivityFilter(e.target.value as ActivityFilter)}
+                    className={`input-apaz rounded-xl px-3 py-1.5 text-xs ${
+                      activityFilter !== "all" ? "!border-[#7dede5]/60 text-white" : ""
+                    }`}
+                  >
+                    <option value="all">Activité : Toutes</option>
+                    <option value="24h">Actifs &lt; 24 h</option>
+                    <option value="7d">Actifs 7 derniers jours</option>
+                    <option value="inactive_7d">Inactifs &gt; 7 jours</option>
+                    <option value="engaged">Engagés (≥ 3 ouv.)</option>
+                  </select>
+
+                  <select
+                    aria-label="Filtrer par expiration"
+                    value={expiryFilter}
+                    onChange={(e) => setExpiryFilter(e.target.value as ExpiryFilter)}
+                    className={`input-apaz rounded-xl px-3 py-1.5 text-xs ${
+                      expiryFilter !== "all" ? "!border-[#7dede5]/60 text-white" : ""
+                    }`}
+                  >
+                    <option value="all">Expiration : Toutes</option>
+                    <option value="3d">Expire dans ≤ 3 jours</option>
+                    <option value="7d">Expire dans ≤ 7 jours</option>
+                  </select>
+
+                  <select
+                    aria-label="Filtrer par pays"
+                    value={countryFilter}
+                    onChange={(e) => setCountryFilter(e.target.value)}
+                    className={`input-apaz rounded-xl px-3 py-1.5 text-xs ${
+                      countryFilter !== "all" ? "!border-[#7dede5]/60 text-white" : ""
+                    }`}
+                  >
+                    <option value="all">Pays : Tous</option>
+                    {filterOptions.countries.map(([cc, count]) => (
+                      <option key={cc} value={cc}>
+                        {countryCodeToFlag(cc)} {cc} ({count})
+                      </option>
+                    ))}
+                    {filterOptions.unknownLocationCount > 0 && (
+                      <option value="__none__">
+                        En attente de reconnexion ({filterOptions.unknownLocationCount})
+                      </option>
+                    )}
+                  </select>
+
+                  {filterOptions.versions.length > 0 && (
+                    <select
+                      aria-label="Filtrer par version"
+                      value={versionFilter}
+                      onChange={(e) => setVersionFilter(e.target.value)}
+                      className={`input-apaz rounded-xl px-3 py-1.5 text-xs ${
+                        versionFilter !== "all" ? "!border-[#7dede5]/60 text-white" : ""
+                      }`}
+                    >
+                      <option value="all">Version : Toutes</option>
+                      {filterOptions.versions.map((ver) => (
+                        <option key={ver} value={ver}>
+                          v{ver}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
+
+              {/* Optional Row: Manual test MAC creation */}
+              {showCreateDevice && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    runDeviceAction(
+                      { action: "create_manual", mac_address: manualMac, platform: manualPlatform },
+                      `Appareil ${manualMac} créé`
+                    ).then(() => {
+                      setManualMac("");
+                      setShowCreateDevice(false);
+                    });
+                  }}
+                  className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3"
+                >
+                  <input
+                    type="text"
+                    required
+                    value={manualMac}
+                    onChange={(e) => setManualMac(formatMacInput(e.target.value))}
+                    placeholder="Créer MAC test (AA:BB:CC:…)"
+                    className="input-apaz mac-mono rounded-xl px-3 py-2 text-xs"
+                  />
+                  <select
+                    value={manualPlatform}
+                    onChange={(e) => setManualPlatform(e.target.value)}
+                    className="input-apaz rounded-xl px-3 py-2 text-xs"
+                  >
+                    <option value="windows">Windows</option>
+                    <option value="android_tv">Android TV</option>
+                    <option value="ps5">PS5</option>
+                    <option value="tizen">Samsung Tizen</option>
+                    <option value="webos">LG webOS</option>
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="btn-apaz inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Créer
+                  </button>
+                </form>
+              )}
+
+              {/* Row 2: Quick presets + live counter + reset */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { id: "all", label: "Tous", count: presetCounts.total },
+                    { id: "with_playlist", label: "Avec playlist", count: presetCounts.withPlaylist },
+                    { id: "hot", label: "Prospects chauds", count: presetCounts.hotProspects },
+                    { id: "expiring", label: "Expire ≤ 3j", count: presetCounts.expiringSoon },
+                    { id: "paid", label: "Payants", count: presetCounts.paid },
+                  ].map((p) => {
+                    const active = activePreset === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() =>
+                          applyPreset(p.id as "all" | "with_playlist" | "hot" | "expiring" | "paid")
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                          active
+                            ? "bg-[#40baff]/20 text-white ring-1 ring-[#40baff]/50"
+                            : "bg-white/[0.04] text-[#8e9bb5] hover:bg-white/10 hover:text-white"
+                        }`}
+                      >
+                        {p.label}
+                        <span
+                          className={`rounded-full px-1.5 text-[10px] ${
+                            active ? "bg-[#7dede5]/20 text-[#7dede5]" : "bg-white/5 text-[#8e9bb5]"
+                          }`}
+                        >
+                          {p.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-3 text-[11px] text-[#8e9bb5]">
+                  <span>
+                    <strong className="text-white">{filteredDevices.length}</strong> / {allDevices.length} appareil
+                    {allDevices.length > 1 ? "s" : ""}
+                  </span>
+                  {hasAnyFilter && (
+                    <button
+                      type="button"
+                      onClick={resetAllFilters}
+                      className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2.5 py-1 font-semibold text-[#7dede5] transition hover:bg-white/10"
+                    >
+                      <RotateCcw className="h-3 w-3" /> Réinitialiser
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
+
+            {showMap && (
+              <AdminWorldMap
+                devices={filteredDevices}
+                selectedCountry={countryFilter}
+                onSelectCountry={setCountryFilter}
+                onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)}
+              />
+            )}
+
+            {showInsights && (
+              <AdminInsightsPanel
+                devices={allDevices}
+                onQuickFilter={(action) => {
+                  resetAllFilters();
+                  if (action.type === "engaged") setActivityFilter("engaged");
+                  else if (action.type === "with_playlist") setSourceFilter("with");
+                  else if (action.type === "paid") setStatusFilter("paid");
+                  else if (action.type === "platform" && action.value) setPlatformFilter(action.value);
+                  else if (action.type === "mac" && action.value) {
+                    const found = allDevices.find((item) => item.mac_address === action.value);
+                    if (found) setSelectedDeviceId(found.id);
+                    else setQ(action.value);
+                  }
+                }}
+              />
+            )}
 
             <div className="glass-card overflow-x-auto rounded-3xl p-5">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-white/10 text-[#8e9bb5]">
                   <tr>
                     <th className="pb-3 pr-4">MAC</th>
-                    <th className="pb-3 pr-4">OS / Matériel</th>
+                    <th className="pb-3 pr-4">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("platform")}
+                        className="inline-flex items-center gap-1 transition hover:text-white"
+                      >
+                        OS / Matériel
+                        {sortKey === "platform" ? (
+                          sortDir === "asc" ? (
+                            <ArrowUp className="h-3 w-3 text-[#7dede5]" />
+                          ) : (
+                            <ArrowDown className="h-3 w-3 text-[#7dede5]" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="h-3 w-3 opacity-40" />
+                        )}
+                      </button>
+                    </th>
                     <th className="pb-3 pr-4">Localisation</th>
-                    <th className="pb-3 pr-4">Activité</th>
+                    <th className="pb-3 pr-4">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleSort("last_seen")}
+                          className="inline-flex items-center gap-1 transition hover:text-white"
+                        >
+                          Activité
+                          {sortKey === "last_seen" ? (
+                            sortDir === "asc" ? (
+                              <ArrowUp className="h-3 w-3 text-[#7dede5]" />
+                            ) : (
+                              <ArrowDown className="h-3 w-3 text-[#7dede5]" />
+                            )
+                          ) : (
+                            <ArrowUpDown className="h-3 w-3 opacity-40" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleSort("opens")}
+                          title="Trier par nombre d'ouvertures"
+                          className={`rounded px-1.5 py-0.5 text-[10px] transition ${
+                            sortKey === "opens"
+                              ? "bg-[#7dede5]/15 text-[#7dede5]"
+                              : "bg-white/5 text-[#8e9bb5] hover:text-white"
+                          }`}
+                        >
+                          ouv. {sortKey === "opens" ? (sortDir === "desc" ? "↓" : "↑") : ""}
+                        </button>
+                      </div>
+                    </th>
                     <th className="pb-3 pr-4">Statut</th>
-                    <th className="pb-3 pr-4">Fin essai / licence</th>
+                    <th className="pb-3 pr-4">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("expires")}
+                        className="inline-flex items-center gap-1 transition hover:text-white"
+                      >
+                        Fin essai / licence
+                        {sortKey === "expires" ? (
+                          sortDir === "asc" ? (
+                            <ArrowUp className="h-3 w-3 text-[#7dede5]" />
+                          ) : (
+                            <ArrowDown className="h-3 w-3 text-[#7dede5]" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="h-3 w-3 opacity-40" />
+                        )}
+                      </button>
+                    </th>
                     <th className="pb-3 text-right">Actions rapides</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {data.devices.map((d) => (
-                    <tr key={d.id} className="hover:bg-white/[0.02]">
+                  {filteredDevices.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-xs text-[#8e9bb5]">
+                        <div>Aucun appareil ne correspond à ces filtres.</div>
+                        {hasAnyFilter && (
+                          <button
+                            type="button"
+                            onClick={resetAllFilters}
+                            className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-white/5 px-3 py-1.5 font-semibold text-[#7dede5] hover:bg-white/10"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" /> Réinitialiser les filtres
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredDevices.map((d) => (
+                    <tr
+                      key={d.id}
+                      onClick={() => setSelectedDeviceId(d.id)}
+                      className={`group cursor-pointer transition hover:bg-[#40baff]/[0.06] ${
+                        selectedDeviceId === d.id ? "bg-[#40baff]/[0.09]" : ""
+                      }`}
+                    >
                       <td className="py-3 pr-4">
-                        <div className="mac-mono font-bold text-white">{d.mac_address}</div>
+                        <div className="mac-mono font-bold text-white transition group-hover:text-[#7dede5]">
+                          {d.mac_address}
+                        </div>
                         {d.note && <div className="text-[11px] text-[#8e9bb5]">{d.note}</div>}
                       </td>
                       <td className="py-3 pr-4">
@@ -735,7 +1470,7 @@ export default function AdminPage() {
                           ? "À vie"
                           : formatDateFr(d.license_expires_at || d.trial_ends_at)}
                       </td>
-                      <td className="py-3 text-right">
+                      <td className="py-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="inline-flex flex-wrap justify-end gap-1.5">
                           <button
                             type="button"
@@ -792,7 +1527,8 @@ export default function AdminPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                  ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -801,12 +1537,99 @@ export default function AdminPage() {
 
         {/* TAB: PAYMENTS */}
         {tab === "payments" && (
+          <div className="space-y-6">
+            {data.pending_payments && data.pending_payments.length > 0 && (
+              <section className="glass-card overflow-x-auto rounded-3xl border border-amber-400/35 bg-amber-400/[0.04] p-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold text-amber-200">
+                      Paiements PayPal.Me en attente de validation ({data.pending_payments.length})
+                    </h2>
+                    <p className="text-xs text-[#8e9bb5]">
+                      Vérifiez la réception sur votre compte PayPal (<strong className="text-white">paypal.me/ApazPlayer</strong>) puis cliquez sur « Valider &amp; Activer ».
+                    </p>
+                  </div>
+                </div>
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-white/10 text-[#8e9bb5]">
+                    <tr>
+                      <th className="pb-3 pr-4">Date</th>
+                      <th className="pb-3 pr-4">Compte PayPal / Note</th>
+                      <th className="pb-3 pr-4">Cible / Référence</th>
+                      <th className="pb-3 pr-4">Formule</th>
+                      <th className="pb-3 pr-4 text-right">Montant</th>
+                      <th className="pb-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {data.pending_payments.map((p) => (
+                      <tr key={p.id} className="hover:bg-white/[0.02]">
+                        <td className="py-3 pr-4 text-[#c5d9e8]">
+                          {formatDateFr(p.created_at)}
+                        </td>
+                        <td className="py-3 pr-4">
+                          <div className="font-medium text-white">
+                            {p.customer_email || <span className="text-[#8e9bb5]">Non renseigné</span>}
+                          </div>
+                          {p.payer_note && (
+                            <div className="mt-0.5 text-[11px] text-[#8e9bb5]">{p.payer_note}</div>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4">
+                          {p.mac_address ? (
+                            <span className="mac-mono font-bold text-[#7dede5]">{p.mac_address}</span>
+                          ) : p.reseller_name ? (
+                            <span className="text-white">{p.reseller_name}</span>
+                          ) : (
+                            <span className="text-[#8e9bb5]">—</span>
+                          )}
+                          {p.reference && (
+                            <div className="mac-mono mt-0.5 text-[10px] text-[#8e9bb5]">{p.reference}</div>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4 text-[#c5d9e8]">
+                          {p.kind === "b2c_lifetime"
+                            ? "Licence À Vie"
+                            : p.kind === "b2c_1y"
+                              ? "Licence 1 An"
+                              : `Pack ${p.credits_amount} crédits`}
+                        </td>
+                        <td className="py-3 pr-4 text-right font-bold text-amber-200">
+                          {formatPrice(p.amount_cents, p.currency)}
+                        </td>
+                        <td className="py-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handlePendingPaymentAction(p.id, "approve")}
+                              className="rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-[11px] font-bold text-emerald-200 transition hover:bg-emerald-500/30 disabled:opacity-40"
+                            >
+                              Valider &amp; Activer
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handlePendingPaymentAction(p.id, "reject")}
+                              className="rounded-lg bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-40"
+                            >
+                              Rejeter
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
+
           <section className="glass-card overflow-x-auto rounded-3xl p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-bold text-white">Historique des paiements (Stripe &amp; PayPal)</h2>
                 <p className="text-xs text-[#8e9bb5]">
-                  Chaque paiement validé active automatiquement l&apos;appareil ou crédite le revendeur et envoie une alerte sur support@apazplayer.com.
+                  Chaque paiement validé active automatiquement l&apos;appareil, envoie un mail de bienvenue au client dans sa langue et une alerte sur support@apazplayer.com.
                 </p>
               </div>
               <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
@@ -825,9 +1648,11 @@ export default function AdminPage() {
                     <th className="pb-3 pr-4">Date</th>
                     <th className="pb-3 pr-4">Client (E-mail)</th>
                     <th className="pb-3 pr-4">Appareil / Revendeur</th>
+                    <th className="pb-3 pr-4">Localisation</th>
                     <th className="pb-3 pr-4">Formule</th>
                     <th className="pb-3 pr-4">Prestataire</th>
-                    <th className="pb-3 text-right">Montant</th>
+                    <th className="pb-3 pr-4 text-right">Montant</th>
+                    <th className="pb-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
@@ -841,9 +1666,41 @@ export default function AdminPage() {
                       </td>
                       <td className="py-3 pr-4">
                         {p.mac_address ? (
-                          <span className="mac-mono font-bold text-[#7dede5]">{p.mac_address}</span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (p.device_id) setSelectedDeviceId(p.device_id);
+                              }}
+                              className="mac-mono font-bold text-[#7dede5] transition hover:underline"
+                            >
+                              {p.mac_address}
+                            </button>
+                            {p.device_platform && (
+                              <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#c5d9e8]">
+                                {formatPlatformLabel(
+                                  getDevicePlatformKey({
+                                    platform: p.device_platform,
+                                    app_version: p.device_app_version,
+                                  })
+                                )}
+                              </span>
+                            )}
+                          </div>
                         ) : p.reseller_name ? (
                           <span className="text-white">{p.reseller_name}</span>
+                        ) : (
+                          <span className="text-[#8e9bb5]">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4 text-[#c5d9e8]">
+                        {p.device_country_code || p.device_city ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <span>{countryCodeToFlag(p.device_country_code || null)}</span>
+                            <span>
+                              {[p.device_city, p.device_country_code].filter(Boolean).join(", ")}
+                            </span>
+                          </span>
                         ) : (
                           <span className="text-[#8e9bb5]">—</span>
                         )}
@@ -856,8 +1713,23 @@ export default function AdminPage() {
                             : `Pack ${p.credits_amount} crédits`}
                       </td>
                       <td className="py-3 pr-4 uppercase text-[#8e9bb5]">{p.provider}</td>
-                      <td className="py-3 text-right font-bold text-emerald-300">
+                      <td className="py-3 pr-4 text-right font-bold text-emerald-300">
                         {formatPrice(p.amount_cents, p.currency)}
+                      </td>
+                      <td className="py-3 text-right">
+                        {(p.kind === "b2c_1y" || p.kind === "b2c_lifetime") && p.customer_email ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleSendWelcomeEmail(p.id, p.customer_email!)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#7dede5]/30 bg-[#7dede5]/10 px-2.5 py-1 text-[11px] font-semibold text-[#7dede5] transition hover:bg-[#7dede5]/20 disabled:opacity-40"
+                          >
+                            <Mail className="h-3 w-3" />
+                            Bienvenue
+                          </button>
+                        ) : (
+                          <span className="text-[#8e9bb5]">—</span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -865,6 +1737,7 @@ export default function AdminPage() {
               </table>
             )}
           </section>
+          </div>
         )}
 
         {/* TAB: RESELLERS */}
@@ -1338,6 +2211,14 @@ export default function AdminPage() {
           </section>
         )}
       </main>
+
+      <AdminDeviceDrawer
+        device={selectedDevice}
+        busy={busy}
+        onClose={() => setSelectedDeviceId(null)}
+        onDeviceUpdated={loadOverview}
+        onRunDeviceAction={runDeviceAction}
+      />
     </div>
   );
 }

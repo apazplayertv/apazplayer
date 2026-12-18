@@ -138,33 +138,45 @@ export async function POST(request: Request) {
       now.getTime() + Number(appRow.trial_days || 30) * 86_400_000
     ).toISOString();
 
-    const { data: inserted, error: insertErr } = await admin
+    const baseInsert = {
+      app_id: body.app_id,
+      mac_address: virtualMac,
+      device_key_hash: keyHash,
+      device_key_enc: keyEnc.enc,
+      device_key_iv: keyEnc.iv,
+      device_key_tag: keyEnc.tag,
+      hardware_fingerprint_hash: fpHash,
+      platform: body.platform,
+      app_version: body.app_version,
+      country_code: telemetry.country_code,
+      city: telemetry.city,
+      device_model: telemetry.device_model,
+      handshake_count: 1,
+      local_sources_count: hasLocalSourceMetrics ? reportedTotal : 0,
+      local_xtream_count: hasLocalSourceMetrics ? reportedXtream : 0,
+      local_m3u_count: hasLocalSourceMetrics ? reportedM3u : 0,
+      status: "trial",
+      trial_starts_at: nowIso,
+      trial_ends_at: trialEnds,
+      last_ip: ip,
+      last_seen_at: nowIso,
+    };
+
+    let { data: inserted, error: insertErr } = await admin
       .from("devices")
       .insert({
-        app_id: body.app_id,
-        mac_address: virtualMac,
-        device_key_hash: keyHash,
-        device_key_enc: keyEnc.enc,
-        device_key_iv: keyEnc.iv,
-        device_key_tag: keyEnc.tag,
-        hardware_fingerprint_hash: fpHash,
-        platform: body.platform,
-        app_version: body.app_version,
-        country_code: telemetry.country_code,
-        city: telemetry.city,
-        device_model: telemetry.device_model,
-        handshake_count: 1,
-        local_sources_count: hasLocalSourceMetrics ? reportedTotal : 0,
-        local_xtream_count: hasLocalSourceMetrics ? reportedXtream : 0,
-        local_m3u_count: hasLocalSourceMetrics ? reportedM3u : 0,
-        status: "trial",
-        trial_starts_at: nowIso,
-        trial_ends_at: trialEnds,
-        last_ip: ip,
-        last_seen_at: nowIso,
+        ...baseInsert,
+        latitude: telemetry.latitude,
+        longitude: telemetry.longitude,
       })
       .select("*")
       .single();
+
+    if (insertErr && /latitude|longitude/i.test(insertErr.message || "")) {
+      const retry = await admin.from("devices").insert(baseInsert).select("*").single();
+      inserted = retry.data;
+      insertErr = retry.error;
+    }
 
     if (insertErr || !inserted) {
       return NextResponse.json(
@@ -199,12 +211,26 @@ export async function POST(request: Request) {
     if (effective.status === "expired" && device.status !== "expired") {
       updates.status = "expired";
     }
-    const { data: updated } = await admin
+    let { data: updated, error: updateErr } = await admin
       .from("devices")
-      .update(updates)
+      .update({
+        ...updates,
+        ...(telemetry.latitude !== null && telemetry.longitude !== null
+          ? { latitude: telemetry.latitude, longitude: telemetry.longitude }
+          : {}),
+      })
       .eq("id", device.id)
       .select("*")
       .single();
+    if (updateErr && /latitude|longitude/i.test(updateErr.message || "")) {
+      const retry = await admin
+        .from("devices")
+        .update(updates)
+        .eq("id", device.id)
+        .select("*")
+        .single();
+      updated = retry.data;
+    }
     if (updated) device = updated as DeviceRow;
   }
 

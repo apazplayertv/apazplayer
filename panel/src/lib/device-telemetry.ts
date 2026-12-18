@@ -5,6 +5,8 @@
 export interface DeviceTelemetry {
   country_code: string | null;
   city: string | null;
+  latitude: number | null;
+  longitude: number | null;
   device_model: string | null;
 }
 
@@ -97,6 +99,13 @@ export function parseDeviceModel(
   return null;
 }
 
+function parseCoord(raw: string | null, min: number, max: number): number | null {
+  if (!raw) return null;
+  const n = Number.parseFloat(raw.trim());
+  if (!Number.isFinite(n) || n < min || n > max) return null;
+  return Math.round(n * 10000) / 10000;
+}
+
 export function extractDeviceTelemetry(
   request: Request,
   platform: string,
@@ -105,7 +114,9 @@ export function extractDeviceTelemetry(
   const countryRaw = request.headers.get("x-vercel-ip-country")?.trim().toUpperCase() || "";
   const country_code = /^[A-Z]{2}$/.test(countryRaw) ? countryRaw : null;
   const city = safeDecodeHeader(request.headers.get("x-vercel-ip-city"));
+  const latitude = parseCoord(request.headers.get("x-vercel-ip-latitude"), -90, 90);
+  const longitude = parseCoord(request.headers.get("x-vercel-ip-longitude"), -180, 180);
   const device_model = parseDeviceModel(request.headers.get("user-agent"), platform, appVersion);
 
-  return { country_code, city, device_model };
+  return { country_code, city, latitude, longitude, device_model };
 }

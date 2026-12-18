@@ -24,6 +24,49 @@ const ResellerPlaylistSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
+export async function GET(request: Request) {
+  const auth = await requirePanelUser(["reseller", "sub_reseller", "super_admin"]);
+  if ("error" in auth) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const { profile } = auth;
+  const url = new URL(request.url);
+  const deviceId = (url.searchParams.get("device_id") || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(deviceId)) {
+    return NextResponse.json({ error: "Identifiant d'appareil invalide." }, { status: 400 });
+  }
+
+  const admin = createSupabaseAdmin();
+  const { data: device } = await admin
+    .from("devices")
+    .select("id, managed_by_reseller_id")
+    .eq("id", deviceId)
+    .maybeSingle();
+
+  if (!device) {
+    return NextResponse.json({ error: "Appareil introuvable." }, { status: 404 });
+  }
+  if (
+    profile.role !== "super_admin" &&
+    device.managed_by_reseller_id !== profile.id
+  ) {
+    return NextResponse.json({ error: "Accès refusé." }, { status: 403 });
+  }
+
+  const { data: playlists, error } = await admin
+    .from("device_playlists")
+    .select("id, name, type, host_preview, is_locked_by_reseller, sort_order, created_at")
+    .eq("device_id", device.id)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    return NextResponse.json({ error: "Impossible de charger les playlists." }, { status: 500 });
+  }
+
+  return NextResponse.json({ playlists: playlists || [] });
+}
+
 export async function POST(request: Request) {
   const auth = await requirePanelUser(["reseller", "sub_reseller", "super_admin"]);
   if ("error" in auth) {

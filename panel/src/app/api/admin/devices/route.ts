@@ -32,6 +32,11 @@ const AdminDeviceActionSchema = z.discriminatedUnion("action", [
     device_id: z.string().uuid(),
   }),
   z.object({
+    action: z.literal("update_note"),
+    device_id: z.string().uuid(),
+    note: z.string().max(160),
+  }),
+  z.object({
     action: z.literal("create_manual"),
     mac_address: z.string(),
     app_id: z.string().default("apazplayer"),
@@ -201,6 +206,27 @@ export async function POST(request: Request) {
       ipAddress: ip,
     });
     return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "update_note") {
+    const cleaned = body.note.trim();
+    const { error } = await admin
+      .from("devices")
+      .update({ note: cleaned })
+      .eq("id", body.device_id);
+    if (error) {
+      return NextResponse.json({ error: "Impossible de mettre à jour la note." }, { status: 500 });
+    }
+    await writeAuditLog({
+      actorId: profile.id,
+      actorRole: "super_admin",
+      action: "admin.device.update_note",
+      targetType: "device",
+      targetId: body.device_id,
+      metadata: { note: cleaned },
+      ipAddress: ip,
+    });
+    return NextResponse.json({ ok: true, note: cleaned });
   }
 
   return NextResponse.json({ error: "Action inconnue." }, { status: 400 });

@@ -1,6 +1,8 @@
 import { createSupabaseAdmin } from "../supabase/server";
 import { writeAuditLog } from "../auth";
+import { decryptString } from "../crypto";
 import { getMailConfig, sendSupportEmail } from "../mail";
+import { sendCustomerWelcomeEmail } from "../welcome-email";
 
 function formatEurCents(cents: number, currency: string): string {
   const value = (cents / 100).toFixed(2).replace(".", ",");
@@ -156,7 +158,7 @@ export async function fulfillCompletedPayment(params: {
     }
     const { data: device } = await admin
       .from("devices")
-      .select("id, status, license_activated_at, license_expires_at, mac_address")
+      .select("id, status, license_activated_at, license_expires_at, mac_address, device_key_enc, device_key_iv, device_key_tag, country_code, city, platform, app_version")
       .eq("id", payment.device_id)
       .single();
 
@@ -201,14 +203,44 @@ export async function fulfillCompletedPayment(params: {
       },
     });
 
-    await notifySaleByEmail({
-      kindLabel: payment.kind === "b2c_lifetime" ? "Licence À Vie" : "Licence 1 An",
-      amountCents: payment.amount_cents,
-      currency: payment.currency,
-      provider: payment.provider,
-      targetLabel: `MAC ${device.mac_address}`,
-      customerEmail: params.customerEmail,
-    });
+    const customerEmail = params.customerEmail || (claimed as { customer_email?: string | null }).customer_email || null;
+    const locLabel = [device.city, device.country_code].filter(Boolean).join(", ");
+    let plainDeviceKey: string | null = null;
+    if (device.device_key_enc && device.device_key_iv && device.device_key_tag) {
+      try {
+        plainDeviceKey = decryptString(device.device_key_enc, device.device_key_iv, device.device_key_tag);
+      } catch {
+        plainDeviceKey = null;
+      }
+    }
+
+    await Promise.all([
+      notifySaleByEmail({
+        kindLabel: payment.kind === "b2c_lifetime" ? "Licence À Vie" : "Licence 1 An",
+        amountCents: payment.amount_cents,
+        currency: payment.currency,
+        provider: payment.provider,
+        targetLabel: locLabel ? `MAC ${device.mac_address} (${locLabel})` : `MAC ${device.mac_address}`,
+        customerEmail,
+      }),
+      customerEmail
+        ? sendCustomerWelcomeEmail({
+            to: customerEmail,
+            kind: payment.kind,
+            macAddress: device.mac_address,
+            deviceKey: plainDeviceKey,
+            amountCents: payment.amount_cents,
+            currency: payment.currency,
+            provider: payment.provider,
+            countryCode: device.country_code,
+            city: device.city,
+            platform: device.platform,
+            appVersion: device.app_version,
+          }).catch((err) => {
+            console.error("[fulfillment] customer welcome email failed:", err);
+          })
+        : Promise.resolve(),
+    ]);
 
     return { fulfilled: true, alreadyCompleted: false };
   }
