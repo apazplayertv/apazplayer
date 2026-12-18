@@ -1486,10 +1486,24 @@ export default function AdminPage() {
                       }`}
                     >
                       <td className="py-3 pr-4">
-                        <div className="mac-mono font-bold text-white transition group-hover:text-[#7dede5]">
-                          {d.mac_address}
+                        <div className="flex items-center gap-2">
+                          <span
+                            title={
+                              getDeviceTotalSources(d) > 0
+                                ? "Source active configurée"
+                                : "Aucune source configurée"
+                            }
+                            className={`h-2 w-2 shrink-0 rounded-full ${
+                              getDeviceTotalSources(d) > 0
+                                ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
+                                : "bg-white/15"
+                            }`}
+                          />
+                          <div className="mac-mono font-bold text-white transition group-hover:text-[#7dede5]">
+                            {d.mac_address}
+                          </div>
                         </div>
-                        {d.note && <div className="text-[11px] text-[#8e9bb5]">{d.note}</div>}
+                        {d.note && <div className="pl-4 text-[11px] text-[#8e9bb5]">{d.note}</div>}
                       </td>
                       <td className="py-3 pr-4">
                         <div className="flex items-center gap-1.5">
@@ -1525,7 +1539,16 @@ export default function AdminPage() {
                             <>
                               <div className="text-[#c5d9e8]">{formatRelativeSeen(d.last_seen_at)}</div>
                               <div className="mt-0.5 text-[11px] text-[#8e9bb5]" title={src.title}>
-                                ×{d.handshake_count || 1} ouv. · {src.label}
+                                ×{d.handshake_count || 1} ouv. ·{" "}
+                                <span
+                                  className={
+                                    getDeviceTotalSources(d) > 0
+                                      ? "font-semibold text-emerald-300"
+                                      : ""
+                                  }
+                                >
+                                  {src.label}
+                                </span>
                               </div>
                             </>
                           );
