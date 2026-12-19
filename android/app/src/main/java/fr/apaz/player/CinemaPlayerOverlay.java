@@ -35,6 +35,7 @@ import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.DefaultTimeBar;
 import androidx.media3.ui.PlayerView;
 import androidx.media3.ui.TimeBar;
+import androidx.mediarouter.app.MediaRouteButton;
 import org.json.JSONObject;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -58,6 +59,7 @@ final class CinemaPlayerOverlay extends FrameLayout {
         void onLastChannel();
         void onNextEpisode();
         void onTrackPreference(String type, String language, boolean enabled);
+        void onExternalPlayer();
     }
 
     private static final int COLOR_ACCENT = 0xFF45B8FF;
@@ -76,10 +78,12 @@ final class CinemaPlayerOverlay extends FrameLayout {
     private final boolean isLive;
     private final PlayerView playerView;
     private final Callbacks callbacks;
+    private final CastBridge castBridge;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final float density;
 
     private ExoPlayer player;
+    private boolean castMode = false;
     private boolean scrubbing = false;
     private boolean showRemaining = true;
     private int accumulatedSeekSec = 0;
@@ -133,17 +137,18 @@ final class CinemaPlayerOverlay extends FrameLayout {
     private final Runnable uiTick = new Runnable() {
         @Override public void run() {
             updateTimeline();
-            if (getVisibility() == VISIBLE && player != null) {
+            if (getVisibility() == VISIBLE && (player != null || castMode)) {
                 handler.postDelayed(this, 500);
             }
         }
     };
 
-    CinemaPlayerOverlay(Context context, PlayerView playerView, FrameLayout hudHost, JSONObject item, boolean television, Callbacks callbacks) {
+    CinemaPlayerOverlay(Context context, PlayerView playerView, FrameLayout hudHost, JSONObject item, boolean television, CastBridge castBridge, Callbacks callbacks) {
         super(context);
         this.television = television;
         this.playerView = playerView;
         this.hudHost = hudHost;
+        this.castBridge = castBridge;
         this.callbacks = callbacks;
         this.isLive = "channels".equals(item.optString("kind"));
         this.density = context.getResources().getDisplayMetrics().density;
@@ -194,6 +199,14 @@ final class CinemaPlayerOverlay extends FrameLayout {
             clockView.setTextColor(COLOR_MUTED);
         }
         topBar.addView(clockView);
+        if (!television && castBridge != null && castBridge.isAvailable()) {
+            MediaRouteButton castBtn = new MediaRouteButton(context);
+            if (castBridge.setupButton(context, castBtn)) {
+                LinearLayout.LayoutParams castLp = new LinearLayout.LayoutParams(dp(42), dp(42));
+                castLp.leftMargin = dp(10);
+                topBar.addView(castBtn, castLp);
+            }
+        }
         addView(topBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
         // 2. Bottom Gradient Scrim + Seekbar + Controls
@@ -221,11 +234,15 @@ final class CinemaPlayerOverlay extends FrameLayout {
             }
             @Override public void onScrubMove(TimeBar tb, long pos) {
                 elapsedView.setText(formatTime(pos));
-                updateRemainingText(pos, player != null ? player.getDuration() : 0);
+                long dur = castMode && castBridge != null ? castBridge.getDuration() : (player != null ? player.getDuration() : 0);
+                updateRemainingText(pos, dur);
             }
             @Override public void onScrubStop(TimeBar tb, long pos, boolean canceled) {
                 scrubbing = false;
-                if (!canceled && player != null) player.seekTo(pos);
+                if (!canceled) {
+                    if (castMode && castBridge != null) castBridge.seekTo(pos);
+                    else if (player != null) player.seekTo(pos);
+                }
                 resetHideTimer();
             }
         });
@@ -314,6 +331,9 @@ final class CinemaPlayerOverlay extends FrameLayout {
         if (item.optJSONObject("nextEpisode") != null)
             actionsRow.addView(makePill("Suivant ›", true, v -> callbacks.onNextEpisode()), pillMargin());
 
+        if (!television) {
+            actionsRow.addView(makePill("Externe", false, v -> callbacks.onExternalPlayer()), pillMargin());
+        }
         actionsRow.addView(makePill("↻", false, v -> callbacks.onRetry()), pillMargin());
 
         actionsScroll.addView(actionsRow);
@@ -416,6 +436,28 @@ final class CinemaPlayerOverlay extends FrameLayout {
         }
     }
 
+    void setCastMode(boolean casting, String deviceName) {
+        this.castMode = casting;
+        if (casting) {
+            playerView.showController();
+            keepControlsOpen();
+            if (castBridge != null) playPauseBtn.setPlaying(castBridge.isPlaying());
+            if (deviceName != null && !deviceName.isEmpty()) {
+                showCenterMessage("Cast · " + deviceName);
+            }
+            handler.removeCallbacks(uiTick);
+            handler.postDelayed(uiTick, 500);
+        } else {
+            resetHideTimer();
+        }
+    }
+
+    void onCastPlaybackChanged(boolean playing) {
+        if (!castMode) return;
+        playPauseBtn.setPlaying(playing);
+        updateTimeline();
+    }
+
     void bindPlayer(ExoPlayer exo, String title) {
         this.player = exo;
         if (title != null && !title.isEmpty()) titleView.setText(title);
@@ -508,6 +550,13 @@ final class CinemaPlayerOverlay extends FrameLayout {
     }
 
     private void togglePlayPause() {
+        if (castMode && castBridge != null) {
+            castBridge.togglePlayPause();
+            boolean nowPlaying = !castBridge.isPlaying();
+            playPauseBtn.setPlaying(nowPlaying);
+            showCenterMessage(nowPlaying ? "▶  Lecture TV" : "⏸  Pause TV");
+            return;
+        }
         if (player == null) return;
         if (player.isPlaying()) {
             player.pause();
@@ -523,12 +572,26 @@ final class CinemaPlayerOverlay extends FrameLayout {
     }
 
     private void seekRelative(int deltaSec) {
-        if (player == null || isLive) return;
+        if (isLive) return;
+        if (castMode && castBridge != null) {
+            long dur = castBridge.getDuration();
+            long target = Math.max(0, castBridge.getCurrentPosition() + deltaSec * 1000L);
+            if (dur > 0) target = Math.min(dur, target);
+            castBridge.seekTo(target);
+            updateTimeline();
+            showSeekFeedback(deltaSec);
+            return;
+        }
+        if (player == null) return;
         long dur = player.getDuration();
         long target = Math.max(0, player.getCurrentPosition() + deltaSec * 1000L);
         if (dur > 0) target = Math.min(dur, target);
         player.seekTo(target);
         updateTimeline();
+        showSeekFeedback(deltaSec);
+    }
+
+    private void showSeekFeedback(int deltaSec) {
 
         long now = System.currentTimeMillis();
         if (now - lastSeekEventMs < 900 && (accumulatedSeekSec * deltaSec > 0)) {
@@ -632,10 +695,18 @@ final class CinemaPlayerOverlay extends FrameLayout {
     }
 
     private void updateTimeline() {
-        if (player == null || isLive) return;
-        long dur = Math.max(0, player.getDuration());
-        long pos = Math.max(0, player.getCurrentPosition());
-        long buf = Math.max(0, player.getBufferedPosition());
+        if (isLive) return;
+        long dur, pos, buf;
+        if (castMode && castBridge != null) {
+            dur = Math.max(0, castBridge.getDuration());
+            pos = Math.max(0, castBridge.getCurrentPosition());
+            buf = dur;
+        } else {
+            if (player == null) return;
+            dur = Math.max(0, player.getDuration());
+            pos = Math.max(0, player.getCurrentPosition());
+            buf = Math.max(0, player.getBufferedPosition());
+        }
         if (!scrubbing) {
             timeBar.setDuration(dur);
             timeBar.setPosition(pos);

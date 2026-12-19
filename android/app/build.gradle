@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'fr.apaz.player'
     compileSdk 36
-    defaultConfig { applicationId 'fr.apaz.player'; minSdk 26; targetSdk 36; versionCode 17; versionName '1.0.4'; testInstrumentationRunner 'android.test.InstrumentationTestRunner' }
+    defaultConfig { applicationId 'fr.apaz.player'; minSdk 26; targetSdk 36; versionCode 21; versionName '1.0.8'; testInstrumentationRunner 'android.test.InstrumentationTestRunner' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     def uploadKeystore = System.getenv('APAZ_PLAY_KEYSTORE')
     def uploadAlias = System.getenv('APAZ_PLAY_KEY_ALIAS')
@@ -33,6 +33,9 @@ android {
     testOptions { unitTests.includeAndroidResources = true }
 }
 dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.mediarouter:mediarouter:1.7.0'
+    implementation 'com.google.android.gms:play-services-cast-framework:22.0.0'
     implementation 'androidx.media3:media3-exoplayer:1.9.3'
     implementation 'androidx.media3:media3-exoplayer-hls:1.9.3'
     implementation 'androidx.media3:media3-exoplayer-dash:1.9.3'

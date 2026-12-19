@@ -9,6 +9,7 @@ import android.view.*;
 import android.webkit.*;
 import android.widget.*;
 import android.media.AudioManager;
+import androidx.appcompat.app.AppCompatActivity;
 import androidx.media3.common.*;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.*;
@@ -21,21 +22,23 @@ import java.util.*;
 import java.util.concurrent.*;
 
 @androidx.annotation.OptIn(markerClass=androidx.media3.common.util.UnstableApi.class)
-public final class MainActivity extends Activity {
+public final class MainActivity extends AppCompatActivity {
     static final String ORIGIN="https://appassets.androidplatform.net";
     private WebView web;
     private FrameLayout root;
     private NativeRepository repository;
+    private CastBridge castBridge;
     private final ExecutorService io=Executors.newFixedThreadPool(3);
     private final Handler main=new Handler(Looper.getMainLooper());
     private ExoPlayer player;
     private FrameLayout playerPanel;
     private CinemaPlayerOverlay playerOverlay;
-    private final Runnable progressTick=new Runnable(){public void run(){if(player!=null&&playing!=null){reportProgress(false);main.postDelayed(this,2000);}}};
+    private final Runnable progressTick=new Runnable(){public void run(){if(playing!=null&&(player!=null||(castBridge!=null&&castBridge.isCasting()))){reportProgress(false);main.postDelayed(this,2000);}}};
     private PlayerView playerView;
     private TextView playerStatus;
     private Button resumeButton;
     private JSONObject playing;
+    private JSONObject resolvedMedia;
     private long savedPosition=0;
     private int playVersion=0;
     private File imageCacheDir;
@@ -46,6 +49,15 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);television=((android.app.UiModeManager)getSystemService(UI_MODE_SERVICE)).getCurrentModeType()==android.content.res.Configuration.UI_MODE_TYPE_TELEVISION||(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_TYPE_MASK)==android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;if(television)setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);getWindow().setStatusBarColor(Color.rgb(0,5,13));getWindow().setNavigationBarColor(Color.rgb(0,5,13));
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        if(!television){
+            castBridge=new CastBridge();
+            castBridge.init(this,new CastBridge.Listener(){
+                @Override public void onCastConnected(String deviceName){main.post(()->handleCastConnected(deviceName));}
+                @Override public void onCastDisconnected(){main.post(()->handleCastDisconnected());}
+                @Override public void onCastPlaybackChanged(boolean isPlaying){main.post(()->{if(playerOverlay!=null)playerOverlay.onCastPlaybackChanged(isPlaying);});}
+                @Override public void onCastError(String message){main.post(()->{if(playerStatus!=null){playerStatus.setVisibility(View.VISIBLE);playerStatus.setText(message);}});}
+            });
+        }
         imageCacheDir=new File(getCacheDir(),"image-cache");
         if(Build.VERSION.SDK_INT>=33){
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::handleBack);
@@ -62,7 +74,7 @@ public final class MainActivity extends Activity {
             @Override public void onPageFinished(WebView view,String url){if(television)javascript("window.ApazTV?.restoreFocus()");}
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
                 Uri u=request.getUrl();
-                if("https".equals(u.getScheme())&&("panel.apazplayer.com".equals(u.getHost())||"apazplayer-panel.vercel.app".equals(u.getHost()))){
+                if("https".equals(u.getScheme())&&("apazplayer.com".equals(u.getHost())||"www.apazplayer.com".equals(u.getHost())||"panel.apazplayer.com".equals(u.getHost())||"apazplayer-panel.vercel.app".equals(u.getHost()))){
                     try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}
                     return true;
                 }
@@ -153,7 +165,7 @@ public final class MainActivity extends Activity {
         if(television)playerView.setControllerAnimationEnabled(false);
         playerPanel.addView(playerView,new FrameLayout.LayoutParams(-1,-1));
         FrameLayout hudLayer=new FrameLayout(this);
-        playerOverlay=new CinemaPlayerOverlay(this,playerView,hudLayer,item,television,new CinemaPlayerOverlay.Callbacks(){
+        playerOverlay=new CinemaPlayerOverlay(this,playerView,hudLayer,item,television,castBridge,new CinemaPlayerOverlay.Callbacks(){
             @Override public void onBack(){finishPlayer();}
             @Override public void onRetry(){remember();preparePlayer(savedPosition);}
             @Override public void onPrevChannel(){javascript("window.__apazPrevChannel()");}
@@ -161,6 +173,7 @@ public final class MainActivity extends Activity {
             @Override public void onLastChannel(){javascript("window.__apazLastChannel()");}
             @Override public void onNextEpisode(){javascript("window.__apazNextEpisode()");}
             @Override public void onTrackPreference(String type,String language,boolean enabled){javascript("window.ApazComfort?.trackPreference({type:"+JSONObject.quote(type)+",language:"+JSONObject.quote(language)+",enabled:"+enabled+"})");}
+            @Override public void onExternalPlayer(){openExternalPlayer();}
         });
         playerPanel.addView(playerOverlay,new FrameLayout.LayoutParams(-1,-1));
         playerPanel.addView(hudLayer,new FrameLayout.LayoutParams(-1,-1));
@@ -175,7 +188,46 @@ public final class MainActivity extends Activity {
         root.addView(playerPanel,new FrameLayout.LayoutParams(-1,-1));if(television)web.setVisibility(View.INVISIBLE);playerView.requestFocus();getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);configurePlayerScreen(true);
         javascript("window.__apazPlayerState(true)");preparePlayer(savedPosition);
     }
-    private void reportProgress(boolean complete){if(player==null||playing==null||playing.optString("kind").equals("channels"))return;long duration=player.getDuration();javascript("window.__apazPlayerProgress?.("+Math.max(0,player.getCurrentPosition()/1000.0)+","+(duration>0?duration/1000.0:0)+","+complete+")");}
+    private void reportProgress(boolean complete){
+        if(playing==null||playing.optString("kind").equals("channels"))return;
+        long pos,duration;
+        if(castBridge!=null&&castBridge.isCasting()){pos=castBridge.getCurrentPosition();duration=castBridge.getDuration();}
+        else if(player!=null){pos=player.getCurrentPosition();duration=player.getDuration();}
+        else return;
+        javascript("window.__apazPlayerProgress?.("+Math.max(0,pos/1000.0)+","+(duration>0?duration/1000.0:0)+","+complete+")");
+    }
+    private void handleCastConnected(String deviceName){
+        if(playing==null||playerPanel==null)return;
+        remember();release();
+        if(playerOverlay!=null)playerOverlay.setCastMode(true,deviceName);
+        if(playerStatus!=null){playerStatus.setVisibility(View.VISIBLE);playerStatus.setText("Diffusion sur "+deviceName+"…");}
+        if(resolvedMedia!=null){
+            try{
+                castBridge.loadMedia(resolvedMedia.getString("url"),resolvedMedia.optString("title"),resolvedMedia.optBoolean("live",false),savedPosition);
+                main.removeCallbacks(progressTick);main.postDelayed(progressTick,2000);
+            }catch(Exception ignored){}
+        }
+    }
+    private void handleCastDisconnected(){
+        if(playerOverlay!=null)playerOverlay.setCastMode(false,null);
+        if(playing!=null&&playerPanel!=null&&!background){
+            preparePlayer(savedPosition);
+        }
+    }
+    private void openExternalPlayer(){
+        if(resolvedMedia==null)return;
+        String url=resolvedMedia.optString("url","");
+        if(url.isEmpty())return;
+        if(player!=null&&player.isPlaying())player.pause();
+        try{
+            Intent intent=new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(Uri.parse(url),"video/*");
+            intent.putExtra("title",resolvedMedia.optString("title","ApazPlayer"));
+            startActivity(Intent.createChooser(intent,"Ouvrir / Caster avec…"));
+        }catch(Exception ignored){
+            if(playerStatus!=null){playerStatus.setVisibility(View.VISIBLE);playerStatus.setText("Aucun lecteur externe compatible trouvé.");}
+        }
+    }
     private String errorCode(Exception error){
         Throwable cause=error;while(cause!=null){if(cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)return String.valueOf(((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)cause).responseCode);cause=cause.getCause();}
         if(error instanceof PlaybackException){int code=((PlaybackException)error).errorCode;if(code>=3000&&code<5000)return "codec";if(code>=2000&&code<3000)return "network";}
@@ -183,7 +235,19 @@ public final class MainActivity extends Activity {
         return "unknown";
     }
     private void playbackError(Exception error){JSONObject item=playing;String code=errorCode(error);finishPlayer();javascript("window.ApazComfort?.playerError({code:"+JSONObject.quote(code)+"},"+item+")");}
-    private void remember(){reportProgress(player!=null&&player.getPlaybackState()==Player.STATE_ENDED);if(player==null||playing==null)return;if(player.getPlaybackState()==Player.STATE_ENDED){savedPosition=0;getPreferences(MODE_PRIVATE).edit().remove(positionKey).apply();return;}savedPosition=Math.max(0,player.getCurrentPosition());if(!playing.optString("kind").equals("channels"))getPreferences(MODE_PRIVATE).edit().putLong(positionKey,savedPosition).apply();}
+    private void remember(){
+        reportProgress(player!=null&&player.getPlaybackState()==Player.STATE_ENDED);
+        if(playing==null)return;
+        if(castBridge!=null&&castBridge.isCasting()){
+            savedPosition=Math.max(0,castBridge.getCurrentPosition());
+            if(!playing.optString("kind").equals("channels"))getPreferences(MODE_PRIVATE).edit().putLong(positionKey,savedPosition).apply();
+            return;
+        }
+        if(player==null)return;
+        if(player.getPlaybackState()==Player.STATE_ENDED){savedPosition=0;getPreferences(MODE_PRIVATE).edit().remove(positionKey).apply();return;}
+        savedPosition=Math.max(0,player.getCurrentPosition());
+        if(!playing.optString("kind").equals("channels"))getPreferences(MODE_PRIVATE).edit().putLong(positionKey,savedPosition).apply();
+    }
     private void release(){main.removeCallbacks(progressTick);if(player!=null){playerView.setPlayer(null);player.release();player=null;}}
     private void preparePlayer(long position){
         if(playing==null||background)return;
@@ -191,6 +255,17 @@ public final class MainActivity extends Activity {
         playVersion++;final int task=playVersion;JSONObject item=playing;release();savedPosition=position;playerStatus.setVisibility(View.VISIBLE);playerStatus.setText("Connexion au fournisseur…");
         io.execute(()->{try{JSONObject media=repository.resolve(item);main.post(()->{
             if(destroyed||background||task!=playVersion||playerPanel==null)return;
+            resolvedMedia=media;
+            if(castBridge!=null&&castBridge.isCasting()){
+                try{
+                    if(playerOverlay!=null){playerOverlay.bindPlayer(null,media.optString("title"));playerOverlay.setCastMode(true,castBridge.getDeviceName());}
+                    playerStatus.setVisibility(View.VISIBLE);playerStatus.setText("Diffusion sur "+castBridge.getDeviceName());
+                    castBridge.loadMedia(media.getString("url"),media.optString("title"),media.optBoolean("live",false),position);
+                    javascript("window.ApazExperience?.recordPlayback("+item.toString()+","+JSONObject.quote(media.optString("title"))+")");
+                    main.removeCallbacks(progressTick);main.postDelayed(progressTick,2000);
+                }catch(Exception error){playbackError(error);}
+                return;
+            }
             try{
                 DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory().setUserAgent("ApazPlayer/0.5.1 Android").setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(15000).setReadTimeoutMs(25000);
                 DefaultLoadControl buffer=new DefaultLoadControl.Builder().setBufferDurationsMs(15000,45000,2500,5000).setTargetBufferBytes(32*1024*1024).build();
@@ -210,7 +285,7 @@ public final class MainActivity extends Activity {
         });}catch(Exception error){main.post(()->{if(task==playVersion&&playerStatus!=null)playbackError(error);});}});
     }
     private void finishPlayer(){
-        playVersion++;remember();release();if(playerOverlay!=null){playerOverlay.release();playerOverlay=null;}if(playerPanel!=null){root.removeView(playerPanel);playerPanel=null;}resumeButton=null;playing=null;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);configurePlayerScreen(false);if(television&&web!=null){web.setVisibility(View.VISIBLE);web.requestFocus();}javascript("window.__apazPlayerState(false)");
+        playVersion++;remember();release();if(castBridge!=null&&castBridge.isCasting())castBridge.stopMedia();resolvedMedia=null;if(playerOverlay!=null){playerOverlay.release();playerOverlay=null;}if(playerPanel!=null){root.removeView(playerPanel);playerPanel=null;}resumeButton=null;playing=null;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);configurePlayerScreen(false);if(television&&web!=null){web.setVisibility(View.VISIBLE);web.requestFocus();}javascript("window.__apazPlayerState(false)");
     }
     private void configurePlayerScreen(boolean enabled){
         if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(!enabled);WindowInsetsController controller=getWindow().getInsetsController();if(controller!=null){if(enabled){controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);controller.hide(WindowInsets.Type.systemBars());}else controller.show(WindowInsets.Type.systemBars());}}
@@ -219,9 +294,9 @@ public final class MainActivity extends Activity {
         if(enabled)root.setPadding(0,0,0,0);root.requestApplyInsets();
     }
     @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus&&playerPanel!=null)configurePlayerScreen(true);}
-    @Override protected void onStop(){background=true;playVersion++;remember();release();super.onStop();}
-    @Override protected void onStart(){super.onStart();background=false;if(playing!=null&&player==null){configurePlayerScreen(true);playerStatus.setVisibility(View.GONE);if(resumeButton!=null)playerPanel.removeView(resumeButton);resumeButton=button("▶ Reprendre la lecture",()->preparePlayer(savedPosition));resumeButton.setFocusable(true);resumeButton.setFocusableInTouchMode(true);playerPanel.addView(resumeButton,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));resumeButton.requestFocus();}}
-    @Override protected void onDestroy(){destroyed=true;playVersion++;remember();release();io.shutdownNow();if(web!=null){web.removeJavascriptInterface("ApazAndroid");web.destroy();}super.onDestroy();}
+    @Override protected void onStop(){background=true;playVersion++;remember();if(castBridge==null||!castBridge.isCasting())release();super.onStop();}
+    @Override protected void onStart(){super.onStart();background=false;if(playing!=null&&player==null&&(castBridge==null||!castBridge.isCasting())){configurePlayerScreen(true);playerStatus.setVisibility(View.GONE);if(resumeButton!=null)playerPanel.removeView(resumeButton);resumeButton=button("▶ Reprendre la lecture",()->preparePlayer(savedPosition));resumeButton.setFocusable(true);resumeButton.setFocusableInTouchMode(true);playerPanel.addView(resumeButton,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));resumeButton.requestFocus();}}
+    @Override protected void onDestroy(){destroyed=true;playVersion++;remember();release();if(castBridge!=null){castBridge.release();castBridge=null;}io.shutdownNow();if(web!=null){web.removeJavascriptInterface("ApazAndroid");web.destroy();}super.onDestroy();}
     @Override public void onBackPressed(){handleBack();}
     private void handleBack(){if(playerPanel!=null){if(playerOverlay!=null&&playerOverlay.isTrackPickerOpen()){playerOverlay.closeTrackPicker();return;}if(television&&playerView.isControllerFullyVisible()){playerView.hideController();playerView.requestFocus();}else finishPlayer();return;}if(tvEditing){tvEditing=false;javascript("window.ApazTV?.endEdit()");return;}if(web==null){finish();return;}if(web.canGoBack()){web.goBack();return;}if(television){web.evaluateJavascript("window.ApazTV?.back()===true",value->{if(!"true".equals(value))navigateBack();});return;}navigateBack();}
     private void navigateBack(){if(web==null){finish();return;}web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){d.querySelector('[data-action=close]')?.click();return true;}const current=document.querySelector('.nav-button[aria-current]');if(current?.dataset.id!=='accueil'){document.querySelector('.nav-button[data-id=accueil]')?.click();return true;}return false;})()",value->{if(!"true".equals(value))finish();});}

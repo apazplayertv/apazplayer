@@ -97,7 +97,7 @@ final class LicenseClient {
         conn.setConnectTimeout(12000);
         conn.setReadTimeout(15000);
         conn.setRequestProperty("Accept", "application/json");
-        conn.setRequestProperty("User-Agent", "ApazPlayer/1.0.0 Android");
+        conn.setRequestProperty("User-Agent", "ApazPlayer/1.0.8 Android");
         if (bearer != null && !bearer.isEmpty()) {
             conn.setRequestProperty("Authorization", "Bearer " + bearer);
         }
@@ -151,7 +151,11 @@ final class LicenseClient {
         out.put("configured", true);
         out.put("mac_address", resp.optString("mac_address", payload.optString("mac_address", "")));
         out.put("device_key", resp.optString("device_key", ""));
-        out.put("portal_url", resp.optString("portal_url", PANEL_URL + "/portal"));
+        out.put("member_code", resp.optString("member_code", ""));
+        out.put("member_qr_url", resp.optString("member_qr_url", ""));
+        out.put("member_qr_data_url", resp.optString("member_qr_data_url", ""));
+        out.put("app_version", "1.0.8");
+        out.put("portal_url", resp.optString("portal_url", PANEL_URL + "/vip"));
         out.put("qr_url", resp.optString("qr_url", ""));
         out.put("qr_data_url", resp.optString("qr_data_url", ""));
         out.put("status", payload.optString("status", "expired"));
@@ -166,11 +170,21 @@ final class LicenseClient {
     }
 
     synchronized JSONObject refresh() throws JSONException {
+        return refresh(null, null);
+    }
+
+    synchronized JSONObject refresh(String lang, String reason) throws JSONException {
         JSONObject req = new JSONObject();
         req.put("app_id", "apazplayer");
         req.put("hardware_fingerprint", fingerprint);
         req.put("platform", platform);
-        req.put("app_version", "1.0.0");
+        req.put("app_version", "1.0.8");
+        if (lang != null && !lang.trim().isEmpty()) {
+            req.put("lang", lang.trim().toLowerCase(Locale.ROOT));
+        }
+        if ("startup".equals(reason) || "refresh".equals(reason) || "sources".equals(reason)) {
+            req.put("reason", reason);
+        }
         if (cached != null && !cached.optString("mac_address", "").isEmpty()) {
             req.put("mac_address", cached.optString("mac_address"));
         }
@@ -210,7 +224,7 @@ final class LicenseClient {
     void notifySourcesChanged(int total, int xtream, int m3u) {
         setLocalSourceCounts(total, xtream, m3u);
         Thread t = new Thread(() -> {
-            try { refresh(); } catch (Exception ignored) {}
+            try { refresh(null, "sources"); } catch (Exception ignored) {}
         }, "apaz-license-sync");
         t.setDaemon(true);
         t.start();
