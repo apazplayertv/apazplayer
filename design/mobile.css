@@ -31,6 +31,13 @@ html{scroll-padding-bottom:90px;overflow-x:clip;max-width:100%}body{overflow-x:c
   .content-detail .dialog-topline h2{font-size:27px}
   .episode-row{gap:12px}.episode-row>div{min-width:0;overflow-wrap:anywhere}.episode-row button{flex-shrink:0}
   .pagination{gap:12px;flex-wrap:wrap;padding-bottom:24px}.pagination span{font-size:12px}
+  .live-split{display:block;margin-top:10px}
+  .live-cats-panel{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;max-height:none;gap:8px;padding:4px 2px 12px;margin-bottom:8px;background:transparent;border:0;border-radius:0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .live-cats-panel::-webkit-scrollbar{display:none}
+  .live-cat-btn{width:auto;flex:0 0 auto;border-radius:999px;background:#122132;border:1px solid #ffffff16;padding:8px 13px;min-height:40px;font-size:12.5px}
+  .live-cat-btn.is-active{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+  .live-cat-btn.is-active small{background:rgba(0,0,0,.18);color:var(--accent-ink)}
+  .live-toolbar{grid-template-columns:1fr}
   .playback-dialog{padding:14px;max-height:calc(100dvh - 16px);margin:auto}
   .playback-dialog h2{font-size:17px}.playback-controls{gap:8px}.playback-controls button{min-height:46px;font-size:13px!important;padding:12px!important}
   .playback-timeline{flex-wrap:wrap;gap:2px}.playback-timeline>span{width:100%;font-variant-numeric:tabular-nums}.playback-timeline input{width:100%;flex-basis:100%;margin:0}
