@@ -112,11 +112,13 @@
   focus(best);return true;
  }
  function back(){if(endEdit())return true;if(selection){closeOptions();return true;}return false;}
- function focusTop(){
+ function focusTop(preserveScroll=false){
   lastFocus=null;
-  try{window.scrollTo({top:0,left:0,behavior:'instant'});}catch{window.scrollTo(0,0);}
-  if(document.documentElement)document.documentElement.scrollTop=0;
-  if(document.body)document.body.scrollTop=0;
+  if(!preserveScroll){
+   try{window.scrollTo({top:0,left:0,behavior:'instant'});}catch{window.scrollTo(0,0);}
+   if(document.documentElement)document.documentElement.scrollTop=0;
+   if(document.body)document.body.scrollTop=0;
+  }
   const first=document.querySelector('#content .library-card[data-focus],#content .imported-channel[data-focus],#content .stream-card[data-focus],#content [data-focus]');
   if(first&&visible(first)){first.focus({preventScroll:true});}
  }

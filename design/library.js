@@ -6,20 +6,21 @@
   const states=new Map();
   const kindOf=page=>page==='films'?'movies':'series';
   let scrollAnim=0;
-  function scrollToTop(duration=280){
+  function scrollToResults(duration=280){
     if(scrollAnim){cancelAnimationFrame(scrollAnim);scrollAnim=0;}
-    const ws=document.querySelector('.workspace');
-    if(ws&&ws.scrollTop)ws.scrollTop=0;
     const startY=window.scrollY||document.documentElement?.scrollTop||document.body?.scrollTop||0;
+    const anchor=document.querySelector('#content .catalog-result, #content .library-grid');
+    const nav=document.querySelector('.sidebar');
+    const isSticky=nav&&getComputedStyle(nav).position==='sticky';
+    const navOffset=isSticky?Math.ceil(nav.getBoundingClientRect().height+22):14;
+    const targetY=anchor?Math.max(0,Math.round(anchor.getBoundingClientRect().top+startY-navOffset)):0;
     const finishFocus=()=>{
-      if(window.ApazTV?.focusTop){window.ApazTV.focusTop();}
+      if(window.ApazTV?.focusTop){window.ApazTV.focusTop(true);}
       else{const first=document.querySelector('#content .library-card[data-focus]');if(first)try{first.focus({preventScroll:true});}catch{}}
     };
     const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    if(startY<=2||reduce||duration<=0){
-      try{window.scrollTo({top:0,left:0,behavior:'instant'});}catch{window.scrollTo(0,0);}
-      if(document.documentElement)document.documentElement.scrollTop=0;
-      if(document.body)document.body.scrollTop=0;
+    if(Math.abs(startY-targetY)<=2||reduce||duration<=0){
+      try{window.scrollTo({top:targetY,left:0,behavior:'instant'});}catch{window.scrollTo(0,targetY);}
       finishFocus();
       return;
     }
@@ -27,7 +28,7 @@
     const step=now=>{
       const p=Math.min(1,(now-t0)/duration);
       const eased=1-Math.pow(1-p,3);
-      const y=Math.round(startY*(1-eased));
+      const y=Math.round(startY+(targetY-startY)*eased);
       window.scrollTo(0,y);
       if(p<1){scrollAnim=requestAnimationFrame(step);}
       else{scrollAnim=0;finishFocus();}
@@ -35,7 +36,7 @@
     scrollAnim=requestAnimationFrame(step);
   }
   function current(page,source){const key=source.id+':'+kindOf(page);if(!states.has(key))states.set(key,{source:source.id,kind:kindOf(page),q:'',category:'',sort:'provider',page:1,data:null,error:'',loading:false,version:0});return states.get(key);}
-  async function load(s,retryImport=false,scrollAfter=false){clearTimeout(s.poll);const version=++s.version;s.loading=true;s.error='';hooks.paint();try{const query=new URLSearchParams({q:s.q,category:s.category,sort:s.sort,page:String(s.page)});if(retryImport)query.set('retry','1');const data=await hooks.request(`/api/sources/${s.source}/${s.kind}?${query}`);if(version===s.version){s.data=data;s.page=data.page;const source=hooks.active();if(source?.id===s.source)source[s.kind==='movies'?'movieCount':'seriesCount']=data.catalogueTotal;}}catch(e){if(version===s.version)s.error=e.message;}finally{if(version===s.version){s.loading=false;hooks.paint();if(scrollAfter)scrollToTop();if(s.data?.import?.status==='loading')s.poll=setTimeout(()=>{if(find()===s)load(s);},2000);}}}
+  async function load(s,retryImport=false,scrollAfter=false){clearTimeout(s.poll);const version=++s.version;s.loading=true;s.error='';hooks.paint();try{const query=new URLSearchParams({q:s.q,category:s.category,sort:s.sort,page:String(s.page)});if(retryImport)query.set('retry','1');const data=await hooks.request(`/api/sources/${s.source}/${s.kind}?${query}`);if(version===s.version){s.data=data;s.page=data.page;const source=hooks.active();if(source?.id===s.source)source[s.kind==='movies'?'movieCount':'seriesCount']=data.catalogueTotal;}}catch(e){if(version===s.version)s.error=e.message;}finally{if(version===s.version){s.loading=false;hooks.paint();if(scrollAfter)scrollToResults();if(s.data?.import?.status==='loading')s.poll=setTimeout(()=>{if(find()===s)load(s);},2000);}}}
   function find(){const source=hooks.active();const page=document.querySelector('.nav-button[aria-current="page"]')?.dataset.id;return source&&['films','series'].includes(page)?current(page,source):null;}
   function poster(s,item){return item.posterUrl||`/api/sources/${s.source}/${s.kind}/${item.id}/poster`;}
   function importProgress(s){const p=s.data?.import;if(!p?.status||p.status==='complete')return '';const loading=p.status==='loading';return `<section class="catalog-import" role="status"><div><strong>${loading?'Import du catalogue en cours':p.status==='partial'?'Une partie du catalogue reste à charger':'Import interrompu'}</strong><span>${esc(p.message||'Chargement progressif…')}</span></div>${loading?`<progress aria-label="Progression de l’import" max="${Math.max(1,Number(p.total)||1)}" ${p.total?`value="${Number(p.processed)||0}"`:''}></progress><small>Les titres déjà chargés sont consultables. Vous pouvez continuer à naviguer.</small>`:'<button class="secondary" data-focus data-library="retry-import">Reprendre l’import</button>'}</section>`;}
