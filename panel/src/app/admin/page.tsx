@@ -46,6 +46,8 @@ import { AdminMfaModal } from "@/components/AdminMfaModal";
 import { AdminSupportTab } from "@/components/AdminSupportTab";
 import { AdminMailTab } from "@/components/AdminMailTab";
 import { AdminVipCodesTab } from "@/components/AdminVipCodesTab";
+import { AdminVipBonusPanel } from "@/components/AdminVipBonusPanel";
+import { AdminVipReviewsPanel } from "@/components/AdminVipReviewsPanel";
 import { AdminWorldMap } from "@/components/AdminWorldMap";
 import { AdminInsightsPanel } from "@/components/AdminInsightsPanel";
 import { AdminDeviceDrawer } from "@/components/AdminDeviceDrawer";
@@ -101,6 +103,10 @@ interface AdminOverview {
     city: string | null;
     latitude?: number | null;
     longitude?: number | null;
+    last_ip?: string | null;
+    is_review_bot?: boolean;
+    review_bot_vendor?: string | null;
+    review_bot_reason?: string | null;
     device_model: string | null;
     handshake_count: number;
     playlists_count: number;
@@ -541,12 +547,14 @@ export default function AdminPage() {
   const [showInsights, setShowInsights] = useState(true);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const [selectedSupportTicketId, setSelectedSupportTicketId] = useState<string | null>(null);
+  const [selectedSupportTicketCode, setSelectedSupportTicketCode] = useState<string | null>(null);
   const [paymentPlatformFilter, setPaymentPlatformFilter] = useState<string>("all");
   const [selectedPaymentIds, setSelectedPaymentIds] = useState<string[]>([]);
   const [showUpdateBroadcastModal, setShowUpdateBroadcastModal] = useState(false);
   const [emailModalTarget, setEmailModalTarget] = useState<CustomerEmailTarget | null>(null);
   const [drawerRefreshKey, setDrawerRefreshKey] = useState(0);
   const [onlyNewDevices, setOnlyNewDevices] = useState(false);
+  const [hideReviewBots, setHideReviewBots] = useState(true);
   const [seenDeviceIds, setSeenDeviceIds] = useState<Set<string> | null>(null);
   const [seenPaymentIds, setSeenPaymentIds] = useState<Set<string> | null>(null);
   const [banner, setBanner] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -1110,10 +1118,21 @@ export default function AdminPage() {
     }
   }, [data, allDevices, seenDeviceIds, seenPaymentIds]);
 
+  const reviewBotsCount = useMemo(
+    () => allDevices.filter((d) => Boolean(d.is_review_bot)).length,
+    [allDevices]
+  );
+
+  const nonBotDevices = useMemo(
+    () => allDevices.filter((d) => !d.is_review_bot),
+    [allDevices]
+  );
+
   const unseenDeviceIds = useMemo(() => {
     if (!seenDeviceIds) return new Set<string>();
     const s = new Set<string>();
     for (const d of allDevices) {
+      if (d.is_review_bot) continue;
       if (!seenDeviceIds.has(d.id)) s.add(d.id);
     }
     return s;
@@ -1251,7 +1270,8 @@ export default function AdminPage() {
     let expiringSoon = 0;
     let paid = 0;
 
-    for (const d of allDevices) {
+    const baseList = hideReviewBots ? nonBotDevices : allDevices;
+    for (const d of baseList) {
       const hasSource = getDeviceTotalSources(d) > 0;
       if (hasSource) withPlaylist++;
       if (d.effective_status === "trial" && hasSource) hotProspects++;
@@ -1266,8 +1286,8 @@ export default function AdminPage() {
       if (d.effective_status === "active_1y" || d.effective_status === "active_lifetime") paid++;
     }
 
-    return { total: allDevices.length, withPlaylist, hotProspects, expiringSoon, paid };
-  }, [allDevices]);
+    return { total: baseList.length, withPlaylist, hotProspects, expiringSoon, paid };
+  }, [allDevices, nonBotDevices, hideReviewBots]);
 
   const advancedFiltersCount =
     (activityFilter !== "all" ? 1 : 0) +
@@ -1343,13 +1363,16 @@ export default function AdminPage() {
     const nowMs = Date.now();
 
     const list = allDevices.filter((d) => {
+      if (hideReviewBots && d.is_review_bot && !needle) {
+        return false;
+      }
       if (onlyNewDevices && !unseenDeviceIds.has(d.id)) {
         return false;
       }
       if (needle) {
         const platLabel = formatPlatformLabel(getDevicePlatformKey(d));
         const haystack =
-          `${d.mac_address} ${d.member_code || ""} ${d.contact_name || ""} ${d.contact_email || ""} ${d.contact_phone || ""} ${d.platform} ${platLabel} ${d.app_version || ""} ${d.country_code || ""} ${d.city || ""} ${d.device_model || ""} ${d.note || ""} ${d.effective_status}`.toLowerCase();
+          `${d.mac_address} ${d.member_code || ""} ${d.contact_name || ""} ${d.contact_email || ""} ${d.contact_phone || ""} ${d.platform} ${platLabel} ${d.app_version || ""} ${d.country_code || ""} ${d.city || ""} ${d.last_ip || ""} ${d.review_bot_vendor || ""} ${d.device_model || ""} ${d.note || ""} ${d.effective_status}`.toLowerCase();
         if (!haystack.includes(needle)) return false;
       }
 
@@ -1434,6 +1457,7 @@ export default function AdminPage() {
     });
   }, [
     allDevices,
+    hideReviewBots,
     onlyNewDevices,
     unseenDeviceIds,
     q,
@@ -1865,7 +1889,7 @@ export default function AdminPage() {
 
             {/* Daily Brief / Actualité du jour */}
             <AdminDailyBrief
-              devices={allDevices}
+              devices={nonBotDevices}
               payments={allPayments}
               vipLogins={data.vip_logins || []}
               pendingPaymentsCount={data.pending_payments?.length || 0}
@@ -1928,16 +1952,56 @@ export default function AdminPage() {
           <AdminSupportTab
             onUnreadChange={setSupportUnread}
             initialTicketId={selectedSupportTicketId}
-            onInitialTicketHandled={() => setSelectedSupportTicketId(null)}
+            initialTicketCode={selectedSupportTicketCode}
+            onInitialTicketHandled={() => {
+              setSelectedSupportTicketId(null);
+              setSelectedSupportTicketCode(null);
+            }}
+            onOpenDeviceByMac={(mac) => {
+              const norm = mac.trim().toUpperCase();
+              const found = allDevices.find(
+                (item) => (item.mac_address || "").toUpperCase() === norm
+              );
+              if (found) {
+                setSelectedDeviceId(found.id);
+              } else {
+                setQ(norm);
+                setTab("devices");
+              }
+            }}
           />
         )}
 
         {/* TAB: MAIL */}
-        {tab === "mail" && <AdminMailTab onUnreadChange={setMailUnread} />}
+        {tab === "mail" && (
+          <AdminMailTab
+            onUnreadChange={setMailUnread}
+            onOpenDeviceByMac={(mac) => {
+              const norm = mac.trim().toUpperCase();
+              const found = allDevices.find(
+                (item) => (item.mac_address || "").toUpperCase() === norm
+              );
+              if (found) {
+                setSelectedDeviceId(found.id);
+              } else {
+                setQ(norm);
+                setTab("devices");
+              }
+            }}
+            onOpenTicketByCode={(ticketCode) => {
+              setSelectedSupportTicketCode(ticketCode);
+              setTab("support");
+            }}
+          />
+        )}
 
         {/* TAB: VIP ACCESS CODES */}
         {tab === "vip" && (
-          <AdminVipCodesTab onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
+          <div className="space-y-5">
+            <AdminVipBonusPanel onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
+            <AdminVipReviewsPanel onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
+            <AdminVipCodesTab onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
+          </div>
         )}
 
         {/* TAB: DEVICES */}
@@ -2225,9 +2289,33 @@ export default function AdminPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#8e9bb5]">
+                  {reviewBotsCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setHideReviewBots((v) => !v)}
+                      title={
+                        hideReviewBots
+                          ? "Les passages détectés des stores (Google, Amazon, Apple, Samsung, LG) sont masqués des stats et de la liste. Cliquez pour les afficher."
+                          : "Les passages des stores sont actuellement affichés. Cliquez pour les masquer."
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        hideReviewBots
+                          ? "border-violet-400/25 bg-violet-500/10 text-violet-200 hover:bg-violet-500/20"
+                          : "border-violet-400/60 bg-violet-500/25 text-white"
+                      }`}
+                    >
+                      <span>🤖</span>
+                      <span>
+                        {hideReviewBots
+                          ? `Bots stores masqués (${reviewBotsCount})`
+                          : `Bots stores visibles (${reviewBotsCount})`}
+                      </span>
+                    </button>
+                  )}
                   <span>
-                    <strong className="text-white">{filteredDevices.length}</strong> / {allDevices.length} appareil
-                    {allDevices.length > 1 ? "s" : ""}
+                    <strong className="text-white">{filteredDevices.length}</strong> /{" "}
+                    {hideReviewBots ? nonBotDevices.length : allDevices.length} appareil
+                    {(hideReviewBots ? nonBotDevices.length : allDevices.length) > 1 ? "s" : ""}
                   </span>
                   {unseenDeviceIds.size > 0 && (
                     <button
@@ -2419,6 +2507,14 @@ export default function AdminPage() {
                           {unseenDeviceIds.has(d.id) && (
                             <span className="rounded-full bg-[#7dede5]/15 px-1.5 py-0.2 text-[9px] font-extrabold uppercase tracking-wider text-[#7dede5]">
                               Nouveau
+                            </span>
+                          )}
+                          {d.is_review_bot && (
+                            <span
+                              title={d.review_bot_reason || "Passage détecté d'un store (review / datacenter)"}
+                              className="inline-flex items-center gap-1 rounded border border-violet-400/35 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-bold text-violet-200"
+                            >
+                              🤖 Review {d.review_bot_vendor || "Store"}
                             </span>
                           )}
                         </div>

@@ -19,15 +19,15 @@
     fr: {
       bannedTitle: 'Appareil suspendu',
       expiredTitle: 'Votre période d’essai gratuit est terminée',
-      modalTitle: 'Espace Membre & Activation',
-      blockingSub: 'Scannez cet unique QR Code ou ouvrez votre Espace Membre pour activer cet appareil, puis cliquez sur « Synchroniser / Actualiser ».',
+      modalTitle: 'Espace Membre & Playlists',
+      blockingSub: 'Scannez ce QR Code ou rendez-vous sur votre Espace Membre pour gérer cet appareil, puis cliquez sur « Synchroniser / Actualiser ».',
       lifetimeSub: 'Licence À vie active sur cet appareil. Gérez vos playlists et votre support depuis votre Espace Membre.',
       yearSub: (d) => `Licence 1 An active jusqu’au ${d}.`,
-      trialSub: (days, end) => `Essai gratuit actif : ${days} jour(s) restant(s) (fin le ${end}). Scannez cet unique QR Code pour ouvrir votre Espace Membre privé.`,
+      trialSub: (days, end) => `Essai gratuit actif : ${days} jour(s) restant(s) (fin le ${end}). Scannez ce QR Code pour gérer vos playlists depuis votre téléphone.`,
       pillLifetime: 'LICENCE À VIE',
       pillYear: 'LICENCE 1 AN',
       pillTrial: 'ESSAI 14 JOURS',
-      pillExpired: 'ACTIVATION REQUISE',
+      pillExpired: 'COMPTE REQUIS',
       close: 'Fermer',
       scanPhone: 'Scannez avec votre téléphone',
       macLabel: 'ADRESSE MAC',
@@ -41,33 +41,35 @@
       continueApp: 'Continuer',
       bannerDesktop: (days, mac) => `Version d’essai 14 jours : <strong>${days} jour(s) restant(s)</strong> · MAC <code dir="ltr">${mac}</code>`,
       bannerMobile: (days) => `Essai gratuit : <strong>${days}j restants</strong>`,
-      activateBtn: 'QR Code / Activer',
+      activateBtn: 'Mon espace / QR Code',
       pillLifetimeShort: (mac) => `MAC ${mac} · À vie`,
       pillActiveShort: (mac) => `MAC ${mac} · Actif`,
       pillTrialShort: (mac, days) => `MAC ${mac} · J-${days}`,
-      offlineErr: 'Serveur d’activation injoignable. Vérifiez votre connexion Internet.',
-      qrBadge: '★ 1 SCAN = TOUT GÉRER',
+      offlineErr: 'Serveur injoignable. Vérifiez votre connexion Internet.',
+      qrBadge: '★ 1 SCAN = GESTION PLAYLISTS',
       memberDirectNote: 'Connexion directe en 1 scan',
       openMember: 'Ouvrir l’Espace Membre',
-      step1Title: 'Activez votre licence 1 An ou À Vie en 1 clic',
-      step1Desc: 'Déblocage immédiat sur cet appareil, sans rien ressaisir.',
-      step2Title: 'Envoyez vos playlists M3U / Xtream depuis votre téléphone',
-      step2Desc: 'Synchronisation automatique chiffrée dès que vous actualisez.',
-      step3Title: 'Messagerie directe & suivi prioritaire inclus',
-      step3Desc: 'Enregistrez vos coordonnées et échangez avec notre équipe 7j/7.',
+      copyCodeBtn: 'Copier le Code Membre',
+      copiedBtn: 'Code copié ✓',
+      step1Title: 'Envoyez vos playlists M3U / Xtream depuis votre téléphone',
+      step1Desc: 'Synchronisation automatique chiffrée dès que vous actualisez.',
+      step2Title: 'Synchronisez votre compte et vos appareils en 1 scan',
+      step2Desc: 'Retrouvez cet appareil et vos paramètres depuis votre espace web.',
+      step3Title: 'Support technique & messagerie 7j/7',
+      step3Desc: 'Enregistrez vos coordonnées et échangez avec notre équipe.',
     },
     en: {
       bannedTitle: 'Device suspended',
       expiredTitle: 'Your free trial has ended',
-      modalTitle: 'Member Area & Activation',
-      blockingSub: 'Scan this single QR Code or open your Member Area to activate this device, then click “Sync / Refresh”.',
+      modalTitle: 'Member Area & Playlists',
+      blockingSub: 'Scan this QR Code or visit your Member Area to manage this device, then click “Sync / Refresh”.',
       lifetimeSub: 'Lifetime license active on this device. Manage your playlists and support from your Member Area.',
       yearSub: (d) => `1-Year license active until ${d}.`,
-      trialSub: (days, end) => `Free trial active: ${days} day(s) left (ends ${end}). Scan this single QR Code to open your private Member Area.`,
+      trialSub: (days, end) => `Free trial active: ${days} day(s) left (ends ${end}). Scan this QR Code to manage your playlists from your phone.`,
       pillLifetime: 'LIFETIME LICENSE',
       pillYear: '1-YEAR LICENSE',
       pillTrial: '14-DAY FREE TRIAL',
-      pillExpired: 'ACTIVATION REQUIRED',
+      pillExpired: 'ACCOUNT REQUIRED',
       close: 'Close',
       scanPhone: 'Scan with your phone',
       macLabel: 'MAC ADDRESS',
@@ -81,33 +83,35 @@
       continueApp: 'Continue',
       bannerDesktop: (days, mac) => `14-day free trial: <strong>${days} day(s) left</strong> · MAC <code dir="ltr">${mac}</code>`,
       bannerMobile: (days) => `Free trial: <strong>${days}d left</strong>`,
-      activateBtn: 'QR Code / Activate',
+      activateBtn: 'Member Area / QR',
       pillLifetimeShort: (mac) => `MAC ${mac} · Lifetime`,
       pillActiveShort: (mac) => `MAC ${mac} · Active`,
       pillTrialShort: (mac, days) => `MAC ${mac} · ${days}d left`,
-      offlineErr: 'Activation server unreachable. Check your Internet connection.',
-      qrBadge: '★ 1 SCAN = ALL IN ONE',
+      offlineErr: 'Server unreachable. Check your Internet connection.',
+      qrBadge: '★ 1 SCAN = PLAYLIST MANAGER',
       memberDirectNote: 'Instant 1-scan sign-in',
       openMember: 'Open Member Area',
-      step1Title: 'Activate your 1-Year or Lifetime license in 1 click',
-      step1Desc: 'Instant unlock on this device, no manual entry required.',
-      step2Title: 'Send your M3U / Xtream playlists from your phone',
-      step2Desc: 'Encrypted auto-sync as soon as you refresh.',
-      step3Title: 'Direct messaging & priority support included',
-      step3Desc: 'Save your contact details and chat with our team 7/7.',
+      copyCodeBtn: 'Copy Member Code',
+      copiedBtn: 'Code copied ✓',
+      step1Title: 'Send your M3U / Xtream playlists from your phone',
+      step1Desc: 'Encrypted auto-sync as soon as you refresh.',
+      step2Title: 'Sync your account & devices in 1 scan',
+      step2Desc: 'Manage this device and your settings from your web space.',
+      step3Title: 'Technical support & messaging 7/7',
+      step3Desc: 'Save your contact details and chat with our team.',
     },
     es: {
       bannedTitle: 'Dispositivo suspendido',
       expiredTitle: 'Tu periodo de prueba gratuita ha terminado',
-      modalTitle: 'Área de Miembro y Activación',
-      blockingSub: 'Escanea este único código QR o abre tu Área de Miembro para activar este dispositivo y pulsa «Sincronizar / Actualizar».',
+      modalTitle: 'Área de Miembro y Listas',
+      blockingSub: 'Escanea este código QR o accede a tu Área de Miembro para gestionar este dispositivo y pulsa «Sincronizar / Actualizar».',
       lifetimeSub: 'Licencia de por vida activa. Gestiona tus listas y el soporte desde tu Área de Miembro.',
       yearSub: (d) => `Licencia de 1 Año activa hasta el ${d}.`,
-      trialSub: (days, end) => `Prueba gratuita activa: ${days} día(s) restante(s) (hasta el ${end}). Escanea este único código QR para abrir tu Área de Miembro privada.`,
+      trialSub: (days, end) => `Prueba gratuita activa: ${days} día(s) restante(s) (hasta el ${end}). Escanea este código QR para gestionar tus listas desde tu móvil.`,
       pillLifetime: 'LICENCIA DE POR VIDA',
       pillYear: 'LICENCIA 1 AÑO',
       pillTrial: 'PRUEBA 14 DÍAS',
-      pillExpired: 'ACTIVACIÓN REQUERIDA',
+      pillExpired: 'CUENTA REQUERIDA',
       close: 'Cerrar',
       scanPhone: 'Escanea con tu móvil',
       macLabel: 'DIRECCIÓN MAC',
@@ -121,33 +125,35 @@
       continueApp: 'Continuar',
       bannerDesktop: (days, mac) => `Prueba gratuita 14 días: <strong>${days} día(s) restante(s)</strong> · MAC <code dir="ltr">${mac}</code>`,
       bannerMobile: (days) => `Prueba gratis: <strong>${days}d restantes</strong>`,
-      activateBtn: 'Código QR / Activar',
+      activateBtn: 'Mi espacio / QR',
       pillLifetimeShort: (mac) => `MAC ${mac} · Vitalicia`,
       pillActiveShort: (mac) => `MAC ${mac} · Activa`,
       pillTrialShort: (mac, days) => `MAC ${mac} · ${days}d`,
-      offlineErr: 'Servidor de activación inaccesible. Comprueba tu conexión.',
-      qrBadge: '★ 1 ESCANEO = TODO EN UNO',
+      offlineErr: 'Servidor inaccesible. Comprueba tu conexión.',
+      qrBadge: '★ 1 ESCANEO = GESTIÓN LISTAS',
       memberDirectNote: 'Acceso directo en 1 escaneo',
       openMember: 'Abrir Área de Miembro',
-      step1Title: 'Activa tu licencia de 1 Año o De por vida en 1 clic',
-      step1Desc: 'Desbloqueo inmediato en este dispositivo, sin escribir nada.',
-      step2Title: 'Envía tus listas M3U / Xtream desde tu móvil',
-      step2Desc: 'Sincronización cifrada automática al actualizar.',
-      step3Title: 'Mensajería directa y soporte prioritario incluidos',
-      step3Desc: 'Guarda tus datos de contacto y habla con nuestro equipo 7/7.',
+      copyCodeBtn: 'Copiar Código Miembro',
+      copiedBtn: 'Código copiado ✓',
+      step1Title: 'Envía tus listas M3U / Xtream desde tu móvil',
+      step1Desc: 'Sincronización cifrada automática al actualizar.',
+      step2Title: 'Sincroniza tu cuenta y dispositivos en 1 escaneo',
+      step2Desc: 'Gestiona este dispositivo y tus ajustes desde tu espacio web.',
+      step3Title: 'Soporte técnico y mensajería 7/7',
+      step3Desc: 'Guarda tus datos de contacto y habla con nuestro equipo.',
     },
     pt: {
       bannedTitle: 'Dispositivo suspenso',
       expiredTitle: 'O seu teste gratuito terminou',
-      modalTitle: 'Área de Membro e Ativação',
-      blockingSub: 'Leia este único código QR ou abra a sua Área de Membro para ativar este dispositivo e clique em «Sincronizar / Atualizar».',
+      modalTitle: 'Área de Membro e Playlists',
+      blockingSub: 'Leia este código QR ou aceda à sua Área de Membro para gerir este dispositivo e clique em «Sincronizar / Atualizar».',
       lifetimeSub: 'Licença vitalícia ativa neste dispositivo. Gira as suas playlists e suporte na sua Área de Membro.',
       yearSub: (d) => `Licença de 1 Ano ativa até ${d}.`,
-      trialSub: (days, end) => `Teste gratuito ativo: ${days} dia(s) restante(s) (termina a ${end}). Leia este único código QR para abrir a sua Área de Membro privada.`,
+      trialSub: (days, end) => `Teste gratuito ativo: ${days} dia(s) restante(s) (termina a ${end}). Leia este código QR para gerir as suas playlists pelo telemóvel.`,
       pillLifetime: 'LICENÇA VITALÍCIA',
       pillYear: 'LICENÇA 1 ANO',
       pillTrial: 'TESTE 14 DIAS',
-      pillExpired: 'ATIVAÇÃO NECESSÁRIA',
+      pillExpired: 'CONTA NECESSÁRIA',
       close: 'Fechar',
       scanPhone: 'Leia com o telemóvel',
       macLabel: 'ENDEREÇO MAC',
@@ -161,33 +167,35 @@
       continueApp: 'Continuar',
       bannerDesktop: (days, mac) => `Teste gratuito 14 dias: <strong>${days} dia(s) restante(s)</strong> · MAC <code dir="ltr">${mac}</code>`,
       bannerMobile: (days) => `Teste grátis: <strong>${days}d restantes</strong>`,
-      activateBtn: 'Código QR / Ativar',
+      activateBtn: 'Minha área / QR',
       pillLifetimeShort: (mac) => `MAC ${mac} · Vitalícia`,
       pillActiveShort: (mac) => `MAC ${mac} · Ativa`,
       pillTrialShort: (mac, days) => `MAC ${mac} · ${days}d`,
-      offlineErr: 'Servidor de ativação indisponível. Verifique a ligação à Internet.',
-      qrBadge: '★ 1 SCAN = TUDO NUM SÓ',
+      offlineErr: 'Servidor indisponível. Verifique a ligação à Internet.',
+      qrBadge: '★ 1 SCAN = GESTÃO PLAYLISTS',
       memberDirectNote: 'Acesso direto em 1 scan',
       openMember: 'Abrir Área de Membro',
-      step1Title: 'Ative a sua licença de 1 Ano ou Vitalícia em 1 clique',
-      step1Desc: 'Desbloqueio imediato neste dispositivo, sem escrever.',
-      step2Title: 'Envie as suas playlists M3U / Xtream pelo telemóvel',
-      step2Desc: 'Sincronização cifrada automática assim que atualizar.',
-      step3Title: 'Mensagens diretas e suporte prioritário incluídos',
-      step3Desc: 'Guarde os seus contactos e fale com a nossa equipa 7/7.',
+      copyCodeBtn: 'Copiar Código Membro',
+      copiedBtn: 'Código copiado ✓',
+      step1Title: 'Envie as suas playlists M3U / Xtream pelo telemóvel',
+      step1Desc: 'Sincronização cifrada automática assim que atualizar.',
+      step2Title: 'Sincronize a sua conta e dispositivos em 1 scan',
+      step2Desc: 'Gira este dispositivo e as suas definições no seu espaço web.',
+      step3Title: 'Suporte técnico e mensagens 7/7',
+      step3Desc: 'Guarde os seus contactos e fale com a nossa equipa.',
     },
     ar: {
       bannedTitle: 'الجهاز موقوف',
       expiredTitle: 'انتهت الفترة التجريبية المجانية',
-      modalTitle: 'مساحة الأعضاء والتفعيل',
-      blockingSub: 'امسح رمز QR هذا أو افتح مساحة الأعضاء لتفعيل هذا الجهاز ثم اضغط «مزامنة / تحديث».',
+      modalTitle: 'مساحة الأعضاء وقوائم التشغيل',
+      blockingSub: 'امسح رمز QR هذا أو افتح مساحة الأعضاء لإدارة هذا الجهاز ثم اضغط «مزامنة / تحديث».',
       lifetimeSub: 'الترخيص مدى الحياة نشط على هذا الجهاز. أدر قوائم التشغيل والدعم من مساحة الأعضاء.',
       yearSub: (d) => `ترخيص سنة واحدة نشط حتى ${d}.`,
-      trialSub: (days, end) => `تجربة مجانية نشطة: متبقي ${days} يوم/أيام (تنتهي في ${end}). امسح رمز QR هذا لفتح مساحة الأعضاء الخاصة بك.`,
+      trialSub: (days, end) => `تجربة مجانية نشطة: متبقي ${days} يوم/أيام (تنتهي في ${end}). امسح رمز QR هذا لإدارة قوائم التشغيل من هاتفك.`,
       pillLifetime: 'ترخيص مدى الحياة',
       pillYear: 'ترخيص سنة واحدة',
       pillTrial: 'تجربة 14 يوماً',
-      pillExpired: 'التفعيل مطلوب',
+      pillExpired: 'الحساب مطلوب',
       close: 'إغلاق',
       scanPhone: 'امسح الرمز بهاتفك',
       macLabel: 'عنوان MAC',
@@ -201,33 +209,35 @@
       continueApp: 'متابعة',
       bannerDesktop: (days, mac) => `تجربة مجانية 14 يوماً: <strong>متبقي ${days} يوم</strong> · MAC <code dir="ltr">${mac}</code>`,
       bannerMobile: (days) => `تجربة مجانية: <strong>${days} يوم</strong>`,
-      activateBtn: 'رمز QR / تفعيل',
+      activateBtn: 'مساحتي / رمز QR',
       pillLifetimeShort: (mac) => `MAC ${mac} · مدى الحياة`,
       pillActiveShort: (mac) => `MAC ${mac} · نشط`,
       pillTrialShort: (mac, days) => `MAC ${mac} · ${days} يوم`,
-      offlineErr: 'تعذر الاتصال بخادم التفعيل. تحقق من اتصالك بالإنترنت.',
-      qrBadge: '★ مسح واحد لكل شيء',
+      offlineErr: 'تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت.',
+      qrBadge: '★ مسح واحد لإدارة القوائم',
       memberDirectNote: 'دخول مباشر بمسحة واحدة',
       openMember: 'فتح مساحة الأعضاء',
-      step1Title: 'فعّل ترخيصك لسنة أو مدى الحياة بنقرة واحدة',
-      step1Desc: 'فتح فوري على هذا الجهاز دون كتابة.',
-      step2Title: 'أرسل قوائم M3U / Xtream من هاتفك بسهولة',
-      step2Desc: 'مزامنة مشفرة تلقائية فور التحديث.',
-      step3Title: 'مراسلة مباشرة ودعم بأولوية مشمولان',
-      step3Desc: 'احفظ بياناتك وتواصل مع فريقنا على مدار الأسبوع.',
+      copyCodeBtn: 'نسخ رمز العضو',
+      copiedBtn: 'تم نسخ الرمز ✓',
+      step1Title: 'أرسل قوائم M3U / Xtream من هاتفك بسهولة',
+      step1Desc: 'مزامنة مشفرة تلقائية فور التحديث.',
+      step2Title: 'زامن حسابك وأجهزتك بمسحة واحدة',
+      step2Desc: 'أدر هذا الجهاز وإعداداتك من مساحتك على الويب.',
+      step3Title: 'الدعم الفني والمراسلة طوال الأسبوع',
+      step3Desc: 'احفظ بياناتك وتواصل مع فريقنا.',
     },
     ja: {
       bannedTitle: 'デバイス利用停止',
       expiredTitle: '無料トライアル期間が終了しました',
-      modalTitle: 'メンバーエリア・有効化',
-      blockingSub: 'このQRコードをスキャンするかメンバーエリアを開いてデバイスを有効化し、「同期 / 更新」をクリックしてください。',
+      modalTitle: 'メンバーエリア・プレイリスト',
+      blockingSub: 'このQRコードをスキャンするかメンバーエリアでデバイスを管理し、「同期 / 更新」をクリックしてください。',
       lifetimeSub: 'このデバイスで永久ライセンスが有効です。メンバーエリアからプレイリスト管理やサポートを利用できます。',
       yearSub: (d) => `1年ライセンス有効期限：${d}。`,
-      trialSub: (days, end) => `無料トライアル中：残り${days}日（${end}まで）。このQRコードをスキャンしてメンバーエリアを開いてください。`,
+      trialSub: (days, end) => `無料トライアル中：残り${days}日（${end}まで）。このQRコードをスキャンしてスマホからプレイリストを管理できます。`,
       pillLifetime: '永久ライセンス',
       pillYear: '1年ライセンス',
       pillTrial: '14日間無料トライアル',
-      pillExpired: '有効化が必要です',
+      pillExpired: 'アカウントが必要です',
       close: '閉じる',
       scanPhone: 'スマホでスキャン',
       macLabel: 'MACアドレス',
@@ -241,20 +251,22 @@
       continueApp: '続ける',
       bannerDesktop: (days, mac) => `14日間無料トライアル：<strong>残り${days}日</strong> · MAC <code dir="ltr">${mac}</code>`,
       bannerMobile: (days) => `無料トライアル：<strong>残り${days}日</strong>`,
-      activateBtn: 'QRコード / 有効化',
+      activateBtn: 'メンバー / QRコード',
       pillLifetimeShort: (mac) => `MAC ${mac} · 永久`,
       pillActiveShort: (mac) => `MAC ${mac} · 有効`,
       pillTrialShort: (mac, days) => `MAC ${mac} · 残り${days}日`,
-      offlineErr: 'アクティベーションサーバーに接続できません。インターネット接続をご確認ください。',
-      qrBadge: '★ 1スキャンで全部管理',
+      offlineErr: 'サーバーに接続できません。インターネット接続をご確認ください。',
+      qrBadge: '★ 1スキャンでプレイリスト管理',
       memberDirectNote: '1スキャンで自動ログイン',
       openMember: 'メンバーエリアを開く',
-      step1Title: '1年または永久ライセンスをワンクリックで有効化',
-      step1Desc: '入力不要でこのデバイスを即時アクティベート。',
-      step2Title: 'スマホからM3U / Xtreamプレイリストを送信',
-      step2Desc: '更新ボタンを押すだけで暗号化自動同期。',
-      step3Title: 'ダイレクトメッセージと優先サポート付き',
-      step3Desc: '連絡先を登録してサポートチームと24時間連絡。',
+      copyCodeBtn: 'メンバーコードをコピー',
+      copiedBtn: 'コピーしました ✓',
+      step1Title: 'スマホからM3U / Xtreamプレイリストを送信',
+      step1Desc: '更新ボタンを押すだけで暗号化自動同期。',
+      step2Title: '1スキャンでアカウントとデバイスを同期',
+      step2Desc: 'Webメンバーエリアからこのデバイスと設定を管理。',
+      step3Title: 'テクニカルサポート・メッセージ機能',
+      step3Desc: '連絡先を登録してサポートチームへ連絡できます。',
     },
   };
 
@@ -270,6 +282,7 @@
   let state = null;
   let directMode = false;
   let qrPollTimer = null;
+  let waitingForLangChoice = false;
 
   function stopQrPoll() {
     if (qrPollTimer) {
@@ -532,7 +545,7 @@
           <div class="apaz-lic-qr-panel">
             <span class="apaz-lic-subbadge is-member">${esc(t.qrBadge)}</span>
             ${qrImgSrc ? `<div class="apaz-lic-qr-wrap is-member" dir="ltr"><img class="apaz-lic-qr is-large" src="${esc(qrImgSrc)}" alt="QR Code Espace Membre" width="212" height="212"></div>` : ''}
-            <a class="apaz-lic-support-link" dir="ltr" href="${esc(vipHref)}" target="_blank" rel="noopener noreferrer">panel.apazplayer.com/vip</a>
+            <span class="apaz-lic-support-link" dir="ltr">panel.apazplayer.com/vip</span>
           </div>
 
           <div class="apaz-lic-right-col">
@@ -587,7 +600,9 @@
             ? `<button type="button" class="apaz-lic-btn-primary" data-focus data-lic-refresh>${esc(t.syncBtn)}</button>`
             : `<button type="button" class="apaz-lic-btn-primary" data-focus data-lic-close>${esc(continueLabel)}</button>
                <button type="button" class="apaz-lic-btn-ghost" data-focus data-lic-refresh>${esc(t.syncBtn)}</button>`}
-          <a class="apaz-lic-btn-ghost is-member-cta" data-focus href="${esc(vipHref)}" target="_blank" rel="noopener noreferrer">${esc(t.openMember)}</a>
+          ${state.member_code
+            ? `<button type="button" class="apaz-lic-btn-ghost is-member-cta" data-focus data-lic-copy-code>${esc(t.copyCodeBtn)}</button>`
+            : ''}
         </div>
       </div>
     `;
@@ -612,6 +627,29 @@
     };
 
     wrap.querySelectorAll('[data-lic-close]').forEach((el) => el.addEventListener('click', closeModal));
+    wrap.querySelector('[data-lic-copy-code]')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const code = String(state?.member_code || '').trim();
+      if (!code) return;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(code);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = code;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        btn.textContent = t.copiedBtn;
+        window.setTimeout(() => {
+          btn.textContent = t.copyCodeBtn;
+        }, 2000);
+      } catch {}
+    });
     wrap.querySelector('[data-lic-refresh]')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;
       btn.disabled = true;
@@ -667,6 +705,9 @@
   }
 
   function applyState() {
+    const existingModal = document.getElementById('apaz-license-lock');
+    const modalWasOpen = Boolean(existingModal);
+    const modalWasBlocking = Boolean(existingModal?.classList.contains('is-blocking'));
     removeOverlays();
     if (!state || !state.configured) return;
     const t = L();
@@ -694,7 +735,13 @@
 
     if (!state.usable) {
       if (globalThis.ApazI18n?.needsLanguageChoice) {
-        window.addEventListener('apaz:language-chosen', () => openModalWithFreshLang(true), { once: true });
+        if (!waitingForLangChoice) {
+          waitingForLangChoice = true;
+          window.addEventListener('apaz:language-chosen', () => {
+            waitingForLangChoice = false;
+            openModalWithFreshLang(true);
+          }, { once: true });
+        }
       } else {
         renderModal(true);
       }
@@ -719,23 +766,33 @@
       try { promptedThisLaunch = sessionStorage.getItem(SESSION_PROMPT_KEY) === '1'; } catch {}
       if (!promptedThisLaunch) {
         const openTrialStartup = () => {
+          waitingForLangChoice = false;
           try { sessionStorage.setItem(SESSION_PROMPT_KEY, '1'); } catch {}
           openModalWithFreshLang(false);
         };
         if (globalThis.ApazI18n?.needsLanguageChoice) {
-          window.addEventListener('apaz:language-chosen', openTrialStartup, { once: true });
+          if (!waitingForLangChoice) {
+            waitingForLangChoice = true;
+            window.addEventListener('apaz:language-chosen', openTrialStartup, { once: true });
+          }
         } else {
           openTrialStartup();
         }
+      } else if (modalWasOpen) {
+        renderModal(false);
       }
+    } else if (modalWasOpen && !modalWasBlocking) {
+      renderModal(false);
     }
   }
 
   async function openModalWithFreshLang(blocking = false) {
     if (!state) return;
-    // Regénère les QR codes côté serveur avec &lang=<langue_choisie> si besoin
+    // Regénère le QR code unifié (/vip) côté serveur avec &lang=<langue_choisie> si besoin
     const desired = `lang=${currentLang()}`;
-    if (!state.qr_url || !state.qr_url.includes(desired) || !state.member_qr_data_url) {
+    const targetQrUrl = state.member_qr_url || state.qr_url || '';
+    const hasQrImg = Boolean(state.member_qr_data_url || state.qr_data_url);
+    if (!targetQrUrl || !targetQrUrl.includes(desired) || !hasQrImg) {
       try {
         const out = await refreshFromBackend(false, 'refresh');
         if (out?.license) state = out.license;
@@ -801,7 +858,7 @@
     }
   }
 
-  window.ApazLicense = { init, open: () => openModalWithFreshLang(false), getState: () => state };
+  window.ApazLicense = { init, open: () => openModalWithFreshLang(false), getState: () => state, getVipUrl: () => buildVipLink() };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init, { once: true });
   } else {

@@ -2,7 +2,19 @@ plugins { id 'com.android.application' }
 android {
     namespace 'fr.apaz.player'
     compileSdk 36
-    defaultConfig { applicationId 'fr.apaz.player'; minSdk 26; targetSdk 36; versionCode 21; versionName '1.0.8'; testInstrumentationRunner 'android.test.InstrumentationTestRunner' }
+    defaultConfig { applicationId 'fr.apaz.player'; minSdk 26; targetSdk 36; versionCode 29; versionName '1.0.16'; testInstrumentationRunner 'android.test.InstrumentationTestRunner' }
+    buildFeatures { buildConfig true }
+    flavorDimensions 'distribution'
+    productFlavors {
+        sideload {
+            dimension 'distribution'
+            buildConfigField 'boolean', 'ALLOW_SELF_UPDATE', 'true'
+        }
+        play {
+            dimension 'distribution'
+            buildConfigField 'boolean', 'ALLOW_SELF_UPDATE', 'false'
+        }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     def uploadKeystore = System.getenv('APAZ_PLAY_KEYSTORE')
     def uploadAlias = System.getenv('APAZ_PLAY_KEY_ALIAS')

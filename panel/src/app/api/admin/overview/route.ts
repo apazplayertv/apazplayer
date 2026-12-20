@@ -5,6 +5,7 @@ import { extractDeviceContact, stripContactFromNote } from "@/lib/device-contact
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
 import { deriveDeviceMemberCode } from "@/lib/vip-auth";
+import { detectReviewBot } from "@/lib/review-bot-detector";
 
 export async function GET(request: Request) {
   const auth = await requirePanelUser(["super_admin"]);
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
     admin
       .from("devices")
       .select(
-        "id, app_id, mac_address, platform, app_version, country_code, city, latitude, longitude, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, contact_email, contact_name, contact_phone, contact_updated_at, transfer_count, last_seen_at, created_at"
+        "id, app_id, mac_address, platform, app_version, country_code, city, latitude, longitude, last_ip, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, contact_email, contact_name, contact_phone, contact_updated_at, transfer_count, last_seen_at, created_at"
       )
       .order("last_seen_at", { ascending: false })
       .limit(300),
@@ -161,7 +162,7 @@ export async function GET(request: Request) {
     const fallbackRes = await admin
       .from("devices")
       .select(
-        "id, app_id, mac_address, platform, app_version, country_code, city, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, transfer_count, last_seen_at, created_at"
+        "id, app_id, mac_address, platform, app_version, country_code, city, last_ip, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, transfer_count, last_seen_at, created_at"
       )
       .order("last_seen_at", { ascending: false })
       .limit(300);
@@ -199,8 +200,23 @@ export async function GET(request: Request) {
     const vipInfo =
       vipByDeviceId.get(d.id) ||
       (d.mac_address ? vipByMac.get(d.mac_address.toUpperCase()) : undefined);
+    const playlistsCount = playlistCounts.get(d.id) || 0;
+    const localSourcesCount = Number(d.local_sources_count || 0);
+    const lastIp = typeof raw.last_ip === "string" ? raw.last_ip : null;
+    const reviewBot = detectReviewBot({
+      last_ip: lastIp,
+      city: d.city,
+      country_code: d.country_code,
+      effective_status: eff.status,
+      local_sources_count: localSourcesCount,
+      playlists_count: playlistsCount,
+    });
     return {
       ...d,
+      last_ip: lastIp,
+      is_review_bot: reviewBot.isReviewBot,
+      review_bot_vendor: reviewBot.vendor,
+      review_bot_reason: reviewBot.reason,
       note: stripContactFromNote(d.note),
       contact_name: contact.name,
       contact_email: contact.email,
@@ -210,8 +226,8 @@ export async function GET(request: Request) {
       vip_last_login_at: vipInfo?.lastAt || null,
       latitude: typeof d.latitude === "number" ? d.latitude : null,
       longitude: typeof d.longitude === "number" ? d.longitude : null,
-      playlists_count: playlistCounts.get(d.id) || 0,
-      local_sources_count: Number(d.local_sources_count || 0),
+      playlists_count: playlistsCount,
+      local_sources_count: localSourcesCount,
       local_xtream_count: Number(d.local_xtream_count || 0),
       local_m3u_count: Number(d.local_m3u_count || 0),
       effective_status: eff.status,
@@ -348,6 +364,9 @@ export async function GET(request: Request) {
           local_m3u_count: Number(d.local_m3u_count || 0),
           effective_status: eff.status,
           days_remaining: eff.daysRemaining,
+          is_review_bot: false,
+          review_bot_vendor: null,
+          review_bot_reason: null,
         };
         if (!deviceById.has(enriched.id)) deviceById.set(enriched.id, enriched);
         if (enriched.mac_address && !deviceByMac.has(enriched.mac_address.toUpperCase())) {
