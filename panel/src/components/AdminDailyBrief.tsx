@@ -9,6 +9,7 @@ import {
   ChevronUp,
   CreditCard,
   Globe2,
+  KeyRound,
   ListVideo,
   Sparkles,
   Tv,
@@ -41,9 +42,19 @@ export interface DailyBriefPayment {
   completed_at: string | null;
 }
 
+export interface DailyBriefVipLogin {
+  id: string;
+  action: string;
+  device_id: string | null;
+  code: string;
+  mac: string | null;
+  created_at: string;
+}
+
 interface AdminDailyBriefProps {
   devices: DailyBriefDevice[];
   payments: DailyBriefPayment[];
+  vipLogins?: DailyBriefVipLogin[];
   pendingPaymentsCount: number;
   supportUnread: number;
   mailUnread: number;
@@ -57,7 +68,8 @@ interface AdminDailyBriefProps {
       | "filter_version"
       | "tab_payments"
       | "tab_support"
-      | "tab_mail";
+      | "tab_mail"
+      | "tab_vip";
     value?: string;
   }) => void;
 }
@@ -95,6 +107,7 @@ function formatPlatformShort(key: string): string {
 export function AdminDailyBrief({
   devices,
   payments,
+  vipLogins = [],
   pendingPaymentsCount,
   supportUnread,
   mailUnread,
@@ -183,6 +196,16 @@ export function AdminDailyBrief({
       .sort((a, b) => b[0].localeCompare(a[0], undefined, { numeric: true }))
       .slice(0, 5);
 
+    let vipLoginsCount = 0;
+    const vipUniqueSet = new Set<string>();
+    for (const v of vipLogins) {
+      const ts = Date.parse(v.created_at || "");
+      if (Number.isFinite(ts) && ts >= cutoffMs) {
+        vipLoginsCount++;
+        vipUniqueSet.add(v.device_id || v.mac || v.code || v.id);
+      }
+    }
+
     const alertsTotal = pendingPaymentsCount + supportUnread + mailUnread + expiringSoon;
 
     return {
@@ -196,12 +219,14 @@ export function AdminDailyBrief({
       activePortal,
       salesCount,
       salesCents,
+      vipLoginsCount,
+      vipUniqueCount: vipUniqueSet.size,
       countries,
       versions,
       expiringSoon,
       alertsTotal,
     };
-  }, [devices, payments, windowMode, pendingPaymentsCount, supportUnread, mailUnread]);
+  }, [devices, payments, vipLogins, windowMode, pendingPaymentsCount, supportUnread, mailUnread]);
 
   const dateLabel = useMemo(
     () =>
@@ -214,30 +239,26 @@ export function AdminDailyBrief({
   );
 
   return (
-    <section className="glass-card rounded-3xl border border-[#40baff]/25 p-4 sm:p-5">
+    <section className="rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-5 backdrop-blur-2xl">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#7dede5] opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#7dede5]" />
-          </span>
-          <Sparkles className="h-4 w-4 text-[#7dede5]" />
-          <h2 className="text-xs font-extrabold uppercase tracking-wider text-white">
+          <span className="h-2 w-2 rounded-full bg-[#7dede5]" />
+          <h2 className="text-xs font-semibold tracking-wide text-white">
             Actualité du jour
           </h2>
-          <span className="rounded-full bg-white/5 px-2.5 py-0.5 text-[11px] capitalize text-[#8e9bb5]">
+          <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[11px] capitalize text-[#8e9bb5]">
             {dateLabel}
           </span>
           {brief.online1h > 0 && (
-            <span className="rounded-full border border-[#7dede5]/30 bg-[#7dede5]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#7dede5]">
+            <span className="rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
               {brief.online1h} en ligne (&lt; 1 h)
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[11px]">
+          <div className="inline-flex rounded-full border border-white/[0.08] bg-black/30 p-0.5 text-[11px]">
             {(
               [
                 { id: "today", label: "Aujourd'hui" },
@@ -249,9 +270,9 @@ export function AdminDailyBrief({
                 key={opt.id}
                 type="button"
                 onClick={() => setWindowMode(opt.id)}
-                className={`rounded-full px-2.5 py-0.5 font-semibold transition ${
+                className={`rounded-full px-2.5 py-0.5 font-medium transition ${
                   windowMode === opt.id
-                    ? "bg-[#40baff]/25 text-white"
+                    ? "bg-white/[0.14] text-white"
                     : "text-[#8e9bb5] hover:text-white"
                 }`}
               >
@@ -264,7 +285,7 @@ export function AdminDailyBrief({
             type="button"
             onClick={() => setCollapsed((v) => !v)}
             title={collapsed ? "Déplier le résumé" : "Réduire le résumé"}
-            className="rounded-xl border border-white/10 bg-white/5 p-1.5 text-[#8e9bb5] transition hover:bg-white/10 hover:text-white"
+            className="rounded-xl border border-white/[0.08] bg-white/[0.04] p-1.5 text-[#8e9bb5] transition hover:bg-white/[0.08] hover:text-white"
           >
             {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
           </button>
@@ -273,24 +294,24 @@ export function AdminDailyBrief({
 
       {!collapsed && (
         <div className="mt-4 space-y-3.5">
-          {/* 5 compact clickable daily tiles */}
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          {/* 6 compact clickable daily tiles */}
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
             {/* Tile 1: New installs */}
             <button
               type="button"
               onClick={() =>
                 onAction({ type: windowMode === "7d" ? "filter_7d" : "filter_24h" })
               }
-              className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-left transition hover:border-[#40baff]/40 hover:bg-white/[0.06]"
+              className="rounded-2xl border border-white/[0.07] bg-black/25 p-3.5 text-left transition hover:border-white/[0.16] hover:bg-white/[0.04]"
             >
-              <div className="flex items-center justify-between text-[11px] text-[#8e9bb5]">
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#8e9bb5]">
                 <span>Nouveaux appareils</span>
-                <Tv className="h-3.5 w-3.5 text-[#40baff]" />
+                <Tv className="h-3.5 w-3.5 text-[#8e9bb5]" />
               </div>
-              <div className="mt-1 text-xl font-extrabold text-white">
+              <div className="mt-1.5 text-xl font-semibold tracking-tight text-white">
                 +{brief.newDevicesCount}
               </div>
-              <div className="mt-0.5 truncate text-[10px] text-[#8e9bb5]">
+              <div className="mt-0.5 truncate text-[10px] text-[#6e7e99]">
                 {brief.topNewPlats.length > 0
                   ? brief.topNewPlats
                       .map(([k, n]) => `${n} ${formatPlatformShort(k)}`)
@@ -305,14 +326,16 @@ export function AdminDailyBrief({
               onClick={() =>
                 onAction({ type: windowMode === "7d" ? "filter_7d" : "filter_24h" })
               }
-              className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-left transition hover:border-[#7dede5]/40 hover:bg-white/[0.06]"
+              className="rounded-2xl border border-white/[0.07] bg-black/25 p-3.5 text-left transition hover:border-white/[0.16] hover:bg-white/[0.04]"
             >
-              <div className="flex items-center justify-between text-[11px] text-[#8e9bb5]">
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#8e9bb5]">
                 <span>Appareils actifs</span>
                 <Activity className="h-3.5 w-3.5 text-[#7dede5]" />
               </div>
-              <div className="mt-1 text-xl font-extrabold text-white">{brief.activeCount}</div>
-              <div className="mt-0.5 truncate text-[10px] text-[#8e9bb5]">
+              <div className="mt-1.5 text-xl font-semibold tracking-tight text-white">
+                {brief.activeCount}
+              </div>
+              <div className="mt-0.5 truncate text-[10px] text-[#6e7e99]">
                 {brief.countries.length} pays différent{brief.countries.length > 1 ? "s" : ""}
               </div>
             </button>
@@ -321,16 +344,16 @@ export function AdminDailyBrief({
             <button
               type="button"
               onClick={() => onAction({ type: "filter_playlist" })}
-              className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-left transition hover:border-emerald-400/40 hover:bg-white/[0.06]"
+              className="rounded-2xl border border-white/[0.07] bg-black/25 p-3.5 text-left transition hover:border-white/[0.16] hover:bg-white/[0.04]"
             >
-              <div className="flex items-center justify-between text-[11px] text-[#8e9bb5]">
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#8e9bb5]">
                 <span>Avec playlist</span>
                 <ListVideo className="h-3.5 w-3.5 text-emerald-400" />
               </div>
-              <div className="mt-1 text-xl font-extrabold text-emerald-300">
+              <div className="mt-1.5 text-xl font-semibold tracking-tight text-emerald-300">
                 {brief.activeWithPlaylist}
               </div>
-              <div className="mt-0.5 truncate text-[10px] text-[#8e9bb5]">
+              <div className="mt-0.5 truncate text-[10px] text-[#6e7e99]">
                 {brief.activeWithPlaylist > 0
                   ? `${brief.activeXtream} Xtream · ${brief.activeM3u} M3U · ${brief.activePortal} Port.`
                   : "0 source active sur la période"}
@@ -341,80 +364,106 @@ export function AdminDailyBrief({
             <button
               type="button"
               onClick={() => onAction({ type: "tab_payments" })}
-              className={`rounded-2xl border p-3 text-left transition ${
+              className={`rounded-2xl border p-3.5 text-left transition ${
                 brief.salesCount > 0
-                  ? "border-emerald-400/35 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.13]"
-                  : "border-white/[0.08] bg-white/[0.03] hover:border-white/20 hover:bg-white/[0.06]"
+                  ? "border-emerald-400/25 bg-emerald-500/[0.07] hover:bg-emerald-500/[0.12]"
+                  : "border-white/[0.07] bg-black/25 hover:border-white/[0.16] hover:bg-white/[0.04]"
               }`}
             >
-              <div className="flex items-center justify-between text-[11px] text-[#8e9bb5]">
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#8e9bb5]">
                 <span>Ventes</span>
                 <CreditCard className="h-3.5 w-3.5 text-emerald-300" />
               </div>
-              <div className="mt-1 text-xl font-extrabold text-emerald-300">
+              <div className="mt-1.5 text-xl font-semibold tracking-tight text-emerald-300">
                 {formatPrice(brief.salesCents)}
               </div>
-              <div className="mt-0.5 truncate text-[10px] text-[#c5d9e8]">
+              <div className="mt-0.5 truncate text-[10px] text-[#8e9bb5]">
                 {brief.salesCount > 0
                   ? `${brief.salesCount} paiement${brief.salesCount > 1 ? "s" : ""} validé${brief.salesCount > 1 ? "s" : ""}`
                   : "Aucune vente sur la période"}
               </div>
             </button>
 
-            {/* Tile 5: Alerts / Action needed */}
-            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3">
-              <div className="flex items-center justify-between text-[11px] text-[#8e9bb5]">
-                <span>À surveiller</span>
-                {brief.alertsTotal > 0 ? (
-                  <AlertTriangle className="h-3.5 w-3.5 text-amber-300" />
+            {/* Tile 5: VIP / Member space logins */}
+            <button
+              type="button"
+              onClick={() => onAction({ type: "tab_vip" })}
+              className={`rounded-2xl border p-3.5 text-left transition ${
+                brief.vipLoginsCount > 0
+                  ? "border-white/15 bg-white/[0.04] hover:bg-white/[0.07]"
+                  : "border-white/[0.07] bg-black/25 hover:border-white/[0.16] hover:bg-white/[0.04]"
+              }`}
+            >
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#8e9bb5]">
+                <span>Espace membre</span>
+                <KeyRound className="h-3.5 w-3.5 text-[#7dede5]" />
+              </div>
+              <div className="mt-1.5 text-xl font-semibold tracking-tight text-white">
+                {brief.vipLoginsCount}
+              </div>
+              <div className="mt-0.5 truncate text-[10px] text-[#6e7e99]">
+                {brief.vipUniqueCount > 0
+                  ? `${brief.vipUniqueCount} membre${brief.vipUniqueCount > 1 ? "s" : ""} unique${brief.vipUniqueCount > 1 ? "s" : ""}`
+                  : "Aucune connexion /vip"}
+              </div>
+            </button>
+
+            {/* Tile 6: Alerts / Action needed */}
+            <div className="rounded-2xl border border-white/[0.07] bg-black/25 p-3.5">
+              <div>
+                <div className="flex items-center justify-between text-[11px] font-medium text-[#8e9bb5]">
+                  <span>À surveiller</span>
+                  {brief.alertsTotal > 0 ? (
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-300" />
+                  ) : (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  )}
+                </div>
+                {brief.alertsTotal === 0 ? (
+                  <div className="mt-2 text-xs font-semibold text-emerald-300">
+                    ✓ Tout est calme
+                  </div>
                 ) : (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  <div className="mt-1.5 flex flex-wrap gap-1 text-[10px]">
+                    {pendingPaymentsCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onAction({ type: "tab_payments" })}
+                        className="rounded-md bg-amber-400/20 px-1.5 py-0.5 font-bold text-amber-200 hover:bg-amber-400/30"
+                      >
+                        {pendingPaymentsCount} PayPal.Me
+                      </button>
+                    )}
+                    {supportUnread > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onAction({ type: "tab_support" })}
+                        className="rounded-md bg-[#7dede5]/20 px-1.5 py-0.5 font-bold text-[#7dede5] hover:bg-[#7dede5]/30"
+                      >
+                        {supportUnread} ticket{supportUnread > 1 ? "s" : ""}
+                      </button>
+                    )}
+                    {mailUnread > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onAction({ type: "tab_mail" })}
+                        className="rounded-md bg-[#40baff]/20 px-1.5 py-0.5 font-bold text-[#c8f4ff] hover:bg-[#40baff]/30"
+                      >
+                        {mailUnread} mail{mailUnread > 1 ? "s" : ""}
+                      </button>
+                    )}
+                    {brief.expiringSoon > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onAction({ type: "filter_expiring" })}
+                        className="rounded-md bg-rose-500/20 px-1.5 py-0.5 font-bold text-rose-200 hover:bg-rose-500/30"
+                      >
+                        {brief.expiringSoon} expire ≤ 3j
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
-              {brief.alertsTotal === 0 ? (
-                <div className="mt-2 text-xs font-semibold text-emerald-300">
-                  ✓ Tout est calme
-                </div>
-              ) : (
-                <div className="mt-1.5 flex flex-wrap gap-1 text-[10px]">
-                  {pendingPaymentsCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => onAction({ type: "tab_payments" })}
-                      className="rounded-md bg-amber-400/20 px-1.5 py-0.5 font-bold text-amber-200 hover:bg-amber-400/30"
-                    >
-                      {pendingPaymentsCount} PayPal.Me
-                    </button>
-                  )}
-                  {supportUnread > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => onAction({ type: "tab_support" })}
-                      className="rounded-md bg-[#7dede5]/20 px-1.5 py-0.5 font-bold text-[#7dede5] hover:bg-[#7dede5]/30"
-                    >
-                      {supportUnread} ticket{supportUnread > 1 ? "s" : ""}
-                    </button>
-                  )}
-                  {mailUnread > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => onAction({ type: "tab_mail" })}
-                      className="rounded-md bg-[#40baff]/20 px-1.5 py-0.5 font-bold text-[#c8f4ff] hover:bg-[#40baff]/30"
-                    >
-                      {mailUnread} mail{mailUnread > 1 ? "s" : ""}
-                    </button>
-                  )}
-                  {brief.expiringSoon > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => onAction({ type: "filter_expiring" })}
-                      className="rounded-md bg-rose-500/20 px-1.5 py-0.5 font-bold text-rose-200 hover:bg-rose-500/30"
-                    >
-                      {brief.expiringSoon} expire ≤ 3j
-                    </button>
-                  )}
-                </div>
-              )}
             </div>
           </div>
 

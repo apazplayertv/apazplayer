@@ -62,6 +62,10 @@ export interface DeviceRow {
   license_expires_at: string | null;
   managed_by_reseller_id: string | null;
   note: string;
+  contact_email?: string | null;
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  contact_updated_at?: string | null;
   transfer_count: number;
   last_transfer_at: string | null;
   playlists_version: number;

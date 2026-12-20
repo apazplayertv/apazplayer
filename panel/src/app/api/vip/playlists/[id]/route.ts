@@ -1,0 +1,188 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { writeAuditLog } from "@/lib/auth";
+import { decryptJson, encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
+import { createSupabaseAdmin } from "@/lib/supabase/server";
+import type { DevicePlaylistRow, PlaylistPayload } from "@/lib/types";
+import { resolveVipSessionAndDevice } from "@/lib/vip-device";
+
+export const runtime = "nodejs";
+
+const PlaylistUpdateSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("m3u"),
+    name: z.string().trim().min(1).max(80),
+    url: z.string().trim().url().max(4096),
+    pin: z.string().trim().regex(/^\d{4,6}$/).optional().or(z.literal("")),
+  }),
+  z.object({
+    type: z.literal("xtream"),
+    name: z.string().trim().min(1).max(80),
+    server: z.string().trim().url().max(1024),
+    username: z.string().trim().min(1).max(256),
+    password: z.string().trim().max(256).optional().or(z.literal("")),
+    pin: z.string().trim().regex(/^\d{4,6}$/).optional().or(z.literal("")),
+  }),
+]);
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { session, device } = await resolveVipSessionAndDevice();
+  if (!session) {
+    return NextResponse.json({ error: "Accès membre requis." }, { status: 401 });
+  }
+  if (!device) {
+    return NextResponse.json({ error: "Appareil introuvable." }, { status: 404 });
+  }
+
+  const { id } = await context.params;
+  const admin = createSupabaseAdmin();
+
+  const { data: existingData } = await admin
+    .from("device_playlists")
+    .select("*")
+    .eq("id", id)
+    .eq("device_id", device.id)
+    .maybeSingle();
+
+  const existing = existingData as DevicePlaylistRow | null;
+  if (!existing) {
+    return NextResponse.json({ error: "Playlist introuvable." }, { status: 404 });
+  }
+  if (existing.is_locked_by_reseller) {
+    return NextResponse.json(
+      { error: "Cette playlist est protégée par votre revendeur." },
+      { status: 403 }
+    );
+  }
+
+  let body: z.infer<typeof PlaylistUpdateSchema>;
+  try {
+    body = PlaylistUpdateSchema.parse(await request.json());
+  } catch {
+    return NextResponse.json({ error: "Champs de playlist invalides." }, { status: 400 });
+  }
+
+  let payload: PlaylistPayload;
+  if (body.type === "m3u") {
+    payload = { type: "m3u", url: body.url };
+  } else {
+    let resolvedPassword = body.password?.trim() || "";
+    if (!resolvedPassword) {
+      try {
+        const prev = decryptJson<PlaylistPayload>(
+          existing.payload_enc,
+          existing.payload_iv,
+          existing.payload_tag
+        );
+        if (prev.type === "xtream") {
+          resolvedPassword = prev.password;
+        }
+      } catch {
+        // fall through
+      }
+    }
+    if (!resolvedPassword) {
+      return NextResponse.json(
+        { error: "Le mot de passe Xtream est requis." },
+        { status: 400 }
+      );
+    }
+    payload = {
+      type: "xtream",
+      server: body.server.replace(/\/+$/, ""),
+      username: body.username,
+      password: resolvedPassword,
+    };
+  }
+
+  const encrypted = encryptJson(payload);
+  const { error } = await admin
+    .from("device_playlists")
+    .update({
+      name: body.name,
+      type: body.type,
+      payload_enc: encrypted.enc,
+      payload_iv: encrypted.iv,
+      payload_tag: encrypted.tag,
+      host_preview: extractHostPreview(payload),
+      pin_hash: body.pin ? hashSecret(body.pin) : existing.pin_hash,
+    })
+    .eq("id", id)
+    .eq("device_id", device.id);
+
+  if (error) {
+    return NextResponse.json({ error: "Échec de la mise à jour." }, { status: 500 });
+  }
+
+  await admin
+    .from("devices")
+    .update({ playlists_version: (device.playlists_version || 0) + 1 })
+    .eq("id", device.id);
+
+  await writeAuditLog({
+    actorRole: "b2c_device",
+    action: "vip.playlist.update",
+    targetType: "device",
+    targetId: device.id,
+    metadata: { playlist_id: id, type: body.type },
+  });
+
+  return NextResponse.json({ ok: true });
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { session, device } = await resolveVipSessionAndDevice();
+  if (!session) {
+    return NextResponse.json({ error: "Accès membre requis." }, { status: 401 });
+  }
+  if (!device) {
+    return NextResponse.json({ error: "Appareil introuvable." }, { status: 404 });
+  }
+
+  const { id } = await context.params;
+  const admin = createSupabaseAdmin();
+
+  const { data: existing } = await admin
+    .from("device_playlists")
+    .select("id, is_locked_by_reseller")
+    .eq("id", id)
+    .eq("device_id", device.id)
+    .maybeSingle();
+
+  if (!existing) {
+    return NextResponse.json({ error: "Playlist introuvable." }, { status: 404 });
+  }
+  if (existing.is_locked_by_reseller) {
+    return NextResponse.json(
+      { error: "Cette playlist est protégée par votre revendeur." },
+      { status: 403 }
+    );
+  }
+
+  await admin
+    .from("device_playlists")
+    .delete()
+    .eq("id", id)
+    .eq("device_id", device.id);
+
+  await admin
+    .from("devices")
+    .update({ playlists_version: (device.playlists_version || 0) + 1 })
+    .eq("id", device.id);
+
+  await writeAuditLog({
+    actorRole: "b2c_device",
+    action: "vip.playlist.delete",
+    targetType: "device",
+    targetId: device.id,
+    metadata: { playlist_id: id },
+  });
+
+  return NextResponse.json({ ok: true });
+}

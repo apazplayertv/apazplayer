@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Globe2, Loader2, Megaphone, Send, X } from "lucide-react";
 
-type LocaleCode = "fr" | "en" | "es" | "pt" | "ar";
+type LocaleCode = "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru";
 
 const FR_COUNTRIES = new Set([
   "FR", "BE", "CH", "LU", "MC", "MA", "DZ", "TN", "SN", "CI", "CM", "GA", "RE", "BF", "ML",
@@ -13,6 +13,8 @@ const ES_COUNTRIES = new Set([
 ]);
 const PT_COUNTRIES = new Set(["BR", "PT", "AO", "MZ"]);
 const AR_COUNTRIES = new Set(["SA", "AE", "EG", "SY", "LY", "QA", "KW", "BH", "OM", "JO", "LB", "IQ"]);
+const ZH_COUNTRIES = new Set(["CN", "TW", "HK", "MO"]);
+const RU_COUNTRIES = new Set(["RU", "BY", "KZ", "KG"]);
 
 function detectLocale(countryCode?: string | null): LocaleCode {
   const cc = (countryCode || "").trim().toUpperCase();
@@ -20,6 +22,9 @@ function detectLocale(countryCode?: string | null): LocaleCode {
   if (ES_COUNTRIES.has(cc)) return "es";
   if (PT_COUNTRIES.has(cc)) return "pt";
   if (AR_COUNTRIES.has(cc)) return "ar";
+  if (cc === "JP") return "ja";
+  if (ZH_COUNTRIES.has(cc)) return "zh";
+  if (RU_COUNTRIES.has(cc)) return "ru";
   return "en";
 }
 
@@ -29,6 +34,9 @@ const LOCALE_LABELS: Record<LocaleCode, string> = {
   es: "ES",
   pt: "PT",
   ar: "AR",
+  ja: "JA",
+  zh: "ZH",
+  ru: "RU",
 };
 
 const PREVIEW_TEMPLATES: Record<
@@ -64,6 +72,24 @@ const PREVIEW_TEMPLATES: Record<
     intro: (v) => `يتوفر الآن تحديث جديد لتطبيق ApazPlayer (v${v}).`,
     defaultNotes:
       "• تحسينات في سرعة واستقرار المشغل\n• تحسينات في الواجهة وسهولة التصفح\n• إصلاحات عامة لتجربة مشاهدة أفضل",
+  },
+  ja: {
+    subject: (v) => `ApazPlayer v${v} 新しいアップデートが利用可能です`,
+    intro: (v) => `ApazPlayer の新バージョン (v${v}) がリリースされました。`,
+    defaultNotes:
+      "• プレーヤーの動作速度と安定性の向上\n• インターフェースおよび操作性の改善\n• より快適な視聴体験のための全般的な修正",
+  },
+  zh: {
+    subject: (v) => `ApazPlayer v${v} 新版本已发布`,
+    intro: (v) => `ApazPlayer 新版本 (v${v}) 现已发布。`,
+    defaultNotes:
+      "• 提升播放器流畅度与稳定性\n• 优化界面与导航体验\n• 常规修复，带来更佳观影体验",
+  },
+  ru: {
+    subject: (v) => `Доступно обновление ApazPlayer v${v}`,
+    intro: (v) => `Вышла новая версия ApazPlayer (v${v}).`,
+    defaultNotes:
+      "• Повышена плавность и стабильность воспроизведения\n• Улучшены интерфейс и навигация\n• Общие исправления для ещё более комфортного просмотра",
   },
 };
 
@@ -101,6 +127,9 @@ export function AdminUpdateBroadcastModal({
     es: "",
     pt: "",
     ar: "",
+    ja: "",
+    zh: "",
+    ru: "",
   });
   const [previewLocale, setPreviewLocale] = useState<LocaleCode>("fr");
   const [sending, setSending] = useState(false);
@@ -108,7 +137,7 @@ export function AdminUpdateBroadcastModal({
 
   const recipientSummary = useMemo(() => {
     const seen = new Set<string>();
-    const byLocale: Record<LocaleCode, number> = { fr: 0, en: 0, es: 0, pt: 0, ar: 0 };
+    const byLocale: Record<LocaleCode, number> = { fr: 0, en: 0, es: 0, pt: 0, ar: 0, ja: 0, zh: 0, ru: 0 };
     for (const p of selectedPayments) {
       const email = (p.customer_email || "").trim().toLowerCase();
       if (!email || !email.includes("@") || seen.has(email)) continue;
@@ -330,7 +359,7 @@ export function AdminUpdateBroadcastModal({
             {customMode && (
               <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.02] p-3">
                 <div className="flex flex-wrap gap-1">
-                  {(["fr", "en", "es", "pt", "ar"] as LocaleCode[]).map((loc) => (
+                  {(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru"] as LocaleCode[]).map((loc) => (
                     <button
                       key={loc}
                       type="button"
@@ -370,7 +399,7 @@ export function AdminUpdateBroadcastModal({
                 Aperçu du message
               </span>
               <div className="flex gap-1">
-                {(["fr", "en", "es", "pt", "ar"] as LocaleCode[]).map((loc) => (
+                {(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru"] as LocaleCode[]).map((loc) => (
                   <button
                     key={loc}
                     type="button"

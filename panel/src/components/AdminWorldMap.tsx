@@ -579,16 +579,20 @@ export function AdminWorldMap({
     [projection]
   );
 
-  function handleWheel(e: React.WheelEvent<SVGSVGElement>) {
-    e.preventDefault();
+  useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
-    const rect = svg.getBoundingClientRect();
-    const svgX = ((e.clientX - rect.left) / rect.width) * MAP_WIDTH;
-    const svgY = ((e.clientY - rect.top) / rect.height) * MAP_HEIGHT;
-    const factor = e.deltaY < 0 ? 1.28 : 1 / 1.28;
-    zoomAt(factor, svgX, svgY);
-  }
+    const onNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = svg.getBoundingClientRect();
+      const svgX = ((e.clientX - rect.left) / rect.width) * MAP_WIDTH;
+      const svgY = ((e.clientY - rect.top) / rect.height) * MAP_HEIGHT;
+      const factor = e.deltaY < 0 ? 1.28 : 1 / 1.28;
+      zoomAt(factor, svgX, svgY);
+    };
+    svg.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onNativeWheel);
+  }, [zoomAt]);
 
   function handlePointerDown(e: React.PointerEvent<SVGSVGElement>) {
     if (e.button !== 0 || viewport.scale <= 1) return;
@@ -962,7 +966,6 @@ export function AdminWorldMap({
           }`}
           role="img"
           aria-label="Carte mondiale interactive des appareils ApazPlayer"
-          onWheel={handleWheel}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}

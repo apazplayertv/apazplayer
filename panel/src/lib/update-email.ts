@@ -172,6 +172,63 @@ export function buildUpdateAnnouncementEmail(params: {
       optOut:
         "يصلك هذا البريد بصفتك حامل رخصة ApazPlayer. لإيقاف إشعارات التحديثات، يكفي الرد بكلمة STOP.",
     },
+    ja: {
+      subject: `ApazPlayer v${ver} 新しいアップデートが利用可能です (${deviceLabel})`,
+      badge: `アップデート v${ver}`,
+      headline: `ApazPlayer v${ver} がリリースされました！`,
+      ctaLabel: `v${ver} をアップデート / ダウンロード`,
+      intro: `こんにちは。\n\n${deviceLabel} 向けの ApazPlayer 新バージョン (v${ver}) が公開されました。`,
+      notesHeader: "このバージョンの主な変更点：",
+      defaultNotes:
+        "• プレーヤーの動作速度と安定性の向上\n• インターフェースおよび操作性の改善\n• より快適な視聴体験のための全般的な修正",
+      howToUpdate: isPs5
+        ? "アップデート方法：PS5のProspero Storeから直接更新するか、下の公式サイトから最新バージョンをダウンロードしてください。"
+        : isStorePlatform
+          ? "アップデート方法：お使いのアプリストアから直接更新するか、下の公式サイトから最新バージョンをダウンロードしてください。"
+          : "アップデート方法：下の公式サイトから最新バージョンをダウンロードしてインストールしてください。",
+      keepLicense:
+        "有効なライセンスとプレイリストはアップデート後も自動的に保持されます。\n\nご不明な点があれば、このメールにそのまま返信するか support@apazplayer.com までご連絡ください。",
+      optOut:
+        "このメールはApazPlayerライセンスをお持ちのお客様にお送りしています。アップデート通知の配信停止をご希望の場合は STOP とご返信ください。",
+    },
+    zh: {
+      subject: `ApazPlayer v${ver} 新版本已发布 (${deviceLabel})`,
+      badge: `版本更新 v${ver}`,
+      headline: `ApazPlayer v${ver} 现已发布！`,
+      ctaLabel: `更新 / 下载 v${ver}`,
+      intro: `您好，\n\n适用于 ${deviceLabel} 的 ApazPlayer 新版本 (v${ver}) 现已发布。`,
+      notesHeader: "本版本更新内容：",
+      defaultNotes:
+        "• 提升播放器流畅度与稳定性\n• 优化界面与遥控器导航体验\n• 常规修复，带来更佳观影体验",
+      howToUpdate: isPs5
+        ? "更新方式：直接在 PS5 的 Prospero Store 更新，或从下方官方网站下载最新版本。"
+        : isStorePlatform
+          ? "更新方式：直接从您的应用商店更新，或从下方官方网站下载最新版本。"
+          : "更新方式：从下方官方网站下载并安装最新版本即可。",
+      keepLicense:
+        "更新后您的有效许可证和播放列表将自动保留。\n\n如需帮助，请直接回复此邮件或联系 support@apazplayer.com。",
+      optOut:
+        "您收到此邮件是因为您是 ApazPlayer 许可证持有者。如需退订更新通知，直接回复 STOP 即可。",
+    },
+    ru: {
+      subject: `Доступно обновление ApazPlayer v${ver} (${deviceLabel})`,
+      badge: `ОБНОВЛЕНИЕ v${ver}`,
+      headline: `Вышла новая версия ApazPlayer v${ver}!`,
+      ctaLabel: `Обновить / Скачать v${ver}`,
+      intro: `Здравствуйте!\n\nВышло новое обновление ApazPlayer (v${ver}) для ${deviceLabel}.`,
+      notesHeader: "Что нового в этой версии:",
+      defaultNotes:
+        "• Повышена плавность и стабильность воспроизведения\n• Улучшены интерфейс и навигация\n• Общие исправления для ещё более комфортного просмотра",
+      howToUpdate: isPs5
+        ? "Как обновить: обновите приложение напрямую в Prospero Store на PS5 или скачайте последнюю версию с нашего официального сайта ниже."
+        : isStorePlatform
+          ? "Как обновить: обновите приложение через магазин приложений или скачайте последнюю версию с официального сайта ниже."
+          : "Как обновить: просто скачайте и установите последнюю версию с нашего официального сайта ниже.",
+      keepLicense:
+        "Ваша активная лицензия и плейлисты автоматически сохраняются при обновлении.\n\nНужна помощь? Ответьте на это письмо или напишите на support@apazplayer.com.",
+      optOut:
+        "Вы получили это письмо как владелец лицензии ApazPlayer. Чтобы отписаться от уведомлений об обновлениях, ответьте STOP.",
+    },
   };
 
   const c = copy[locale];

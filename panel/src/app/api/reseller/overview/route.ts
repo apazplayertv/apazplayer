@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requirePanelUser } from "@/lib/auth";
 import { computeEffectiveLicense } from "@/lib/crypto";
-import { isPayPalConfigured } from "@/lib/payments/paypal";
+import { getPayPalMeHandle, getPayPalMode, isPayPalConfigured } from "@/lib/payments/paypal";
 import { isStripeConfigured } from "@/lib/payments/stripe";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
@@ -101,6 +101,8 @@ export async function GET(request: Request) {
     providers: {
       stripe: isStripeConfigured(),
       paypal: isPayPalConfigured(),
+      paypal_mode: getPayPalMode(),
+      paypal_me_handle: getPayPalMeHandle(),
     },
   });
 }

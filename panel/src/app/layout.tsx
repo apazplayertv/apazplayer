@@ -1,15 +1,28 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { InteractivePortalBg } from "@/components/InteractivePortalBg";
 import { PanelI18nProvider } from "@/components/PanelI18nProvider";
-import { SupportChatWidget } from "@/components/SupportChatWidget";
 import "./globals.css";
+
+export const viewport: Viewport = {
+  themeColor: "#02050d",
+};
 
 export const metadata: Metadata = {
   title: "ApazPlayer Panel — Activation, Playlists & Revendeurs",
   description:
     "Portail officiel d'activation par adresse MAC et Device Key, gestion à distance des playlists M3U/Xtream et panel revendeurs ApazPlayer.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "ApazPlayer",
+    statusBarStyle: "black-translucent",
+  },
   icons: {
-    icon: "/apaz-bird.svg",
+    icon: [
+      { url: "/apaz-bird.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 
@@ -25,7 +38,6 @@ export default function RootLayout({
           <div className="aurora-bg" aria-hidden="true" />
           <InteractivePortalBg />
           <div className="relative z-10">{children}</div>
-          <SupportChatWidget />
         </PanelI18nProvider>
       </body>
     </html>

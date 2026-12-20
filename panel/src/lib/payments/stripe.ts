@@ -17,6 +17,13 @@ export function getStripe(): Stripe {
   return stripeInstance;
 }
 
+export interface StripeCheckoutLineItem {
+  name: string;
+  description?: string;
+  amountCents: number;
+  quantity: number;
+}
+
 export async function createStripeCheckout(params: {
   paymentId: string;
   kind: "b2c_1y" | "b2c_lifetime" | "b2b_credits";
@@ -28,9 +35,40 @@ export async function createStripeCheckout(params: {
   cancelUrl: string;
   customerEmail?: string;
   metadata: Record<string, string>;
+  lineItems?: StripeCheckoutLineItem[];
+  captureMethod?: "automatic" | "manual";
 }): Promise<{ id: string; url: string }> {
   const stripe = getStripe();
   const isB2B = params.kind === "b2b_credits";
+  const resolvedLineItems =
+    params.lineItems && params.lineItems.length > 0
+      ? params.lineItems.map((item) => ({
+          quantity: Math.max(1, Math.floor(item.quantity)),
+          price_data: {
+            currency: params.currency.toLowerCase(),
+            unit_amount: item.amountCents,
+            product_data: {
+              name: item.name,
+              ...(item.description ? { description: item.description } : {}),
+            },
+          },
+        }))
+      : [
+          {
+            quantity: 1,
+            price_data: {
+              currency: params.currency.toLowerCase(),
+              unit_amount: params.amountCents,
+              product_data: {
+                name: `ApazPlayer — ${params.label}`,
+                description:
+                  params.description ||
+                  "Licence logicielle ApazPlayer (lecteur multimédia uniquement).",
+              },
+            },
+          },
+        ];
+
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     billing_address_collection: isB2B ? "required" : "auto",
@@ -41,19 +79,19 @@ export async function createStripeCheckout(params: {
           tax_id_collection: { enabled: true },
         }
       : {}),
-    line_items: [
-      {
-        quantity: 1,
-        price_data: {
-          currency: params.currency.toLowerCase(),
-          unit_amount: params.amountCents,
-          product_data: {
-            name: `ApazPlayer — ${params.label}`,
-            description: params.description || "Licence logicielle ApazPlayer (lecteur multimédia uniquement).",
+    line_items: resolvedLineItems,
+    ...(params.captureMethod === "manual"
+      ? {
+          payment_intent_data: {
+            capture_method: "manual",
+            metadata: {
+              payment_id: params.paymentId,
+              kind: params.kind,
+              ...params.metadata,
+            },
           },
-        },
-      },
-    ],
+        }
+      : {}),
     metadata: {
       payment_id: params.paymentId,
       kind: params.kind,
@@ -71,16 +109,40 @@ export async function createStripeCheckout(params: {
 
 export async function verifyStripeCheckoutSession(sessionId: string): Promise<{
   paid: boolean;
+  authorized: boolean;
+  paymentIntentId: string | null;
   paymentId: string | null;
   kind: string | null;
   customerEmail: string | null;
 }> {
   const stripe = getStripe();
-  const session = await stripe.checkout.sessions.retrieve(sessionId);
+  const session = await stripe.checkout.sessions.retrieve(sessionId, {
+    expand: ["payment_intent"],
+  });
+  const pi =
+    typeof session.payment_intent === "object" && session.payment_intent !== null
+      ? session.payment_intent
+      : null;
+  const paymentIntentId =
+    pi?.id || (typeof session.payment_intent === "string" ? session.payment_intent : null);
+  const authorized = pi?.status === "requires_capture";
+  const paid = session.payment_status === "paid" && !authorized;
   return {
-    paid: session.payment_status === "paid",
+    paid,
+    authorized,
+    paymentIntentId,
     paymentId: session.metadata?.payment_id || null,
     kind: session.metadata?.kind || null,
     customerEmail: session.customer_details?.email || session.customer_email || null,
   };
+}
+
+export async function captureStripePaymentIntent(paymentIntentId: string) {
+  const stripe = getStripe();
+  return stripe.paymentIntents.capture(paymentIntentId);
+}
+
+export async function cancelStripePaymentIntent(paymentIntentId: string) {
+  const stripe = getStripe();
+  return stripe.paymentIntents.cancel(paymentIntentId);
 }

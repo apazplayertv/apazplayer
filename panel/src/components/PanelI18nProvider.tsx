@@ -45,7 +45,10 @@ export function PanelI18nProvider({ children }: { children: React.ReactNode }) {
 
     let orig = origTextMap.current.get(node);
     const lastWritten = lastWrittenMap.current.get(node);
-    if (orig === undefined || (lastWritten !== undefined && val !== lastWritten && val !== orig)) {
+    // If React or the app updated this Text node (i.e. val differs from what we last wrote,
+    // including when we never rewrote it), treat `val` as the new source text instead of
+    // reverting it to a stale previous value!
+    if (orig === undefined || val !== lastWritten) {
       orig = val;
       origTextMap.current.set(node, orig);
     }
@@ -53,6 +56,8 @@ export function PanelI18nProvider({ children }: { children: React.ReactNode }) {
     if (val !== target) {
       lastWrittenMap.current.set(node, target);
       node.nodeValue = target;
+    } else if (lastWritten !== undefined && val === orig) {
+      lastWrittenMap.current.delete(node);
     }
   }, []);
 
@@ -95,9 +100,9 @@ export function PanelI18nProvider({ children }: { children: React.ReactNode }) {
     [applyAttrs, applyTextNode]
   );
 
-  // Initialize from ?lang= query param, localStorage, or browser language
+  // Initialize / sync from ?lang= query param, localStorage, or browser language
   useEffect(() => {
-    let initial: PanelLang = "fr";
+    let initial: PanelLang = langRef.current;
     try {
       const params = new URLSearchParams(window.location.search);
       const qLang = params.get("lang");
@@ -114,7 +119,7 @@ export function PanelI18nProvider({ children }: { children: React.ReactNode }) {
     }
     langRef.current = initial;
     setLangState(initial);
-  }, []);
+  }, [pathname]);
 
   // Apply language to DOM + observe React updates
   useEffect(() => {
@@ -124,6 +129,7 @@ export function PanelI18nProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.dir = meta.dir;
 
     applyTree(document.body, lang);
+    const rafId = window.requestAnimationFrame(() => applyTree(document.body, langRef.current));
 
     const observer = new MutationObserver((records) => {
       const current = langRef.current;
@@ -136,7 +142,10 @@ export function PanelI18nProvider({ children }: { children: React.ReactNode }) {
       }
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-    return () => observer.disconnect();
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   }, [lang, pathname, applyTree, applyTextNode]);
 
   const setLang = useCallback((next: PanelLang) => {
@@ -160,15 +169,15 @@ export function LanguageSwitcher() {
   return (
     <div
       data-no-i18n
-      className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/5 px-2 py-1"
+      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/12 bg-white/5 px-2 py-1"
       aria-label="Language"
     >
-      <Globe className="h-3.5 w-3.5 text-[#7dede5]" aria-hidden="true" />
+      <Globe className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" aria-hidden="true" />
       <select
         value={lang}
         onChange={(e) => setLang(normalizeLang(e.target.value))}
         aria-label="Choisir la langue / Choose language"
-        className="max-w-[78px] cursor-pointer bg-transparent pr-1 text-xs font-semibold text-white outline-none sm:max-w-none"
+        className="w-auto max-w-[66px] cursor-pointer whitespace-nowrap bg-transparent pr-0.5 text-xs font-semibold text-white outline-none sm:max-w-none sm:pr-1"
       >
         {PANEL_LANGUAGES.map((l) => (
           <option key={l.code} value={l.code} className="bg-[#081326] text-white">

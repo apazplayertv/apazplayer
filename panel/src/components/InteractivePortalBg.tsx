@@ -22,7 +22,10 @@ export function InteractivePortalBg() {
     let height = (canvas.height = window.innerHeight);
 
     const mouse = { x: width * 0.5, y: height * 0.35, active: false };
-    const count = Math.min(58, Math.max(26, Math.floor((width * height) / 28000)));
+    const isMobile = width < 768;
+    const maxNodes = isMobile ? 22 : 52;
+    const minNodes = isMobile ? 14 : 26;
+    const count = Math.min(maxNodes, Math.max(minNodes, Math.floor((width * height) / 30000)));
     const colors = ["#7dede5", "#40baff", "#4870f4", "#c8f4ff"];
 
     const nodes = Array.from({ length: count }, (_, i) => ({
@@ -52,6 +55,10 @@ export function InteractivePortalBg() {
     window.addEventListener("mouseleave", onLeave);
 
     const tick = () => {
+      if (document.hidden) {
+        raf = 0;
+        return;
+      }
       ctx.clearRect(0, 0, width, height);
 
       // Cursor aurora glow
@@ -111,9 +118,17 @@ export function InteractivePortalBg() {
       raf = window.requestAnimationFrame(tick);
     };
 
+    const onVisibilityChange = () => {
+      if (!document.hidden && raf === 0) {
+        raf = window.requestAnimationFrame(tick);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
     raf = window.requestAnimationFrame(tick);
     return () => {
-      window.cancelAnimationFrame(raf);
+      if (raf) window.cancelAnimationFrame(raf);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseleave", onLeave);

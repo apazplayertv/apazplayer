@@ -99,7 +99,7 @@ export async function POST(request: Request) {
   // Deduplicate by lowercase email so each customer receives at most 1 email
   const seenEmails = new Set<string>();
   const messages = [];
-  const byLocale: Record<MailLocale, number> = { fr: 0, en: 0, es: 0, pt: 0, ar: 0 };
+  const byLocale: Record<MailLocale, number> = { fr: 0, en: 0, es: 0, pt: 0, ar: 0, ja: 0, zh: 0, ru: 0 };
   let skipped = 0;
 
   for (const p of rows) {

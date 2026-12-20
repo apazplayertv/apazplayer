@@ -14,16 +14,19 @@ import {
   normalizeMac,
   signLicenseCertificate,
   signToken,
+  verifySecret,
 } from "@/lib/crypto";
 import { extractDeviceTelemetry } from "@/lib/device-telemetry";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
+import { deriveDeviceMemberCode } from "@/lib/vip-auth";
 
 const HandshakeSchema = z.object({
   app_id: z.string().regex(/^[a-z0-9_-]{2,40}$/).default("apazplayer"),
   hardware_fingerprint: z.string().min(8).max(256).optional(),
   mac_address: z.string().max(32).optional(),
+  device_key: z.string().min(4).max(32).optional(),
   platform: z
     .enum([
       "windows",
@@ -38,6 +41,8 @@ const HandshakeSchema = z.object({
     ])
     .default("unknown"),
   app_version: z.string().max(32).default(""),
+  lang: z.enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru"]).optional(),
+  reason: z.enum(["startup", "refresh", "sources"]).optional(),
   local_sources_count: z.number().int().min(0).max(500).optional(),
   local_xtream_count: z.number().int().min(0).max(500).optional(),
   local_m3u_count: z.number().int().min(0).max(500).optional(),
@@ -87,8 +92,10 @@ export async function POST(request: Request) {
       : null;
 
   let device: DeviceRow | null = null;
+  let authenticatedViaKey = false;
 
-  // 1. Priorité à l'empreinte matérielle (empêche le reset de l'essai 30j par réinstallation)
+  // 1. Priorité à l'empreinte matérielle (empêche le reset de l'essai par réinstallation
+  //    et prouve la possession matérielle de l'appareil)
   if (fpHash) {
     const { data } = await admin
       .from("devices")
@@ -99,7 +106,8 @@ export async function POST(request: Request) {
     if (data) device = data as DeviceRow;
   }
 
-  // 2. Fallback sur l'adresse MAC connue
+  // 2. Fallback sur l'adresse MAC connue : exige une preuve de possession (device_key valide)
+  //    pour empêcher toute prise de contrôle ou vol de playlists par simple connaissance de la MAC.
   if (!device && reqMac) {
     const { data } = await admin
       .from("devices")
@@ -107,7 +115,24 @@ export async function POST(request: Request) {
       .eq("app_id", body.app_id)
       .eq("mac_address", reqMac)
       .maybeSingle();
-    if (data) device = data as DeviceRow;
+    if (data) {
+      const candidate = data as DeviceRow;
+      if (!body.device_key || !verifySecret(body.device_key, candidate.device_key_hash)) {
+        return NextResponse.json(
+          { error: "Authentification de l'appareil invalide pour cette adresse MAC." },
+          { status: 403 }
+        );
+      }
+      device = candidate;
+      authenticatedViaKey = true;
+    }
+  }
+
+  if (!device && !fpHash) {
+    return NextResponse.json(
+      { error: "Empreinte matérielle requise pour enregistrer un nouvel appareil." },
+      { status: 400 }
+    );
   }
 
   const now = new Date();
@@ -188,6 +213,14 @@ export async function POST(request: Request) {
   } else {
     // Mise à jour de la date de dernier contact et synchronisation du statut expiré si dépassé
     const effective = computeEffectiveLicense(device, now);
+    const prevLastSeenMs = device.last_seen_at ? Date.parse(device.last_seen_at) : 0;
+    const elapsedSinceLastMs = Number.isFinite(prevLastSeenMs)
+      ? now.getTime() - prevLastSeenMs
+      : Infinity;
+    // Ne pas gonfler le compteur d'ouvertures lors d'un clic répété sur "Actualiser"
+    // ou de rafraîchissements rapides (< 2 min) sur le même lancement.
+    const isManualRefreshOrSync = body.reason === "refresh" || body.reason === "sources";
+    const shouldIncrementOpens = !isManualRefreshOrSync && elapsedSinceLastMs >= 120_000;
     const updates: Record<string, unknown> = {
       last_seen_at: nowIso,
       last_ip: ip,
@@ -196,7 +229,8 @@ export async function POST(request: Request) {
       country_code: telemetry.country_code || device.country_code || null,
       city: telemetry.city || device.city || null,
       device_model: telemetry.device_model || device.device_model || null,
-      handshake_count: Number(device.handshake_count || 1) + 1,
+      handshake_count:
+        Number(device.handshake_count || 1) + (shouldIncrementOpens ? 1 : 0),
     };
     if (hasLocalSourceMetrics) {
       updates.local_sources_count = reportedTotal;
@@ -205,7 +239,7 @@ export async function POST(request: Request) {
         updates.local_m3u_count = reportedM3u;
       }
     }
-    if (fpHash && !device.hardware_fingerprint_hash) {
+    if (fpHash && !device.hardware_fingerprint_hash && authenticatedViaKey) {
       updates.hardware_fingerprint_hash = fpHash;
     }
     if (effective.status === "expired" && device.status !== "expired") {
@@ -270,22 +304,33 @@ export async function POST(request: Request) {
 
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
   const portalUrl = `${baseUrl}/portal`;
-  const qrUrl = `${portalUrl}?mac=${encodeURIComponent(device.mac_address)}&key=${encodeURIComponent(plainDeviceKey)}`;
-  let qrDataUrl = "";
+  const qrLangParam = body.lang ? `&lang=${encodeURIComponent(body.lang)}` : "";
+
+  const memberCode = deriveDeviceMemberCode(device.mac_address);
+  const memberQrUrl = `${baseUrl}/vip?code=${encodeURIComponent(memberCode)}&mac=${encodeURIComponent(device.mac_address)}${qrLangParam}`;
+  let memberQrDataUrl = "";
   try {
-    qrDataUrl = await QRCode.toDataURL(qrUrl, {
+    memberQrDataUrl = await QRCode.toDataURL(memberQrUrl, {
       errorCorrectionLevel: "M",
       margin: 2,
       width: 240,
       color: { dark: "#02050d", light: "#ffffff" },
     });
   } catch {
-    qrDataUrl = "";
+    memberQrDataUrl = "";
   }
+
+  // Unified 1-scan flow: primary QR code also opens the private Member Area (/vip)
+  // directly (license activation, playlist sync, and support are all integrated there).
+  const qrUrl = memberQrUrl;
+  const qrDataUrl = memberQrDataUrl;
 
   return NextResponse.json({
     mac_address: device.mac_address,
     device_key: plainDeviceKey,
+    member_code: memberCode,
+    member_qr_url: memberQrUrl,
+    member_qr_data_url: memberQrDataUrl,
     device_token: deviceToken,
     portal_url: portalUrl,
     qr_url: qrUrl,

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getPortalDevice, writeAuditLog } from "@/lib/auth";
-import { encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
+import { decryptJson, encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { PlaylistPayload } from "@/lib/types";
 
@@ -17,7 +17,7 @@ const PlaylistUpdateSchema = z.discriminatedUnion("type", [
     name: z.string().trim().min(1).max(80),
     server: z.string().trim().url().max(1024),
     username: z.string().trim().min(1).max(256),
-    password: z.string().trim().min(1).max(256),
+    password: z.string().trim().max(256).optional().or(z.literal("")),
     pin: z.string().trim().regex(/^\d{4,6}$/).optional().or(z.literal("")),
   }),
 ]);
@@ -57,6 +57,28 @@ export async function PATCH(
     return NextResponse.json({ error: "Champs de playlist invalides." }, { status: 400 });
   }
 
+  let resolvedPassword = "";
+  if (body.type === "xtream") {
+    resolvedPassword = (body.password || "").trim();
+    if (!resolvedPassword) {
+      try {
+        const prev = decryptJson<PlaylistPayload>(
+          existing.payload_enc,
+          existing.payload_iv,
+          existing.payload_tag
+        );
+        if (prev.type === "xtream" && prev.password) {
+          resolvedPassword = prev.password;
+        }
+      } catch {
+        // fall through to validation error
+      }
+    }
+    if (!resolvedPassword) {
+      return NextResponse.json({ error: "Champs de playlist invalides." }, { status: 400 });
+    }
+  }
+
   const payload: PlaylistPayload =
     body.type === "m3u"
       ? { type: "m3u", url: body.url }
@@ -64,7 +86,7 @@ export async function PATCH(
           type: "xtream",
           server: body.server.replace(/\/+$/, ""),
           username: body.username,
-          password: body.password,
+          password: resolvedPassword,
         };
 
   const encrypted = encryptJson(payload);

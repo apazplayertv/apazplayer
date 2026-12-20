@@ -70,6 +70,36 @@ export async function getAuthenticatedProfile(): Promise<ProfileRow | null> {
   return profile as ProfileRow;
 }
 
+export interface MfaStatus {
+  enabled: boolean;
+  required: boolean;
+  currentLevel: string | null;
+  nextLevel: string | null;
+}
+
+export async function getSessionMfaStatus(): Promise<MfaStatus> {
+  if (!isSupabaseConfigured()) {
+    return { enabled: false, required: false, currentLevel: null, nextLevel: null };
+  }
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (error || !data) {
+      return { enabled: false, required: false, currentLevel: null, nextLevel: null };
+    }
+    const enabled = data.nextLevel === "aal2";
+    const required = enabled && data.currentLevel !== "aal2";
+    return {
+      enabled,
+      required,
+      currentLevel: data.currentLevel,
+      nextLevel: data.nextLevel,
+    };
+  } catch {
+    return { enabled: false, required: false, currentLevel: null, nextLevel: null };
+  }
+}
+
 export async function requirePanelUser(
   allowedRoles: UserRole[]
 ): Promise<{ profile: ProfileRow } | { error: string; status: number }> {
@@ -82,6 +112,11 @@ export async function requirePanelUser(
   }
   if (!allowedRoles.includes(profile.role)) {
     return { error: "Droits insuffisants pour accéder à cette ressource.", status: 403 };
+  }
+  // Si le compte dispose d'une 2FA (TOTP) activée, exiger impérativement aal2
+  const mfa = await getSessionMfaStatus();
+  if (mfa.required) {
+    return { error: "Vérification 2FA requise pour accéder à cet espace.", status: 403 };
   }
   return { profile };
 }

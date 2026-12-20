@@ -1,44 +1,66 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Activity,
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   ArrowUpDown,
   Ban,
   BarChart3,
   Check,
   CheckCircle2,
+  ChevronDown,
   Coins,
   CreditCard,
   Download,
   Globe2,
+  Home,
+  KeyRound,
   Layers,
   LifeBuoy,
+  ListVideo,
   Mail,
   Megaphone,
+  MessageSquare,
+  MoreHorizontal,
+  Phone,
   Plus,
   RotateCcw,
   Search,
+  Send,
   Settings,
   Shield,
   SlidersHorizontal,
   Ticket,
   TrendingUp,
   Tv,
+  User,
   Users,
   X,
 } from "lucide-react";
 import { BrandHeader } from "@/components/BrandHeader";
+import { AdminMfaModal } from "@/components/AdminMfaModal";
 import { AdminSupportTab } from "@/components/AdminSupportTab";
 import { AdminMailTab } from "@/components/AdminMailTab";
+import { AdminVipCodesTab } from "@/components/AdminVipCodesTab";
 import { AdminWorldMap } from "@/components/AdminWorldMap";
 import { AdminInsightsPanel } from "@/components/AdminInsightsPanel";
 import { AdminDeviceDrawer } from "@/components/AdminDeviceDrawer";
 import { AdminUpdateBroadcastModal } from "@/components/AdminUpdateBroadcastModal";
+import {
+  AdminCustomerEmailModal,
+  type CustomerEmailTarget,
+} from "@/components/AdminCustomerEmailModal";
 import { AdminDailyBrief } from "@/components/AdminDailyBrief";
+import {
+  AdminVipOrdersAlert,
+  playOrderNotificationChime,
+  unlockOrderAudio,
+  type AdminVipOrder,
+} from "@/components/AdminVipOrdersAlert";
 import {
   formatDateFr,
   formatMacInput,
@@ -67,6 +89,12 @@ interface AdminOverview {
     id: string;
     app_id: string;
     mac_address: string;
+    member_code?: string | null;
+    contact_name?: string | null;
+    contact_email?: string | null;
+    contact_phone?: string | null;
+    vip_login_count?: number;
+    vip_last_login_at?: string | null;
     platform: string;
     app_version: string;
     country_code: string | null;
@@ -111,6 +139,13 @@ interface AdminOverview {
     device_city?: string | null;
     device_platform?: string | null;
     device_app_version?: string | null;
+    device_playlists_count?: number | null;
+    device_local_sources_count?: number | null;
+    device_local_xtream_count?: number | null;
+    device_local_m3u_count?: number | null;
+    device_last_seen_at?: string | null;
+    device_handshake_count?: number | null;
+    device_effective_status?: string | null;
     reseller_name: string | null;
     created_at: string;
     completed_at: string | null;
@@ -130,6 +165,13 @@ interface AdminOverview {
     device_city?: string | null;
     device_platform?: string | null;
     device_app_version?: string | null;
+    device_playlists_count?: number | null;
+    device_local_sources_count?: number | null;
+    device_local_xtream_count?: number | null;
+    device_local_m3u_count?: number | null;
+    device_last_seen_at?: string | null;
+    device_handshake_count?: number | null;
+    device_effective_status?: string | null;
     reseller_name: string | null;
     reference: string | null;
     payer_note: string | null;
@@ -171,11 +213,20 @@ interface AdminOverview {
     ip_address: string | null;
     created_at: string;
   }>;
+  vip_logins?: Array<{
+    id: string;
+    action: string;
+    device_id: string | null;
+    code: string;
+    mac: string | null;
+    created_at: string;
+  }>;
+  vip_orders?: AdminVipOrder[];
 }
 
-type AdminTab = "devices" | "payments" | "support" | "mail" | "resellers" | "vouchers" | "pricing" | "audit";
+type AdminTab = "home" | "devices" | "payments" | "support" | "mail" | "vip" | "resellers" | "vouchers" | "pricing" | "audit";
 type SourceFilter = "all" | "with" | "without" | "xtream" | "m3u" | "portal";
-type ActivityFilter = "all" | "24h" | "7d" | "inactive_7d" | "engaged";
+type ActivityFilter = "all" | "24h" | "7d" | "inactive_7d" | "engaged" | "vip_visited";
 type ExpiryFilter = "all" | "3d" | "7d";
 type SortKey = "last_seen" | "opens" | "expires" | "platform";
 type SortDir = "desc" | "asc";
@@ -255,28 +306,225 @@ function formatDeviceSources(d: {
   return { label: `${portal} playlist${portal > 1 ? "s" : ""}`, title };
 }
 
+function getDeviceBehaviorDiagnostic(d: {
+  handshake_count: number;
+  playlists_count: number;
+  local_sources_count: number;
+  effective_status: string;
+  created_at: string;
+  last_seen_at: string;
+}): { label: string; tone: string; title: string; spanLabel: string | null } | null {
+  const createdMs = Date.parse(d.created_at || "");
+  const lastMs = Date.parse(d.last_seen_at || "");
+  const opens = d.handshake_count || 1;
+  const sources = getDeviceTotalSources(d);
+  const isPaid = d.effective_status === "active_1y" || d.effective_status === "active_lifetime";
+  const spanMin =
+    Number.isFinite(createdMs) && Number.isFinite(lastMs)
+      ? Math.max(0, Math.round((lastMs - createdMs) / 60_000))
+      : 0;
+  const ageMin = Number.isFinite(createdMs)
+    ? Math.max(0, Math.round((Date.now() - createdMs) / 60_000))
+    : Infinity;
+
+  let spanLabel: string | null = null;
+  if (opens >= 2 && Number.isFinite(createdMs) && Number.isFinite(lastMs)) {
+    if (spanMin < 60) spanLabel = `en ${Math.max(1, spanMin)} min`;
+    else if (spanMin < 1440) spanLabel = `sur ${Math.round(spanMin / 60)} h`;
+    else spanLabel = `sur ${Math.round(spanMin / 1440)} j`;
+  }
+
+  if (isPaid && sources === 0) {
+    return {
+      label: "Payé · 0 playlist",
+      tone: "border-amber-400/40 bg-amber-500/15 text-amber-200",
+      title:
+        "Licence payante active sans playlist remontée (ajoutée sans redémarrer l'app, ou client sans abonnement IPTV).",
+      spanLabel,
+    };
+  }
+  if (sources === 0 && opens >= 3 && spanMin <= 20) {
+    return {
+      label: "Bloqué accueil ?",
+      tone: "border-rose-400/40 bg-rose-500/15 text-rose-200",
+      title: `${opens} requêtes en ${Math.max(1, spanMin)} min avec 0 source — probable appui répété sur Croix (Actualiser) sur l'écran de bienvenue.`,
+      spanLabel,
+    };
+  }
+  if (sources > 0 && spanMin >= 1440) {
+    return {
+      label: "Actif fidèle",
+      tone: "border-emerald-400/35 bg-emerald-500/15 text-emerald-200",
+      title: `Utilise une playlist sur ${Math.round(spanMin / 1440)} jours.`,
+      spanLabel,
+    };
+  }
+  if (sources === 0 && spanMin >= 1440 && opens >= 2) {
+    return {
+      label: "Revient sans playlist",
+      tone: "border-white/15 bg-white/[0.06] text-[#c5d9e8]",
+      title: `A rouvert l'app sur ${Math.round(spanMin / 1440)} jours mais n'a pas encore ajouté de playlist.`,
+      spanLabel,
+    };
+  }
+  if (sources === 0 && ageMin <= 120) {
+    return {
+      label: "Nouveau",
+      tone: "border-[#40baff]/35 bg-[#40baff]/10 text-[#9ce2ff]",
+      title: "Premier lancement récent (< 2 h).",
+      spanLabel,
+    };
+  }
+  return spanLabel
+    ? {
+        label: "",
+        tone: "",
+        title: "",
+        spanLabel,
+      }
+    : null;
+}
+
 export default function AdminPage() {
   const router = useRouter();
   const [data, setData] = useState<AdminOverview | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<AdminTab>("devices");
+  const [tab, setTab] = useState<AdminTab>("home");
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const [supportUnread, setSupportUnread] = useState(0);
   const [mailUnread, setMailUnread] = useState(0);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | "unsupported">("unsupported");
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const knownOrderKeysRef = useRef<Set<string> | null>(null);
+  const prevSupportUnreadRef = useRef<number | null>(null);
+  const knownTicketTimestampsRef = useRef<Map<string, string> | null>(null);
+
+  // Close "Plus" dropdown when clicking outside
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => window.removeEventListener("pointerdown", onPointerDown);
+  }, [moreMenuOpen]);
+
+  // Unlock Web Audio on first user interaction so alert chimes always play reliably
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onFirstGesture = () => {
+      unlockOrderAudio();
+    };
+    window.addEventListener("pointerdown", onFirstGesture, { passive: true });
+    window.addEventListener("keydown", onFirstGesture, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", onFirstGesture);
+      window.removeEventListener("keydown", onFirstGesture);
+    };
+  }, []);
 
   useEffect(() => {
-    fetch("/api/admin/tickets?status=all", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d && typeof d.unread_count === "number") setSupportUnread(d.unread_count);
-      })
-      .catch(() => {});
-    fetch("/api/admin/mail", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d && typeof d.unreadCount === "number") setMailUnread(d.unreadCount);
-      })
-      .catch(() => {});
+    if (typeof window !== "undefined") {
+      if ("Notification" in window) {
+        setNotifPermission(window.Notification.permission);
+      }
+      try {
+        const savedSound = window.localStorage.getItem("apaz_admin_order_sound_v1");
+        if (savedSound === "0") setSoundEnabled(false);
+      } catch {
+        // ignore
+      }
+    }
   }, []);
+
+  // Live poll support tickets every 15s (even when tab is in background!) so new messages and follow-up replies chime instantly
+  useEffect(() => {
+    let active = true;
+    const pollTickets = async () => {
+      try {
+        const res = await fetch("/api/admin/tickets?status=all", { cache: "no-store" });
+        if (!res.ok || !active) return;
+        const d = await res.json();
+        const list: Array<{ id: string; updated_at: string; unread_by_admin?: boolean; subject?: string; ticket_code?: string }> =
+          Array.isArray(d?.tickets) ? d.tickets : [];
+        if (typeof d?.unread_count === "number") {
+          setSupportUnread(d.unread_count);
+        }
+
+        const nextMap = new Map<string, string>();
+        for (const t of list) {
+          nextMap.set(t.id, t.updated_at || "");
+        }
+
+        if (knownTicketTimestampsRef.current === null) {
+          knownTicketTimestampsRef.current = nextMap;
+          return;
+        }
+
+        const newlyUpdatedUnread = list.filter((t) => {
+          if (!t.unread_by_admin) return false;
+          const prevTs = knownTicketTimestampsRef.current!.get(t.id);
+          return prevTs === undefined || prevTs !== (t.updated_at || "");
+        });
+        knownTicketTimestampsRef.current = nextMap;
+
+        if (newlyUpdatedUnread.length > 0) {
+          if (soundEnabled) {
+            playOrderNotificationChime();
+          }
+          if (
+            typeof window !== "undefined" &&
+            "Notification" in window &&
+            window.Notification.permission === "granted"
+          ) {
+            const first = newlyUpdatedUnread[0];
+            try {
+              const n = new window.Notification(
+                `💬 Nouveau message — ${first.ticket_code || "Support"}`,
+                {
+                  body: first.subject || "Un client vient de vous écrire.",
+                  icon: "/apaz-bird.svg",
+                  tag: `apaz-ticket-${first.id}`,
+                }
+              );
+              n.onclick = () => {
+                window.focus();
+                setSelectedSupportTicketId(first.id);
+                setTab("support");
+                n.close();
+              };
+            } catch {
+              // ignore
+            }
+          }
+        }
+      } catch {
+        // ignore network hiccups
+      }
+    };
+
+    const pollMail = () => {
+      fetch("/api/admin/mail", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (active && d && typeof d.unreadCount === "number") setMailUnread(d.unreadCount);
+        })
+        .catch(() => {});
+    };
+
+    void pollTickets();
+    pollMail();
+    const ticketTimer = window.setInterval(pollTickets, 15_000);
+    const mailTimer = window.setInterval(pollMail, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(ticketTimer);
+      window.clearInterval(mailTimer);
+    };
+  }, [soundEnabled]);
   const [q, setQ] = useState("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [platformFilter, setPlatformFilter] = useState<string>("all");
@@ -292,9 +540,12 @@ export default function AdminPage() {
   const [showMap, setShowMap] = useState(true);
   const [showInsights, setShowInsights] = useState(true);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const [selectedSupportTicketId, setSelectedSupportTicketId] = useState<string | null>(null);
   const [paymentPlatformFilter, setPaymentPlatformFilter] = useState<string>("all");
   const [selectedPaymentIds, setSelectedPaymentIds] = useState<string[]>([]);
   const [showUpdateBroadcastModal, setShowUpdateBroadcastModal] = useState(false);
+  const [emailModalTarget, setEmailModalTarget] = useState<CustomerEmailTarget | null>(null);
+  const [drawerRefreshKey, setDrawerRefreshKey] = useState(0);
   const [onlyNewDevices, setOnlyNewDevices] = useState(false);
   const [seenDeviceIds, setSeenDeviceIds] = useState<Set<string> | null>(null);
   const [seenPaymentIds, setSeenPaymentIds] = useState<Set<string> | null>(null);
@@ -332,19 +583,191 @@ export default function AdminPage() {
   const [appName, setAppName] = useState("");
   const [appTrialDays, setAppTrialDays] = useState(14);
 
+  // 2FA (MFA TOTP) modal & status
+  const [mfaModalOpen, setMfaModalOpen] = useState(false);
+  const [mfaEnabled, setMfaEnabled] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/mfa", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.enabled === "boolean") setMfaEnabled(d.enabled);
+      })
+      .catch(() => {});
+  }, []);
+
+  const overviewInFlightRef = useRef(false);
+
   const loadOverview = useCallback(async () => {
-    const res = await fetch("/api/admin/overview", { cache: "no-store" });
-    if (res.status === 401 || res.status === 403) {
-      router.push("/login?space=admin");
-      return;
+    if (overviewInFlightRef.current) return;
+    overviewInFlightRef.current = true;
+    try {
+      const res = await fetch("/api/admin/overview", { cache: "no-store" });
+      if (res.status === 401 || res.status === 403) {
+        router.push("/login?space=admin");
+        return;
+      }
+      if (res.ok) setData(await res.json());
+    } catch {
+      // Ignore transient network errors during background polling
+    } finally {
+      overviewInFlightRef.current = false;
+      setLoading(false);
     }
-    if (res.ok) setData(await res.json());
-    setLoading(false);
   }, [router]);
 
   useEffect(() => {
     loadOverview();
+    const id = window.setInterval(() => {
+      loadOverview();
+    }, 20_000);
+    const onVis = () => {
+      if (!document.hidden) loadOverview();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, [loadOverview]);
+
+  // Detect brand-new VIP orders or fresh Stripe confirmations -> chime + browser notification + tab title
+  useEffect(() => {
+    if (!data) return;
+    const orders = data.vip_orders || [];
+    const pendingPaypal = data.pending_payments || [];
+    const totalPending = orders.length + pendingPaypal.length;
+
+    // Update browser tab title so pending orders and unread messages are impossible to miss
+    if (typeof document !== "undefined") {
+      if (totalPending > 0) {
+        document.title = `(${totalPending}) 🔔 COMMANDE PASS VIP — ApazPlayer Admin`;
+      } else if (supportUnread > 0) {
+        document.title = `(${supportUnread}) 💬 NOUVEAU MESSAGE — ApazPlayer Admin`;
+      } else {
+        document.title = "ApazPlayer Panel — Super-Admin";
+      }
+    }
+
+    const currentKeys = new Set<string>();
+    for (const o of orders) {
+      currentKeys.add(`vip:${o.ticket_id}:${o.stripe_paid ? "paid" : "open"}`);
+    }
+    for (const p of pendingPaypal) {
+      currentKeys.add(`pp:${p.id}`);
+    }
+
+    if (knownOrderKeysRef.current === null) {
+      knownOrderKeysRef.current = currentKeys;
+      return;
+    }
+
+    const newlyArrivedVip = orders.filter(
+      (o) => !knownOrderKeysRef.current!.has(`vip:${o.ticket_id}:${o.stripe_paid ? "paid" : "open"}`)
+    );
+    const newlyArrivedPaypal = pendingPaypal.filter(
+      (p) => !knownOrderKeysRef.current!.has(`pp:${p.id}`)
+    );
+    knownOrderKeysRef.current = currentKeys;
+
+    if (newlyArrivedVip.length === 0 && newlyArrivedPaypal.length === 0) return;
+
+    if (soundEnabled) {
+      playOrderNotificationChime();
+    }
+
+    if (
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      window.Notification.permission === "granted"
+    ) {
+      const firstVip = newlyArrivedVip[0];
+      const title = firstVip
+        ? firstVip.stripe_paid
+          ? `📦 NOUVELLE COMMANDE PASS VIP — ${firstVip.plan_label || firstVip.ticket_code}`
+          : `🔔 Nouvelle commande Pass VIP — ${firstVip.plan_label || firstVip.ticket_code}`
+        : `💳 Nouveau paiement PayPal.Me à valider`;
+      const body = firstVip
+        ? [
+            `N° ${firstVip.ticket_code}`,
+            firstVip.contact_name || null,
+            firstVip.contact_phone || null,
+            firstVip.email && firstVip.email !== "client@apazplayer.com" ? firstVip.email : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : `${newlyArrivedPaypal.length} déclaration(s) PayPal.Me en attente dans votre panel.`;
+      try {
+        const n = new window.Notification(title, {
+          body,
+          icon: "/apaz-bird.svg",
+          tag: firstVip ? `apaz-vip-${firstVip.ticket_id}` : "apaz-paypal-pending",
+        });
+        n.onclick = () => {
+          window.focus();
+          n.close();
+        };
+      } catch {
+        // ignore notification errors
+      }
+    }
+  }, [data, soundEnabled, supportUnread]);
+
+  // Keep prevSupportUnreadRef synced without double-chiming (ticket poller handles chimes + follow-up replies)
+  useEffect(() => {
+    prevSupportUnreadRef.current = supportUnread;
+  }, [supportUnread]);
+
+  async function handleEnableNotifications() {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    try {
+      const perm = await window.Notification.requestPermission();
+      setNotifPermission(perm);
+      if (perm === "granted") {
+        playOrderNotificationChime();
+        new window.Notification("Alertes sonores activées ✓", {
+          body: "Vous serez averti instantanément pour chaque commande Pass VIP et chaque nouveau message client.",
+          icon: "/apaz-bird.svg",
+        });
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  function handleToggleSound() {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("apaz_admin_order_sound_v1", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
+
+  async function handleMarkVipOrderActivated(ticketId: string, ticketCode: string) {
+    setBanner(null);
+    const res = await fetch(`/api/admin/tickets/${ticketId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "resolved" }),
+    });
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      setBanner({ kind: "err", text: json.error || "Impossible de marquer cette commande comme activée." });
+      return;
+    }
+    setBanner({
+      kind: "ok",
+      text: ticketCode.startsWith("BON-")
+        ? `Commande ${ticketCode} marquée comme expédiée ! Un e-mail de confirmation a été envoyé au client.`
+        : `Commande ${ticketCode} marquée comme traitée ! Un e-mail de confirmation a été envoyé au client.`,
+    });
+    setSupportUnread((prev) => Math.max(0, prev - 1));
+    await loadOverview();
+  }
 
   async function handleLogout() {
     await fetch("/api/auth/me", { method: "DELETE" });
@@ -471,10 +894,12 @@ export default function AdminPage() {
       );
     }
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const objUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    a.href = objUrl;
     a.download = "apazplayer-vouchers.csv";
     a.click();
+    window.setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
   }
 
   async function handleUpdatePlan(
@@ -582,6 +1007,27 @@ export default function AdminPage() {
         setBanner({
           kind: "ok",
           text: `Mail de bienvenue envoyé à ${customerEmail} (langue : ${String(json.locale || "en").toUpperCase()}).`,
+        });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSendVipInvite(paymentId: string, customerEmail: string) {
+    setBusy(true);
+    setBanner(null);
+    try {
+      const res = await fetch(`/api/admin/payments/${paymentId}/vip-invite`, {
+        method: "POST",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setBanner({ kind: "err", text: json.error || "Impossible d'envoyer l'invitation VIP." });
+      } else {
+        setBanner({
+          kind: "ok",
+          text: `Invitation VIP (${json.code}) envoyée à ${customerEmail} (langue : ${String(json.locale || "fr").toUpperCase()}).`,
         });
       }
     } finally {
@@ -903,7 +1349,7 @@ export default function AdminPage() {
       if (needle) {
         const platLabel = formatPlatformLabel(getDevicePlatformKey(d));
         const haystack =
-          `${d.mac_address} ${d.platform} ${platLabel} ${d.app_version || ""} ${d.country_code || ""} ${d.city || ""} ${d.device_model || ""} ${d.note || ""} ${d.effective_status}`.toLowerCase();
+          `${d.mac_address} ${d.member_code || ""} ${d.contact_name || ""} ${d.contact_email || ""} ${d.contact_phone || ""} ${d.platform} ${platLabel} ${d.app_version || ""} ${d.country_code || ""} ${d.city || ""} ${d.device_model || ""} ${d.note || ""} ${d.effective_status}`.toLowerCase();
         if (!haystack.includes(needle)) return false;
       }
 
@@ -934,7 +1380,8 @@ export default function AdminPage() {
         if (activityFilter === "24h" && ageHours > 24) return false;
         if (activityFilter === "7d" && ageHours > 24 * 7) return false;
         if (activityFilter === "inactive_7d" && ageHours <= 24 * 7) return false;
-        if (activityFilter === "engaged" && (d.handshake_count || 1) < 3) return false;
+        if (activityFilter === "engaged" && (d.handshake_count || 1) < 2) return false;
+        if (activityFilter === "vip_visited" && (d.vip_login_count || 0) <= 0) return false;
       }
 
       if (expiryFilter !== "all") {
@@ -1011,16 +1458,218 @@ export default function AdminPage() {
   }
 
   const { kpis } = data;
+  const pendingVipOrdersCount = (data.vip_orders || []).filter(
+    (o) => o.status !== "resolved" && o.status !== "cancelled"
+  ).length;
+  const pendingPaymentsBadge =
+    (data.pending_payments?.length || 0) > 0
+      ? data.pending_payments?.length || 0
+      : unseenPaymentIds.size;
+
+  const secondaryTabs: Array<{
+    id: AdminTab;
+    label: string;
+    icon: typeof Mail;
+    badge?: number;
+  }> = [
+    { id: "mail", label: "Boîte Mail", icon: Mail, badge: mailUnread },
+    { id: "vip", label: "Accès VIP", icon: KeyRound },
+    { id: "resellers", label: "Revendeurs & Crédits", icon: Users },
+    { id: "vouchers", label: "Codes Vouchers", icon: Ticket },
+    { id: "pricing", label: "Tarifs & Multi-Apps", icon: Settings },
+    { id: "audit", label: "Journal d'Audit", icon: Shield },
+  ];
+  const activeSecondaryTab = secondaryTabs.find((t) => t.id === tab) || null;
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-clip">
       <BrandHeader
         userLabel={`Super-Admin · ${data.profile.display_name}`}
         showAdminNav
         onLogout={handleLogout}
+        rightSlot={
+          <button
+            type="button"
+            onClick={() => setMfaModalOpen(true)}
+            title={
+              mfaEnabled
+                ? "Double authentification (2FA) activée"
+                : "Activer la double authentification (2FA)"
+            }
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+              mfaEnabled
+                ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
+                : "border-amber-400/35 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
+            }`}
+          >
+            <Shield className="h-3.5 w-3.5" />
+            <span>{mfaEnabled ? "2FA active" : "Activer 2FA"}</span>
+          </button>
+        }
       />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-3 pb-24 pt-6 sm:px-6 sm:pt-8">
+      <AdminMfaModal
+        open={mfaModalOpen}
+        onClose={() => setMfaModalOpen(false)}
+        onStatusChange={(enabled) => setMfaEnabled(enabled)}
+      />
+
+      <main className="mx-auto max-w-7xl space-y-5 px-3 pb-24 pt-5 sm:space-y-6 sm:px-6 sm:pt-7">
+        {/* Apple-style Segmented Top Navigation (identical spirit to VIP Member Hub) */}
+        <div ref={moreMenuRef} className="relative z-30 space-y-2.5">
+          <div className="flex w-full flex-wrap items-center gap-1 rounded-[22px] border border-white/[0.08] bg-white/[0.03] p-1.5 backdrop-blur-2xl sm:inline-flex sm:w-auto sm:rounded-full">
+            {[
+              { id: "home" as AdminTab, label: "Accueil", icon: Home, badge: pendingVipOrdersCount, badgeTone: "amber" as const },
+              { id: "support" as AdminTab, label: "Messagerie", icon: MessageSquare, badge: supportUnread, badgeTone: "amber" as const },
+              { id: "devices" as AdminTab, label: "Appareils", icon: Tv, badge: unseenDeviceIds.size, badgeTone: "cyan" as const },
+              {
+                id: "payments" as AdminTab,
+                label: "Paiements",
+                icon: CreditCard,
+                badge: pendingPaymentsBadge,
+                badgeTone: (data.pending_payments?.length || 0) > 0 ? ("amber" as const) : ("cyan" as const),
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (item.id === "devices" && unseenDeviceIds.size > 0) {
+                      markAllDevicesSeen();
+                    }
+                    setTab(item.id);
+                    setMoreMenuOpen(false);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition sm:gap-2 sm:px-4 sm:py-2 sm:text-[13px] ${
+                    active
+                      ? "bg-white/[0.14] text-white shadow-sm"
+                      : "text-[#8e9bb5] hover:bg-white/[0.05] hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                  <span>{item.label}</span>
+                  {item.badge > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#02101f] ${
+                        item.badgeTone === "amber" ? "bg-amber-300" : "bg-[#7dede5]"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            {/* Secondary tools trigger ("Plus") */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMoreMenuOpen((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition sm:px-4 sm:py-2 sm:text-[13px] ${
+                  activeSecondaryTab || moreMenuOpen
+                    ? "bg-white/[0.14] text-white shadow-sm"
+                    : "text-[#8e9bb5] hover:bg-white/[0.05] hover:text-white"
+                }`}
+              >
+                {activeSecondaryTab ? (
+                  <>
+                    <activeSecondaryTab.icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                    <span>{activeSecondaryTab.label}</span>
+                  </>
+                ) : (
+                  <>
+                    <MoreHorizontal className="h-4 w-4 shrink-0" />
+                    <span>Plus</span>
+                  </>
+                )}
+                {mailUnread > 0 && tab !== "mail" && (
+                  <span className="rounded-full bg-[#7dede5] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#02101f]">
+                    {mailUnread}
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 transition-transform ${moreMenuOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {/* Desktop floating dropdown */}
+              {moreMenuOpen && (
+                <div className="absolute right-0 z-50 mt-2 hidden w-56 rounded-2xl border border-white/[0.12] bg-[#0a0f1d]/95 p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)] backdrop-blur-2xl sm:block">
+                  {secondaryTabs.map((item) => {
+                    const Icon = item.icon;
+                    const active = tab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setTab(item.id);
+                          setMoreMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition ${
+                          active
+                            ? "bg-white/[0.12] text-white"
+                            : "text-[#b6c5dc] hover:bg-white/[0.06] hover:text-white"
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2.5">
+                          <Icon className="h-4 w-4 text-[#8e9bb5]" />
+                          {item.label}
+                        </span>
+                        {item.badge && item.badge > 0 ? (
+                          <span className="rounded-full bg-[#7dede5] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#02101f]">
+                            {item.badge}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Mobile full-width Apple-style 2-column grid menu (never clipped off-screen!) */}
+          {moreMenuOpen && (
+            <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.12] bg-[#0a0f1d]/95 p-2 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85)] backdrop-blur-2xl sm:hidden">
+              {secondaryTabs.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setTab(item.id);
+                      setMoreMenuOpen(false);
+                    }}
+                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition ${
+                      active
+                        ? "border-white/20 bg-white/[0.12] text-white"
+                        : "border-white/[0.05] bg-white/[0.025] text-[#c5d9e8] active:bg-white/[0.08]"
+                    }`}
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      <Icon className="h-4 w-4 shrink-0 text-[#7dede5]" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.badge && item.badge > 0 ? (
+                      <span className="shrink-0 rounded-full bg-[#7dede5] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#02101f]">
+                        {item.badge}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Action feedback banner */}
         {banner && (
           <div
             className={`rounded-2xl border px-5 py-3.5 text-sm ${
@@ -1033,177 +1682,263 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* Executive KPI Grid */}
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="glass-card rounded-2xl border-[#7dede5]/30 p-5">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#7dede5]">
-              <span>Revenus totaux</span>
-              <TrendingUp className="h-4 w-4" />
+        {/* VIP-style live alert banners (crisp amber/cyan pill with white CTA button) */}
+        {supportUnread > 0 && tab !== "support" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/25 bg-amber-400/[0.07] px-5 py-3.5 backdrop-blur-xl">
+            <div className="flex items-center gap-3 text-sm font-medium text-amber-100">
+              <MessageSquare className="h-4 w-4 shrink-0 text-amber-300" />
+              <span>
+                {supportUnread === 1
+                  ? "Un client vous a envoyé un message dans votre messagerie !"
+                  : `${supportUnread} messages clients en attente dans votre messagerie !`}
+              </span>
             </div>
-            <div className="grad-text mt-2 text-3xl font-extrabold">
-              {formatPrice(kpis.total_revenue_cents)}
-            </div>
-            <div className="mt-1 text-[11px] text-[#8e9bb5]">
-              B2C {formatPrice(kpis.b2c_revenue_cents)} · B2B {formatPrice(kpis.b2b_revenue_cents)}
-            </div>
-          </div>
-
-          <div className="glass-card rounded-2xl p-5">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#8e9bb5]">
-              <span>Appareils enregistrés</span>
-              <Tv className="h-4 w-4 text-[#40baff]" />
-            </div>
-            <div className="mt-2 text-3xl font-extrabold text-white">{kpis.total_devices}</div>
-            <div className="mt-1 text-[11px] text-[#8e9bb5]">
-              {kpis.trial_devices} essai · {kpis.active_1y + kpis.active_lifetime} payants · {kpis.expired_devices} expirés
-            </div>
-          </div>
-
-          <div className="glass-card rounded-2xl p-5">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#8e9bb5]">
-              <span>Conversion Essai → Payant</span>
-              <Activity className="h-4 w-4 text-emerald-400" />
-            </div>
-            <div className="mt-2 text-3xl font-extrabold text-white">{kpis.conversion_rate}%</div>
-            <div className="mt-1 text-[11px] text-[#8e9bb5]">
-              {kpis.active_lifetime} À vie · {kpis.active_1y} 1 An
-            </div>
-          </div>
-
-          <div className="glass-card rounded-2xl p-5">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#8e9bb5]">
-              <span>Réseau Revendeurs</span>
-              <Coins className="h-4 w-4 text-[#7dede5]" />
-            </div>
-            <div className="mt-2 text-3xl font-extrabold text-white">
-              {kpis.credits_in_circulation} <span className="text-sm font-normal text-[#8e9bb5]">crédits</span>
-            </div>
-            <div className="mt-1 text-[11px] text-[#8e9bb5]">
-              {kpis.resellers_count} revendeur(s) / sous-revendeur(s)
-            </div>
-          </div>
-        </section>
-
-        {/* Daily Brief / Actualité du jour */}
-        <AdminDailyBrief
-          devices={allDevices}
-          payments={allPayments}
-          pendingPaymentsCount={data.pending_payments?.length || 0}
-          supportUnread={supportUnread}
-          mailUnread={mailUnread}
-          onAction={(action) => {
-            if (action.type === "tab_payments") {
-              setTab("payments");
-              return;
-            }
-            if (action.type === "tab_support") {
-              setTab("support");
-              return;
-            }
-            if (action.type === "tab_mail") {
-              setTab("mail");
-              return;
-            }
-            setTab("devices");
-            resetAllFilters();
-            if (action.type === "filter_24h") setActivityFilter("24h");
-            else if (action.type === "filter_7d") setActivityFilter("7d");
-            else if (action.type === "filter_playlist") setSourceFilter("with");
-            else if (action.type === "filter_expiring") setExpiryFilter("3d");
-            else if (action.type === "filter_country" && action.value) setCountryFilter(action.value);
-            else if (action.type === "filter_version" && action.value) setVersionFilter(action.value);
-          }}
-        />
-
-        {/* Platform breakdown strip */}
-        {Object.keys(kpis.by_platform).length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#8e9bb5]">
-            <span className="font-semibold text-white">Plateformes :</span>
-            {Object.entries(kpis.by_platform)
-              .sort((a, b) => b[1] - a[1])
-              .map(([plat, count]) => {
-                const isSelected = tab === "devices" && platformFilter === plat;
-                return (
-                  <button
-                    key={plat}
-                    type="button"
-                    onClick={() => {
-                      setTab("devices");
-                      setPlatformFilter((prev) => (prev === plat ? "all" : plat));
-                    }}
-                    className={`rounded-full border px-3 py-1 transition ${
-                      isSelected
-                        ? "border-[#7dede5]/60 bg-[#7dede5]/15 text-white"
-                        : "border-white/10 bg-white/5 text-[#c5d9e8] hover:border-white/25 hover:bg-white/10"
-                    }`}
-                  >
-                    {formatPlatformLabel(plat)} : <strong className="text-white">{count}</strong>
-                  </button>
-                );
-              })}
+            <button
+              type="button"
+              onClick={() => setTab("support")}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black transition hover:bg-white/90"
+            >
+              Lire les messages
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
 
-        {/* Navigation tabs */}
-        <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3">
-          {[
-            { id: "devices", label: "Appareils", icon: Tv, badge: unseenDeviceIds.size, badgeTone: "cyan" as const },
-            {
-              id: "payments",
-              label: "Paiements",
-              icon: CreditCard,
-              badge:
-                (data.pending_payments?.length || 0) > 0
-                  ? data.pending_payments?.length || 0
-                  : unseenPaymentIds.size,
-              badgeTone:
-                (data.pending_payments?.length || 0) > 0 ? ("amber" as const) : ("cyan" as const),
-            },
-            { id: "support", label: "Support & Tickets", icon: LifeBuoy, badge: supportUnread, badgeTone: "cyan" as const },
-            { id: "mail", label: "Boîte Mail", icon: Mail, badge: mailUnread, badgeTone: "cyan" as const },
-            { id: "resellers", label: "Revendeurs & Crédits", icon: Users, badge: 0, badgeTone: "cyan" as const },
-            { id: "vouchers", label: "Codes Vouchers", icon: Ticket, badge: 0, badgeTone: "cyan" as const },
-            { id: "pricing", label: "Tarifs & Multi-Apps", icon: Settings, badge: 0, badgeTone: "cyan" as const },
-            { id: "audit", label: "Journal d'Audit", icon: Shield, badge: 0, badgeTone: "cyan" as const },
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
+        {pendingVipOrdersCount > 0 && tab !== "home" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#7dede5]/25 bg-[#7dede5]/[0.07] px-5 py-3.5 backdrop-blur-xl">
+            <div className="flex items-center gap-3 text-sm font-medium text-[#d7fbff]">
+              <CreditCard className="h-4 w-4 shrink-0 text-[#7dede5]" />
+              <span>
+                {pendingVipOrdersCount === 1
+                  ? "1 commande Pass VIP en attente d'activation !"
+                  : `${pendingVipOrdersCount} commandes Pass VIP en attente d'activation !`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTab("home")}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black transition hover:bg-white/90"
+            >
+              Voir la commande
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {mailUnread > 0 && tab !== "mail" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.12] bg-white/[0.04] px-5 py-3.5 backdrop-blur-xl">
+            <div className="flex items-center gap-3 text-sm font-medium text-white/90">
+              <Mail className="h-4 w-4 shrink-0 text-[#7dede5]" />
+              <span>
+                {mailUnread === 1
+                  ? "1 nouvel e-mail non lu dans votre boîte mail."
+                  : `${mailUnread} nouveaux e-mails non lus dans votre boîte mail.`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTab("mail")}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black transition hover:bg-white/90"
+            >
+              Ouvrir la boîte mail
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* TAB: HOME (Apple-style Executive Overview) */}
+        {tab === "home" && (
+          <div className="space-y-6">
+            {/* #1 PRIORITY: LIVE PASS VIP ORDERS */}
+            <AdminVipOrdersAlert
+              orders={data.vip_orders || []}
+              pendingPaypalCount={data.pending_payments?.length || 0}
+              notifPermission={notifPermission}
+              soundEnabled={soundEnabled}
+              onEnableNotifications={handleEnableNotifications}
+              onToggleSound={handleToggleSound}
+              onOpenDevice={(deviceId) => setSelectedDeviceId(deviceId)}
+              onOpenSupport={(ticketId) => {
+                if (ticketId) setSelectedSupportTicketId(ticketId);
+                setTab("support");
+              }}
+              onOpenPayments={() => setTab("payments")}
+              onMarkActivated={handleMarkVipOrderActivated}
+              onCaptureStripe={async (paymentId, ticketCode) => {
+                const res = await fetch(`/api/admin/payments/${paymentId}/capture`, {
+                  method: "POST",
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  setBanner({ kind: "err", text: json.error || "Impossible d'encaisser Stripe." });
+                  return;
+                }
+                setBanner({
+                  kind: "ok",
+                  text: `Paiement Stripe validé et encaissé pour la commande ${ticketCode} !`,
+                });
+                await loadOverview();
+              }}
+              onCancelStripeAuth={async (paymentId, ticketCode) => {
+                const res = await fetch(`/api/admin/payments/${paymentId}/cancel-auth`, {
+                  method: "POST",
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  setBanner({ kind: "err", text: json.error || "Impossible d'annuler l'empreinte Stripe." });
+                  return;
+                }
+                setBanner({
+                  kind: "ok",
+                  text: `Empreinte Stripe annulée pour ${ticketCode} (client non débité).`,
+                });
+                await loadOverview();
+              }}
+            />
+
+            {/* Executive KPI Grid */}
+            <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-3xl border border-white/[0.12] bg-white/[0.035] p-5 backdrop-blur-2xl">
+                <div className="flex items-center justify-between text-xs font-medium text-[#8e9bb5]">
+                  <span>Revenus totaux</span>
+                  <TrendingUp className="h-4 w-4 text-[#7dede5]" />
+                </div>
+                <div className="mt-2.5 text-3xl font-semibold tracking-tight text-white">
+                  {formatPrice(kpis.total_revenue_cents)}
+                </div>
+                <div className="mt-1 text-[11px] text-[#6e7e99]">
+                  B2C {formatPrice(kpis.b2c_revenue_cents)} · B2B {formatPrice(kpis.b2b_revenue_cents)}
+                </div>
+              </div>
+
               <button
-                key={item.id}
                 type="button"
                 onClick={() => {
-                  if (item.id === "devices" && unseenDeviceIds.size > 0) {
-                    markAllDevicesSeen();
-                  }
-                  setTab(item.id as AdminTab);
+                  if (unseenDeviceIds.size > 0) markAllDevicesSeen();
+                  setTab("devices");
                 }}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition ${
-                  tab === item.id
-                    ? "bg-[#40baff]/20 text-white ring-1 ring-[#40baff]/50"
-                    : "bg-white/5 text-[#8e9bb5] hover:bg-white/10 hover:text-white"
-                }`}
+                className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-5 text-left backdrop-blur-xl transition hover:border-white/[0.16] hover:bg-white/[0.04]"
               >
-                <Icon className="h-4 w-4" />
-                {item.label}
-                {item.badge > 0 && (
-                  <span
-                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-extrabold text-[#02101f] ${
-                      item.badgeTone === "amber" ? "bg-amber-400" : "bg-[#7dede5]"
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                )}
+                <div className="flex items-center justify-between text-xs font-medium text-[#8e9bb5]">
+                  <span>Appareils enregistrés</span>
+                  <Tv className="h-4 w-4 text-[#8e9bb5]" />
+                </div>
+                <div className="mt-2.5 text-3xl font-semibold tracking-tight text-white">
+                  {kpis.total_devices}
+                </div>
+                <div className="mt-1 text-[11px] text-[#6e7e99]">
+                  {kpis.trial_devices} essai · {kpis.active_1y + kpis.active_lifetime} payants · {kpis.expired_devices} expirés
+                </div>
               </button>
-            );
-          })}
-        </div>
+
+              <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-5 backdrop-blur-xl">
+                <div className="flex items-center justify-between text-xs font-medium text-[#8e9bb5]">
+                  <span>Conversion Essai → Payant</span>
+                  <Activity className="h-4 w-4 text-emerald-400" />
+                </div>
+                <div className="mt-2.5 text-3xl font-semibold tracking-tight text-white">
+                  {kpis.conversion_rate}%
+                </div>
+                <div className="mt-1 text-[11px] text-[#6e7e99]">
+                  {kpis.active_lifetime} À vie · {kpis.active_1y} 1 An
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setTab("resellers")}
+                className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-5 text-left backdrop-blur-xl transition hover:border-white/[0.16] hover:bg-white/[0.04]"
+              >
+                <div className="flex items-center justify-between text-xs font-medium text-[#8e9bb5]">
+                  <span>Réseau Revendeurs</span>
+                  <Coins className="h-4 w-4 text-[#8e9bb5]" />
+                </div>
+                <div className="mt-2.5 text-3xl font-semibold tracking-tight text-white">
+                  {kpis.credits_in_circulation}{" "}
+                  <span className="text-sm font-normal text-[#6e7e99]">crédits</span>
+                </div>
+                <div className="mt-1 text-[11px] text-[#6e7e99]">
+                  {kpis.resellers_count} revendeur(s) / sous-revendeur(s)
+                </div>
+              </button>
+            </section>
+
+            {/* Daily Brief / Actualité du jour */}
+            <AdminDailyBrief
+              devices={allDevices}
+              payments={allPayments}
+              vipLogins={data.vip_logins || []}
+              pendingPaymentsCount={data.pending_payments?.length || 0}
+              supportUnread={supportUnread}
+              mailUnread={mailUnread}
+              onAction={(action) => {
+                if (action.type === "tab_payments") {
+                  setTab("payments");
+                  return;
+                }
+                if (action.type === "tab_support") {
+                  setTab("support");
+                  return;
+                }
+                if (action.type === "tab_mail") {
+                  setTab("mail");
+                  return;
+                }
+                if (action.type === "tab_vip") {
+                  setTab("vip");
+                  return;
+                }
+                setTab("devices");
+                resetAllFilters();
+                if (action.type === "filter_24h") setActivityFilter("24h");
+                else if (action.type === "filter_7d") setActivityFilter("7d");
+                else if (action.type === "filter_playlist") setSourceFilter("with");
+                else if (action.type === "filter_expiring") setExpiryFilter("3d");
+                else if (action.type === "filter_country" && action.value) setCountryFilter(action.value);
+                else if (action.type === "filter_version" && action.value) setVersionFilter(action.value);
+              }}
+            />
+
+            {/* Platform breakdown strip */}
+            {Object.keys(kpis.by_platform).length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#6e7e99]">
+                <span className="font-medium text-[#8e9bb5]">Plateformes :</span>
+                {Object.entries(kpis.by_platform)
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([plat, count]) => (
+                    <button
+                      key={plat}
+                      type="button"
+                      onClick={() => {
+                        setTab("devices");
+                        setPlatformFilter(plat);
+                      }}
+                      className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-[#c5d9e8] transition hover:border-white/15 hover:bg-white/[0.07]"
+                    >
+                      {formatPlatformLabel(plat)} : <strong className="font-semibold text-white">{count}</strong>
+                    </button>
+                  ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* TAB: SUPPORT */}
-        {tab === "support" && <AdminSupportTab onUnreadChange={setSupportUnread} />}
+        {tab === "support" && (
+          <AdminSupportTab
+            onUnreadChange={setSupportUnread}
+            initialTicketId={selectedSupportTicketId}
+            onInitialTicketHandled={() => setSelectedSupportTicketId(null)}
+          />
+        )}
 
         {/* TAB: MAIL */}
         {tab === "mail" && <AdminMailTab onUnreadChange={setMailUnread} />}
+
+        {/* TAB: VIP ACCESS CODES */}
+        {tab === "vip" && (
+          <AdminVipCodesTab onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
+        )}
 
         {/* TAB: DEVICES */}
         {tab === "devices" && (
@@ -1346,6 +2081,7 @@ export default function AdminPage() {
                     <option value="7d">Actifs 7 derniers jours</option>
                     <option value="inactive_7d">Inactifs &gt; 7 jours</option>
                     <option value="engaged">Engagés (≥ 3 ouv.)</option>
+                    <option value="vip_visited">Ont ouvert /vip (Espace membre)</option>
                   </select>
 
                   <select
@@ -1664,13 +2400,55 @@ export default function AdminPage() {
                           <div className="mac-mono font-bold text-white transition group-hover:text-[#7dede5]">
                             {d.mac_address}
                           </div>
+                          {d.member_code && (
+                            <span
+                              title="Code Membre de cet appareil"
+                              className="rounded border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200"
+                            >
+                              {d.member_code}
+                            </span>
+                          )}
+                          {(d.vip_login_count || 0) > 0 && (
+                            <span
+                              title={`Connecté à l'espace membre ${d.vip_login_count} fois${d.vip_last_login_at ? ` — dernier accès : ${formatRelativeSeen(d.vip_last_login_at)}` : ""}`}
+                              className="rounded border border-[#7dede5]/35 bg-[#7dede5]/12 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#7dede5]"
+                            >
+                              VIP ×{d.vip_login_count}
+                            </span>
+                          )}
                           {unseenDeviceIds.has(d.id) && (
                             <span className="rounded-full bg-[#7dede5]/15 px-1.5 py-0.2 text-[9px] font-extrabold uppercase tracking-wider text-[#7dede5]">
                               Nouveau
                             </span>
                           )}
                         </div>
-                        {d.note && <div className="pl-4 text-[11px] text-[#8e9bb5]">{d.note}</div>}
+                        {(d.contact_name || d.contact_email || d.contact_phone) && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-4 text-[11px]">
+                            {d.contact_name && (
+                              <span className="inline-flex items-center gap-1 font-medium text-[#e4eef8]">
+                                <User className="h-3 w-3 text-[#7dede5]/80" />
+                                {d.contact_name}
+                              </span>
+                            )}
+                            {d.contact_email && (
+                              <span className="inline-flex items-center gap-1 text-[#9fb0cc]">
+                                <Mail className="h-3 w-3 text-[#6e7e99]" />
+                                {d.contact_email}
+                              </span>
+                            )}
+                            {d.contact_phone && (
+                              <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[#9fb0cc]">
+                                <Phone className="h-3 w-3 text-[#6e7e99]" />
+                                {d.contact_phone}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {d.note && (
+                          <div className="mt-1 pl-4 text-[11px] italic text-[#8e9bb5]/90">
+                            {d.note}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 pr-4">
                         <div className="flex items-center gap-1.5">
@@ -1702,11 +2480,23 @@ export default function AdminPage() {
                       <td className="py-3 pr-4">
                         {(() => {
                           const src = formatDeviceSources(d);
+                          const diag = getDeviceBehaviorDiagnostic(d);
                           return (
                             <>
-                              <div className="text-[#c5d9e8]">{formatRelativeSeen(d.last_seen_at)}</div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-[#c5d9e8]">{formatRelativeSeen(d.last_seen_at)}</span>
+                                {diag?.label && (
+                                  <span
+                                    title={diag.title}
+                                    className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold tracking-tight ${diag.tone}`}
+                                  >
+                                    {diag.label}
+                                  </span>
+                                )}
+                              </div>
                               <div className="mt-0.5 text-[11px] text-[#8e9bb5]" title={src.title}>
-                                ×{d.handshake_count || 1} ouv. ·{" "}
+                                ×{d.handshake_count || 1} ouv.
+                                {diag?.spanLabel ? ` (${diag.spanLabel})` : ""} ·{" "}
                                 <span
                                   className={
                                     getDeviceTotalSources(d) > 0
@@ -1733,52 +2523,61 @@ export default function AdminPage() {
                         <div className="inline-flex flex-wrap justify-end gap-1.5">
                           <button
                             type="button"
+                            disabled={busy}
                             onClick={() =>
                               runDeviceAction(
                                 { action: "activate_1y", mac_address: d.mac_address, app_id: d.app_id },
                                 `${d.mac_address} activé 1 An`
                               )
                             }
-                            className="rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
+                            className="rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50"
                           >
                             +1 An
                           </button>
                           <button
                             type="button"
+                            disabled={busy}
                             onClick={() =>
                               runDeviceAction(
                                 { action: "activate_lifetime", mac_address: d.mac_address, app_id: d.app_id },
                                 `${d.mac_address} activé À vie`
                               )
                             }
-                            className="rounded-lg bg-[#7dede5]/15 px-2 py-1 text-[11px] font-semibold text-[#7dede5] hover:bg-[#7dede5]/25"
+                            className="rounded-lg bg-[#7dede5]/15 px-2 py-1 text-[11px] font-semibold text-[#7dede5] hover:bg-[#7dede5]/25 disabled:opacity-50"
                           >
                             À Vie
                           </button>
                           <button
                             type="button"
+                            disabled={busy}
                             onClick={() =>
                               runDeviceAction(
                                 { action: "extend_trial", device_id: d.id, extra_days: 30 },
                                 `Essai prolongé de 30 jours`
                               )
                             }
-                            className="rounded-lg bg-sky-500/15 px-2 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25"
+                            className="rounded-lg bg-sky-500/15 px-2 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-50"
                           >
                             +30j essai
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
+                            disabled={busy}
+                            onClick={() => {
+                              const isBanned = d.effective_status === "banned";
+                              const msg = isBanned
+                                ? `Débannir l'appareil ${d.mac_address} ?`
+                                : `Bannir définitivement l'appareil ${d.mac_address} ?`;
+                              if (!window.confirm(msg)) return;
                               runDeviceAction(
                                 {
-                                  action: d.effective_status === "banned" ? "unban" : "ban",
+                                  action: isBanned ? "unban" : "ban",
                                   device_id: d.id,
                                 },
-                                d.effective_status === "banned" ? "Appareil débanni" : "Appareil banni"
-                              )
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 px-2 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25"
+                                isBanned ? "Appareil débanni" : "Appareil banni"
+                              );
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 px-2 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25 disabled:opacity-50"
                           >
                             <Ban className="h-3 w-3" />
                             {d.effective_status === "banned" ? "Débannir" : "Bannir"}
@@ -1999,12 +2798,23 @@ export default function AdminPage() {
                     const canSelect =
                       (p.kind === "b2c_1y" || p.kind === "b2c_lifetime") && Boolean(p.customer_email);
                     const isChecked = selectedPaymentIds.includes(p.id);
+                    const portalPl = p.device_playlists_count ?? 0;
+                    const localPl = p.device_local_sources_count ?? 0;
+                    const totalPl = portalPl + localPl;
+                    const hasDevice = Boolean(p.device_id);
                     return (
                     <tr
                       key={p.id}
-                      className={`hover:bg-white/[0.02] ${isChecked ? "bg-[#40baff]/[0.06]" : ""}`}
+                      onClick={() => {
+                        if (p.device_id) setSelectedDeviceId(p.device_id);
+                      }}
+                      className={`transition hover:bg-white/[0.04] ${
+                        hasDevice ? "cursor-pointer" : ""
+                      } ${isChecked ? "bg-[#40baff]/[0.06]" : ""} ${
+                        hasDevice && selectedDeviceId === p.device_id ? "bg-[#40baff]/[0.09]" : ""
+                      }`}
                     >
-                      <td className="py-3 pr-2">
+                      <td className="py-3 pr-2" onClick={(e) => e.stopPropagation()}>
                         {canSelect ? (
                           <input
                             type="checkbox"
@@ -2032,25 +2842,54 @@ export default function AdminPage() {
                       </td>
                       <td className="py-3 pr-4">
                         {p.mac_address ? (
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (p.device_id) setSelectedDeviceId(p.device_id);
-                              }}
-                              className="mac-mono font-bold text-[#7dede5] transition hover:underline"
-                            >
-                              {p.mac_address}
-                            </button>
-                            {p.device_platform && (
-                              <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#c5d9e8]">
-                                {formatPlatformLabel(
-                                  getDevicePlatformKey({
-                                    platform: p.device_platform,
-                                    app_version: p.device_app_version,
-                                  })
-                                )}
-                              </span>
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (p.device_id) setSelectedDeviceId(p.device_id);
+                                }}
+                                className="mac-mono font-bold text-[#7dede5] transition hover:underline"
+                              >
+                                {p.mac_address}
+                              </button>
+                              {p.device_platform && (
+                                <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#c5d9e8]">
+                                  {formatPlatformLabel(
+                                    getDevicePlatformKey({
+                                      platform: p.device_platform,
+                                      app_version: p.device_app_version,
+                                    })
+                                  )}
+                                </span>
+                              )}
+                            </div>
+                            {hasDevice && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  title={
+                                    totalPl > 0
+                                      ? `${portalPl} portail · ${localPl} local (${p.device_local_xtream_count ?? 0} Xtream, ${p.device_local_m3u_count ?? 0} M3U)`
+                                      : "Aucune playlist ajoutée sur le portail ni en local"
+                                  }
+                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                    totalPl > 0
+                                      ? "bg-emerald-500/15 text-emerald-300"
+                                      : "bg-amber-400/12 text-amber-200"
+                                  }`}
+                                >
+                                  <ListVideo className="h-2.5 w-2.5" />
+                                  {totalPl > 0
+                                    ? `${totalPl} playlist${totalPl > 1 ? "s" : ""}`
+                                    : "Aucune playlist"}
+                                </span>
+                                {p.device_handshake_count ? (
+                                  <span className="text-[10px] text-[#8e9bb5]">
+                                    ×{p.device_handshake_count} ouv.
+                                  </span>
+                                ) : null}
+                              </div>
                             )}
                           </div>
                         ) : p.reseller_name ? (
@@ -2082,8 +2921,19 @@ export default function AdminPage() {
                       <td className="py-3 pr-4 text-right font-bold text-emerald-300">
                         {formatPrice(p.amount_cents, p.currency)}
                       </td>
-                      <td className="py-3 text-right">
+                      <td className="py-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="inline-flex items-center justify-end gap-1.5">
+                          {hasDevice && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDeviceId(p.device_id!)}
+                              title="Ouvrir la fiche client & appareil (playlists, activité, suivi)"
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:border-[#7dede5]/40 hover:bg-[#7dede5]/10 hover:text-[#7dede5]"
+                            >
+                              <User className="h-3 w-3" />
+                              Profil
+                            </button>
+                          )}
                           {unseenPaymentIds.has(p.id) && (
                             <button
                               type="button"
@@ -2096,17 +2946,48 @@ export default function AdminPage() {
                             </button>
                           )}
                           {(p.kind === "b2c_1y" || p.kind === "b2c_lifetime") && p.customer_email ? (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => handleSendWelcomeEmail(p.id, p.customer_email!)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#7dede5]/30 bg-[#7dede5]/10 px-2.5 py-1 text-[11px] font-semibold text-[#7dede5] transition hover:bg-[#7dede5]/20 disabled:opacity-40"
-                            >
-                              <Mail className="h-3 w-3" />
-                              Bienvenue
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleSendWelcomeEmail(p.id, p.customer_email!)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#7dede5]/30 bg-[#7dede5]/10 px-2.5 py-1 text-[11px] font-semibold text-[#7dede5] transition hover:bg-[#7dede5]/20 disabled:opacity-40"
+                              >
+                                <Mail className="h-3 w-3" />
+                                Bienvenue
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleSendVipInvite(p.id, p.customer_email!)}
+                                title="Générer un code VIP personnel et envoyer l'invitation /vip par e-mail"
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/12 px-2.5 py-1 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-400/22 disabled:opacity-40"
+                              >
+                                <KeyRound className="h-3 w-3" />
+                                Offre VIP
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  setEmailModalTarget({
+                                    paymentId: p.id,
+                                    customerEmail: p.customer_email!,
+                                    macAddress: p.mac_address,
+                                    countryCode: p.device_country_code,
+                                    platform: p.device_platform,
+                                    hasZeroPlaylists: hasDevice && totalPl === 0,
+                                  })
+                                }
+                                title="Envoyer un message personnalisé ou proposer de l'aide par e-mail"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#40baff]/35 bg-[#40baff]/12 px-2.5 py-1 text-[11px] font-semibold text-[#9ce2ff] transition hover:bg-[#40baff]/22 disabled:opacity-40"
+                              >
+                                <Send className="h-3 w-3" />
+                                Message
+                              </button>
+                            </>
                           ) : (
-                            !unseenPaymentIds.has(p.id) && <span className="text-[#8e9bb5]">—</span>
+                            !hasDevice && !unseenPaymentIds.has(p.id) && <span className="text-[#8e9bb5]">—</span>
                           )}
                         </div>
                       </td>
@@ -2182,11 +3063,13 @@ export default function AdminPage() {
                     className="input-apaz w-full rounded-xl px-3 py-2 text-sm"
                   >
                     <option value="">Choisir un revendeur…</option>
-                    {data.resellers.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.display_name} ({r.credits_balance} cr)
-                      </option>
-                    ))}
+                    {data.resellers
+                      .filter((r) => r.role !== "super_admin")
+                      .map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.display_name} ({r.credits_balance} cr)
+                        </option>
+                      ))}
                   </select>
                   <div>
                     <label className="mb-1 block text-[11px] font-medium text-[#8e9bb5]">
@@ -2248,19 +3131,42 @@ export default function AdminPage() {
                       {r.id !== data.profile.id && (
                         <button
                           type="button"
+                          disabled={busy}
                           onClick={async () => {
-                            await fetch("/api/admin/resellers", {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                action: "toggle_suspend",
-                                reseller_id: r.id,
-                                is_suspended: !r.is_suspended,
-                              }),
-                            });
-                            loadOverview();
+                            const actionLabel = r.is_suspended ? "Réactiver" : "Suspendre";
+                            if (!window.confirm(`${actionLabel} le compte revendeur « ${r.display_name} » ?`)) {
+                              return;
+                            }
+                            setBusy(true);
+                            try {
+                              const res = await fetch("/api/admin/resellers", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  action: "toggle_suspend",
+                                  reseller_id: r.id,
+                                  is_suspended: !r.is_suspended,
+                                }),
+                              });
+                              if (!res.ok) {
+                                const err = await res.json().catch(() => ({}));
+                                setBanner({ kind: "err", text: err.error || "Échec de l'opération." });
+                              } else {
+                                setBanner({
+                                  kind: "ok",
+                                  text: r.is_suspended
+                                    ? `Compte ${r.display_name} réactivé.`
+                                    : `Compte ${r.display_name} suspendu.`,
+                                });
+                                await loadOverview();
+                              }
+                            } catch {
+                              setBanner({ kind: "err", text: "Erreur réseau." });
+                            } finally {
+                              setBusy(false);
+                            }
                           }}
-                          className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50 ${
                             r.is_suspended
                               ? "bg-emerald-500/15 text-emerald-300"
                               : "bg-rose-500/15 text-rose-300"
@@ -2594,11 +3500,25 @@ export default function AdminPage() {
       </main>
 
       <AdminDeviceDrawer
-        device={selectedDevice}
+        deviceId={selectedDeviceId}
+        initialDevice={selectedDevice}
         busy={busy}
+        refreshKey={drawerRefreshKey}
         onClose={() => setSelectedDeviceId(null)}
         onDeviceUpdated={loadOverview}
         onRunDeviceAction={runDeviceAction}
+        onSendWelcomeEmail={handleSendWelcomeEmail}
+        onSendVipInvite={handleSendVipInvite}
+        onOpenCustomEmail={setEmailModalTarget}
+      />
+
+      <AdminCustomerEmailModal
+        target={emailModalTarget}
+        onClose={() => setEmailModalTarget(null)}
+        onSent={(summaryText) => {
+          setBanner({ kind: "ok", text: summaryText });
+          setDrawerRefreshKey((k) => k + 1);
+        }}
       />
 
       <AdminUpdateBroadcastModal

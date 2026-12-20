@@ -1,8 +1,46 @@
-export function isPayPalConfigured(): boolean {
+export function isPayPalApiConfigured(): boolean {
   return Boolean(
     process.env.PAYPAL_CLIENT_ID?.trim() &&
       process.env.PAYPAL_CLIENT_SECRET?.trim()
   );
+}
+
+export function getPayPalMeHandle(): string {
+  const raw = process.env.PAYPAL_ME_HANDLE;
+  if (!raw) return "";
+  const trimmed = raw
+    .trim()
+    .replace(/^@/, "")
+    .replace(/^https?:\/\/(www\.)?paypal\.me\//i, "")
+    .replace(/\/.*$/, "");
+  if (!trimmed || trimmed.toLowerCase() === "none" || trimmed.toLowerCase() === "disabled") {
+    return "";
+  }
+  return trimmed;
+}
+
+export function isPayPalMeConfigured(): boolean {
+  return Boolean(getPayPalMeHandle());
+}
+
+export function getPayPalMode(): "api" | "paypal_me" | "none" {
+  if (isPayPalApiConfigured()) return "api";
+  if (isPayPalMeConfigured()) return "paypal_me";
+  return "none";
+}
+
+export function isPayPalConfigured(): boolean {
+  return getPayPalMode() !== "none";
+}
+
+export function buildPayPalMeUrl(amountCents: number, currency: string): string {
+  const handle = getPayPalMeHandle();
+  if (!handle) {
+    throw new Error("PAYPAL_ME_HANDLE n'est pas configuré.");
+  }
+  const value = (amountCents / 100).toFixed(2);
+  const curr = (currency || "EUR").trim().toUpperCase();
+  return `https://paypal.me/${encodeURIComponent(handle)}/${value}${curr}`;
 }
 
 function getPayPalBaseUrl(): string {

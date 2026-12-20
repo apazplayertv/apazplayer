@@ -1,14 +1,44 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getPortalDevice } from "@/lib/auth";
-import { createPayPalOrder } from "@/lib/payments/paypal";
-import { createStripeCheckout } from "@/lib/payments/stripe";
+import { saveDeviceContact } from "@/lib/device-contact";
+import {
+  buildPayPalMeUrl,
+  createPayPalOrder,
+  getPayPalMeHandle,
+  getPayPalMode,
+} from "@/lib/payments/paypal";
+import { createStripeCheckout, type StripeCheckoutLineItem } from "@/lib/payments/stripe";
+import { getPortalMultiPack, type PortalPlanCode } from "@/lib/portal-packs";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 
-const CheckoutSchema = z.object({
-  plan_code: z.enum(["b2c_1y", "b2c_lifetime"]),
-  provider: z.enum(["stripe", "paypal"]),
+// Public Client Portal (/portal) ONLY allows software licenses (1 Year / Lifetime).
+// Hardware accessories (Hubs & Docks) are strictly restricted to authenticated Members on /vip.
+const PlanCodeEnum = z.enum(["b2c_1y", "b2c_lifetime"]);
+
+const CartItemSchema = z.object({
+  code: PlanCodeEnum,
+  quantity: z.number().int().min(1).max(20).default(1),
 });
+
+const ContactSchema = z
+  .object({
+    name: z.string().trim().max(120).optional(),
+    email: z.string().trim().max(160).optional(),
+    phone: z.string().trim().max(60).optional(),
+  })
+  .optional();
+
+const CheckoutSchema = z
+  .object({
+    plan_code: PlanCodeEnum.optional(),
+    items: z.array(CartItemSchema).min(1).max(10).optional(),
+    provider: z.enum(["stripe", "paypal"]),
+    contact: ContactSchema,
+  })
+  .refine((d) => Boolean(d.plan_code) || Boolean(d.items && d.items.length > 0), {
+    message: "Panier vide.",
+  });
 
 export async function POST(request: Request) {
   const device = await getPortalDevice();
@@ -18,12 +48,6 @@ export async function POST(request: Request) {
   if (device.status === "banned") {
     return NextResponse.json({ error: "Cet appareil est banni." }, { status: 403 });
   }
-  if (device.status === "active_lifetime") {
-    return NextResponse.json(
-      { error: "Cet appareil dispose déjà d'une licence À vie." },
-      { status: 400 }
-    );
-  }
 
   let body: z.infer<typeof CheckoutSchema>;
   try {
@@ -32,16 +56,151 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Paramètres de paiement invalides." }, { status: 400 });
   }
 
-  const admin = createSupabaseAdmin();
-  const { data: plan } = await admin
-    .from("pricing_plans")
-    .select("*")
-    .eq("code", body.plan_code)
-    .eq("active", true)
-    .maybeSingle();
+  const rawItems: Array<{ code: PortalPlanCode; quantity: number }> =
+    body.items && body.items.length > 0
+      ? body.items
+      : body.plan_code
+        ? [{ code: body.plan_code, quantity: 1 }]
+        : [];
 
-  if (!plan) {
-    return NextResponse.json({ error: "Offre tarifaire introuvable." }, { status: 404 });
+  const mergedMap = new Map<PortalPlanCode, number>();
+  for (const item of rawItems) {
+    const isLicense = item.code === "b2c_1y" || item.code === "b2c_lifetime";
+    const cur = mergedMap.get(item.code) || 0;
+    mergedMap.set(item.code, isLicense ? 1 : Math.min(20, cur + item.quantity));
+  }
+
+  const has1y = mergedMap.has("b2c_1y");
+  const hasLifetime = mergedMap.has("b2c_lifetime");
+  if (has1y && hasLifetime) {
+    return NextResponse.json(
+      { error: "Choisissez une seule licence (1 An ou À Vie) dans le panier." },
+      { status: 400 }
+    );
+  }
+
+  const licenseCode: "b2c_1y" | "b2c_lifetime" | null = hasLifetime
+    ? "b2c_lifetime"
+    : has1y
+      ? "b2c_1y"
+      : null;
+
+  if (licenseCode && device.status === "active_lifetime") {
+    return NextResponse.json(
+      { error: "Cet appareil dispose déjà d'une licence À vie." },
+      { status: 400 }
+    );
+  }
+
+  const admin = createSupabaseAdmin();
+
+  const cleanContact = {
+    name: body.contact?.name?.trim() || null,
+    email: body.contact?.email?.trim() || null,
+    phone: body.contact?.phone?.trim() || null,
+  };
+  if (cleanContact.name || cleanContact.email || cleanContact.phone) {
+    try {
+      await saveDeviceContact(admin, device.id, cleanContact);
+    } catch (err) {
+      console.error("[portal/checkout] saveDeviceContact failed:", err);
+    }
+  }
+
+  const lineItems: StripeCheckoutLineItem[] = [];
+  const cartSummary: Array<{
+    code: PortalPlanCode;
+    label: string;
+    quantity: number;
+    unit_cents: number;
+    is_boutique: boolean;
+  }> = [];
+  let totalCents = 0;
+  let currency = "EUR";
+  const boutiqueLabels: string[] = [];
+
+  for (const [code, qty] of mergedMap.entries()) {
+    const multiPack = getPortalMultiPack(code);
+    if (multiPack) {
+      totalCents += multiPack.priceCents * qty;
+      currency = multiPack.currency;
+      boutiqueLabels.push(qty > 1 ? `${qty}× ${multiPack.shortLabel}` : multiPack.shortLabel);
+      lineItems.push({
+        name: `ApazPlayer — ${multiPack.label}`,
+        description:
+          multiPack.productTag ||
+          "Assistance technique et accompagnement prioritaire ApazPlayer.",
+        amountCents: multiPack.priceCents,
+        quantity: qty,
+      });
+      cartSummary.push({
+        code,
+        label: multiPack.shortLabel,
+        quantity: qty,
+        unit_cents: multiPack.priceCents,
+        is_boutique: true,
+      });
+    } else {
+      const { data: dbPlan } = await admin
+        .from("pricing_plans")
+        .select("*")
+        .eq("code", code)
+        .eq("active", true)
+        .maybeSingle();
+      if (!dbPlan) {
+        return NextResponse.json({ error: "Offre tarifaire introuvable." }, { status: 404 });
+      }
+      totalCents += dbPlan.price_cents;
+      currency = dbPlan.currency || "EUR";
+      lineItems.push({
+        name: `ApazPlayer — ${dbPlan.label} (${device.mac_address})`,
+        description:
+          dbPlan.description || "Licence logicielle ApazPlayer (lecteur multimédia uniquement).",
+        amountCents: dbPlan.price_cents,
+        quantity: 1,
+      });
+      cartSummary.push({
+        code,
+        label: dbPlan.label,
+        quantity: 1,
+        unit_cents: dbPlan.price_cents,
+        is_boutique: false,
+      });
+    }
+  }
+
+  if (totalCents <= 0 || lineItems.length === 0) {
+    return NextResponse.json({ error: "Panier vide." }, { status: 400 });
+  }
+
+  const hasBoutique = boutiqueLabels.length > 0;
+  const packLabel = hasBoutique ? boutiqueLabels.join(" + ") : null;
+  const combinedLabel = [
+    licenseCode === "b2c_lifetime"
+      ? "Licence À Vie"
+      : licenseCode === "b2c_1y"
+        ? "Licence 1 An"
+        : null,
+    packLabel,
+  ]
+    .filter(Boolean)
+    .join(" + ");
+
+  const paymentKind: "b2c_1y" | "b2c_lifetime" = licenseCode || "b2c_lifetime";
+  const skipLicenseActivation = !licenseCode;
+
+  if (body.provider === "paypal" && getPayPalMode() === "paypal_me") {
+    const paypalMeUrl = buildPayPalMeUrl(totalCents, currency);
+    return NextResponse.json({
+      mode: "paypal_me",
+      paypal_me_url: paypalMeUrl,
+      paypal_me_handle: getPayPalMeHandle(),
+      plan_code: licenseCode || cartSummary[0].code,
+      plan_label: combinedLabel,
+      amount_cents: totalCents,
+      currency,
+      reference: `${device.mac_address} - ${combinedLabel}`.slice(0, 80),
+    });
   }
 
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
@@ -51,12 +210,29 @@ export async function POST(request: Request) {
     .insert({
       provider: body.provider,
       provider_order_id: `pending_${crypto.randomUUID()}`,
-      kind: plan.kind,
-      amount_cents: plan.price_cents,
-      currency: plan.currency,
+      kind: paymentKind,
+      amount_cents: totalCents,
+      currency,
       status: "pending",
       device_id: device.id,
-      metadata: { mac_address: device.mac_address, plan_code: plan.code },
+      customer_email: cleanContact.email,
+      metadata: {
+        mac_address: device.mac_address,
+        plan_code: licenseCode || cartSummary[0].code,
+        cart_items: cartSummary,
+        skip_license_activation: skipLicenseActivation,
+        ...(hasBoutique
+          ? {
+              pack_label: packLabel,
+              order_voucher: true,
+              extra_vouchers_count: 1,
+              manual_capture: true,
+            }
+          : {}),
+        ...(cleanContact.name ? { contact_name: cleanContact.name } : {}),
+        ...(cleanContact.email ? { contact_email: cleanContact.email } : {}),
+        ...(cleanContact.phone ? { contact_phone: cleanContact.phone } : {}),
+      },
     })
     .select("*")
     .single();
@@ -72,14 +248,21 @@ export async function POST(request: Request) {
     if (body.provider === "stripe") {
       const session = await createStripeCheckout({
         paymentId: payment.id,
-        kind: plan.kind,
-        label: `${plan.label} (${device.mac_address})`,
-        description: plan.description,
-        amountCents: plan.price_cents,
-        currency: plan.currency,
+        kind: paymentKind,
+        label: `${combinedLabel} (${device.mac_address})`,
+        description: combinedLabel,
+        amountCents: totalCents,
+        currency,
+        customerEmail: cleanContact.email || undefined,
         successUrl: `${baseUrl}/api/portal/stripe-return?session_id={CHECKOUT_SESSION_ID}`,
         cancelUrl: `${baseUrl}/portal?payment=cancelled`,
-        metadata: { device_id: device.id, mac_address: device.mac_address },
+        metadata: {
+          device_id: device.id,
+          mac_address: device.mac_address,
+          ...(hasBoutique ? { manual_capture: "true" } : {}),
+        },
+        lineItems,
+        captureMethod: hasBoutique ? "manual" : "automatic",
       });
 
       await admin
@@ -91,9 +274,9 @@ export async function POST(request: Request) {
     } else {
       const order = await createPayPalOrder({
         paymentId: payment.id,
-        label: `${plan.label} (${device.mac_address})`,
-        amountCents: plan.price_cents,
-        currency: plan.currency,
+        label: `${combinedLabel} (${device.mac_address})`,
+        amountCents: totalCents,
+        currency,
         returnUrl: `${baseUrl}/api/portal/paypal-return`,
         cancelUrl: `${baseUrl}/portal?payment=cancelled`,
       });

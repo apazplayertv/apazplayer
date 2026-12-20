@@ -90,10 +90,15 @@ export function isValidMac(mac: string): boolean {
 export function deriveVirtualMac(
   hardwareFingerprint: string,
   appId = "apazplayer",
-  salt = process.env.MAC_DERIVATION_SALT || "apazplayer-dev-mac-salt"
+  salt?: string
 ): string {
+  const resolvedSalt = salt?.trim() || process.env.MAC_DERIVATION_SALT?.trim();
+  if (!resolvedSalt && process.env.NODE_ENV === "production") {
+    throw new Error("MAC_DERIVATION_SALT is required in production");
+  }
+  const effectiveSalt = resolvedSalt || "apazplayer-dev-mac-salt";
   const digest = crypto
-    .createHmac("sha256", salt)
+    .createHmac("sha256", effectiveSalt)
     .update(`${appId}:${hardwareFingerprint.trim()}`)
     .digest();
   const bytes = Uint8Array.from(digest.subarray(0, 6));
@@ -231,7 +236,7 @@ export function verifyLicenseCertificate(
 
 export interface SignedTokenClaims {
   sub: string;
-  kind: "portal" | "device";
+  kind: "portal" | "device" | "vip";
   mac: string;
   app_id: string;
   exp: number;

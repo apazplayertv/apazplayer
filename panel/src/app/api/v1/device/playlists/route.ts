@@ -6,6 +6,7 @@ import {
   verifySecret,
   verifyToken,
 } from "@/lib/crypto";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DevicePlaylistRow, DeviceRow, PlaylistPayload } from "@/lib/types";
 
@@ -32,10 +33,19 @@ export async function GET(request: Request) {
     const mac = request.headers.get("x-device-mac");
     const key = request.headers.get("x-device-key");
     if (mac && key) {
+      const ip = getClientIp(request);
+      const normMac = normalizeMac(mac);
+      const rl = checkRateLimit(`device_playlists:${ip}:${normMac}`, 10, 60_000);
+      if (!rl.allowed) {
+        return NextResponse.json(
+          { error: "Trop de tentatives. Réessayez dans un instant." },
+          { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+        );
+      }
       const { data } = await admin
         .from("devices")
         .select("*")
-        .eq("mac_address", normalizeMac(mac))
+        .eq("mac_address", normMac)
         .maybeSingle();
       if (data && verifySecret(key, data.device_key_hash)) {
         device = data as DeviceRow;

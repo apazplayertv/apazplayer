@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePanelUser } from "@/lib/auth";
-import { createPayPalOrder } from "@/lib/payments/paypal";
+import { buildPayPalMeUrl, createPayPalOrder, getPayPalMeHandle, getPayPalMode } from "@/lib/payments/paypal";
 import { createStripeCheckout } from "@/lib/payments/stripe";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -41,6 +41,20 @@ export async function POST(request: Request) {
 
   if (!plan || plan.credits_granted <= 0) {
     return NextResponse.json({ error: "Pack de crédits introuvable." }, { status: 404 });
+  }
+
+  if (body.provider === "paypal" && getPayPalMode() === "paypal_me") {
+    const paypalMeUrl = buildPayPalMeUrl(plan.price_cents, plan.currency);
+    return NextResponse.json({
+      mode: "paypal_me",
+      paypal_me_url: paypalMeUrl,
+      paypal_me_handle: getPayPalMeHandle(),
+      plan_code: plan.code,
+      plan_label: `${plan.label} (${plan.credits_granted} crédits)`,
+      amount_cents: plan.price_cents,
+      currency: plan.currency,
+      reference: `Revendeur ${profile.email} - ${plan.credits_granted} credits`,
+    });
   }
 
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");

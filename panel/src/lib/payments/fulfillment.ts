@@ -1,8 +1,14 @@
+import crypto from "crypto";
 import { createSupabaseAdmin } from "../supabase/server";
 import { writeAuditLog } from "../auth";
-import { decryptString } from "../crypto";
+import { decryptString, generateVoucherCode, hashSecret } from "../crypto";
+import { extractDeviceContact } from "../device-contact";
 import { getMailConfig, sendSupportEmail } from "../mail";
-import { sendCustomerWelcomeEmail } from "../welcome-email";
+import {
+  sendCustomerWelcomeEmail,
+  sendVipPassRequestEmail,
+  sendVipPassValidatedEmail,
+} from "../welcome-email";
 
 function formatEurCents(cents: number, currency: string): string {
   const value = (cents / 100).toFixed(2).replace(".", ",");
@@ -98,10 +104,33 @@ interface PaymentRecord {
   currency: string;
 }
 
+interface FulfillRpcResult {
+  fulfilled: boolean;
+  already_completed: boolean;
+  payment?: PaymentRecord & { customer_email?: string | null };
+  device?: {
+    id: string;
+    mac_address: string;
+    device_key_enc: string | null;
+    device_key_iv: string | null;
+    device_key_tag: string | null;
+    country_code: string | null;
+    city: string | null;
+    platform: string | null;
+    app_version: string | null;
+  };
+  new_balance?: number | null;
+  reseller?: {
+    email: string | null;
+    display_name: string | null;
+  };
+}
+
 /**
- * Idempotently fulfills a completed payment (Stripe or PayPal).
- * Uses an atomic conditional update `status = 'pending' -> 'completed'` so concurrent
- * webhooks + return-URL captures can NEVER double-credit or double-extend a license.
+ * Idempotently and atomically fulfills a completed payment (Stripe or PayPal).
+ * Uses `rpc_fulfill_payment` so the payment status transition and the license
+ * activation / reseller credit grant happen inside a single Postgres transaction
+ * (preventing dropped paid orders on transient errors and preventing double-credit).
  */
 export async function fulfillCompletedPayment(params: {
   paymentId: string;
@@ -109,86 +138,103 @@ export async function fulfillCompletedPayment(params: {
   customerEmail?: string | null;
 }): Promise<{ fulfilled: boolean; alreadyCompleted: boolean }> {
   const admin = createSupabaseAdmin();
-  const nowIso = new Date().toISOString();
 
-  const updateFields: Record<string, unknown> = {
-    status: "completed",
-    completed_at: nowIso,
-  };
-  if (params.providerEventId) {
-    updateFields.provider_event_id = params.providerEventId;
-  }
-  if (params.customerEmail) {
-    updateFields.customer_email = params.customerEmail;
-  }
-
-  const { data: claimed, error: claimErr } = await admin
-    .from("payments")
-    .update(updateFields)
-    .eq("id", params.paymentId)
-    .eq("status", "pending")
-    .select("*")
-    .maybeSingle();
-
-  if (claimErr) {
-    // Unique constraint on provider_event_id means already processed
-    if (claimErr.code === "23505") {
-      return { fulfilled: false, alreadyCompleted: true };
-    }
-    throw claimErr;
-  }
-
-  if (!claimed) {
-    const { data: existing } = await admin
+  // Inspect metadata first to handle pure boutique orders (skip_license_activation)
+  // without activating a device license via rpc_fulfill_payment
+  let preMeta: Record<string, unknown> = {};
+  let prePayment: (PaymentRecord & { customer_email?: string | null; metadata?: Record<string, unknown> }) | null = null;
+  try {
+    const { data: pRow } = await admin
       .from("payments")
-      .select("status")
+      .select("id, provider, provider_order_id, kind, status, device_id, reseller_id, credits_amount, amount_cents, currency, customer_email, metadata")
       .eq("id", params.paymentId)
       .maybeSingle();
+    if (pRow) {
+      prePayment = pRow as PaymentRecord & { customer_email?: string | null; metadata?: Record<string, unknown> };
+      preMeta = (pRow.metadata || {}) as Record<string, unknown>;
+    }
+  } catch {
+    // fallback to normal RPC path
+  }
+
+  const skipLicenseActivation = Boolean(preMeta.skip_license_activation);
+  let result: FulfillRpcResult | null = null;
+
+  if (skipLicenseActivation && prePayment) {
+    if (prePayment.status === "completed") {
+      return { fulfilled: false, alreadyCompleted: true };
+    }
+    if (prePayment.status !== "pending") {
+      return { fulfilled: false, alreadyCompleted: false };
+    }
+
+    const { data: updatedPay, error: updErr } = await admin
+      .from("payments")
+      .update({
+        status: "completed",
+        completed_at: new Date().toISOString(),
+        ...(params.providerEventId ? { provider_event_id: params.providerEventId } : {}),
+        ...(params.customerEmail ? { customer_email: params.customerEmail } : {}),
+      })
+      .eq("id", params.paymentId)
+      .eq("status", "pending")
+      .select("id, provider, provider_order_id, kind, status, device_id, reseller_id, credits_amount, amount_cents, currency, customer_email")
+      .maybeSingle();
+
+    if (updErr) {
+      if (updErr.code === "23505") {
+        return { fulfilled: false, alreadyCompleted: true };
+      }
+      throw updErr;
+    }
+    if (!updatedPay) {
+      return { fulfilled: false, alreadyCompleted: true };
+    }
+
+    let devObj: FulfillRpcResult["device"] | undefined;
+    if (updatedPay.device_id) {
+      const { data: dRow } = await admin
+        .from("devices")
+        .select("id, mac_address, device_key_enc, device_key_iv, device_key_tag, country_code, city, platform, app_version")
+        .eq("id", updatedPay.device_id)
+        .maybeSingle();
+      if (dRow) devObj = dRow as FulfillRpcResult["device"];
+    }
+
+    result = {
+      fulfilled: true,
+      already_completed: false,
+      payment: updatedPay as PaymentRecord & { customer_email?: string | null },
+      device: devObj,
+    };
+  } else {
+    const { data: rpcRaw, error: rpcErr } = await admin.rpc("rpc_fulfill_payment", {
+      p_payment_id: params.paymentId,
+      p_provider_event_id: params.providerEventId ?? null,
+      p_customer_email: params.customerEmail ?? null,
+    });
+
+    if (rpcErr) {
+      if (rpcErr.code === "23505") {
+        return { fulfilled: false, alreadyCompleted: true };
+      }
+      throw rpcErr;
+    }
+
+    result = rpcRaw as FulfillRpcResult | null;
+  }
+
+  if (!result || !result.fulfilled || !result.payment) {
     return {
       fulfilled: false,
-      alreadyCompleted: existing?.status === "completed",
+      alreadyCompleted: Boolean(result?.already_completed),
     };
   }
 
-  const payment = claimed as PaymentRecord;
+  const payment = result.payment;
 
-  if (payment.kind === "b2c_1y" || payment.kind === "b2c_lifetime") {
-    if (!payment.device_id) {
-      throw new Error(`Payment ${payment.id} missing device_id`);
-    }
-    const { data: device } = await admin
-      .from("devices")
-      .select("id, status, license_activated_at, license_expires_at, mac_address, device_key_enc, device_key_iv, device_key_tag, country_code, city, platform, app_version")
-      .eq("id", payment.device_id)
-      .single();
-
-    if (!device) {
-      throw new Error(`Device ${payment.device_id} not found for payment ${payment.id}`);
-    }
-
-    const now = new Date();
-    let newStatus: "active_1y" | "active_lifetime" = "active_1y";
-    let newExpires: string | null = null;
-
-    if (payment.kind === "b2c_lifetime") {
-      newStatus = "active_lifetime";
-      newExpires = null;
-    } else {
-      const base =
-        device.license_expires_at && new Date(device.license_expires_at) > now
-          ? new Date(device.license_expires_at)
-          : now;
-      newExpires = new Date(base.getTime() + 365 * 86_400_000).toISOString();
-    }
-
-    await admin
-      .from("devices")
-      .update({
-        status: newStatus,
-        license_activated_at: device.license_activated_at || nowIso,
-        license_expires_at: newExpires,
-      })
-      .eq("id", device.id);
+  if ((payment.kind === "b2c_1y" || payment.kind === "b2c_lifetime") && result.device) {
+    const device = result.device;
 
     await writeAuditLog({
       actorRole: "payment_webhook",
@@ -203,7 +249,7 @@ export async function fulfillCompletedPayment(params: {
       },
     });
 
-    const customerEmail = params.customerEmail || (claimed as { customer_email?: string | null }).customer_email || null;
+    const customerEmail = params.customerEmail || payment.customer_email || null;
     const locLabel = [device.city, device.country_code].filter(Boolean).join(", ");
     let plainDeviceKey: string | null = null;
     if (device.device_key_enc && device.device_key_iv && device.device_key_tag) {
@@ -214,18 +260,181 @@ export async function fulfillCompletedPayment(params: {
       }
     }
 
-    await Promise.all([
+    // Check if this payment is a Boutique Order / Pack -> generate dispatch voucher code(s) idempotently
+    let packLabel: string | null = null;
+    let preAuthTicketCode = "";
+    let isOrderVoucher = false;
+    let generatedVoucherCodes: string[] = [];
+    try {
+      const { data: payMetaRow } = await admin
+        .from("payments")
+        .select("metadata")
+        .eq("id", payment.id)
+        .maybeSingle();
+      const meta = (payMetaRow?.metadata || {}) as Record<string, unknown>;
+      const extraCount = Number(meta.extra_vouchers_count || 0);
+      isOrderVoucher = Boolean(meta.order_voucher);
+      if (typeof meta.order_ticket_code === "string" && meta.order_ticket_code.trim()) {
+        preAuthTicketCode = meta.order_ticket_code.trim();
+      }
+      if (typeof meta.pack_label === "string" && meta.pack_label.trim()) {
+        packLabel = meta.pack_label.trim();
+      }
+      if (Number.isInteger(extraCount) && extraCount > 0 && extraCount <= 50) {
+        const noteTag = `pack:${payment.id}`;
+        const { data: existingVouchers } = await admin
+          .from("vouchers")
+          .select("code")
+          .eq("note", noteTag);
+        if (existingVouchers && existingVouchers.length > 0) {
+          generatedVoucherCodes = existingVouchers.map((v) => v.code);
+        } else {
+          const rows = Array.from({ length: extraCount }, () => ({
+            code: generateVoucherCode(isOrderVoucher ? "BON" : "APAZ"),
+            app_id: "apazplayer",
+            plan: "lifetime",
+            note: noteTag,
+          }));
+          const { data: insertedVouchers } = await admin
+            .from("vouchers")
+            .insert(rows)
+            .select("code");
+          generatedVoucherCodes = (insertedVouchers || []).map((v) => v.code);
+        }
+      }
+    } catch (err) {
+      console.error("[fulfillment] order voucher generation failed:", err);
+    }
+
+    const targetWithVoucher =
+      isOrderVoucher && generatedVoucherCodes.length > 0
+        ? `Bon usine : ${generatedVoucherCodes[0]} · MAC ${device.mac_address}${locLabel ? ` (${locLabel})` : ""}`
+        : locLabel
+          ? `MAC ${device.mac_address} (${locLabel})`
+          : `MAC ${device.mac_address}`;
+
+    // If this is a Boutique physical order (T-shirt, Sweat, Costume), create a live Admin alert ticket + audit log
+    let contactEmail = customerEmail;
+    let contactName: string | null = null;
+    let contactPhone: string | null = null;
+    if (isOrderVoucher && generatedVoucherCodes.length > 0) {
+      const orderCode = preAuthTicketCode || generatedVoucherCodes[0];
+      try {
+        const { data: fullDevRow } = await admin
+          .from("devices")
+          .select("*")
+          .eq("id", device.id)
+          .maybeSingle();
+        const devContact = extractDeviceContact(
+          (fullDevRow || null) as Record<string, unknown> | null
+        );
+        contactEmail = customerEmail || devContact.email || null;
+        contactName = devContact.name || null;
+        contactPhone = devContact.phone || null;
+
+        const { data: existingTicket } = await admin
+          .from("support_tickets")
+          .select("id")
+          .eq("ticket_code", orderCode)
+          .maybeSingle();
+
+        const amountStr = formatEurCents(payment.amount_cents, payment.currency);
+        if (!existingTicket) {
+          const orderBody = [
+            `Nouvelle commande Boutique payée (${payment.provider.toUpperCase()})`,
+            `Numéro de commande (Bon usine) : ${orderCode}`,
+            `Produit : ${packLabel || "Produit officiel ApazPlayer"}`,
+            `Montant réglé : ${amountStr}`,
+            "",
+            "Informations de contact client :",
+            `Nom : ${contactName || "Non renseigné"}`,
+            `E-mail : ${contactEmail || "Non renseigné"}`,
+            `Téléphone : ${contactPhone || "Non renseigné"}`,
+            `Adresse MAC : ${device.mac_address}`,
+            ...(locLabel ? [`Localisation : ${locLabel}`] : []),
+          ].join("\n");
+
+          const { data: createdTicket } = await admin
+            .from("support_tickets")
+            .insert({
+              ticket_code: orderCode,
+              access_token_hash: hashSecret(crypto.randomBytes(16).toString("hex")),
+              email: contactEmail || "client@apazplayer.com",
+              mac_address: device.mac_address,
+              platform: device.platform || "other",
+              category: "activation",
+              subject: `[Boutique] ${packLabel || "Commande Officielle"} · ${orderCode}`.slice(0, 140),
+              status: "open",
+              unread_by_admin: true,
+              unread_by_user: false,
+            })
+            .select("id")
+            .single();
+
+          if (createdTicket?.id) {
+            await admin.from("support_messages").insert({
+              ticket_id: createdTicket.id,
+              sender: "user",
+              body: orderBody,
+            });
+          }
+        } else {
+          await admin.from("support_messages").insert({
+            ticket_id: existingTicket.id,
+            sender: "admin",
+            body: `✅ Paiement Stripe validé et encaissé (${amountStr}). Bon usine : ${generatedVoucherCodes[0]}.`,
+          });
+          await admin
+            .from("support_tickets")
+            .update({ updated_at: new Date().toISOString() })
+            .eq("id", existingTicket.id);
+        }
+
+        await writeAuditLog({
+          actorRole: "payment_webhook",
+          action: "boutique.order_paid",
+          targetType: "device",
+          targetId: device.id,
+          metadata: {
+            tracking_code: orderCode,
+            payment_id: payment.id,
+            order_kind: "boutique",
+            plan_label: packLabel || "Produit officiel ApazPlayer",
+            amount_total: payment.amount_cents,
+            payment_method: payment.provider,
+            contact_email: contactEmail,
+            contact_name: contactName,
+            contact_phone: contactPhone,
+          },
+        });
+      } catch (err) {
+        console.error("[fulfillment] boutique live alert creation failed:", err);
+      }
+    }
+
+    const adminTargetLabel = [
+      targetWithVoucher,
+      contactName ? `Client : ${contactName}` : null,
+      contactPhone ? `Tél : ${contactPhone}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    const emailTasks: Promise<unknown>[] = [
       notifySaleByEmail({
-        kindLabel: payment.kind === "b2c_lifetime" ? "Licence À Vie" : "Licence 1 An",
+        kindLabel:
+          !skipLicenseActivation && packLabel
+            ? `${payment.kind === "b2c_lifetime" ? "Licence À Vie" : "Licence 1 An"} + ${packLabel}`
+            : packLabel || (payment.kind === "b2c_lifetime" ? "Licence À Vie" : "Licence 1 An"),
         amountCents: payment.amount_cents,
         currency: payment.currency,
         provider: payment.provider,
-        targetLabel: locLabel ? `MAC ${device.mac_address} (${locLabel})` : `MAC ${device.mac_address}`,
-        customerEmail,
+        targetLabel: adminTargetLabel,
+        customerEmail: contactEmail,
       }),
-      customerEmail
+      !skipLicenseActivation && contactEmail
         ? sendCustomerWelcomeEmail({
-            to: customerEmail,
+            to: contactEmail,
             kind: payment.kind,
             macAddress: device.mac_address,
             deviceKey: plainDeviceKey,
@@ -240,35 +449,68 @@ export async function fulfillCompletedPayment(params: {
             console.error("[fulfillment] customer welcome email failed:", err);
           })
         : Promise.resolve(),
-    ]);
+    ];
+
+    if (contactEmail && generatedVoucherCodes.length > 0) {
+      const cfg = getMailConfig();
+      if (cfg) {
+        if (isOrderVoucher) {
+          const orderCode = preAuthTicketCode || generatedVoucherCodes[0];
+          emailTasks.push(
+            sendVipPassValidatedEmail({
+              to: contactEmail,
+              orderCode,
+              packLabel,
+              amountCents: payment.amount_cents,
+              currency: payment.currency,
+              provider: payment.provider,
+              macAddress: device.mac_address,
+              countryCode: device.country_code,
+              clientName: contactName,
+            }).catch((err) => {
+              console.error("[fulfillment] vip pass validated email failed:", err);
+            })
+          );
+        } else {
+          emailTasks.push(
+            sendSupportEmail({
+              to: contactEmail,
+              subject: `Vos ${generatedVoucherCodes.length} codes d'activation ApazPlayer — ${packLabel || "Pack Multi-Appareils"}`,
+              badge: "PACK MULTI-APPAREILS",
+              headline: `Vos ${generatedVoucherCodes.length} codes d'activation À Vie`,
+              includeSignature: true,
+              ctaLabel: "Ouvrir mon Portail ApazPlayer",
+              ctaUrl: "https://panel.apazplayer.com/portal",
+              text: [
+                "Merci pour votre commande ApazPlayer !",
+                "",
+                `Offre : ${packLabel || "Pack Multi-Appareils"}`,
+                `1er appareil activé (MAC) : ${device.mac_address}`,
+                "",
+                `Voici vos ${generatedVoucherCodes.length} codes d'activation À Vie (utilisables sur Android, Fire Stick, Windows, Samsung, LG et PS5) :`,
+                "",
+                ...generatedVoucherCodes.map((code, idx) => `${idx + 1}. ${code}`),
+                "",
+                "Comment les utiliser :",
+                "Connectez chaque nouvel appareil sur https://panel.apazplayer.com/portal avec son adresse MAC et sa clé, puis saisissez simplement l'un des codes ci-dessus dans « Code d'activation ».",
+              ].join("\n"),
+            }).catch((err) => {
+              console.error("[fulfillment] multi-device vouchers email failed:", err);
+            })
+          );
+        }
+      }
+    }
+
+    await Promise.all(emailTasks);
 
     return { fulfilled: true, alreadyCompleted: false };
   }
 
-  if (payment.kind === "b2b_credits") {
-    if (!payment.reseller_id || payment.credits_amount <= 0) {
-      throw new Error(`Invalid B2B payment ${payment.id}`);
-    }
-    const { data: rpcData, error: rpcErr } = await admin.rpc("rpc_adjust_credits", {
-      p_actor_id: payment.reseller_id,
-      p_target_reseller_id: payment.reseller_id,
-      p_delta: payment.credits_amount,
-      p_reason: "purchase",
-      p_payment_id: payment.id,
-      p_note: `Achat ${payment.credits_amount} crédits (${payment.provider.toUpperCase()})`,
-    });
-    if (rpcErr) throw rpcErr;
-
-    const { data: resellerProfile } = await admin
-      .from("profiles")
-      .select("email, display_name, credits_balance")
-      .eq("id", payment.reseller_id)
-      .maybeSingle();
-
-    const newBalance =
-      typeof (rpcData as { credits_balance?: unknown } | null)?.credits_balance === "number"
-        ? ((rpcData as { credits_balance: number }).credits_balance)
-        : (resellerProfile?.credits_balance ?? null);
+  if (payment.kind === "b2b_credits" && payment.reseller_id) {
+    const newBalance = typeof result.new_balance === "number" ? result.new_balance : null;
+    const resellerEmail = result.reseller?.email || params.customerEmail || null;
+    const resellerName = result.reseller?.display_name || "Revendeur";
 
     await writeAuditLog({
       actorId: payment.reseller_id,
@@ -283,9 +525,6 @@ export async function fulfillCompletedPayment(params: {
         amount_cents: payment.amount_cents,
       },
     });
-
-    const resellerEmail = resellerProfile?.email || params.customerEmail;
-    const resellerName = resellerProfile?.display_name || "Revendeur";
 
     await Promise.all([
       notifySaleByEmail({
@@ -313,4 +552,212 @@ export async function fulfillCompletedPayment(params: {
   }
 
   return { fulfilled: false, alreadyCompleted: false };
+}
+
+/**
+ * Records a Stripe manual-capture pre-authorization (requires_capture) for a
+ * Boutique hardware order WITHOUT charging the card or fulfilling yet.
+ * Creates an idempotent live BON-XXXXXX order ticket so the Super-Admin can
+ * chat with the customer and click "Valider & encaisser Stripe" or "Annuler".
+ */
+export async function recordAuthorizedBoutiquePayment(params: {
+  paymentId: string;
+  paymentIntentId: string;
+  customerEmail?: string | null;
+}): Promise<{ ok: boolean; alreadyRecorded?: boolean; ticketCode?: string }> {
+  const admin = createSupabaseAdmin();
+  const { data: payment } = await admin
+    .from("payments")
+    .select("*")
+    .eq("id", params.paymentId)
+    .maybeSingle();
+
+  if (!payment) {
+    return { ok: false };
+  }
+  if (payment.status === "completed") {
+    return { ok: true, alreadyRecorded: true };
+  }
+
+  const prevMeta = (payment.metadata || {}) as Record<string, unknown>;
+  if (
+    prevMeta.stripe_auth_status === "requires_capture" &&
+    typeof prevMeta.order_ticket_code === "string"
+  ) {
+    return {
+      ok: true,
+      alreadyRecorded: true,
+      ticketCode: prevMeta.order_ticket_code,
+    };
+  }
+
+  const orderCode =
+    typeof prevMeta.order_ticket_code === "string" && prevMeta.order_ticket_code.trim()
+      ? prevMeta.order_ticket_code.trim()
+      : `BON-${crypto.randomInt(100000, 999999)}`;
+
+  const packLabel =
+    typeof prevMeta.pack_label === "string" && prevMeta.pack_label.trim()
+      ? prevMeta.pack_label.trim()
+      : "Produit officiel ApazPlayer";
+
+  const authorizedAt = new Date().toISOString();
+  const mergedMeta = {
+    ...prevMeta,
+    stripe_payment_intent_id: params.paymentIntentId,
+    stripe_auth_status: "requires_capture",
+    stripe_authorized_at: authorizedAt,
+    order_ticket_code: orderCode,
+  };
+
+  await admin
+    .from("payments")
+    .update({
+      customer_email: params.customerEmail || payment.customer_email || null,
+      metadata: mergedMeta,
+    })
+    .eq("id", payment.id);
+
+  let macAddress = typeof prevMeta.mac_address === "string" ? prevMeta.mac_address : "";
+  let platform = "other";
+  let countryCode: string | null = null;
+  let contactEmail =
+    params.customerEmail ||
+    payment.customer_email ||
+    (typeof prevMeta.contact_email === "string" ? prevMeta.contact_email : null);
+  let contactName = typeof prevMeta.contact_name === "string" ? prevMeta.contact_name : null;
+  let contactPhone = typeof prevMeta.contact_phone === "string" ? prevMeta.contact_phone : null;
+
+  if (payment.device_id) {
+    const { data: fullDevRow } = await admin
+      .from("devices")
+      .select("*")
+      .eq("id", payment.device_id)
+      .maybeSingle();
+    if (fullDevRow) {
+      macAddress = String(fullDevRow.mac_address || macAddress);
+      platform = String(fullDevRow.platform || platform);
+      countryCode = typeof fullDevRow.country_code === "string" ? fullDevRow.country_code : null;
+      const devContact = extractDeviceContact(fullDevRow as Record<string, unknown>);
+      contactEmail = contactEmail || devContact.email || null;
+      contactName = contactName || devContact.name || null;
+      contactPhone = contactPhone || devContact.phone || null;
+    }
+  }
+
+  const amountStr = formatEurCents(payment.amount_cents, payment.currency);
+
+  const { data: existingTicket } = await admin
+    .from("support_tickets")
+    .select("id")
+    .eq("ticket_code", orderCode)
+    .maybeSingle();
+
+  if (!existingTicket) {
+    const orderBody = [
+      `⏳ EMPREINTE STRIPE PRÉ-AUTORISÉE — À VALIDER MANUELLEMENT (${amountStr})`,
+      `Numéro de commande : ${orderCode}`,
+      `Produit : ${packLabel}`,
+      `Montant réservé : ${amountStr} (non débité tant que vous n'avez pas validé)`,
+      `Stripe PaymentIntent : ${params.paymentIntentId}`,
+      "",
+      "Informations de contact client :",
+      `Nom : ${contactName || "Non renseigné"}`,
+      `E-mail : ${contactEmail || "Non renseigné"}`,
+      `Téléphone : ${contactPhone || "Non renseigné"}`,
+      `Adresse MAC : ${macAddress || "—"}`,
+      "",
+      "Échangez avec le client sur la livraison, puis cliquez sur « Valider & encaisser Stripe » ou « Annuler empreinte » dans votre bandeau Admin (validité 7 jours).",
+    ].join("\n");
+
+    const { data: createdTicket } = await admin
+      .from("support_tickets")
+      .insert({
+        ticket_code: orderCode,
+        access_token_hash: hashSecret(crypto.randomBytes(16).toString("hex")),
+        email: contactEmail || "client@apazplayer.com",
+        mac_address: macAddress || null,
+        platform,
+        category: "activation",
+        subject: `[Boutique · À valider] ${packLabel} · ${orderCode}`.slice(0, 140),
+        status: "open",
+        unread_by_admin: true,
+        unread_by_user: false,
+      })
+      .select("id")
+      .single();
+
+    if (createdTicket?.id) {
+      await admin.from("support_messages").insert({
+        ticket_id: createdTicket.id,
+        sender: "user",
+        body: orderBody,
+      });
+    }
+  }
+
+  await writeAuditLog({
+    actorRole: "payment_webhook",
+    action: "boutique.order_authorized",
+    targetType: "device",
+    targetId: payment.device_id || payment.id,
+    metadata: {
+      tracking_code: orderCode,
+      payment_id: payment.id,
+      stripe_payment_intent_id: params.paymentIntentId,
+      stripe_authorized_at: authorizedAt,
+      order_kind: "boutique",
+      plan_label: packLabel,
+      amount_total: payment.amount_cents,
+      payment_method: "stripe",
+      contact_email: contactEmail,
+      contact_name: contactName,
+      contact_phone: contactPhone,
+    },
+  });
+
+  const cfg = getMailConfig();
+  if (cfg) {
+    await Promise.all([
+      sendSupportEmail({
+        to: cfg.user,
+        replyTo: contactEmail || undefined,
+        subject: `⏳ Empreinte Stripe à valider (${amountStr}) — ${packLabel}`,
+        badge: "PRÉ-AUTORISATION STRIPE",
+        headline: `Commande Boutique à valider : ${amountStr}`,
+        includeSignature: true,
+        ctaLabel: "Valider dans le panel Admin",
+        ctaUrl: "https://panel.apazplayer.com/admin",
+        text: [
+          "Une nouvelle commande Boutique a été pré-autorisée par carte sur Stripe (non encore débitée) :",
+          "",
+          `Commande : ${orderCode}`,
+          `Produit : ${packLabel}`,
+          `Montant réservé : ${amountStr}`,
+          `Client : ${contactName || "Non renseigné"} · ${contactPhone || "—"} · ${contactEmail || "—"}`,
+          `MAC : ${macAddress || "—"}`,
+          "",
+          "Contactez le client puis cliquez sur « Valider & encaisser Stripe » dans votre bandeau Admin (sous 7 jours).",
+        ].join("\n"),
+      }).catch((err) => {
+        console.error("[fulfillment] pre-auth email alert failed:", err);
+      }),
+      contactEmail
+        ? sendVipPassRequestEmail({
+            to: contactEmail,
+            orderCode,
+            packLabel,
+            amountCents: payment.amount_cents,
+            currency: payment.currency,
+            macAddress,
+            countryCode,
+            clientName: contactName,
+          }).catch((err) => {
+            console.error("[fulfillment] vip pass request email failed:", err);
+          })
+        : Promise.resolve(),
+    ]);
+  }
+
+  return { ok: true, alreadyRecorded: false, ticketCode: orderCode };
 }

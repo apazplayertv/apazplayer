@@ -3,12 +3,16 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowRight,
   CheckCircle2,
   Copy,
   CreditCard,
+  Eye,
+  EyeOff,
   KeyRound,
   Link2,
   Lock,
+  Pencil,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -16,9 +20,13 @@ import {
   Ticket,
   Trash2,
   Tv,
+  Users,
+  X,
 } from "lucide-react";
 import { BrandHeader } from "@/components/BrandHeader";
+import { usePanelI18n } from "@/components/PanelI18nProvider";
 import { PayPalMeModal, type PayPalMeSession } from "@/components/PayPalMeModal";
+import { getLicenseImagePath } from "@/lib/portal-packs";
 import {
   formatDateFr,
   formatMacInput,
@@ -51,6 +59,9 @@ interface PortalData {
     host_preview: string;
     is_locked_by_reseller: boolean;
     has_pin: boolean;
+    url?: string;
+    server?: string;
+    username?: string;
     updated_at: string;
   }>;
   plans: Array<{
@@ -71,6 +82,7 @@ interface PortalData {
 
 function PortalContent() {
   const searchParams = useSearchParams();
+  const { lang } = usePanelI18n();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<PortalData | null>(null);
   const [macInput, setMacInput] = useState("");
@@ -80,15 +92,21 @@ function PortalContent() {
 
   const [banner, setBanner] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
-  // Playlist form state
-  const [plType, setPlType] = useState<"m3u" | "xtream">("m3u");
+  // Playlist form state (Xtream first by default)
+  const [editingPlaylistId, setEditingPlaylistId] = useState<string | null>(null);
+  const [plType, setPlType] = useState<"xtream" | "m3u">("xtream");
   const [plName, setPlName] = useState("");
   const [plUrl, setPlUrl] = useState("");
   const [plServer, setPlServer] = useState("");
   const [plUser, setPlUser] = useState("");
   const [plPass, setPlPass] = useState("");
+  const [showPlPass, setShowPlPass] = useState(false);
   const [plPin, setPlPin] = useState("");
   const [plSaving, setPlSaving] = useState(false);
+  const [plProgress, setPlProgress] = useState(0);
+  const [plSuccessName, setPlSuccessName] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmRegenKey, setConfirmRegenKey] = useState(false);
 
   // Voucher state
   const [voucherCode, setVoucherCode] = useState("");
@@ -98,8 +116,6 @@ function PortalContent() {
   const [checkoutBusy, setCheckoutBusy] = useState<string | null>(null);
   const [paypalMeSession, setPaypalMeSession] = useState<PayPalMeSession | null>(null);
   const [newGeneratedKey, setNewGeneratedKey] = useState<string | null>(null);
-  const [confirmOwnPlaylist, setConfirmOwnPlaylist] = useState(false);
-  const [highlightDisclaimer, setHighlightDisclaimer] = useState(false);
 
   const fetchMe = useCallback(async () => {
     try {
@@ -136,6 +152,10 @@ function PortalContent() {
 
     const qMac = searchParams.get("mac");
     const qKey = searchParams.get("key");
+    const qLang = searchParams.get("lang");
+    if (qMac && !qKey) {
+      setMacInput(formatMacInput(qMac));
+    }
     if (qMac && qKey) {
       setMacInput(formatMacInput(qMac));
       setKeyInput(qKey);
@@ -145,13 +165,23 @@ function PortalContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mac_address: qMac, device_key: qKey }),
       })
-        .then((r) => {
+        .then(async (r) => {
           if (r.ok) {
-            window.history.replaceState({}, "", "/portal");
+            const cleanUrl = qLang ? `/portal?lang=${encodeURIComponent(qLang)}` : "/portal";
+            window.history.replaceState({}, "", cleanUrl);
+          } else {
+            const errJson = await r.json().catch(() => ({}));
+            setAuthError(
+              errJson.error ||
+                "QR code expiré ou invalide. Saisissez votre MAC et Device Key manuellement."
+            );
           }
           return fetchMe();
         })
-        .catch(() => fetchMe());
+        .catch(() => {
+          setAuthError("QR code expiré ou invalide. Saisissez votre MAC et Device Key manuellement.");
+          return fetchMe();
+        });
     } else {
       fetchMe();
     }
@@ -186,43 +216,97 @@ function PortalContent() {
     setNewGeneratedKey(null);
   }
 
+  function normalizeUrlInput(raw: string): string {
+    const trimmed = raw.trim();
+    if (!trimmed) return "";
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    return `http://${trimmed}`;
+  }
+
+  function startEditPlaylist(pl: PortalData["playlists"][number]) {
+    setEditingPlaylistId(pl.id);
+    setPlType(pl.type);
+    setPlName(pl.name);
+    setPlUrl(pl.type === "m3u" ? pl.url || "" : "");
+    setPlServer(pl.type === "xtream" ? pl.server || "" : "");
+    setPlUser(pl.type === "xtream" ? pl.username || "" : "");
+    setPlPass("");
+    setPlPin("");
+    setShowPlPass(false);
+    setPlSuccessName(null);
+    setBanner(null);
+    document
+      .getElementById("portal-add-playlist")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function cancelEditPlaylist() {
+    setEditingPlaylistId(null);
+    setPlName("");
+    setPlUrl("");
+    setPlServer("");
+    setPlUser("");
+    setPlPass("");
+    setPlPin("");
+    setShowPlPass(false);
+  }
+
   async function handleAddPlaylist(e: React.FormEvent) {
     e.preventDefault();
+    const submittedName = plName.trim();
+    const isEditing = Boolean(editingPlaylistId);
     setPlSaving(true);
+    setPlSuccessName(null);
+    setPlProgress(35);
     setBanner(null);
     try {
+      const normalizedUrl = normalizeUrlInput(plUrl);
+      const normalizedServer = normalizeUrlInput(plServer);
       const body =
         plType === "m3u"
-          ? { type: "m3u", name: plName, url: plUrl, pin: plPin }
+          ? { type: "m3u", name: submittedName, url: normalizedUrl, pin: plPin }
           : {
               type: "xtream",
-              name: plName,
-              server: plServer,
-              username: plUser,
-              password: plPass,
+              name: submittedName,
+              server: normalizedServer,
+              username: plUser.trim(),
+              password: plPass.trim(),
               pin: plPin,
             };
-      const res = await fetch("/api/portal/playlists", {
-        method: "POST",
+      const endpoint = isEditing
+        ? `/api/portal/playlists/${editingPlaylistId}`
+        : "/api/portal/playlists";
+      const res = await fetch(endpoint, {
+        method: isEditing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       const json = await res.json();
       if (!res.ok) {
+        setPlProgress(0);
         setBanner({ kind: "err", text: json.error || "Impossible d'ajouter la playlist." });
       } else {
+        setPlProgress(100);
+        setEditingPlaylistId(null);
         setPlName("");
         setPlUrl("");
         setPlServer("");
         setPlUser("");
         setPlPass("");
         setPlPin("");
+        setShowPlPass(false);
+        setPlSuccessName(submittedName || "Playlist");
         setBanner({
           kind: "ok",
-          text: "Playlist ajoutée et chiffrée ! Elle apparaîtra au prochain lancement ou clic sur Actualiser dans ApazPlayer.",
+          text: isEditing
+            ? "Playlist mise à jour ! Cliquez sur « Actualiser » dans ApazPlayer."
+            : "Validé ! Votre playlist a bien été envoyée à votre application.",
         });
         await fetchMe();
       }
+    } catch {
+      setPlProgress(0);
+      setBanner({ kind: "err", text: "Erreur réseau." });
     } finally {
       setPlSaving(false);
     }
@@ -230,6 +314,10 @@ function PortalContent() {
 
   async function handleDeletePlaylist(id: string) {
     setBanner(null);
+    setConfirmDeleteId(null);
+    if (editingPlaylistId === id) {
+      cancelEditPlaylist();
+    }
     const res = await fetch(`/api/portal/playlists/${id}`, { method: "DELETE" });
     const json = await res.json();
     if (!res.ok) {
@@ -296,9 +384,11 @@ function PortalContent() {
   }
 
   async function handleRegenerateKey() {
-    if (!confirm("Régénérer la Device Key ? L'ancienne clé ne permettra plus de se connecter au portail.")) {
+    if (!confirmRegenKey) {
+      setConfirmRegenKey(true);
       return;
     }
+    setConfirmRegenKey(false);
     const res = await fetch("/api/portal/regenerate-key", { method: "POST" });
     const json = await res.json();
     if (res.ok && json.device_key) {
@@ -321,114 +411,98 @@ function PortalContent() {
   if (!data?.authenticated) {
     return (
       <div className="min-h-screen">
-        <div>
-          <BrandHeader />
-          <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
-            <div className="grid items-center gap-8 lg:grid-cols-12">
-              <div className="glass-card glass-hover rounded-3xl p-8 lg:col-span-6">
-                <div className="mb-6">
-                  <div className="icon-orb mb-4 h-12 w-12 bg-gradient-to-br from-[#40baff]/30 to-[#7dede5]/30 text-[#c8f4ff]">
-                    <Tv className="h-6 w-6" />
-                  </div>
-                  <h1 className="text-2xl font-extrabold text-white sm:text-3xl">
-                    Portail Client <span className="grad-text">ApazPlayer</span>
-                  </h1>
-                  <p className="mt-2 text-sm text-[#8e9bb5]">
-                    Saisissez l&apos;adresse MAC et la Device Key affichées dans{" "}
-                    <strong className="text-white">Paramètres → Activation</strong> sur votre TV, PS5 ou PC.
-                  </p>
-                </div>
-
-                <form onSubmit={handleLogin} className="space-y-4">
-                  <label className="block">
-                    <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#8e9bb5]">
-                      Adresse MAC
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      value={macInput}
-                      onChange={(e) => setMacInput(formatMacInput(e.target.value))}
-                      placeholder="A4:7F:2C:91:0B:E3"
-                      className="input-apaz mac-mono w-full rounded-xl px-4 py-3 text-base"
-                    />
-                  </label>
-
-                  <label className="block">
-                    <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#8e9bb5]">
-                      Device Key (6 chiffres)
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      value={keyInput}
-                      onChange={(e) => setKeyInput(e.target.value.replace(/\s+/g, ""))}
-                      placeholder="482917"
-                      className="input-apaz mac-mono w-full rounded-xl px-4 py-3 text-base"
-                    />
-                  </label>
-
-                  {authError && (
-                    <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
-                      {authError}
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={authSubmitting}
-                    className="btn-apaz w-full rounded-xl py-3.5 text-sm"
-                  >
-                    {authSubmitting ? "Vérification…" : "Accéder à mon appareil"}
-                  </button>
-                </form>
-
-                <p className="mt-6 text-center text-[11px] text-[#8e9bb5]">
-                  Astuce : scannez le QR Code affiché sur votre TV/PS5 pour vous connecter sans rien taper.
-                </p>
-              </div>
-
-              <div className="space-y-4 lg:col-span-6">
-                <div className="glass-card glass-hover rounded-3xl p-6">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                    <span className="text-sm font-bold text-white">Aperçu de votre espace</span>
-                    <span className="rounded-full border border-[#7dede5]/30 bg-[#7dede5]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#7dede5]">
-                      Essai 14 jours
-                    </span>
-                  </div>
-                  <div className="mt-4 space-y-3 text-xs">
-                    <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#040915]/80 px-4 py-3">
-                      <span className="text-[#8e9bb5]">1. Saisissez MAC + Device Key</span>
-                      <span className="mac-mono font-bold text-[#c8f4ff]">A4:7F:2C:…</span>
-                    </div>
-                    <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#040915]/80 px-4 py-3">
-                      <span className="text-[#8e9bb5]">2. Envoyez vos playlists</span>
-                      <span className="font-semibold text-[#40baff]">M3U · Xtream</span>
-                    </div>
-                    <div className="flex items-center justify-between rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.06] px-4 py-3">
-                      <span className="text-[#c5d9e8]">3. Activez en 1 clic</span>
-                      <span className="font-bold text-emerald-300">5,99 € / 9,99 €</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="glass-card glass-hover rounded-2xl p-4">
-                    <div className="text-xs font-bold text-[#7dede5]">Paiement unique</div>
-                    <p className="mt-1 text-xs text-[#8e9bb5]">
-                      Stripe sécurisé, PayPal ou code Voucher — aucun prélèvement caché.
-                    </p>
-                  </div>
-                  <div className="glass-card glass-hover rounded-2xl p-4">
-                    <div className="text-xs font-bold text-[#40baff]">Chiffrement AES-256</div>
-                    <p className="mt-1 text-xs text-[#8e9bb5]">
-                      Vos liens M3U &amp; Xtream sont protégés de bout en bout.
-                    </p>
-                  </div>
-                </div>
-              </div>
+        <BrandHeader />
+        <main className="mx-auto max-w-4xl px-5 pb-24 pt-12 sm:px-8 sm:pt-20">
+          {/* Centered Apple-style Hero */}
+          <section className="mx-auto max-w-xl text-center">
+            <div className="inline-flex items-center gap-2 text-xs font-medium tracking-wide text-[#8e9bb5]">
+              <Tv className="h-3.5 w-3.5 text-[#7dede5]" />
+              <span>TV · PS5 · PC · Mobile</span>
             </div>
-          </main>
-        </div>
+            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-5xl sm:leading-[1.08]">
+              Portail Client
+            </h1>
+            <p className="mt-3 text-base font-normal text-[#8e9bb5] sm:text-lg">
+              Saisissez votre adresse MAC et votre Device Key.
+            </p>
+          </section>
+
+          {/* Centered Frosted Login Card */}
+          <section className="mx-auto mt-10 max-w-md sm:mt-12">
+            <div className="relative overflow-hidden rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-2xl sm:p-8">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-24 -top-24 h-56 w-56 rounded-full bg-[#7dede5]/[0.06] blur-3xl"
+              />
+              <form onSubmit={handleLogin} className="relative space-y-4">
+                <label className="block">
+                  <span className="mb-2 block text-xs font-medium text-[#8e9bb5]">
+                    Adresse MAC
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    dir="ltr"
+                    value={macInput}
+                    onChange={(e) => setMacInput(formatMacInput(e.target.value))}
+                    placeholder="A4:7F:2C:91:0B:E3"
+                    className="mac-mono w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3.5 text-sm font-medium uppercase tracking-wider text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 focus:bg-black/45"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-2 block text-xs font-medium text-[#8e9bb5]">
+                    Device Key (6 chiffres)
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    dir="ltr"
+                    value={keyInput}
+                    onChange={(e) => setKeyInput(e.target.value.replace(/\s+/g, ""))}
+                    placeholder="482917"
+                    className="mac-mono w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3.5 text-sm font-medium tracking-widest text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 focus:bg-black/45"
+                  />
+                </label>
+
+                {authError && (
+                  <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+                    {authError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={authSubmitting}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-semibold text-[#060911] transition hover:bg-white/90 active:scale-[0.99] disabled:opacity-50"
+                >
+                  <span>{authSubmitting ? "Vérification…" : "Accéder à mon appareil"}</span>
+                  {!authSubmitting && <ArrowRight className="h-4 w-4 rtl:rotate-180" />}
+                </button>
+              </form>
+
+              <p className="relative mt-5 text-center text-xs text-[#6e7e99]">
+                Paramètres → Activation ou scannez le QR Code sur votre écran.
+              </p>
+            </div>
+          </section>
+
+          {/* 3 Quiet Highlights */}
+          <section className="mx-auto mt-6 grid max-w-2xl gap-3 sm:grid-cols-3">
+            <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-5 text-center backdrop-blur-xl">
+              <div className="text-sm font-semibold text-white">Essai 14 jours</div>
+              <p className="mt-1 text-xs text-[#8e9bb5]">Inclus gratuitement</p>
+            </div>
+            <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-5 text-center backdrop-blur-xl">
+              <div className="text-sm font-semibold text-white">M3U · Xtream</div>
+              <p className="mt-1 text-xs text-[#8e9bb5]">Chiffrement AES-256</p>
+            </div>
+            <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-5 text-center backdrop-blur-xl">
+              <div className="text-sm font-semibold text-white">Paiement unique</div>
+              <p className="mt-1 text-xs text-[#8e9bb5]">5,99 € / 9,99 €</p>
+            </div>
+          </section>
+        </main>
       </div>
     );
   }
@@ -447,13 +521,13 @@ function PortalContent() {
           onLogout={handleLogout}
         />
 
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-5xl space-y-8 px-5 pb-24 pt-10 sm:px-8 sm:pt-14">
         {banner && (
           <div
-            className={`rounded-2xl border px-5 py-3.5 text-sm ${
+            className={`rounded-2xl border px-5 py-3.5 text-sm backdrop-blur-xl ${
               banner.kind === "ok"
-                ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
-                : "border-rose-500/30 bg-rose-500/10 text-rose-200"
+                ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
+                : "border-rose-500/25 bg-rose-500/10 text-rose-200"
             }`}
           >
             {banner.text}
@@ -461,11 +535,14 @@ function PortalContent() {
         )}
 
         {/* Carte Statut Appareil */}
-        <section className="glass-card rounded-3xl p-6 sm:p-8">
+        <section className="rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-2xl sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-3">
-                <h1 className="mac-mono text-2xl font-extrabold text-white sm:text-3xl">
+                <h1
+                  dir="ltr"
+                  className="mac-mono text-2xl font-semibold tracking-tight text-white [unicode-bidi:isolate] sm:text-3xl"
+                >
                   {device.mac_address}
                 </h1>
                 <StatusBadge status={device.status} />
@@ -473,15 +550,15 @@ function PortalContent() {
               <p className="mt-2 text-xs text-[#8e9bb5]">
                 Plateforme : <strong className="uppercase text-white">{device.platform}</strong> ·
                 Version playlists : <strong className="text-white">v{device.playlists_version}</strong> ·
-                Dernier contact : <strong className="text-white">{formatDateFr(device.last_seen_at)}</strong>
+                Dernier contact : <strong className="text-white">{formatDateFr(device.last_seen_at, lang)}</strong>
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={fetchMe}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-medium text-white hover:bg-white/10"
+                className="inline-flex items-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-white transition hover:bg-white/[0.08]"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 Actualiser
@@ -489,24 +566,43 @@ function PortalContent() {
               <button
                 type="button"
                 onClick={handleRegenerateKey}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-medium text-[#c5d9e8] hover:bg-white/10"
+                className={`inline-flex items-center gap-1.5 rounded-2xl border px-3.5 py-2 text-xs font-medium transition ${
+                  confirmRegenKey
+                    ? "border-amber-400/50 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25"
+                    : "border-white/10 bg-white/[0.04] text-[#c5d9e8] hover:bg-white/[0.08]"
+                }`}
               >
                 <KeyRound className="h-3.5 w-3.5" />
-                Changer Device Key
+                {confirmRegenKey ? "Confirmer la régénération" : "Changer Device Key"}
               </button>
+              {confirmRegenKey && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmRegenKey(false)}
+                  className="rounded-2xl border border-white/10 bg-white/[0.04] p-2 text-[#8e9bb5] transition hover:bg-white/[0.08] hover:text-white"
+                  aria-label="Annuler"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
           {newGeneratedKey && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#7dede5]/40 bg-[#7dede5]/10 px-4 py-3 text-sm text-[#c8f4ff]">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#7dede5]/30 bg-[#7dede5]/[0.07] px-4 py-3 text-sm text-[#c8f4ff]">
               <span>
                 Nouvelle Device Key :{" "}
-                <strong className="mac-mono text-lg text-white">{newGeneratedKey}</strong>
+                <strong
+                  dir="ltr"
+                  className="mac-mono text-lg text-white [unicode-bidi:isolate]"
+                >
+                  {newGeneratedKey}
+                </strong>
               </span>
               <button
                 type="button"
                 onClick={() => navigator.clipboard.writeText(newGeneratedKey)}
-                className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-3 py-1 text-xs font-semibold text-white hover:bg-white/20"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
               >
                 <Copy className="h-3.5 w-3.5" />
                 Copier
@@ -515,18 +611,18 @@ function PortalContent() {
           )}
 
           {device.status === "trial" && (
-            <div className="mt-6 rounded-2xl border border-sky-400/20 bg-sky-400/5 p-4">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-sky-200">
+            <div className="mt-6 rounded-2xl border border-white/[0.08] bg-black/20 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-medium text-[#c5d9e8]">
                   Période d&apos;essai gratuite (14 jours)
                 </span>
-                <span className="font-bold text-white">
+                <span className="font-semibold text-white">
                   {device.days_remaining} jour(s) restant(s) — fin le {formatDateFr(device.trial_ends_at)}
                 </span>
               </div>
-              <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-white/10">
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#7dede5] to-[#4870f4]"
+                  className="h-full rounded-full bg-white transition-all"
                   style={{ width: `${trialPct}%` }}
                 />
               </div>
@@ -535,27 +631,27 @@ function PortalContent() {
 
           {device.status === "active_1y" && (
             <div className="mt-5 flex items-center gap-2 text-sm text-emerald-300">
-              <ShieldCheck className="h-5 w-5" />
+              <ShieldCheck className="h-4.5 w-4.5" />
               Licence 1 An active jusqu&apos;au <strong>{formatDateFr(device.license_expires_at)}</strong> ({device.days_remaining} jours restants).
             </div>
           )}
 
           {device.status === "active_lifetime" && (
             <div className="mt-5 flex items-center gap-2 text-sm text-[#7dede5]">
-              <Sparkles className="h-5 w-5" />
+              <Sparkles className="h-4.5 w-4.5" />
               Licence <strong>À Vie</strong> activée définitivement sur cet appareil.
             </div>
           )}
 
           {(device.status === "active_1y" || device.status === "active_lifetime") &&
             playlists.length === 0 && (
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#7dede5]/35 bg-[#7dede5]/10 px-4 py-3.5 text-xs text-[#d6f6ff]">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.1] bg-white/[0.04] px-4 py-3.5 text-xs text-[#c5d9e8]">
                 <div>
-                  <div className="font-bold text-white">
+                  <div className="font-semibold text-white">
                     Dernière étape : ajoutez votre playlist M3U ou Xtream
                   </div>
-                  <div className="mt-0.5 text-[#b6dce8]">
-                    Votre licence est active ! Envoyez votre source ci-dessous pour qu&apos;elle se synchronise automatiquement sur votre appareil.
+                  <div className="mt-0.5 text-[#8e9bb5]">
+                    Votre licence est active ! Envoyez votre source ci-dessous.
                   </div>
                 </div>
                 <button
@@ -565,7 +661,7 @@ function PortalContent() {
                       .getElementById("portal-add-playlist")
                       ?.scrollIntoView({ behavior: "smooth", block: "center" });
                   }}
-                  className="btn-apaz shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold"
+                  className="shrink-0 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-[#060911] transition hover:bg-white/90"
                 >
                   Ajouter ma playlist ↓
                 </button>
@@ -573,130 +669,88 @@ function PortalContent() {
             )}
         </section>
 
+        <div className="flex flex-col gap-8">
         {/* Section Activation / Paiement (si pas encore Lifetime) */}
         {device.status !== "active_lifetime" && device.status !== "banned" && (
-          <div className="space-y-4">
-            <label
-              id="portal-disclaimer-box"
-              className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3 text-xs transition ${
-                highlightDisclaimer
-                  ? "border-amber-400/70 bg-amber-400/10 text-amber-100"
-                  : confirmOwnPlaylist
-                    ? "border-emerald-400/35 bg-emerald-500/[0.07] text-emerald-100"
-                    : "border-white/10 bg-white/[0.03] text-[#c5d9e8] hover:border-white/20"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={confirmOwnPlaylist}
-                onChange={(e) => {
-                  setConfirmOwnPlaylist(e.target.checked);
-                  if (e.target.checked) setHighlightDisclaimer(false);
-                }}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[#7dede5]"
-              />
-              <span>
-                Je confirme utiliser ma propre playlist M3U ou Xtream —{" "}
-                <strong className="text-white">
-                  ApazPlayer est exclusivement un lecteur logiciel et ne fournit aucune chaîne TV.
-                </strong>
-              </span>
-            </label>
+          <div id="portal-activation-section" className={`space-y-4 ${device.usable ? "order-2" : "order-1"}`}>
+            {device.status === "trial" && (
+              <div className="px-1">
+                <h2 className="text-base font-semibold tracking-tight text-white">
+                  Activer votre licence (optionnel pendant l&apos;essai)
+                </h2>
+              </div>
+            )}
 
-          <section className="grid gap-6 lg:grid-cols-3">
+          <section className="grid gap-4 lg:grid-cols-3">
             {plans.map((plan) => {
               const isLifetime = plan.code === "b2c_lifetime";
+              const planImage = getLicenseImagePath(
+                isLifetime ? "b2c_lifetime" : "b2c_1y",
+                lang
+              );
               return (
                 <div
                   key={plan.id}
-                  className={`glass-card flex flex-col justify-between rounded-3xl p-6 ${
-                    isLifetime ? "border-[#7dede5]/40 ring-1 ring-[#7dede5]/20" : ""
+                  className={`group flex flex-col justify-between rounded-[28px] border bg-white/[0.03] p-6 backdrop-blur-2xl transition hover:bg-white/[0.045] ${
+                    isLifetime ? "border-white/20" : "border-white/[0.09]"
                   }`}
                 >
                   <div>
+                    <div className="mb-5 aspect-[16/9] overflow-hidden rounded-2xl border border-white/[0.08] bg-black/30">
+                      <img
+                        src={planImage}
+                        alt={plan.label}
+                        className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                      />
+                    </div>
                     <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-lg font-bold text-white">{plan.label}</h2>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                          isLifetime
-                            ? "bg-[#7dede5]/15 text-[#7dede5]"
-                            : "bg-amber-400/15 text-amber-300"
-                        }`}
-                      >
-                        {isLifetime ? "-38% · Jusqu'au 31 déc." : "-40% · Jusqu'au 31 déc."}
+                      <h2 className="text-base font-semibold tracking-tight text-white">{plan.label}</h2>
+                      <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-[#c5d9e8]">
+                        {isLifetime ? "-38%" : "-40%"}
                       </span>
                     </div>
-                    <p className="mt-2 text-xs text-[#8e9bb5]">{plan.description}</p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">{plan.description}</p>
                     <div className="mt-5 flex items-baseline gap-2">
-                      <span className="text-3xl font-extrabold text-white">
+                      <span className="text-3xl font-semibold tracking-tight text-white">
                         {formatPrice(plan.price_cents, plan.currency)}
                       </span>
-                      <span className="text-sm font-semibold text-[#8e9bb5] line-through">
+                      <span className="text-sm text-[#6e7e99] line-through">
                         {isLifetime ? "15,99 €" : "9,99 €"}
                       </span>
-                      <span className="text-xs font-normal text-[#8e9bb5]">
+                      <span className="text-xs text-[#8e9bb5]">
                         paiement unique
                       </span>
                     </div>
-                    <p className="mt-1.5 text-[11px] text-[#7dede5]/85">
-                      Cartes internationales acceptées (EUR, USD, GBP, MAD…)
-                    </p>
                   </div>
 
                   <div className="mt-6 space-y-2.5">
                     <button
                       type="button"
                       disabled={!providers.stripe || checkoutBusy !== null}
-                      onClick={() => {
-                        if (!confirmOwnPlaylist) {
-                          setHighlightDisclaimer(true);
-                          setBanner({
-                            kind: "err",
-                            text: "Veuillez cocher la case ci-dessus confirmant qu'ApazPlayer est un lecteur logiciel (aucune chaîne incluse).",
-                          });
-                          document
-                            .getElementById("portal-disclaimer-box")
-                            ?.scrollIntoView({ behavior: "smooth", block: "center" });
-                          return;
-                        }
-                        handleCheckout(plan.code, "stripe");
-                      }}
-                      className="btn-apaz flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm"
+                      onClick={() => handleCheckout(plan.code, "stripe")}
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3 text-sm font-semibold text-[#060911] transition hover:bg-white/90 active:scale-[0.99] disabled:opacity-40"
                     >
                       <CreditCard className="h-4 w-4" />
                       {checkoutBusy === `${plan.code}:stripe`
                         ? "Redirection Stripe…"
                         : "Payer (Carte · PayPal · Apple Pay)"}
                     </button>
-                    {providers.stripe && (
-                      <p className="text-center text-[11px] text-[#8e9bb5]">
-                        Activation instantanée 24h/24 · Paiement sécurisé Stripe
-                      </p>
-                    )}
                     {providers.paypal && (
                       <button
                         type="button"
                         disabled={checkoutBusy !== null}
-                        onClick={() => {
-                          if (!confirmOwnPlaylist) {
-                            setHighlightDisclaimer(true);
-                            setBanner({
-                              kind: "err",
-                              text: "Veuillez cocher la case ci-dessus confirmant qu'ApazPlayer est un lecteur logiciel (aucune chaîne incluse).",
-                            });
-                            document
-                              .getElementById("portal-disclaimer-box")
-                              ?.scrollIntoView({ behavior: "smooth", block: "center" });
-                            return;
-                          }
-                          handleCheckout(plan.code, "paypal");
-                        }}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#40baff]/35 bg-[#40baff]/10 py-2.5 text-sm font-semibold text-[#c8f4ff] transition hover:bg-[#40baff]/20 disabled:opacity-40"
+                        onClick={() => handleCheckout(plan.code, "paypal")}
+                        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/12 bg-white/[0.04] py-2.5 text-sm font-medium text-white transition hover:bg-white/[0.09] disabled:opacity-40"
                       >
                         {checkoutBusy === `${plan.code}:paypal`
                           ? "Redirection PayPal…"
                           : "Payer avec PayPal"}
                       </button>
+                    )}
+                    {providers.stripe && (
+                      <p className="text-center text-[11px] text-[#6e7e99]">
+                        Activation instantanée · Lecteur logiciel uniquement
+                      </p>
                     )}
                     {!providers.stripe && !providers.paypal && (
                       <p className="text-center text-[11px] text-amber-300/90">
@@ -709,29 +763,30 @@ function PortalContent() {
             })}
 
             {/* Activation par Voucher */}
-            <div className="glass-card flex flex-col justify-between rounded-3xl p-6">
+            <div className="flex flex-col justify-between rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-2xl">
               <div>
-                <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/8 text-[#7dede5]">
-                  <Ticket className="h-5 w-5" />
+                <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white/[0.07] text-white/90">
+                  <Ticket className="h-4.5 w-4.5" />
                 </div>
-                <h2 className="text-lg font-bold text-white">Code d&apos;activation</h2>
-                <p className="mt-1.5 text-xs text-[#8e9bb5]">
+                <h2 className="text-base font-semibold tracking-tight text-white">Code d&apos;activation</h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">
                   Vous disposez d&apos;un code prépayé (Voucher) remis par un revendeur ou partenaire ?
                 </p>
               </div>
-              <form onSubmit={handleRedeemVoucher} className="mt-5 space-y-3">
+              <form onSubmit={handleRedeemVoucher} className="mt-6 space-y-2.5">
                 <input
                   type="text"
                   required
+                  dir="ltr"
                   value={voucherCode}
                   onChange={(e) => setVoucherCode(e.target.value.toUpperCase())}
                   placeholder="APAZ-XXXX-XXXX"
-                  className="input-apaz mac-mono w-full rounded-xl px-4 py-2.5 text-sm"
+                  className="mac-mono w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3 text-sm font-medium uppercase tracking-wider text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 focus:bg-black/45"
                 />
                 <button
                   type="submit"
                   disabled={voucherBusy}
-                  className="w-full rounded-xl border border-white/15 bg-white/10 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15 disabled:opacity-50"
+                  className="w-full rounded-2xl border border-white/15 bg-white/[0.08] py-3 text-sm font-semibold text-white transition hover:bg-white/[0.14] disabled:opacity-50"
                 >
                   {voucherBusy ? "Validation…" : "Activer mon code"}
                 </button>
@@ -742,34 +797,52 @@ function PortalContent() {
         )}
 
         {/* Section Gestion à distance des Playlists M3U & Xtream */}
-        <section id="portal-add-playlist" className="grid gap-6 lg:grid-cols-5">
-          <div className="glass-card rounded-3xl p-6 lg:col-span-2">
-            <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-              <Plus className="h-5 w-5 text-[#7dede5]" />
-              Ajouter une playlist à distance
-            </h2>
-            <p className="mt-1 text-xs text-[#8e9bb5]">
-              Envoyez vos liens M3U ou identifiants Xtream directement sur votre TV / PS5 / PC sans tout taper à la télécommande.
+        <section
+          id="portal-add-playlist"
+          className={`grid gap-5 lg:grid-cols-5 ${device.usable ? "order-1" : "order-2"}`}
+        >
+          <div className="min-w-0 rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-2xl sm:p-7 lg:col-span-2">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-white">
+                {editingPlaylistId ? (
+                  <Pencil className="h-4.5 w-4.5 shrink-0 text-[#7dede5]" />
+                ) : (
+                  <Plus className="h-4.5 w-4.5 shrink-0 text-[#7dede5]" />
+                )}
+                {editingPlaylistId ? "Modifier la playlist" : "Ajouter une playlist à distance"}
+              </h2>
+              {editingPlaylistId && (
+                <button
+                  type="button"
+                  onClick={cancelEditPlaylist}
+                  className="rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs font-medium text-[#c5d9e8] transition hover:bg-white/10 hover:text-white"
+                >
+                  Annuler
+                </button>
+              )}
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">
+              Envoyez vos identifiants Xtream ou liens M3U directement sur votre écran.
             </p>
 
-            <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-white/5 p-1">
-              <button
-                type="button"
-                onClick={() => setPlType("m3u")}
-                className={`rounded-lg py-2 text-xs font-semibold transition ${
-                  plType === "m3u" ? "bg-[#40baff]/20 text-white" : "text-[#8e9bb5]"
-                }`}
-              >
-                Playlist M3U (URL)
-              </button>
+            <div className="mt-5 grid grid-cols-2 gap-1 rounded-2xl border border-white/[0.07] bg-black/30 p-1">
               <button
                 type="button"
                 onClick={() => setPlType("xtream")}
-                className={`rounded-lg py-2 text-xs font-semibold transition ${
-                  plType === "xtream" ? "bg-[#40baff]/20 text-white" : "text-[#8e9bb5]"
+                className={`rounded-xl py-2 text-xs font-medium transition ${
+                  plType === "xtream" ? "bg-white/[0.14] text-white" : "text-[#8e9bb5] hover:text-white"
                 }`}
               >
                 Compte Xtream
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlType("m3u")}
+                className={`rounded-xl py-2 text-xs font-medium transition ${
+                  plType === "m3u" ? "bg-white/[0.14] text-white" : "text-[#8e9bb5] hover:text-white"
+                }`}
+              >
+                Playlist M3U (URL)
               </button>
             </div>
 
@@ -780,130 +853,245 @@ function PortalContent() {
                 value={plName}
                 onChange={(e) => setPlName(e.target.value)}
                 placeholder="Nom (ex. Salon Principal)"
-                className="input-apaz w-full rounded-xl px-3.5 py-2.5 text-sm"
+                className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 focus:bg-black/45"
               />
 
               {plType === "m3u" ? (
                 <input
-                  type="url"
+                  type="text"
+                  inputMode="url"
+                  dir="ltr"
                   required
                   value={plUrl}
                   onChange={(e) => setPlUrl(e.target.value)}
                   placeholder="https://fournisseur.example/playlist.m3u"
-                  className="input-apaz w-full rounded-xl px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 focus:bg-black/45"
                 />
               ) : (
                 <>
                   <input
-                    type="url"
+                    type="text"
+                    inputMode="url"
+                    dir="ltr"
                     required
                     value={plServer}
                     onChange={(e) => setPlServer(e.target.value)}
                     placeholder="http://serveur-xtream.example:8080"
-                    className="input-apaz w-full rounded-xl px-3.5 py-2.5 text-sm"
+                    className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 focus:bg-black/45"
                   />
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <input
                       type="text"
+                      dir="ltr"
                       required
                       value={plUser}
                       onChange={(e) => setPlUser(e.target.value)}
                       placeholder="Utilisateur"
-                      className="input-apaz w-full rounded-xl px-3.5 py-2.5 text-sm"
+                      className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 focus:bg-black/45"
                     />
-                    <input
-                      type="password"
-                      required
-                      value={plPass}
-                      onChange={(e) => setPlPass(e.target.value)}
-                      placeholder="Mot de passe"
-                      className="input-apaz w-full rounded-xl px-3.5 py-2.5 text-sm"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showPlPass ? "text" : "password"}
+                        dir="ltr"
+                        required={!editingPlaylistId}
+                        value={plPass}
+                        onChange={(e) => setPlPass(e.target.value)}
+                        placeholder={
+                          editingPlaylistId
+                            ? "Laissez vide pour conserver le mot de passe actuel"
+                            : "Mot de passe"
+                        }
+                        className="w-full rounded-2xl border border-white/12 bg-black/30 py-3 pe-10 ps-4 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 focus:bg-black/45"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPlPass((v) => !v)}
+                        className="absolute end-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-[#8e9bb5] transition hover:text-white"
+                        aria-label={showPlPass ? "Masquer" : "Afficher"}
+                      >
+                        {showPlPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
                   </div>
                 </>
               )}
 
               <input
                 type="text"
+                inputMode="numeric"
                 value={plPin}
                 onChange={(e) => setPlPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="Code PIN parental (optionnel, 4-6 chiffres)"
-                className="input-apaz w-full rounded-xl px-3.5 py-2.5 text-sm"
+                className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 focus:bg-black/45"
               />
 
               <button
                 type="submit"
                 disabled={plSaving}
-                className="btn-apaz w-full rounded-xl py-2.5 text-sm"
+                className="w-full rounded-2xl bg-white py-3 text-sm font-semibold text-[#060911] transition hover:bg-white/90 active:scale-[0.99] disabled:opacity-50"
               >
-                {plSaving ? "Enregistrement chiffré…" : "Envoyer sur mon appareil"}
+                {plSaving
+                  ? "Envoi chiffré en cours…"
+                  : editingPlaylistId
+                  ? "Enregistrer les modifications"
+                  : "Envoyer sur mon appareil"}
               </button>
+
+              {plSaving && (
+                <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
+                  <div className="flex items-center justify-between text-[11px] font-medium text-[#c5d9e8]">
+                    <span>Chiffrement AES-256 et envoi vers votre application…</span>
+                    <span data-no-i18n>{plProgress}%</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full bg-white transition-all duration-300"
+                      style={{ width: `${plProgress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {!plSaving && plSuccessName && (
+                <div className="space-y-3 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-xs text-emerald-100">
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-emerald-300" />
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-white">
+                        Validé ! Votre playlist a bien été envoyée à votre application.
+                      </div>
+                      <p className="mt-1 text-emerald-100/80">
+                        Appuyez sur Actualiser (△) ou relancez ApazPlayer sur votre écran.
+                      </p>
+                    </div>
+                  </div>
+                  {device.status !== "active_lifetime" && device.status !== "banned" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        document
+                          .getElementById("portal-activation-section")
+                          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-[#060911] transition hover:bg-white/90"
+                    >
+                      Activer ma licence ↓
+                    </button>
+                  )}
+                </div>
+              )}
             </form>
           </div>
 
-          <div className="glass-card rounded-3xl p-6 lg:col-span-3">
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-                <Link2 className="h-5 w-5 text-[#40baff]" />
-                Playlists synchronisées ({playlists.length})
+          <div className="min-w-0 rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-2xl sm:p-7 lg:col-span-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-white">
+                <Link2 className="h-4.5 w-4.5 shrink-0 text-[#7dede5]" />
+                <span>Playlists synchronisées</span>
+                <span data-no-i18n className="text-[#8e9bb5]">({playlists.length})</span>
               </h2>
-              <span className="text-xs text-[#8e9bb5]">Chiffrement AES-256-GCM</span>
+              <span className="text-xs text-[#6e7e99]">AES-256-GCM</span>
             </div>
 
             {playlists.length === 0 ? (
-              <div className="mt-6 rounded-2xl border border-dashed border-white/10 p-10 text-center text-sm text-[#8e9bb5]">
-                Aucune playlist distante configurée pour cet appareil. Ajoutez une URL M3U ou un compte Xtream à gauche.
+              <div className="mt-6 rounded-2xl border border-dashed border-white/[0.1] p-10 text-center text-sm text-[#8e9bb5]">
+                Aucune playlist distante configurée pour cet appareil.
               </div>
             ) : (
-              <div className="mt-4 space-y-3">
+              <div className="mt-5 space-y-2.5">
                 {playlists.map((pl) => (
                   <div
                     key={pl.id}
-                    className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5"
+                    className="flex items-center justify-between gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-3.5 transition hover:border-white/[0.14]"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="rounded-md bg-[#40baff]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#7dede5]">
+                        <span className="rounded-md bg-white/[0.08] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#c5d9e8]">
                           {pl.type}
                         </span>
-                        <span className="truncate font-semibold text-white">{pl.name}</span>
+                        <span className="truncate text-sm font-medium text-white">{pl.name}</span>
                         {pl.has_pin && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-white/8 px-1.5 py-0.5 text-[10px] text-[#c5d9e8]">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.07] px-1.5 py-0.5 text-[10px] text-[#c5d9e8]">
                             <Lock className="h-3 w-3" /> PIN
                           </span>
                         )}
                         {pl.is_locked_by_reseller && (
-                          <span className="rounded-md bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                          <span className="rounded-md bg-amber-400/12 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
                             Protégée revendeur
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 truncate text-xs text-[#8e9bb5]">
-                        Hôte : {pl.host_preview || "masqué"} · Mise à jour le {formatDateFr(pl.updated_at)}
+                      <p className="mt-1 truncate text-xs text-[#6e7e99]">
+                        {pl.host_preview || "masqué"} · {formatDateFr(pl.updated_at, lang)}
                       </p>
                     </div>
 
                     {!pl.is_locked_by_reseller && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeletePlaylist(pl.id)}
-                        className="rounded-xl border border-rose-500/25 bg-rose-500/10 p-2 text-rose-300 transition hover:bg-rose-500/20"
-                        title="Supprimer cette playlist"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {confirmDeleteId === pl.id ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePlaylist(pl.id)}
+                              className="rounded-xl border border-rose-500/40 bg-rose-500/20 px-2.5 py-1.5 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/30"
+                            >
+                              Oui, supprimer
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="rounded-xl border border-white/10 bg-white/[0.05] p-1.5 text-[#8e9bb5] transition hover:bg-white/10 hover:text-white"
+                              aria-label="Annuler"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => startEditPlaylist(pl)}
+                              className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[#c5d9e8] transition hover:bg-white/10 hover:text-white"
+                              title="Modifier"
+                              aria-label="Modifier"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(pl.id)}
+                              className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[#8e9bb5] transition hover:border-rose-500/30 hover:bg-rose-500/15 hover:text-rose-300"
+                              title="Supprimer cette playlist"
+                              aria-label="Supprimer cette playlist"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     )}
                   </div>
                 ))}
               </div>
             )}
 
-            <div className="mt-5 flex items-center gap-2 rounded-xl bg-white/[0.03] px-4 py-3 text-xs text-[#8e9bb5]">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7dede5]" />
-              Rappel : vos sources locales ajoutées directement dans ApazPlayer restent indépendantes et privées.
-            </div>
+            <p className="mt-5 text-xs text-[#6e7e99]">
+              Vos sources locales ajoutées directement dans ApazPlayer restent privées.
+            </p>
           </div>
         </section>
+        </div>
+
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-6 text-xs text-[#6e7e99]">
+          <span>© 2026 ApazPlayer</span>
+          <a
+            href="/reseller"
+            className="inline-flex items-center gap-1.5 transition hover:text-white"
+          >
+            <Users className="h-3.5 w-3.5" />
+            Espace Revendeurs
+          </a>
+        </footer>
       </main>
       <PayPalMeModal
         session={paypalMeSession}

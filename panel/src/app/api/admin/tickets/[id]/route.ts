@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { requirePanelUser } from "@/lib/auth";
-import { getMailConfig, sendSupportEmail } from "@/lib/mail";
+import { getMailConfig, isDeliverableEmail, sendSupportEmail } from "@/lib/mail";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
+import {
+  formatMessageWithAttachments,
+  stripAttachmentsForEmail,
+  type MessageAttachment,
+} from "@/lib/support-attachments";
 
 export const runtime = "nodejs";
 
@@ -84,14 +89,26 @@ export async function POST(
   }
 
   const { id } = await context.params;
-  let payload: { body?: string; status?: string };
+  let payload: { body?: string; status?: string; attachments?: MessageAttachment[] };
   try {
     payload = await request.json();
   } catch {
     return NextResponse.json({ error: "Corps JSON invalide." }, { status: 400 });
   }
 
-  const body = String(payload.body || "").trim().slice(0, 4000);
+  const rawText = String(payload.body || "").trim().slice(0, 4000);
+  const safeAttachments: MessageAttachment[] = Array.isArray(payload.attachments)
+    ? payload.attachments
+        .filter(
+          (a) =>
+            a &&
+            typeof a.path === "string" &&
+            a.path.startsWith(`${id}/`) &&
+            typeof a.name === "string"
+        )
+        .slice(0, 5)
+    : [];
+  const body = formatMessageWithAttachments(rawText, safeAttachments);
   if (!body) {
     return NextResponse.json({ error: "Réponse vide." }, { status: 400 });
   }
@@ -129,7 +146,7 @@ export async function POST(
     })
     .eq("id", id);
 
-  if (ticket?.email && getMailConfig()) {
+  if (ticket && isDeliverableEmail(ticket.email) && getMailConfig()) {
     await sendSupportEmail({
       to: ticket.email,
       subject: `[${ticket.ticket_code}] Nouvelle réponse — ${ticket.subject}`,
@@ -138,7 +155,7 @@ export async function POST(
         ``,
         `Notre équipe Support ApazPlayer vient de répondre à votre ticket ${ticket.ticket_code} :`,
         ``,
-        body,
+        stripAttachmentsForEmail(body),
         ``,
         `Vous pouvez répondre directement à cet e-mail ou continuer la discussion sur https://panel.apazplayer.com.`,
       ].join("\n"),
@@ -182,9 +199,17 @@ export async function PATCH(
     .eq("id", id)
     .maybeSingle();
 
+  const updatePayload: Record<string, unknown> = {
+    status,
+    updated_at: new Date().toISOString(),
+  };
+  if (status === "resolved") {
+    updatePayload.unread_by_admin = false;
+  }
+
   const { data, error } = await admin
     .from("support_tickets")
-    .update({ status, updated_at: new Date().toISOString() })
+    .update(updatePayload)
     .eq("id", id)
     .select("id, status, updated_at")
     .single();
@@ -193,7 +218,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Impossible de mettre à jour le statut." }, { status: 500 });
   }
 
-  if (prevTicket?.email && prevTicket.status !== status && getMailConfig()) {
+  if (prevTicket && isDeliverableEmail(prevTicket.email) && prevTicket.status !== status && getMailConfig()) {
     const meta = STATUS_EMAIL_COPY[status];
     if (meta) {
       await sendSupportEmail({

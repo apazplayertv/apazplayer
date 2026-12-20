@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { getStripe } from "@/lib/payments/stripe";
-import { fulfillCompletedPayment } from "@/lib/payments/fulfillment";
+import {
+  fulfillCompletedPayment,
+  recordAuthorizedBoutiquePayment,
+} from "@/lib/payments/fulfillment";
 import { writeAuditLog } from "@/lib/auth";
-import { getMailConfig, sendSupportEmail } from "@/lib/mail";
+import { getMailConfig, sendSupportEmail, type MailLocale } from "@/lib/mail";
+import { createSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
 
 async function notifyAdminStripeAlert(subject: string, lines: string[]) {
   const cfg = getMailConfig();
@@ -51,16 +55,210 @@ export async function POST(request: Request) {
     ) {
       const session = event.data.object;
       const paymentId = session.metadata?.payment_id;
-      if (
-        paymentId &&
-        (session.payment_status === "paid" ||
-          event.type === "checkout.session.async_payment_succeeded")
-      ) {
-        await fulfillCompletedPayment({
-          paymentId,
-          providerEventId: event.id,
-          customerEmail: session.customer_details?.email || session.customer_email,
+      const isPaid =
+        session.payment_status === "paid" ||
+        event.type === "checkout.session.async_payment_succeeded";
+
+      if (paymentId) {
+        const piId =
+          typeof session.payment_intent === "string"
+            ? session.payment_intent
+            : session.payment_intent?.id || null;
+        let requiresCapture = session.metadata?.manual_capture === "true";
+        if (piId && requiresCapture) {
+          try {
+            const pi = await getStripe().paymentIntents.retrieve(piId);
+            requiresCapture = pi.status === "requires_capture";
+          } catch {
+            // keep metadata hint
+          }
+        }
+
+        if (requiresCapture && piId) {
+          await recordAuthorizedBoutiquePayment({
+            paymentId,
+            paymentIntentId: piId,
+            customerEmail: session.customer_details?.email || session.customer_email,
+          });
+        } else if (isPaid) {
+          await fulfillCompletedPayment({
+            paymentId,
+            providerEventId: event.id,
+            customerEmail: session.customer_details?.email || session.customer_email,
+          });
+        }
+      } else if (session.metadata?.vip_order === "true" && isPaid) {
+        // Idempotence stricte : évite de dupliquer les messages ticket, logs et emails lors des retries Stripe
+        if (isSupabaseConfigured()) {
+          const admin = createSupabaseAdmin();
+          const { error: dedupErr } = await admin
+            .from("processed_webhook_events")
+            .insert({
+              provider: "stripe_vip",
+              event_id: session.id,
+              metadata: {
+                stripe_event_id: event.id,
+                tracking_code: session.metadata.tracking_code || "VIP",
+              },
+            });
+          if (dedupErr) {
+            if (dedupErr.code === "23505") {
+              return NextResponse.json({ received: true, duplicate: true });
+            }
+            // Fallback si la table n'est pas encore migrée : vérifier audit_logs
+            if (dedupErr.code === "42P01" || /processed_webhook_events/i.test(dedupErr.message || "")) {
+              const { data: existingLog } = await admin
+                .from("audit_logs")
+                .select("id")
+                .eq("action", "vip.stripe_paid")
+                .contains("metadata", { stripe_session_id: session.id })
+                .limit(1)
+                .maybeSingle();
+              if (existingLog) {
+                return NextResponse.json({ received: true, duplicate: true });
+              }
+            } else {
+              throw dedupErr;
+            }
+          }
+        }
+
+        const trackingCode = session.metadata.tracking_code || "VIP";
+        const mac = session.metadata.mac_address || "—";
+        const panelBouquet = session.metadata.panel_bouquet || session.metadata.bouquet_id || "—";
+        const bouquetName = session.metadata.bouquet_name || panelBouquet;
+        const planLabel = session.metadata.plan_label || session.metadata.plan_id || "Abonnement";
+        const includeAdult = session.metadata.include_adult === "true";
+        const rawLang = session.metadata.lang || "fr";
+        const locale: MailLocale =
+          rawLang === "en" || rawLang === "es" || rawLang === "pt" || rawLang === "ar" || rawLang === "ja" || rawLang === "zh" || rawLang === "ru"
+            ? rawLang
+            : "fr";
+        const clientEmail = session.customer_details?.email || session.customer_email || "";
+        const amountEur = (((session.amount_total || 0) / 100).toFixed(2)).replace(".", ",") + " €";
+
+        if (isSupabaseConfigured()) {
+          try {
+            const admin = createSupabaseAdmin();
+            const { data: ticket } = await admin
+              .from("support_tickets")
+              .select("id")
+              .eq("ticket_code", trackingCode)
+              .maybeSingle();
+            if (ticket?.id) {
+              await admin.from("support_messages").insert({
+                ticket_id: ticket.id,
+                sender: "user",
+                body: `✅ PAIEMENT STRIPE CONFIRMÉ (${amountEur})\nActivation prioritaire requise sur MAC ${mac} — Bouquet "${panelBouquet}" (${planLabel}${includeAdult ? " + Option Adulte +18" : ""}).`,
+              });
+              await admin
+                .from("support_tickets")
+                .update({ unread_by_admin: true, status: "open", updated_at: new Date().toISOString() })
+                .eq("id", ticket.id);
+            }
+          } catch (err) {
+            console.error("[stripe webhook] vip ticket update failed:", err);
+          }
+        }
+
+        await writeAuditLog({
+          actorRole: "payment_webhook",
+          action: "vip.stripe_paid",
+          targetType: "mac",
+          targetId: mac,
+          metadata: {
+            stripe_session_id: session.id,
+            stripe_event_id: event.id,
+            tracking_code: trackingCode,
+            panel_bouquet: panelBouquet,
+            plan_label: planLabel,
+            include_adult: includeAdult,
+            amount_total: session.amount_total,
+            email: clientEmail,
+          },
         });
+
+        await notifyAdminStripeAlert(
+          `✅ PAIEMENT VIP CONFIRMÉ (${amountEur}) — ${panelBouquet}${includeAdult ? " +18" : ""} · ${mac}`,
+          [
+            "Un client vient de régler son abonnement VIP par Stripe :",
+            "",
+            `Suivi : ${trackingCode}`,
+            `Montant payé : ${amountEur}`,
+            `Formule : ${planLabel}`,
+            `Bouquet à activer (billing.cms-8k.com) : ${panelBouquet}`,
+            `Option Adulte (+18) : ${includeAdult ? "OUI" : "NON"}`,
+            `Adresse MAC : ${mac}`,
+            `E-mail client : ${clientEmail || "Non renseigné"}`,
+            "",
+            "Activez la ligne sur votre panel IPTV et injectez-la sur la MAC du client.",
+          ]
+        );
+
+        const cfg = getMailConfig();
+        if (cfg && clientEmail) {
+          const clientConfirm: Record<MailLocale, { subject: string; badge: string; headline: string; text: string }> = {
+            fr: {
+              subject: `Paiement confirmé (${amountEur}) — Activation de votre bouquet en cours`,
+              badge: "PAIEMENT CONFIRMÉ",
+              headline: "Merci ! Votre abonnement est en cours d'activation",
+              text: `Bonjour,\n\nVotre paiement de ${amountEur} a bien été confirmé.\n\nSuivi : ${trackingCode}\nFormule : ${planLabel}\nBouquet : ${bouquetName}\nAdresse MAC : ${mac}\n\nVotre bouquet est en cours d'activation prioritaire sur votre adresse MAC. Vous pourrez redémarrer ApazPlayer d'ici quelques instants.`,
+            },
+            en: {
+              subject: `Payment confirmed (${amountEur}) — Your bouquet is being activated`,
+              badge: "PAYMENT CONFIRMED",
+              headline: "Thank you! Your subscription is being activated",
+              text: `Hello,\n\nYour payment of ${amountEur} has been confirmed.\n\nTracking: ${trackingCode}\nPlan: ${planLabel}\nBouquet: ${bouquetName}\nMAC Address: ${mac}\n\nYour bouquet is being activated with priority on your MAC address. Simply restart ApazPlayer shortly.`,
+            },
+            es: {
+              subject: `Pago confirmado (${amountEur}) — Activación en curso`,
+              badge: "PAGO CONFIRMADO",
+              headline: "¡Gracias! Tu suscripción se está activando",
+              text: `Hola,\n\nTu pago de ${amountEur} ha sido confirmado.\n\nSeguimiento: ${trackingCode}\nPlan: ${planLabel}\nPaquete: ${bouquetName}\nDirección MAC: ${mac}\n\nEstamos activando tu paquete en tu dirección MAC con prioridad.`,
+            },
+            pt: {
+              subject: `Pagamento confirmado (${amountEur}) — Ativação em andamento`,
+              badge: "PAGAMENTO CONFIRMADO",
+              headline: "Obrigado! Sua assinatura está sendo ativada",
+              text: `Olá,\n\nSeu pagamento de ${amountEur} foi confirmado.\n\nCódigo: ${trackingCode}\nPlano: ${planLabel}\nPacote: ${bouquetName}\nEndereço MAC: ${mac}\n\nSeu pacote está sendo ativado com prioridade no seu endereço MAC.`,
+            },
+            ar: {
+              subject: `تم تأكيد الدفع (${amountEur}) — جاري تفعيل باقتك`,
+              badge: "تم تأكيد الدفع",
+              headline: "شكراً لك! جاري تفعيل اشتراكك الآن",
+              text: `مرحباً،\n\nتم تأكيد دفعتك بقيمة ${amountEur}.\n\nرمز المتابعة: ${trackingCode}\nالباقة: ${bouquetName} (${planLabel})\nعنوان MAC: ${mac}\n\nجاري تفعيل الباقة بأولوية على عنوان MAC الخاص بك.`,
+            },
+            ja: {
+              subject: `お支払い確認済み (${amountEur}) — パッケージを有効化中`,
+              badge: "お支払い確認済み",
+              headline: "ありがとうございます！サブスクリプションを有効化中です",
+              text: `こんにちは。\n\n${amountEur} のお支払いが確認されました。\n\n追跡コード：${trackingCode}\nプラン：${planLabel}\nパッケージ：${bouquetName}\nMACアドレス：${mac}\n\nお客様のMACアドレスに対して優先的に有効化を進めています。まもなくApazPlayerを再起動してご利用いただけます。`,
+            },
+            zh: {
+              subject: `支付已确认 (${amountEur}) — 正在激活您的套餐`,
+              badge: "支付已确认",
+              headline: "感谢支持！您的订阅正在激活中",
+              text: `您好，\n\n您的 ${amountEur} 付款已确认。\n\n跟踪号：${trackingCode}\n方案：${planLabel}\n套餐：${bouquetName}\nMAC 地址：${mac}\n\n我们正在优先为您的 MAC 地址激活套餐，稍后重启 ApazPlayer 即可观看。`,
+            },
+            ru: {
+              subject: `Оплата подтверждена (${amountEur}) — активация пакета`,
+              badge: "ОПЛАТА ПОДТВЕРЖДЕНА",
+              headline: "Спасибо! Ваша подписка активируется",
+              text: `Здравствуйте!\n\nВаш платёж на сумму ${amountEur} подтверждён.\n\nКод отслеживания: ${trackingCode}\nТариф: ${planLabel}\nПакет: ${bouquetName}\nMAC-адрес: ${mac}\n\nПакет активируется в приоритетном порядке на ваш MAC-адрес. Скоро вы сможете перезапустить ApazPlayer.`,
+            },
+          };
+          const cc = clientConfirm[locale];
+          await sendSupportEmail({
+            to: clientEmail,
+            replyTo: cfg.user,
+            subject: cc.subject,
+            badge: cc.badge,
+            headline: cc.headline,
+            includeSignature: true,
+            text: cc.text,
+            lang: locale,
+          }).catch((err) => console.error("[stripe webhook] vip client email failed:", err));
+        }
       }
     } else if (event.type === "charge.refunded") {
       const charge = event.data.object;

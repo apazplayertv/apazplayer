@@ -181,7 +181,7 @@ function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-export type MailLocale = "fr" | "en" | "es" | "pt" | "ar";
+export type MailLocale = "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru";
 
 const MAIL_CHROME: Record<
   MailLocale,
@@ -270,7 +270,68 @@ const MAIL_CHROME: Record<
       "support@apazplayer.com",
     ].join("\n"),
   },
+  ja: {
+    tagline: "すべてのデバイスで快適な視聴体験を。",
+    officialBadge: "公式サポート",
+    teamLabel: "サポートチーム",
+    disclaimer: "ApazPlayerはソフトウェアメディアプレーヤー専用であり、チャンネルやコンテンツは提供しません。",
+    dir: "ltr",
+    plainSig: [
+      "",
+      "--",
+      "ApazPlayer サポートチーム",
+      "サイト: https://apazplayer.com",
+      "ポータル: https://panel.apazplayer.com",
+      "メール: support@apazplayer.com",
+    ].join("\n"),
+  },
+  zh: {
+    tagline: "在您的所有设备上畅享流畅观影体验。",
+    officialBadge: "官方支持",
+    teamLabel: "支持团队",
+    disclaimer: "ApazPlayer 仅是一款软件媒体播放器，不提供任何频道或内容。",
+    dir: "ltr",
+    plainSig: [
+      "",
+      "--",
+      "ApazPlayer 支持团队",
+      "官网：https://apazplayer.com",
+      "门户：https://panel.apazplayer.com",
+      "邮箱：support@apazplayer.com",
+    ].join("\n"),
+  },
+  ru: {
+    tagline: "Дайте крылья вашим развлечениям.",
+    officialBadge: "Официальная поддержка",
+    teamLabel: "Команда поддержки",
+    disclaimer: "ApazPlayer — исключительно программный медиаплеер. Каналы и контент не предоставляются.",
+    dir: "ltr",
+    plainSig: [
+      "",
+      "--",
+      "Команда поддержки ApazPlayer",
+      "Сайт: https://apazplayer.com",
+      "Портал: https://panel.apazplayer.com",
+      "E-mail: support@apazplayer.com",
+    ].join("\n"),
+  },
 };
+
+export interface EmailCodeHighlight {
+  label: string;
+  value: string;
+  hint?: string;
+}
+
+export interface EmailSecondaryBlock {
+  badge?: string;
+  title: string;
+  body: string;
+  codeLabel?: string;
+  codeValue?: string;
+  ctaLabel: string;
+  ctaUrl: string;
+}
 
 function buildBrandedEmailHtml(params: {
   text: string;
@@ -278,6 +339,9 @@ function buildBrandedEmailHtml(params: {
   badge?: string;
   ctaLabel?: string;
   ctaUrl?: string;
+  highlightCode?: EmailCodeHighlight;
+  secondaryBlock?: EmailSecondaryBlock;
+  hidePlayerDisclaimer?: boolean;
   lang?: MailLocale;
 }): string {
   const locale: MailLocale = params.lang || "fr";
@@ -307,9 +371,31 @@ function buildBrandedEmailHtml(params: {
       )}</h1>`
     : "";
 
+  const highlightCodeHtml = params.highlightCode
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 6px 0;border-collapse:separate;border-spacing:0;background-color:#0a1c36;border:1px solid #2a5f8f;border-radius:14px;">
+        <tr>
+          <td style="padding:14px 18px;text-align:${textAlign};">
+            <div style="font-size:10.5px;font-weight:700;letter-spacing:0.9px;text-transform:uppercase;color:#8aa2bf;margin-bottom:6px;">${escapeHtml(
+              params.highlightCode.label
+            )}</div>
+            <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:20px;font-weight:800;letter-spacing:1.6px;color:#fcd34d;">${escapeHtml(
+              params.highlightCode.value
+            )}</div>
+            ${
+              params.highlightCode.hint
+                ? `<div style="font-size:11.5px;color:#9eb6d1;margin-top:5px;">${escapeHtml(
+                    params.highlightCode.hint
+                  )}</div>`
+                : ""
+            }
+          </td>
+        </tr>
+      </table>`
+    : "";
+
   const ctaHtml =
     params.ctaLabel && params.ctaUrl
-      ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 8px 0;border-collapse:collapse;">
+      ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 8px 0;border-collapse:collapse;">
           <tr>
             <td align="center" bgcolor="#40baff" style="border-radius:999px;background-color:#40baff;">
               <a href="${escapeHtml(
@@ -321,6 +407,61 @@ function buildBrandedEmailHtml(params: {
           </tr>
         </table>`
       : "";
+
+  const secondaryBlockHtml = params.secondaryBlock
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0 4px 0;border-collapse:separate;border-spacing:0;background-color:#0d1a30;border:1px solid #6b5320;border-radius:16px;">
+        <tr>
+          <td style="padding:18px 20px;text-align:${textAlign};">
+            ${
+              params.secondaryBlock.badge
+                ? `<div style="margin-bottom:8px;"><span style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:#2b210d;border:1px solid #8a6a24;color:#fcd34d;font-size:10px;font-weight:800;letter-spacing:0.9px;text-transform:uppercase;">${escapeHtml(
+                    params.secondaryBlock.badge
+                  )}</span></div>`
+                : ""
+            }
+            <div style="font-size:16px;font-weight:800;color:#ffffff;margin-bottom:6px;">${escapeHtml(
+              params.secondaryBlock.title
+            )}</div>
+            <p style="margin:0 0 12px 0;font-size:13.5px;line-height:1.65;color:#cbd9ea;text-align:${textAlign};">${escapeHtml(
+              params.secondaryBlock.body
+            )}</p>
+            ${
+              params.secondaryBlock.codeValue
+                ? `<div style="margin:0 0 14px 0;padding:10px 14px;border-radius:10px;background-color:#071124;border:1px solid #3d341c;">
+                    ${
+                      params.secondaryBlock.codeLabel
+                        ? `<span style="font-size:11px;color:#9eb6d1;margin-right:8px;">${escapeHtml(
+                            params.secondaryBlock.codeLabel
+                          )}</span>`
+                        : ""
+                    }
+                    <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:15px;font-weight:800;letter-spacing:1.2px;color:#fcd34d;">${escapeHtml(
+                      params.secondaryBlock.codeValue
+                    )}</span>
+                  </div>`
+                : ""
+            }
+            <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+              <tr>
+                <td align="center" bgcolor="#f59e0b" style="border-radius:999px;background-color:#f59e0b;">
+                  <a href="${escapeHtml(
+                    params.secondaryBlock.ctaUrl
+                  )}" style="display:inline-block;padding:10px 20px;border-radius:999px;background-color:#f59e0b;color:#0b1120;font-size:13px;font-weight:800;text-decoration:none;">${escapeHtml(
+                    params.secondaryBlock.ctaLabel
+                  )} &rarr;</a>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>`
+    : "";
+
+  const footerMetaHtml = params.hidePlayerDisclaimer
+    ? `Windows &middot; Android TV &middot; PlayStation 5 &middot; Samsung Tizen &middot; LG webOS`
+    : `Windows &middot; Android TV &middot; PlayStation 5 &middot; Samsung Tizen &middot; LG webOS<br>${escapeHtml(
+        chrome.disclaimer
+      )}`;
 
   return `<!doctype html>
 <html lang="${locale}" dir="${chrome.dir}">
@@ -360,7 +501,9 @@ function buildBrandedEmailHtml(params: {
               ${badgeHtml}
               ${headlineHtml}
               ${paragraphs}
+              ${highlightCodeHtml}
               ${ctaHtml}
+              ${secondaryBlockHtml}
             </td>
           </tr>
           <!-- Branded Signature Footer -->
@@ -381,8 +524,7 @@ function buildBrandedEmailHtml(params: {
                 </tr>
                 <tr>
                   <td style="padding-top:14px;font-size:10.5px;color:#5f7694;line-height:1.5;">
-                    Windows &middot; Android TV &middot; PlayStation 5 &middot; Samsung Tizen &middot; LG webOS<br>
-                    ${escapeHtml(chrome.disclaimer)}
+                    ${footerMetaHtml}
                   </td>
                 </tr>
               </table>
@@ -396,10 +538,18 @@ function buildBrandedEmailHtml(params: {
 </html>`;
 }
 
+export function isDeliverableEmail(email?: string | null): boolean {
+  const e = String(email || "").trim().toLowerCase();
+  if (!e || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return false;
+  if (e.endsWith(".local") || e.endsWith("@member.apazplayer.local")) return false;
+  return true;
+}
+
 export async function sendSupportEmail(params: {
   to: string;
   subject: string;
   text: string;
+  plainTextExtra?: string;
   inReplyTo?: string;
   replyTo?: string;
   includeSignature?: boolean;
@@ -407,8 +557,14 @@ export async function sendSupportEmail(params: {
   badge?: string;
   ctaLabel?: string;
   ctaUrl?: string;
+  highlightCode?: EmailCodeHighlight;
+  secondaryBlock?: EmailSecondaryBlock;
+  hidePlayerDisclaimer?: boolean;
   lang?: MailLocale;
 }): Promise<{ messageId: string }> {
+  if (!isDeliverableEmail(params.to)) {
+    return { messageId: "skipped-non-deliverable" };
+  }
   const cfg = getMailConfig();
   if (!cfg) {
     throw new Error("Variables SUPPORT_MAIL_USER / SUPPORT_MAIL_PASS non configurées.");
@@ -422,7 +578,8 @@ export async function sendSupportEmail(params: {
   });
 
   const locale: MailLocale = params.lang || "fr";
-  const bodyText = params.includeSignature ? `${params.text}${MAIL_CHROME[locale].plainSig}` : params.text;
+  const plainBody = params.plainTextExtra ? `${params.text}\n${params.plainTextExtra}` : params.text;
+  const bodyText = params.includeSignature ? `${plainBody}${MAIL_CHROME[locale].plainSig}` : plainBody;
   const bodyHtml = params.includeSignature
     ? buildBrandedEmailHtml({
         text: params.text,
@@ -430,6 +587,9 @@ export async function sendSupportEmail(params: {
         badge: params.badge,
         ctaLabel: params.ctaLabel,
         ctaUrl: params.ctaUrl,
+        highlightCode: params.highlightCode,
+        secondaryBlock: params.secondaryBlock,
+        hidePlayerDisclaimer: params.hidePlayerDisclaimer,
         lang: locale,
       })
     : undefined;

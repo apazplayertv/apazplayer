@@ -1,13 +1,23 @@
-export function formatPrice(cents: number, currency = "EUR"): string {
-  return new Intl.NumberFormat("fr-FR", {
+const LOCALE_MAP: Record<string, string> = {
+  fr: "fr-FR",
+  en: "en-US",
+  es: "es-ES",
+  pt: "pt-PT",
+  ar: "ar",
+};
+
+export function formatPrice(cents: number, currency = "EUR", lang = "fr"): string {
+  const locale = LOCALE_MAP[lang] || "fr-FR";
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
   }).format(cents / 100);
 }
 
-export function formatDateFr(iso: string | null | undefined): string {
+export function formatDateFr(iso: string | null | undefined, lang = "fr"): string {
   if (!iso) return "—";
-  return new Intl.DateTimeFormat("fr-FR", {
+  const locale = LOCALE_MAP[lang] || "fr-FR";
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
   }).format(new Date(iso));
 }

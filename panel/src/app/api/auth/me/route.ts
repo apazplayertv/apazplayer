@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAuthenticatedProfile } from "@/lib/auth";
+import { getAuthenticatedProfile, getSessionMfaStatus } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET() {
@@ -7,7 +7,8 @@ export async function GET() {
   if (!profile) {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }
-  return NextResponse.json({ authenticated: true, profile });
+  const mfa = await getSessionMfaStatus();
+  return NextResponse.json({ authenticated: true, profile, mfa });
 }
 
 export async function DELETE() {

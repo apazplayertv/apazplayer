@@ -32,7 +32,37 @@ export function checkRateLimit(
 }
 
 export function getClientIp(request: Request): string {
+  const vercelForwarded = request.headers.get("x-vercel-forwarded-for");
+  if (vercelForwarded) return vercelForwarded.split(",")[0].trim();
+  const realIp = request.headers.get("x-real-ip");
+  if (realIp) return realIp.trim();
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) return forwarded.split(",")[0].trim();
-  return request.headers.get("x-real-ip") || "unknown";
+  return "unknown";
+}
+
+export function getRequestGeoMeta(request: Request): {
+  ip: string;
+  country: string | null;
+  city: string | null;
+  userAgent: string | null;
+} {
+  const ip = getClientIp(request);
+  const rawCountry = (request.headers.get("x-vercel-ip-country") || "").trim().toUpperCase();
+  const rawCity = (request.headers.get("x-vercel-ip-city") || "").trim();
+  let city: string | null = null;
+  if (rawCity) {
+    try {
+      city = decodeURIComponent(rawCity).slice(0, 80);
+    } catch {
+      city = rawCity.slice(0, 80);
+    }
+  }
+  const ua = (request.headers.get("user-agent") || "").trim().slice(0, 220);
+  return {
+    ip,
+    country: /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : null,
+    city,
+    userAgent: ua || null,
+  };
 }

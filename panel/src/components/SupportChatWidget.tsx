@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, LifeBuoy, MessageCircle, Plus, RefreshCw, Send, Sparkles, X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { ArrowLeft, Headphones, LifeBuoy, MessageCircle, Plus, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { usePanelI18n } from "@/components/PanelI18nProvider";
 import type { PanelLang } from "@/lib/i18n";
+import { VIP_ASSISTANT_UI, findVipAssistantAnswer } from "@/lib/vip-assistant-qa";
 
 interface ChatMessage {
   id: string;
@@ -222,6 +224,99 @@ const UI_COPY: Record<
       { label: "برنامج الموزعين", query: "موزع رصيد b2b" },
     ],
   },
+  ja: {
+    title: "ApazPlayer アシスタント",
+    online: "オンライン · 24時間対応",
+    tooltip: "お困りですか？",
+    placeholder: "質問を入力してください…",
+    welcome:
+      "こんにちは！ApazPlayerアシスタントです。ご質問を入力するか、上の「サポートチケット」タブからチームに直接ご連絡ください。",
+    fallback:
+      "個別のサポートが必要な場合は、上の「サポートチケット」タブからApazPlayerチームに直接お問い合わせください。",
+    tabAssistant: "アシスタント",
+    tabSupport: "サポートチケット",
+    newTicketBtn: "新規チケット / 不具合を報告",
+    myTickets: "マイチケット",
+    emailPh: "メールアドレス *",
+    macPh: "MACアドレス（任意）",
+    subjectPh: "件名 *",
+    msgPh: "お困りの内容やご要望をご記入ください… *",
+    sendTicket: "サポートに送信",
+    sending: "送信中…",
+    replyPh: "サポートに返信…",
+    ticketCreatedNotice:
+      "お問い合わせを受け付けました！確認メールを送信しました。担当者よりこちらとメールにて迅速にご返信いたします。",
+    chips: [
+      { label: "14日間無料トライアル", query: "無料 トライアル 14" },
+      { label: "料金・お支払い", query: "料金 価格 支払い 永久" },
+      { label: "MAC・QR有効化", query: "有効化 mac qr" },
+      { label: "M3Uプレイリスト追加", query: "プレイリスト m3u xtream" },
+      { label: "チャンネルは含まれる？", query: "チャンネル iptv コンテンツ" },
+      { label: "販売代理店プログラム", query: "代理店 クレジット b2b" },
+    ],
+  },
+  zh: {
+    title: "ApazPlayer 智能助手",
+    online: "在线 · 即时回复",
+    tooltip: "需要帮助？",
+    placeholder: "请输入您的问题…",
+    welcome:
+      "您好！我是 ApazPlayer 助手。您可以直接提问，或切换到上方的“支持工单”标签与我们的团队直接沟通。",
+    fallback:
+      "如需更精准的协助，请点击上方的“支持工单”标签，直接给 ApazPlayer 团队留言！",
+    tabAssistant: "智能助手",
+    tabSupport: "支持工单",
+    newTicketBtn: "新建工单 / 反馈问题",
+    myTickets: "我的工单",
+    emailPh: "您的电子邮箱 *",
+    macPh: "MAC 地址（可选，如 A4:7F:…）",
+    subjectPh: "主题（如：激活问题…）*",
+    msgPh: "请描述您的问题、Bug 或建议… *",
+    sendTicket: "发送给支持团队",
+    sending: "发送中…",
+    replyPh: "回复支持团队…",
+    ticketCreatedNotice:
+      "您的请求已登记！我们已向您发送确认邮件，团队成员将很快在此处及通过邮件回复您。",
+    chips: [
+      { label: "14 天免费试用", query: "免费 试用 14" },
+      { label: "价格与付款", query: "价格 费用 支付 终身" },
+      { label: "激活 (MAC / QR)", query: "激活 mac qr 二维码" },
+      { label: "添加 M3U / Xtream", query: "播放列表 m3u xtream" },
+      { label: "包含电视频道吗？", query: "频道 iptv 内容" },
+      { label: "成为经销商", query: "经销商 积分 b2b" },
+    ],
+  },
+  ru: {
+    title: "Ассистент ApazPlayer",
+    online: "Онлайн · Мгновенный ответ",
+    tooltip: "Нужна помощь?",
+    placeholder: "Задайте ваш вопрос…",
+    welcome:
+      "Здравствуйте! Я ассистент ApazPlayer. Задайте вопрос или перейдите на вкладку «Тикет поддержки», чтобы написать нашей команде напрямую.",
+    fallback:
+      "У меня нет точного ответа на этот вопрос — откройте вкладку «Тикет поддержки» выше, чтобы написать команде ApazPlayer напрямую!",
+    tabAssistant: "Ассистент",
+    tabSupport: "Тикет поддержки",
+    newTicketBtn: "Новый тикет / Сообщить об ошибке",
+    myTickets: "Мои тикеты",
+    emailPh: "Ваш адрес эл. почты *",
+    macPh: "MAC-адрес (необязательно, напр. A4:7F:…)",
+    subjectPh: "Тема (напр. Проблема с активацией…)*",
+    msgPh: "Опишите проблему, ошибку или предложение… *",
+    sendTicket: "Отправить в поддержку",
+    sending: "Отправка…",
+    replyPh: "Ответить поддержке…",
+    ticketCreatedNotice:
+      "Ваш запрос зарегистрирован! Мы отправили письмо с подтверждением. Наша команда скоро ответит здесь и по эл. почте.",
+    chips: [
+      { label: "Пробный период 14 дн.", query: "пробный бесплатно 14" },
+      { label: "Цены (1 год / Навсегда)", query: "цена оплата навсегда" },
+      { label: "Активация (MAC / QR)", query: "активация mac qr" },
+      { label: "Добавить M3U / Xtream", query: "плейлист m3u xtream" },
+      { label: "Есть ли каналы?", query: "каналы iptv контент" },
+      { label: "Стать реселлером", query: "реселлер кредиты b2b" },
+    ],
+  },
 };
 
 const QA_BANK: QaItem[] = [
@@ -245,6 +340,16 @@ const QA_BANK: QaItem[] = [
       "provide",
       "incluye",
       "fornece",
+      "チャンネル",
+      "コンテンツ",
+      "频道",
+      "内容",
+      "电影",
+      "剧集",
+      "каналы",
+      "канал",
+      "контент",
+      "подписка",
     ],
     reply: {
       fr: "ApazPlayer est exclusivement un lecteur multimédia logiciel : nous ne fournissons, n'hébergeons et ne vendons aucune chaîne TV ni abonnement IPTV. L'activation débloque uniquement l'application, dans laquelle vous ajoutez librement vos propres playlists M3U ou comptes Xtream.",
@@ -252,16 +357,22 @@ const QA_BANK: QaItem[] = [
       es: "ApazPlayer es exclusivamente un reproductor multimedia: no proporcionamos, alojamos ni vendemos canales de TV ni suscripciones IPTV. La activación solo desbloquea la app para que añadas tus propias listas M3U o cuentas Xtream.",
       pt: "O ApazPlayer é exclusivamente um reprodutor multimídia: não fornecemos, hospedamos nem vendemos canais de TV ou assinaturas IPTV. A ativação apenas desbloqueia o app para você adicionar suas próprias playlists M3U ou contas Xtream.",
       ar: "ApazPlayer هو مشغل وسائط برمجي فقط: لا نوفر ولا نستضيف ولا نبيع أي قنوات تلفزيونية أو اشتراكات IPTV. التفعيل يفتح التطبيق فقط لتضيف قوائم M3U أو حسابات Xtream الخاصة بك بحرية.",
+      ja: "ApazPlayerはソフトウェアメディアプレーヤー専用です。TVチャンネルやIPTVサブスクリプションの提供・ホスティング・販売は一切行っていません。ライセンス有効化はアプリのロックを解除するものであり、ご自身のM3UプレイリストやXtreamアカウントを自由に追加していただけます。",
+      zh: "ApazPlayer 仅是一款软件媒体播放器：我们不提供、不托管也不销售任何电视频道或 IPTV 订阅。激活仅用于解锁播放器应用，您可以在其中自由添加自己的 M3U 播放列表或 Xtream 账号。",
+      ru: "ApazPlayer — это исключительно программный медиаплеер: мы не предоставляем, не размещаем и не продаём телеканалы или IPTV-подписки. Активация лишь разблокирует приложение, куда вы самостоятельно добавляете свои плейлисты M3U или аккаунты Xtream.",
     },
   },
   {
-    keywords: ["essai", "gratuit", "14", "30", "jours", "trial", "free", "prueba", "teste", "تجربة", "مجان"],
+    keywords: ["essai", "gratuit", "14", "30", "jours", "trial", "free", "prueba", "teste", "تجربة", "مجان", "無料", "トライアル", "免费", "试用", "пробный", "бесплатно"],
     reply: {
       fr: "Vous bénéficiez automatiquement de 14 jours d'essai gratuit dès la première ouverture d'ApazPlayer, sans aucune carte bancaire. Vous pouvez activer votre licence dès le 1er jour ou à la fin de l'essai.",
       en: "You automatically get a 14-day free trial from the first time you open ApazPlayer, with no credit card required. You can activate your license on day 1 or at the end of the trial.",
       es: "Disfrutas automáticamente de 14 días de prueba gratis desde la primera vez que abres ApazPlayer, sin tarjeta bancaria. Puedes activar tu licencia el primer día o al final de la prueba.",
       pt: "Você ganha automaticamente 14 dias de teste grátis na primeira abertura do ApazPlayer, sem cartão de crédito. Pode ativar sua licença no 1º dia ou no fim do teste.",
       ar: "تحصل تلقائياً على تجربة مجانية لمدة 14 يوماً منذ أول فتح لـ ApazPlayer بدون بطاقة بنكية. يمكنك تفعيل رخصتك في اليوم الأول أو عند انتهاء التجربة.",
+      ja: "ApazPlayerを初めて開いた瞬間から、クレジットカード不要で14日間の無料トライアルを自動的にご利用いただけます。初日でもトライアル終了時でも、いつでもライセンスを有効化できます。",
+      zh: "首次打开 ApazPlayer 即可自动享受 14 天免费试用，无需绑定银行卡。您可以在第 1 天或试用结束时随时激活许可证。",
+      ru: "При первом запуске ApazPlayer вы автоматически получаете 14 дней бесплатного пробного периода без привязки карты. Активировать лицензию можно сразу или по окончании пробного периода.",
     },
   },
   {
@@ -289,6 +400,19 @@ const QA_BANK: QaItem[] = [
       "سعر",
       "دفع",
       "مدى الحياة",
+      "料金",
+      "価格",
+      "支払い",
+      "永久",
+      "价格",
+      "费用",
+      "支付",
+      "付款",
+      "终身",
+      "цена",
+      "стоимость",
+      "оплата",
+      "навсегда",
     ],
     reply: {
       fr: "Nos licences sont en paiement unique (aucun abonnement mensuel, aucun prélèvement caché) :\n• Licence 1 An : 5,99 €\n• Licence À Vie : 9,99 € (recommandée, toutes mises à jour incluses)\nLe paiement par carte est 100 % sécurisé via Stripe, et votre écran se débloque instantanément.",
@@ -296,6 +420,9 @@ const QA_BANK: QaItem[] = [
       es: "Nuestras licencias son de pago único (sin suscripción mensual ni cobros ocultos):\n• Licencia 1 Año: 5,99 €\n• Licencia De Por Vida: 9,99 € (recomendada, actualizaciones incluidas)\nEl pago con tarjeta es 100 % seguro con Stripe y desbloquea tu pantalla al instante.",
       pt: "Nossas licenças têm pagamento único (sem assinatura mensal nem cobranças ocultas):\n• Licença 1 Ano: 5,99 €\n• Licença Vitalícia: 9,99 € (recomendada, atualizações incluídas)\nPagamento 100% seguro via Stripe com desbloqueio instantâneo.",
       ar: "رخصنا بدفعة واحدة فقط (بدون اشتراك شهري أو تجديد تلقائي):\n• رخصة سنة واحدة: 5.99 €\n• رخصة مدى الحياة: 9.99 € (موصى بها وتشمل جميع التحديثات)\nالدفع مؤمّن بالكامل عبر Stripe ويُفعّل جهازك فوراً.",
+      ja: "ライセンスはすべて買い切り決済です（月額課金・自動更新なし）：\n• 1年ライセンス：5.99 €\n• 永久ライセンス：9.99 €（おすすめ・全アップデート込み）\nStripeによる安全なカード決済で、デバイスが即座に有効化されます。",
+      zh: "我们的许可证均为一次性买断（无月度订阅，无自动续费）：\n• 1 年许可证：5.99 €\n• 终身许可证：9.99 €（推荐，包含所有更新）\n通过 Stripe 进行 100% 安全的银行卡支付，付款后设备立即解锁。",
+      ru: "Все наши лицензии оплачиваются один раз (без ежемесячной подписки и скрытых списаний):\n• Лицензия на 1 год: 5,99 €\n• Пожизненная лицензия: 9,99 € (рекомендуем, все обновления включены)\nОплата картой через Stripe на 100% безопасна и мгновенно разблокирует устройство.",
     },
     link: {
       label: {
@@ -304,6 +431,9 @@ const QA_BANK: QaItem[] = [
         es: "Abrir Portal de activación",
         pt: "Abrir Portal de ativação",
         ar: "فتح بوابة التفعيل",
+        ja: "アクティベーションポータルを開く",
+        zh: "打开激活门户",
+        ru: "Открыть портал активации",
       },
       href: "/portal",
     },
@@ -323,6 +453,13 @@ const QA_BANK: QaItem[] = [
       "ativar",
       "تفعيل",
       "رمز",
+      "有効化",
+      "激活",
+      "二维码",
+      "兑换码",
+      "активация",
+      "активировать",
+      "код",
     ],
     reply: {
       fr: "Pour activer votre appareil en 30 secondes :\n1. Ouvrez ApazPlayer sur votre TV, PS5 ou PC.\n2. Scannez le QR Code affiché à l'écran avec votre téléphone (ou saisissez votre Adresse MAC + Device Key sur le Portail Client).\n3. Choisissez 1 An (5,99 €), À Vie (9,99 €) ou entrez un code Voucher.\n4. Cliquez sur « Actualiser » dans ApazPlayer : c'est débloqué !",
@@ -330,6 +467,9 @@ const QA_BANK: QaItem[] = [
       es: "Activa tu dispositivo en 30 segundos:\n1. Abre ApazPlayer en tu TV, PS5 o PC.\n2. Escanea el código QR con tu teléfono (o introduce tu MAC + Device Key en el Portal Cliente).\n3. Elige 1 Año (5,99 €), De Por Vida (9,99 €) o un código Voucher.\n4. Pulsa « Actualizar » en ApazPlayer ¡y listo!",
       pt: "Ative seu dispositivo em 30 segundos:\n1. Abra o ApazPlayer na sua TV, PS5 ou PC.\n2. Escaneie o QR Code com seu celular (ou digite MAC + Device Key no Portal Cliente).\n3. Escolha 1 Ano (5,99 €), Vitalício (9,99 €) ou um código Voucher.\n4. Clique em « Atualizar » no ApazPlayer — desbloqueado!",
       ar: "فعّل جهازك في 30 ثانية:\n1. افتح ApazPlayer على التلفاز أو PS5 أو الكمبيوتر.\n2. امسح رمز QR بهاتفك (أو أدخل عنوان MAC و Device Key في بوابة العميل).\n3. اختر سنة (5.99 €) أو مدى الحياة (9.99 €) أو أدخل رمز قسيمة.\n4. اضغط « تحديث » في التطبيق وسيُفتح فوراً!",
+      ja: "30秒でデバイスを有効化できます：\n1. TV・PS5・PCでApazPlayerを開きます。\n2. 画面のQRコードをスマホでスキャン（またはクライアントポータルでMACアドレスとデバイスキーを入力）します。\n3. 1年（5.99 €）、永久（9.99 €）、またはバウチャーコードを選択します。\n4. ApazPlayerで「更新」を押すと即座に有効化されます！",
+      zh: "30 秒即可激活您的设备：\n1. 在电视、PS5 或电脑上打开 ApazPlayer。\n2. 用手机扫描屏幕上的二维码（或在客户门户中输入 MAC 地址 + Device Key）。\n3. 选择 1 年（5.99 €）、终身（9.99 €）或输入预付兑换码。\n4. 在 ApazPlayer 中点击“刷新”，即刻解锁！",
+      ru: "Активируйте устройство за 30 секунд:\n1. Откройте ApazPlayer на ТВ, PS5 или ПК.\n2. Отсканируйте QR-код на экране телефоном (или введите MAC-адрес и Device Key в Клиентском портале).\n3. Выберите 1 год (5,99 €), Навсегда (9,99 €) или введите ваучер.\n4. Нажмите «Обновить» в ApazPlayer — готово!",
     },
     link: {
       label: {
@@ -338,6 +478,9 @@ const QA_BANK: QaItem[] = [
         es: "Activar mi dispositivo",
         pt: "Ativar meu dispositivo",
         ar: "تفعيل جهازي",
+        ja: "デバイスを有効化",
+        zh: "激活我的设备",
+        ru: "Активировать устройство",
       },
       href: "/portal",
     },
@@ -355,6 +498,9 @@ const QA_BANK: QaItem[] = [
       "pin",
       "lista",
       "قائمة",
+      "プレイリスト",
+      "播放列表",
+      "плейлист",
     ],
     reply: {
       fr: "Vous n'avez rien à taper à la télécommande ! Connectez-vous sur le Portail Client avec votre MAC + Device Key (ou en scannant le QR Code), puis collez votre lien M3U ou vos identifiants Xtream depuis votre téléphone. Tout est chiffré en AES-256 et synchronisé automatiquement sur votre écran.",
@@ -362,6 +508,9 @@ const QA_BANK: QaItem[] = [
       es: "¡No necesitas escribir con el mando! Entra al Portal Cliente con tu MAC + Device Key (o escanea el QR) y pega tu enlace M3U o cuenta Xtream desde tu teléfono. Todo se cifra con AES-256 y se sincroniza automáticamente.",
       pt: "Não precisa digitar no controle remoto! Entre no Portal Cliente com seu MAC + Device Key (ou escaneie o QR Code) e cole seu link M3U ou conta Xtream pelo celular. Tudo é criptografado em AES-256 e sincronizado automaticamente.",
       ar: "لا حاجة للكتابة بجهاز التحكم! سجّل الدخول إلى بوابة العميل بـ MAC و Device Key (أو امسح رمز QR)، ثم الصق رابط M3U أو بيانات Xtream من هاتفك. يتم التشفير بـ AES-256 والمزامنة تلقائياً.",
+      ja: "リモコンでの文字入力は不要です！MACアドレスとデバイスキーでクライアントポータルにログイン（またはQRコードをスキャン）し、スマホからM3UリンクやXtream情報を貼り付けてください。すべてAES-256で暗号化され、画面に自動同期されます。",
+      zh: "无需用电视遥控器逐字输入！使用 MAC 地址 + Device Key 登录客户门户（或直接扫描二维码），然后在手机上粘贴您的 M3U 链接或 Xtream 账号。所有信息均经 AES-256 加密并自动同步到您的设备。",
+      ru: "Не нужно вводить ссылки с пульта ТВ! Войдите в Клиентский портал по MAC + Device Key (или отсканируйте QR-код) и вставьте ссылку M3U или данные Xtream с телефона. Всё шифруется по AES-256 и синхронизируется автоматически.",
     },
     link: {
       label: {
@@ -370,18 +519,24 @@ const QA_BANK: QaItem[] = [
         es: "Gestionar mis listas",
         pt: "Gerenciar minhas playlists",
         ar: "إدارة قوائم التشغيل",
+        ja: "プレイリストを管理",
+        zh: "管理我的播放列表",
+        ru: "Управлять плейлистами",
       },
       href: "/portal",
     },
   },
   {
-    keywords: ["revendeur", "reseller", "b2b", "credit", "crédit", "pro", "partenaire", "revendedor", "موزع", "رصيد"],
+    keywords: ["revendeur", "reseller", "b2b", "credit", "crédit", "pro", "partenaire", "revendedor", "موزع", "رصيد", "代理店", "クレジット", "经销商", "积分", "реселлер", "кредиты"],
     reply: {
       fr: "Notre Espace Revendeur B2B propose des tarifs dégressifs réservés aux professionnels avec des crédits sans date d'expiration, activation MAC en 1 clic, création de sous-revendeurs, transfert MAC et remplacement DNS en masse. Écrivez à support@apazplayer.com pour ouvrir votre compte !",
       en: "Our B2B Reseller Panel offers exclusive volume pricing for professionals with non-expiring credits, 1-click MAC activation, sub-resellers, MAC transfer and bulk DNS replacement. Email support@apazplayer.com to open your account!",
       es: "Nuestro Panel Revendedor B2B ofrece tarifas exclusivas para profesionales con créditos sin caducidad, activación MAC en 1 clic, sub-revendedores, transferencia MAC y reemplazo DNS masivo. ¡Escríbenos a support@apazplayer.com!",
       pt: "Nosso Painel Revendedor B2B oferece preços exclusivos para profissionais com créditos sem validade, ativação MAC em 1 clique, sub-revendedores, transferência MAC e troca DNS em massa. Escreva para support@apazplayer.com!",
       ar: "توفر لوحة الموزعين B2B أسعاراً تفضيلية حصرية للمحترفين مع رصيد بدون انتهاء صلاحية، تفعيل MAC بنقرة واحدة، موزعين فرعيين، نقل MAC وتغيير DNS بالجملة. راسلنا على support@apazplayer.com!",
+      ja: "B2B販売代理店パネルでは、法人様向けのボリューム割引、有効期限なしのクレジット、ワンクリックMAC有効化、サブ代理店管理、MAC移行・一括DNS変更を提供しています。アカウント開設は support@apazplayer.com までご連絡ください！",
+      zh: "我们的 B2B 经销商后台为专业合作伙伴提供阶梯优惠价：积分永久有效、一键激活 MAC、子经销商管理、MAC 转移以及批量更换 DNS。请发送邮件至 support@apazplayer.com 开通您的账户！",
+      ru: "Наша B2B-панель реселлера предлагает выгодные оптовые тарифы: бессрочные кредиты, активацию MAC в 1 клик, создание субреселлеров, перенос MAC и массовую замену DNS. Напишите на support@apazplayer.com для открытия аккаунта!",
     },
     link: {
       label: {
@@ -390,6 +545,9 @@ const QA_BANK: QaItem[] = [
         es: "Área Revendedor",
         pt: "Área Revendedor",
         ar: "مساحة الموزع",
+        ja: "販売代理店エリア",
+        zh: "经销商专区",
+        ru: "Кабинет реселлера",
       },
       href: "/reseller",
     },
@@ -414,6 +572,15 @@ const QA_BANK: QaItem[] = [
       "dispositivo",
       "جهاز",
       "تحميل",
+      "デバイス",
+      "対応",
+      "ダウンロード",
+      "设备",
+      "兼容",
+      "下载",
+      "устройство",
+      "скачать",
+      "совместим",
     ],
     reply: {
       fr: "ApazPlayer est disponible sur Windows, macOS, Android & Android TV / Google TV, PlayStation 5, Samsung Tizen et LG webOS. Vous pouvez télécharger la dernière version directement depuis notre site officiel.",
@@ -421,6 +588,9 @@ const QA_BANK: QaItem[] = [
       es: "ApazPlayer está disponible en Windows, macOS, Android y Android TV / Google TV, PlayStation 5, Samsung Tizen y LG webOS. Puedes descargar la última versión en nuestro sitio oficial.",
       pt: "O ApazPlayer está disponível para Windows, macOS, Android e Android TV / Google TV, PlayStation 5, Samsung Tizen e LG webOS. Baixe a versão mais recente no nosso site oficial.",
       ar: "يتوفر ApazPlayer على Windows و macOS و Android / Android TV و PlayStation 5 و Samsung Tizen و LG webOS. يمكنك تحميل أحدث إصدار من موقعنا الرسمي.",
+      ja: "ApazPlayerはWindows、macOS、Android / Android TV / Google TV、PlayStation 5、Samsung Tizen、LG webOSに対応しています。公式サイトから最新バージョンをダウンロードできます。",
+      zh: "ApazPlayer 支持 Windows、macOS、Android 与 Android TV / Google TV、PlayStation 5、Samsung Tizen 以及 LG webOS。您可以直接从官网下载最新版本。",
+      ru: "ApazPlayer доступен на Windows, macOS, Android и Android TV / Google TV, PlayStation 5, Samsung Tizen и LG webOS. Вы можете скачать последнюю версию на нашем официальном сайте.",
     },
     link: {
       label: {
@@ -429,6 +599,9 @@ const QA_BANK: QaItem[] = [
         es: "Descargar ApazPlayer",
         pt: "Baixar ApazPlayer",
         ar: "تحميل ApazPlayer",
+        ja: "ApazPlayer をダウンロード",
+        zh: "下载 ApazPlayer",
+        ru: "Скачать ApazPlayer",
       },
       href: "https://apazplayer.com",
     },
@@ -484,9 +657,149 @@ function saveTickets(list: SavedTicketRef[]) {
   }
 }
 
+const HANDOFF_COPY: Record<
+  PanelLang,
+  {
+    title: string;
+    subtitle: string;
+    ctaBtn: string;
+    manualLink: string;
+    emailPh: string;
+    macPh: string;
+    confirmBtn: string;
+    transferring: string;
+    cancel: string;
+    aiFirstHint: string;
+    tryAiBtn: string;
+  }
+> = {
+  fr: {
+    title: "Transfert vers un conseiller humain",
+    subtitle:
+      "Votre historique sera transmis tel quel à notre équipe — vous n'aurez rien à réexpliquer.",
+    ctaBtn: "Transférer cet échange à notre équipe",
+    manualLink: "Problème non résolu ? Parler à un conseiller",
+    emailPh: "Votre adresse e-mail *",
+    macPh: "Adresse MAC (optionnel, ex. AA:BB:…)",
+    confirmBtn: "Transférer en direct",
+    transferring: "Transfert en cours…",
+    cancel: "Continuer avec l'IA",
+    aiFirstHint: "Notre assistant IA résout la plupart des soucis instantanément (et transfère automatiquement en cas de besoin).",
+    tryAiBtn: "Essayer l'IA d'abord",
+  },
+  en: {
+    title: "Transfer to human support",
+    subtitle:
+      "Your conversation will be sent directly to our team — no need to repeat anything.",
+    ctaBtn: "Transfer this chat to our team",
+    manualLink: "Still not resolved? Talk to a human agent",
+    emailPh: "Your email address *",
+    macPh: "MAC address (optional, e.g. AA:BB:…)",
+    confirmBtn: "Transfer live now",
+    transferring: "Transferring…",
+    cancel: "Continue with AI",
+    aiFirstHint: "Our AI assistant solves most issues instantly (and automatically hands over to our team if needed).",
+    tryAiBtn: "Ask AI first",
+  },
+  es: {
+    title: "Transferir a soporte humano",
+    subtitle:
+      "Tu conversación se enviará completa a nuestro equipo — sin repetir nada.",
+    ctaBtn: "Transferir este chat a nuestro equipo",
+    manualLink: "¿Sigue sin resolverse? Hablar con un agente",
+    emailPh: "Tu correo electrónico *",
+    macPh: "Dirección MAC (opcional)",
+    confirmBtn: "Transferir ahora",
+    transferring: "Transfiriendo…",
+    cancel: "Seguir con la IA",
+    aiFirstHint: "Nuestro asistente IA resuelve la mayoría de problemas al instante y transfiere al equipo si hace falta.",
+    tryAiBtn: "Probar la IA primero",
+  },
+  pt: {
+    title: "Transferir para suporte humano",
+    subtitle:
+      "Sua conversa será enviada completa para nossa equipe — sem precisar repetir nada.",
+    ctaBtn: "Transferir este chat para nossa equipe",
+    manualLink: "Ainda não resolveu? Falar com um atendente",
+    emailPh: "Seu e-mail *",
+    macPh: "Endereço MAC (opcional)",
+    confirmBtn: "Transferir agora",
+    transferring: "Transferindo…",
+    cancel: "Continuar com a IA",
+    aiFirstHint: "Nosso assistente IA resolve a maioria dos problemas na hora e transfere para a equipe se precisar.",
+    tryAiBtn: "Tentar IA primeiro",
+  },
+  ar: {
+    title: "التحويل إلى الدعم البشري",
+    subtitle: "سيتم إرسال كامل المحادثة لفريقنا مباشرة دون الحاجة لإعادة الشرح.",
+    ctaBtn: "تحويل هذه المحادثة إلى فريقنا",
+    manualLink: "لم تُحل المشكلة؟ التحدث مع موظف",
+    emailPh: "بريدك الإلكتروني *",
+    macPh: "عنوان MAC (اختياري)",
+    confirmBtn: "تحويل مباشر الآن",
+    transferring: "جاري التحويل…",
+    cancel: "المتابعة مع الذكاء الاصطناعي",
+    aiFirstHint: "مساعدنا الذكي يحل أغلب المشاكل فوراً ويحوّلك لفريقنا تلقائياً عند الحاجة.",
+    tryAiBtn: "جرّب المساعد أولاً",
+  },
+  ja: {
+    title: "担当者へ引き継ぎ",
+    subtitle: "会話履歴がそのままサポートチームに共有されるため、同じ説明を繰り返す必要はありません。",
+    ctaBtn: "このチャットを担当者へ引き継ぐ",
+    manualLink: "解決しませんか？担当者に相談する",
+    emailPh: "メールアドレス *",
+    macPh: "MACアドレス（任意・例：AA:BB:…）",
+    confirmBtn: "今すぐ引き継ぐ",
+    transferring: "引き継ぎ中…",
+    cancel: "AIと続ける",
+    aiFirstHint: "AIアシスタントが多くの問題を即座に解決し、必要に応じて自動で担当者へ引き継ぎます。",
+    tryAiBtn: "まずAIに質問する",
+  },
+  zh: {
+    title: "转接人工客服",
+    subtitle: "您的聊天记录将完整发送给我们的团队，无需重复描述问题。",
+    ctaBtn: "将此对话转接给客服团队",
+    manualLink: "问题仍未解决？联系人工客服",
+    emailPh: "您的电子邮箱 *",
+    macPh: "MAC 地址（可选，如 AA:BB:…）",
+    confirmBtn: "立即转接",
+    transferring: "正在转接…",
+    cancel: "继续与 AI 对话",
+    aiFirstHint: "我们的 AI 助手可即时解决大多数问题，必要时也会自动转接给人工团队。",
+    tryAiBtn: "先问问 AI",
+  },
+  ru: {
+    title: "Перевод на специалиста",
+    subtitle: "История переписки будет передана нашей команде — ничего объяснять заново не придётся.",
+    ctaBtn: "Передать этот чат нашей команде",
+    manualLink: "Проблема не решена? Связаться со специалистом",
+    emailPh: "Ваш адрес эл. почты *",
+    macPh: "MAC-адрес (необязательно, напр. AA:BB:…)",
+    confirmBtn: "Передать сейчас",
+    transferring: "Передача…",
+    cancel: "Продолжить с ИИ",
+    aiFirstHint: "Наш ИИ-ассистент мгновенно решает большинство вопросов и при необходимости переводит чат на команду.",
+    tryAiBtn: "Сначала спросить ИИ",
+  },
+};
+
 export function SupportChatWidget() {
+  const pathname = usePathname();
+  const isVipRoute = Boolean(pathname?.startsWith("/vip"));
   const { lang } = usePanelI18n();
-  const copy = UI_COPY[lang] ?? UI_COPY.fr;
+  const baseCopy = UI_COPY[lang] ?? UI_COPY.fr;
+  const vipCopy = VIP_ASSISTANT_UI[lang] ?? VIP_ASSISTANT_UI.fr;
+  const handoff = HANDOFF_COPY[lang] ?? HANDOFF_COPY.fr;
+  const copy = isVipRoute
+    ? {
+        ...baseCopy,
+        title: vipCopy.title,
+        online: vipCopy.online,
+        welcome: vipCopy.welcome,
+        fallback: vipCopy.fallback,
+        chips: vipCopy.chips,
+      }
+    : baseCopy;
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"assistant" | "support">("assistant");
 
@@ -495,6 +808,16 @@ export function SupportChatWidget() {
   const [typing, setTyping] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  // AI -> Human escalation state
+  const [escalationReady, setEscalationReady] = useState(false);
+  const [escalationFormOpen, setEscalationFormOpen] = useState(false);
+  const [escalationCategory, setEscalationCategory] = useState("support");
+  const [escalationSubject, setEscalationSubject] = useState("");
+  const [escalationEmail, setEscalationEmail] = useState("");
+  const [escalationMac, setEscalationMac] = useState("");
+  const [escalationBusy, setEscalationBusy] = useState(false);
+  const [escalationErr, setEscalationErr] = useState("");
 
   // Support ticket state
   const [savedTickets, setSavedTickets] = useState<SavedTicketRef[]>([]);
@@ -531,22 +854,140 @@ export function SupportChatWidget() {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages, typing, open, threadMsgs, supportView, mode]);
+  }, [messages, typing, open, threadMsgs, supportView, mode, escalationReady, escalationFormOpen]);
 
-  function sendQuery(text: string) {
+  const userTurnsCount = messages.filter((m) => m.from === "user").length;
+
+  async function sendQuery(text: string) {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || typing) return;
+    const historySnapshot = messages
+      .filter((m) => m.id !== "welcome")
+      .slice(-10)
+      .map((m) => ({
+        role: m.from === "user" ? ("user" as const) : ("assistant" as const),
+        content: m.text.slice(0, 750),
+      }));
+
     setMessages((prev) => [...prev, { id: `u-${Date.now()}`, from: "user", text: trimmed }]);
     setInput("");
     setTyping(true);
-    setTimeout(() => {
-      const ans = findBestAnswer(trimmed, lang);
-      setMessages((prev) => [
-        ...prev,
-        { id: `b-${Date.now()}`, from: "bot", text: ans.text, link: ans.link },
-      ]);
-      setTyping(false);
-    }, 300);
+
+    try {
+      const res = await fetch("/api/support/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: trimmed.slice(0, 600),
+          lang,
+          is_vip: isVipRoute,
+          history: historySnapshot,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && typeof data.reply === "string" && data.reply.trim()) {
+        setMessages((prev) => [
+          ...prev,
+          { id: `b-${Date.now()}`, from: "bot", text: data.reply.trim() },
+        ]);
+        if (typeof data.prefill_mac === "string" && data.prefill_mac && !escalationMac) {
+          setEscalationMac(data.prefill_mac);
+        }
+        if (typeof data.suggested_category === "string") {
+          setEscalationCategory(data.suggested_category);
+        }
+        if (typeof data.suggested_subject === "string" && data.suggested_subject.trim()) {
+          setEscalationSubject(data.suggested_subject.trim());
+        }
+        if (data.should_escalate) {
+          setEscalationReady(true);
+        }
+        setTyping(false);
+        return;
+      }
+      if (res.status === 429 && typeof data.error === "string") {
+        setMessages((prev) => [
+          ...prev,
+          { id: `b-${Date.now()}`, from: "bot", text: data.error },
+        ]);
+        setEscalationReady(true);
+        setTyping(false);
+        return;
+      }
+    } catch {
+      // Offline fallback below
+    }
+
+    const ans: { text: string; link?: { label: string; href: string } } = isVipRoute
+      ? findVipAssistantAnswer(trimmed, lang)
+      : findBestAnswer(trimmed, lang);
+    setMessages((prev) => [
+      ...prev,
+      { id: `b-${Date.now()}`, from: "bot", text: ans.text, link: ans.link },
+    ]);
+    setTyping(false);
+  }
+
+  async function submitEscalation(e: React.FormEvent) {
+    e.preventDefault();
+    if (!escalationEmail.trim() || escalationBusy) return;
+    setEscalationBusy(true);
+    setEscalationErr("");
+    try {
+      const convoLines = messages
+        .filter((m) => m.id !== "welcome")
+        .map((m) => `${m.from === "user" ? "Client" : "Assistant IA"}: ${m.text}`);
+      const transcript = [
+        "--- TRANSFERT AUTOMATIQUE DEPUIS L'ASSISTANT IA ---",
+        `Page : ${pathname || "/"}`,
+        `Langue : ${lang.toUpperCase()}`,
+        "",
+        ...convoLines,
+      ].join("\n");
+
+      const firstUserMsg = messages.find((m) => m.from === "user")?.text || "Demande d'assistance";
+      const rawSubject = escalationSubject.trim() || firstUserMsg.slice(0, 70);
+      const finalSubject = `[Escalade IA] ${rawSubject}`.slice(0, 140);
+
+      const res = await fetch("/api/support/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: escalationEmail.trim(),
+          mac_address: escalationMac.trim(),
+          platform: tPlatform || "other",
+          category: escalationCategory || "support",
+          subject: finalSubject,
+          message: transcript.slice(0, 3950),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setEscalationErr(data.error || "Impossible de transférer la demande.");
+        return;
+      }
+
+      const newRef: SavedTicketRef = {
+        code: data.ticket_code,
+        token: data.access_token,
+        subject: data.ticket.subject,
+        status: data.ticket.status,
+      };
+      const updated = [newRef, ...savedTickets];
+      setSavedTickets(updated);
+      saveTickets(updated);
+      setActiveRef(newRef);
+      setActiveTicket(data.ticket);
+      setThreadMsgs(data.messages || []);
+      setEscalationFormOpen(false);
+      setEscalationReady(false);
+      setMode("support");
+      setSupportView("thread");
+    } catch {
+      setEscalationErr("Erreur réseau.");
+    } finally {
+      setEscalationBusy(false);
+    }
   }
 
   const openThread = useCallback(async (ref: SavedTicketRef) => {
@@ -647,11 +1088,93 @@ export function SupportChatWidget() {
     }
   }
 
+  if (pathname?.startsWith("/admin")) {
+    return null;
+  }
+
+  const isRtl = lang === "ar";
+  const selectCopy = {
+    fr: {
+      bug: "Bug / Problème",
+      activation: "Activation / MAC",
+      payment: "Paiement",
+      suggestion: "Suggestion",
+      support: "Autre question",
+      other: "Autre",
+      refresh: "Actualiser",
+    },
+    en: {
+      bug: "Bug / Issue",
+      activation: "Activation / MAC",
+      payment: "Payment",
+      suggestion: "Suggestion",
+      support: "Other question",
+      other: "Other",
+      refresh: "Refresh",
+    },
+    es: {
+      bug: "Error / Problema",
+      activation: "Activación / MAC",
+      payment: "Pago",
+      suggestion: "Sugerencia",
+      support: "Otra pregunta",
+      other: "Otro",
+      refresh: "Actualizar",
+    },
+    pt: {
+      bug: "Bug / Problema",
+      activation: "Ativação / MAC",
+      payment: "Pagamento",
+      suggestion: "Sugestão",
+      support: "Outra pergunta",
+      other: "Outro",
+      refresh: "Atualizar",
+    },
+    ar: {
+      bug: "مشكلة / خطأ",
+      activation: "التفعيل / MAC",
+      payment: "الدفع",
+      suggestion: "اقتراح",
+      support: "سؤال آخر",
+      other: "أخرى",
+      refresh: "تحديث",
+    },
+    ja: {
+      bug: "不具合・トラブル",
+      activation: "有効化 / MAC",
+      payment: "お支払い",
+      suggestion: "ご要望・提案",
+      support: "その他の質問",
+      other: "その他",
+      refresh: "更新",
+    },
+    zh: {
+      bug: "Bug / 故障",
+      activation: "激活 / MAC",
+      payment: "付款问题",
+      suggestion: "功能建议",
+      support: "其他问题",
+      other: "其他",
+      refresh: "刷新",
+    },
+    ru: {
+      bug: "Ошибка / Проблема",
+      activation: "Активация / MAC",
+      payment: "Оплата",
+      suggestion: "Предложение",
+      support: "Другой вопрос",
+      other: "Другое",
+      refresh: "Обновить",
+    },
+  }[lang];
+
   return (
     <div
       data-no-i18n
-      dir={lang === "ar" ? "rtl" : "ltr"}
-      className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3"
+      dir={isRtl ? "rtl" : "ltr"}
+      className={`fixed bottom-5 z-50 flex flex-col gap-3 ${
+        isRtl ? "left-5 items-start" : "right-5 items-end"
+      }`}
     >
       {open && (
         <div
@@ -756,18 +1279,101 @@ export function SupportChatWidget() {
                   </div>
                 )}
 
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {copy.chips.map((c) => (
-                    <button
-                      key={c.label}
-                      type="button"
-                      onClick={() => sendQuery(c.label)}
-                      className="rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#c5d9e8] transition hover:border-[#7dede5]/45 hover:bg-[#7dede5]/12 hover:text-white"
-                    >
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
+                {/* Inline AI -> Human Handoff Card */}
+                {(escalationReady || escalationFormOpen) && (
+                  <div className="rounded-2xl border border-[#7dede5]/40 bg-gradient-to-br from-[#40baff]/12 to-[#7dede5]/10 p-3 text-xs">
+                    <div className="flex items-center gap-2 font-bold text-white">
+                      <Headphones className="h-4 w-4 text-[#7dede5]" />
+                      {handoff.title}
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#c5d9e8]">
+                      {handoff.subtitle}
+                    </p>
+
+                    {!escalationFormOpen ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEscalationErr("");
+                          setEscalationFormOpen(true);
+                        }}
+                        className="btn-apaz mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs"
+                      >
+                        <Headphones className="h-3.5 w-3.5" />
+                        {handoff.ctaBtn}
+                      </button>
+                    ) : (
+                      <form onSubmit={submitEscalation} className="mt-2.5 space-y-2">
+                        <input
+                          type="email"
+                          required
+                          value={escalationEmail}
+                          onChange={(e) => setEscalationEmail(e.target.value)}
+                          placeholder={handoff.emailPh}
+                          className="w-full rounded-xl border border-white/15 bg-[#040a18]/80 px-3 py-2 text-xs text-white placeholder-[#8e9bb5] outline-none focus:border-[#7dede5]/60"
+                        />
+                        <input
+                          type="text"
+                          value={escalationMac}
+                          onChange={(e) => setEscalationMac(e.target.value)}
+                          placeholder={handoff.macPh}
+                          className="mac-mono w-full rounded-xl border border-white/15 bg-[#040a18]/80 px-3 py-2 text-xs text-white placeholder-[#8e9bb5] outline-none focus:border-[#7dede5]/60"
+                        />
+                        {escalationErr && (
+                          <div className="rounded-lg border border-rose-500/35 bg-rose-500/15 px-2.5 py-1.5 text-[11px] text-rose-200">
+                            {escalationErr}
+                          </div>
+                        )}
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="submit"
+                            disabled={escalationBusy}
+                            className="btn-apaz flex-1 rounded-xl py-2 text-xs disabled:opacity-50"
+                          >
+                            {escalationBusy ? handoff.transferring : handoff.confirmBtn}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEscalationFormOpen(false)}
+                            className="rounded-xl border border-white/15 bg-white/5 px-2.5 py-2 text-[11px] text-[#c5d9e8] hover:bg-white/10"
+                          >
+                            {handoff.cancel}
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                )}
+
+                {!escalationReady && !escalationFormOpen && userTurnsCount >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEscalationErr("");
+                      setEscalationReady(true);
+                      setEscalationFormOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#7dede5]/30 bg-[#7dede5]/10 px-3 py-1 text-[11px] font-semibold text-[#c8f4ff] transition hover:bg-[#7dede5]/20"
+                  >
+                    <Headphones className="h-3 w-3 text-[#7dede5]" />
+                    {handoff.manualLink}
+                  </button>
+                )}
+
+                {userTurnsCount === 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {copy.chips.map((c) => (
+                      <button
+                        key={c.label}
+                        type="button"
+                        onClick={() => sendQuery(c.label)}
+                        className="rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#c5d9e8] transition hover:border-[#7dede5]/45 hover:bg-[#7dede5]/12 hover:text-white"
+                      >
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <form
@@ -854,17 +1460,30 @@ export function SupportChatWidget() {
                     </button>
                   )}
 
+                  {userTurnsCount === 0 && (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#7dede5]/25 bg-[#7dede5]/8 px-3 py-2 text-[11px] text-[#c8f4ff]">
+                      <span className="leading-snug">{handoff.aiFirstHint}</span>
+                      <button
+                        type="button"
+                        onClick={() => setMode("assistant")}
+                        className="shrink-0 rounded-lg bg-[#7dede5]/20 px-2 py-1 text-[10px] font-bold text-white hover:bg-[#7dede5]/30"
+                      >
+                        {handoff.tryAiBtn}
+                      </button>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-2 gap-2">
                     <select
                       value={tCategory}
                       onChange={(e) => setTCategory(e.target.value)}
                       className="rounded-xl border border-white/10 bg-[#040a18] px-2.5 py-2 text-xs text-white outline-none"
                     >
-                      <option value="bug">Bug / Problème</option>
-                      <option value="activation">Activation / MAC</option>
-                      <option value="payment">Paiement</option>
-                      <option value="suggestion">Suggestion</option>
-                      <option value="support">Autre question</option>
+                      <option value="bug">{selectCopy.bug}</option>
+                      <option value="activation">{selectCopy.activation}</option>
+                      <option value="payment">{selectCopy.payment}</option>
+                      <option value="suggestion">{selectCopy.suggestion}</option>
+                      <option value="support">{selectCopy.support}</option>
                     </select>
                     <select
                       value={tPlatform}
@@ -877,7 +1496,7 @@ export function SupportChatWidget() {
                       <option value="tizen">Samsung Tizen</option>
                       <option value="webos">LG webOS</option>
                       <option value="macos">macOS</option>
-                      <option value="other">Autre</option>
+                      <option value="other">{selectCopy.other}</option>
                     </select>
                   </div>
 
@@ -943,7 +1562,7 @@ export function SupportChatWidget() {
                       type="button"
                       onClick={() => openThread(activeRef)}
                       className="rounded-lg bg-white/8 p-1 text-[#c5d9e8] hover:bg-white/15"
-                      title="Actualiser"
+                      title={selectCopy.refresh}
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                     </button>

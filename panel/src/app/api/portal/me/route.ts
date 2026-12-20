@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPortalDevice } from "@/lib/auth";
 import { computeEffectiveLicense, decryptJson } from "@/lib/crypto";
-import { isPayPalConfigured } from "@/lib/payments/paypal";
+import { getPayPalMeHandle, getPayPalMode, isPayPalConfigured } from "@/lib/payments/paypal";
 import { isStripeConfigured } from "@/lib/payments/stripe";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DevicePlaylistRow, PlaylistPayload } from "@/lib/types";
@@ -57,6 +57,8 @@ export async function GET() {
     };
   });
 
+  const completedPayments = paymentsRes.data || [];
+
   return NextResponse.json({
     authenticated: true,
     device: {
@@ -77,10 +79,12 @@ export async function GET() {
     },
     playlists,
     plans: plansRes.data || [],
-    payments: paymentsRes.data || [],
+    payments: completedPayments,
     providers: {
       stripe: isStripeConfigured(),
       paypal: isPayPalConfigured(),
+      paypal_mode: getPayPalMode(),
+      paypal_me_handle: getPayPalMeHandle(),
     },
   });
 }

@@ -5,12 +5,16 @@ import {
   CheckCircle2,
   ExternalLink,
   Inbox,
+  Languages,
+  Loader2,
   Mail,
   PenSquare,
   RefreshCw,
   Reply,
   Send,
+  Sparkles,
   Trash2,
+  Wand2,
 } from "lucide-react";
 import { formatDateFr } from "@/components/StatusBadge";
 
@@ -59,6 +63,28 @@ export function AdminMailTab({
   const [sending, setSending] = useState(false);
   const [deletingUid, setDeletingUid] = useState<number | null>(null);
 
+  // AI Copilot state
+  const [aiBusy, setAiBusy] = useState(false);
+  const [translating, setTranslating] = useState(false);
+  const [showTranslation, setShowTranslation] = useState(true);
+  const [translatedSubject, setTranslatedSubject] = useState<string | null>(null);
+  const [translatedBody, setTranslatedBody] = useState<string | null>(null);
+  const [aiInstruction, setAiInstruction] = useState("");
+  const [aiDetectedLang, setAiDetectedLang] = useState<string | null>(null);
+  const [aiSummaryFr, setAiSummaryFr] = useState<string | null>(null);
+  const [aiReplyFr, setAiReplyFr] = useState<string | null>(null);
+  const [composeLang, setComposeLang] = useState<"fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru">("fr");
+
+  function resetAiState() {
+    setTranslatedSubject(null);
+    setTranslatedBody(null);
+    setShowTranslation(true);
+    setAiInstruction("");
+    setAiDetectedLang(null);
+    setAiSummaryFr(null);
+    setAiReplyFr(null);
+  }
+
   const loadInbox = useCallback(async () => {
     setLoading(true);
     setErr("");
@@ -87,6 +113,7 @@ export function AdminMailTab({
     setComposeMode(false);
     setOkMsg("");
     setErr("");
+    resetAiState();
     setLoadingMsg(true);
     try {
       const res = await fetch(`/api/admin/mail/${item.uid}`, { cache: "no-store" });
@@ -120,6 +147,7 @@ export function AdminMailTab({
     setReplyToId(undefined);
     setOkMsg("");
     setErr("");
+    resetAiState();
   }
 
   async function handleDelete(uid: number) {
@@ -167,6 +195,8 @@ export function AdminMailTab({
       if (res.ok) {
         setOkMsg(`E-mail envoyé à ${toEmail.trim()} depuis ${account} !`);
         setBody("");
+        setAiInstruction("");
+        setAiReplyFr(null);
         if (composeMode) {
           setToEmail("");
           setSubject("");
@@ -176,6 +206,125 @@ export function AdminMailTab({
       }
     } finally {
       setSending(false);
+    }
+  }
+
+  async function handleTranslateEmail() {
+    if (!selected || translating) return;
+    if (translatedBody || translatedSubject) {
+      setShowTranslation((v) => !v);
+      return;
+    }
+    setTranslating(true);
+    setErr("");
+    try {
+      const [subjRes, bodyRes] = await Promise.all([
+        fetch("/api/admin/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "translate",
+            text: selected.subject,
+            target_lang: "fr",
+          }),
+        }).then((r) => r.json()),
+        fetch("/api/admin/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "translate",
+            text: selected.text.slice(0, 7500),
+            target_lang: "fr",
+          }),
+        }).then((r) => r.json()),
+      ]);
+      if (subjRes?.translated) setTranslatedSubject(subjRes.translated);
+      if (bodyRes?.translated) setTranslatedBody(bodyRes.translated);
+      if (bodyRes?.detected_lang && bodyRes.detected_lang !== "unknown") {
+        setAiDetectedLang(bodyRes.detected_lang);
+      }
+      setShowTranslation(true);
+    } catch {
+      setErr("Impossible de traduire cet e-mail pour le moment.");
+    } finally {
+      setTranslating(false);
+    }
+  }
+
+  async function handleAiDraftReply(customInstruction?: string) {
+    if (!selected || aiBusy) return;
+    setAiBusy(true);
+    setErr("");
+    try {
+      const macMatch = `${selected.subject} ${selected.text}`.match(
+        /\b([0-9a-f]{2}(?::[0-9a-f]{2}){5})\b/i
+      );
+      const res = await fetch("/api/admin/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "draft_reply",
+          channel: "email",
+          subject: selected.subject,
+          mac_address: macMatch ? macMatch[1].toUpperCase() : null,
+          client_email: selected.replyToEmail || selected.fromEmail,
+          instruction: (customInstruction ?? aiInstruction).trim(),
+          conversation: [{ sender: "client", text: selected.text.slice(0, 3800) }],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErr(data.error || "Erreur lors de la génération IA.");
+        return;
+      }
+      if (data.reply) setBody(data.reply);
+      if (data.detected_lang) setAiDetectedLang(data.detected_lang);
+      if (data.summary_fr) setAiSummaryFr(data.summary_fr);
+      setAiReplyFr(data.reply_fr || null);
+    } catch {
+      setErr("Erreur réseau IA.");
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  async function handleAiRewrite(
+    instructionText: string,
+    targetLang: "auto" | "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" = "auto"
+  ) {
+    if (aiBusy) return;
+    if (!body.trim()) {
+      if (selected) {
+        await handleAiDraftReply(instructionText);
+      }
+      return;
+    }
+    setAiBusy(true);
+    setErr("");
+    try {
+      const res = await fetch("/api/admin/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "rewrite",
+          draft: body.trim(),
+          instruction: instructionText.trim() || "Améliore la formulation : clair, poli et concis.",
+          target_lang: targetLang,
+          context_subject: subject || selected?.subject || "",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErr(data.error || "Erreur lors de la reformulation IA.");
+        return;
+      }
+      if (data.reply) setBody(data.reply);
+      if (data.detected_lang) setAiDetectedLang(data.detected_lang);
+      setAiReplyFr(data.reply_fr || null);
+    } catch {
+      setErr("Erreur réseau IA.");
+    } finally {
+      setAiBusy(false);
     }
   }
 
@@ -319,12 +468,57 @@ export function AdminMailTab({
               />
               <textarea
                 required
-                rows={12}
+                rows={10}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
-                placeholder="Écrivez votre message…"
+                placeholder="Écrivez votre message ou une idée rapide en français, puis cliquez sur « Rédiger / Traduire avec l'IA »…"
                 className="input-apaz flex-1 resize-none rounded-xl p-3.5 text-xs leading-relaxed"
               />
+              {/* AI compose bar */}
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-2.5">
+                <select
+                  value={composeLang}
+                  onChange={(e) =>
+                    setComposeLang(e.target.value as "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru")
+                  }
+                  className="input-apaz rounded-xl px-2.5 py-1.5 text-[11px] text-white"
+                >
+                  <option value="fr" className="bg-[#081326]">Langue : Français</option>
+                  <option value="en" className="bg-[#081326]">Langue : English</option>
+                  <option value="es" className="bg-[#081326]">Langue : Español</option>
+                  <option value="pt" className="bg-[#081326]">Langue : Português</option>
+                  <option value="ar" className="bg-[#081326]">Langue : العربية</option>
+                  <option value="ja" className="bg-[#081326]">Langue : 日本語</option>
+                  <option value="zh" className="bg-[#081326]">Langue : 中文</option>
+                  <option value="ru" className="bg-[#081326]">Langue : Русский</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={aiBusy || !body.trim()}
+                  onClick={() =>
+                    handleAiRewrite(
+                      "Rédige un e-mail client clair, poli et concis à partir de ce brouillon.",
+                      composeLang
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#7dede5]/40 bg-[#7dede5]/12 px-3 py-1.5 text-[11px] font-bold text-[#c8f4ff] transition hover:bg-[#7dede5]/22 disabled:opacity-40"
+                >
+                  {aiBusy ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5 text-[#7dede5]" />
+                  )}
+                  {aiBusy ? "Rédaction…" : "Rédiger / Traduire avec l'IA"}
+                </button>
+              </div>
+              {aiReplyFr && (
+                <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/[0.07] px-3 py-2 text-[11px] leading-relaxed text-emerald-100">
+                  <span className="font-bold text-emerald-300">
+                    Aperçu FR ({(aiDetectedLang || composeLang).toUpperCase()}) :
+                  </span>{" "}
+                  {aiReplyFr}
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] text-[#8e9bb5]">
                   Signature officielle <strong className="text-[#7dede5]">ApazPlayer</strong> ajoutée automatiquement
@@ -354,6 +548,17 @@ export function AdminMailTab({
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-bold text-white">{selected.subject}</h3>
+                  {showTranslation && translatedSubject && translatedSubject !== selected.subject && (
+                    <div className="mt-1 text-xs italic text-[#7dede5]">
+                      FR : {translatedSubject}
+                    </div>
+                  )}
+                  {aiSummaryFr && (
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-[#7dede5]/25 bg-[#7dede5]/8 px-2.5 py-1 text-[11px] text-[#c8f4ff]">
+                      <Sparkles className="h-3 w-3 shrink-0 text-[#7dede5]" />
+                      <span>{aiSummaryFr}</span>
+                    </div>
+                  )}
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#8e9bb5]">
                     <span>
                       De : <strong className="text-white">{selected.fromName}</strong>{" "}
@@ -362,35 +567,158 @@ export function AdminMailTab({
                     <span>{formatDateFr(selected.date)}</span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={deletingUid === selected.uid}
-                  onClick={() => handleDelete(selected.uid)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20 disabled:opacity-50"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  {deletingUid === selected.uid ? "Suppression…" : "Supprimer"}
-                </button>
-              </div>
-
-              <div className="my-4 max-h-[280px] flex-1 overflow-y-auto whitespace-pre-wrap rounded-2xl border border-white/8 bg-[#040a18]/75 p-4 text-xs leading-relaxed text-[#e6f1fb]">
-                {selected.text}
-              </div>
-
-              {/* Quick reply form */}
-              <form onSubmit={handleSend} className="space-y-2.5 border-t border-white/10 pt-4">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#c5d9e8]">
-                  <Reply className="h-3.5 w-3.5 text-[#7dede5]" />
-                  Répondre à {toEmail}
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={translating}
+                    onClick={handleTranslateEmail}
+                    title="Traduire cet e-mail en français"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#7dede5]/35 bg-[#7dede5]/10 px-3 py-1.5 text-xs font-semibold text-[#c8f4ff] transition hover:bg-[#7dede5]/20 disabled:opacity-50"
+                  >
+                    {translating ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Languages className="h-3.5 w-3.5" />
+                    )}
+                    {translating
+                      ? "Traduction…"
+                      : translatedBody
+                        ? showTranslation
+                          ? "Masquer FR"
+                          : "Voir FR"
+                        : "Traduire FR"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingUid === selected.uid}
+                    onClick={() => handleDelete(selected.uid)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {deletingUid === selected.uid ? "Suppression…" : "Supprimer"}
+                  </button>
                 </div>
+              </div>
+
+              <div className="my-4 max-h-[260px] flex-1 space-y-3 overflow-y-auto">
+                <div className="whitespace-pre-wrap rounded-2xl border border-white/8 bg-[#040a18]/75 p-4 text-xs leading-relaxed text-[#e6f1fb]">
+                  {selected.text}
+                </div>
+                {showTranslation && translatedBody && (
+                  <div className="whitespace-pre-wrap rounded-2xl border border-[#7dede5]/30 bg-[#7dede5]/[0.07] p-4 text-xs leading-relaxed text-[#c8f4ff]">
+                    <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#7dede5]">
+                      Traduction française{aiDetectedLang ? ` (depuis ${aiDetectedLang.toUpperCase()})` : ""}
+                    </div>
+                    {translatedBody}
+                  </div>
+                )}
+              </div>
+
+              {/* Quick reply form with AI Copilot */}
+              <form onSubmit={handleSend} className="space-y-2.5 border-t border-white/10 pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#c5d9e8]">
+                    <Reply className="h-3.5 w-3.5 text-[#7dede5]" />
+                    Répondre à {toEmail}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={aiBusy}
+                      onClick={() => handleAiDraftReply()}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#7dede5]/40 bg-[#7dede5]/12 px-3 py-1 text-[11px] font-bold text-[#c8f4ff] transition hover:bg-[#7dede5]/22 disabled:opacity-50"
+                    >
+                      {aiBusy ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3 w-3 text-[#7dede5]" />
+                      )}
+                      {aiBusy ? "Rédaction…" : "Proposer une réponse IA"}
+                    </button>
+                    {body.trim() && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={aiBusy}
+                          onClick={() => handleAiRewrite("Rends cette réponse plus courte et directe.")}
+                          className="rounded-xl border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-[#c5d9e8] transition hover:bg-white/10 disabled:opacity-50"
+                        >
+                          Plus court
+                        </button>
+                        <button
+                          type="button"
+                          disabled={aiBusy}
+                          onClick={() => handleAiRewrite("Reformule de manière plus professionnelle et chaleureuse.")}
+                          className="rounded-xl border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-[#c5d9e8] transition hover:bg-white/10 disabled:opacity-50"
+                        >
+                          Plus pro
+                        </button>
+                        {aiDetectedLang &&
+                          ["en", "es", "pt", "ar", "ja", "zh", "ru"].includes(aiDetectedLang) && (
+                            <button
+                              type="button"
+                              disabled={aiBusy}
+                              onClick={() =>
+                                handleAiRewrite(
+                                  "Traduis fidèlement ma réponse dans la langue du client avec un ton support naturel.",
+                                  aiDetectedLang as "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru"
+                                )
+                              }
+                              className="rounded-xl border border-amber-400/35 bg-amber-400/12 px-2.5 py-1 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-400/20 disabled:opacity-50"
+                            >
+                              Traduire → {aiDetectedLang.toUpperCase()}
+                            </button>
+                          )}
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={aiInstruction}
+                    onChange={(e) => setAiInstruction(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (!aiBusy && aiInstruction.trim()) {
+                          handleAiRewrite(aiInstruction);
+                        }
+                      }
+                    }}
+                    placeholder="Consigne IA (ex: dis-lui que sa licence est activée, demande sa MAC, plus court…)"
+                    className="input-apaz flex-1 rounded-xl px-3 py-1.5 text-[11px] text-white placeholder:text-[#8e9bb5]/75"
+                  />
+                  <button
+                    type="button"
+                    disabled={aiBusy || (!aiInstruction.trim() && !body.trim())}
+                    onClick={() => handleAiRewrite(aiInstruction)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/15 disabled:opacity-40"
+                  >
+                    <Wand2 className="h-3 w-3 text-[#7dede5]" />
+                    Reformuler
+                  </button>
+                </div>
+
                 <textarea
                   required
                   rows={4}
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
-                  placeholder="Écrivez votre réponse…"
-                  className="input-apaz w-full resize-none rounded-xl p-3 text-xs leading-relaxed"
+                  placeholder="Brouillon modifiable — rien n'est envoyé tant que vous ne cliquez pas sur Envoyer…"
+                  className="input-apaz w-full resize-y rounded-xl p-3 text-xs leading-relaxed"
                 />
+
+                {aiReplyFr && (
+                  <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/[0.07] px-3 py-2 text-[11px] leading-relaxed text-emerald-100">
+                    <span className="font-bold text-emerald-300">
+                      Aperçu FR du brouillon ({(aiDetectedLang || "").toUpperCase()}) :
+                    </span>{" "}
+                    {aiReplyFr}
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] text-[#8e9bb5]">
                     Signature <strong className="text-[#7dede5]">ApazPlayer</strong> incluse automatiquement

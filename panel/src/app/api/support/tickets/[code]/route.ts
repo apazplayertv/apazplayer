@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hashSecret } from "@/lib/crypto";
+import { verifySecret } from "@/lib/crypto";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -7,6 +7,15 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ code: string }> }
 ) {
+  const ip = getClientIp(request);
+  const rl = checkRateLimit(`support:get:${ip}`, 60, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Trop de requêtes. Patientez un instant." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
+
   const { code } = await context.params;
   const url = new URL(request.url);
   const token = (url.searchParams.get("token") || "").trim();
@@ -23,7 +32,7 @@ export async function GET(
     .eq("ticket_code", code.trim().toUpperCase())
     .maybeSingle();
 
-  if (error || !ticket || ticket.access_token_hash !== hashSecret(token)) {
+  if (error || !ticket || !verifySecret(token, ticket.access_token_hash)) {
     return NextResponse.json({ error: "Ticket introuvable ou accès refusé." }, { status: 404 });
   }
 
@@ -80,7 +89,7 @@ export async function POST(
     .eq("ticket_code", code.trim().toUpperCase())
     .maybeSingle();
 
-  if (!ticket || ticket.access_token_hash !== hashSecret(token)) {
+  if (!ticket || !verifySecret(token, ticket.access_token_hash)) {
     return NextResponse.json({ error: "Ticket introuvable ou accès refusé." }, { status: 404 });
   }
 

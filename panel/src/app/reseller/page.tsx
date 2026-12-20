@@ -18,6 +18,7 @@ import {
   Zap,
 } from "lucide-react";
 import { BrandHeader } from "@/components/BrandHeader";
+import { PayPalMeModal, type PayPalMeSession } from "@/components/PayPalMeModal";
 import {
   formatDateFr,
   formatMacInput,
@@ -85,7 +86,12 @@ interface ResellerOverview {
     credits_granted: number;
   }>;
   apps: Array<{ id: string; name: string; trial_days: number }>;
-  providers: { stripe: boolean; paypal: boolean };
+  providers: {
+    stripe: boolean;
+    paypal: boolean;
+    paypal_mode?: "api" | "paypal_me" | "none";
+    paypal_me_handle?: string;
+  };
 }
 
 type TabKey = "activate" | "devices" | "tools" | "subs" | "credits";
@@ -116,6 +122,7 @@ function ResellerContent() {
   const [plPass, setPlPass] = useState("");
   const [plLock, setPlLock] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [paypalMeSession, setPaypalMeSession] = useState<PayPalMeSession | null>(null);
 
   // Playlist modal for an existing device
   const [plTargetDevice, setPlTargetDevice] = useState<{ id: string; mac: string } | null>(null);
@@ -140,7 +147,7 @@ function ResellerContent() {
     if (statusFilter !== "all") qs.set("status", statusFilter);
     const res = await fetch(`/api/reseller/overview?${qs.toString()}`, { cache: "no-store" });
     if (res.status === 401) {
-      router.push("/login?space=reseller");
+      router.replace("/login?space=reseller");
       return;
     }
     if (res.ok) {
@@ -386,10 +393,22 @@ function ResellerContent() {
         body: JSON.stringify({ plan_code: planCode, provider }),
       });
       const json = await res.json();
-      if (!res.ok || !json.checkout_url) {
+      if (!res.ok) {
         setBanner({ kind: "err", text: json.error || "Erreur checkout." });
-      } else {
+      } else if (json.mode === "paypal_me" && json.paypal_me_url) {
+        setPaypalMeSession({
+          paypal_me_url: json.paypal_me_url,
+          paypal_me_handle: json.paypal_me_handle || "ApazPlayer",
+          plan_code: json.plan_code,
+          plan_label: json.plan_label,
+          amount_cents: json.amount_cents,
+          currency: json.currency,
+          reference: json.reference,
+        });
+      } else if (json.checkout_url) {
         window.location.href = json.checkout_url;
+      } else {
+        setBanner({ kind: "err", text: "Erreur checkout." });
       }
     } finally {
       setBusy(false);
@@ -424,13 +443,13 @@ function ResellerContent() {
         onLogout={handleLogout}
       />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-3 pb-24 pt-6 sm:px-6 sm:pt-8">
+      <main className="mx-auto max-w-6xl space-y-7 px-5 pb-24 pt-10 sm:px-8 sm:pt-12">
         {banner && (
           <div
-            className={`rounded-2xl border px-5 py-3.5 text-sm ${
+            className={`rounded-2xl border px-5 py-3.5 text-sm backdrop-blur-xl ${
               banner.kind === "ok"
-                ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
-                : "border-rose-500/30 bg-rose-500/10 text-rose-200"
+                ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
+                : "border-rose-500/25 bg-rose-500/10 text-rose-200"
             }`}
           >
             {banner.text}
@@ -438,49 +457,51 @@ function ResellerContent() {
         )}
 
         {/* KPI Bar */}
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="glass-card glass-hover rounded-2xl border-[#7dede5]/35 p-5 shadow-[0_0_30px_-12px_rgba(125,237,229,0.45)]">
-            <span className="mac-mono text-[11px] font-semibold uppercase tracking-widest text-[#7dede5]">
-              // SOLDE CRÉDITS
+        <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-3xl border border-white/[0.12] bg-white/[0.035] p-5 backdrop-blur-2xl">
+            <span className="text-xs font-medium text-[#8e9bb5]">
+              Solde crédits
             </span>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="grad-text mac-mono text-3xl font-extrabold">
+              <span className="text-3xl font-semibold tracking-tight text-white">
                 {data.profile.credits_balance}
               </span>
-              <span className="text-xs text-[#8e9bb5]">sans expiration</span>
+              <span className="text-xs text-[#6e7e99]">sans expiration</span>
             </div>
           </div>
-          <div className="glass-card glass-hover rounded-2xl p-5">
-            <span className="mac-mono text-[11px] font-semibold uppercase tracking-widest text-[#40baff]">
-              // APPAREILS ACTIFS
+          <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-5 backdrop-blur-xl">
+            <span className="text-xs font-medium text-[#8e9bb5]">
+              Appareils actifs
             </span>
-            <div className="mac-mono mt-2 text-3xl font-extrabold text-white">
-              {data.stats.active_devices}
-              <span className="ml-2 text-xs font-normal text-[#8e9bb5]">
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-semibold tracking-tight text-white">
+                {data.stats.active_devices}
+              </span>
+              <span className="text-xs text-[#6e7e99]">
                 / {data.stats.total_devices} gérés
               </span>
             </div>
           </div>
-          <div className="glass-card glass-hover rounded-2xl p-5">
-            <span className="mac-mono text-[11px] font-semibold uppercase tracking-widest text-amber-300">
-              // EXPIRENT &lt; 15J
+          <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-5 backdrop-blur-xl">
+            <span className="text-xs font-medium text-[#8e9bb5]">
+              Expirent &lt; 15j
             </span>
-            <div className="mac-mono mt-2 text-3xl font-extrabold text-white">
+            <div className="mt-2 text-3xl font-semibold tracking-tight text-white">
               {data.stats.expiring_soon}
             </div>
           </div>
-          <div className="glass-card glass-hover rounded-2xl p-5">
-            <span className="mac-mono text-[11px] font-semibold uppercase tracking-widest text-[#88a8ff]">
-              // SOUS-REVENDEURS
+          <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-5 backdrop-blur-xl">
+            <span className="text-xs font-medium text-[#8e9bb5]">
+              Sous-revendeurs
             </span>
-            <div className="mac-mono mt-2 text-3xl font-extrabold text-white">
+            <div className="mt-2 text-3xl font-semibold tracking-tight text-white">
               {data.stats.sub_resellers_count}
             </div>
           </div>
         </section>
 
         {/* Tabs */}
-        <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3">
+        <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-white/[0.08] bg-black/30 p-1 backdrop-blur-xl">
           {tabs.map((t) => {
             const Icon = t.icon;
             return (
@@ -488,13 +509,13 @@ function ResellerContent() {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium transition ${
                   tab === t.id
-                    ? "bg-[#40baff]/20 text-white ring-1 ring-[#40baff]/50"
-                    : "bg-white/5 text-[#8e9bb5] hover:bg-white/10 hover:text-white"
+                    ? "bg-white/[0.14] text-white shadow-sm"
+                    : "text-[#8e9bb5] hover:text-white"
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-3.5 w-3.5" />
                 {t.label}
               </button>
             );
@@ -503,37 +524,39 @@ function ResellerContent() {
 
         {/* TAB 1: ACTIVATE MAC */}
         {tab === "activate" && (
-          <section className="glass-card max-w-2xl rounded-3xl p-6 sm:p-8">
-            <h2 className="text-xl font-bold text-white">Activation instantanée par MAC</h2>
-            <p className="mt-1 text-xs text-[#8e9bb5]">
-              Barème IBOSOL : <strong>1 crédit = 1 An</strong> · <strong>2 crédits = À Vie</strong>.
-              L&apos;appareil doit avoir ouvert ApazPlayer au moins une fois.
+          <section className="max-w-2xl rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-2xl sm:p-8">
+            <h2 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
+              Activation instantanée par MAC
+            </h2>
+            <p className="mt-1.5 text-xs text-[#8e9bb5]">
+              1 crédit = 1 An · 2 crédits = À Vie. L&apos;appareil doit avoir ouvert ApazPlayer au moins une fois.
             </p>
 
             <form onSubmit={handleActivate} className="mt-6 space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-[#8e9bb5]">
+                  <span className="mb-2 block text-xs font-medium text-[#8e9bb5]">
                     Adresse MAC client
                   </span>
                   <input
                     type="text"
                     required
+                    dir="ltr"
                     value={actMac}
                     onChange={(e) => setActMac(formatMacInput(e.target.value))}
                     placeholder="A4:7F:2C:91:0B:E3"
-                    className="input-apaz mac-mono w-full rounded-xl px-4 py-2.5 text-sm"
+                    className="mac-mono w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 focus:bg-black/45"
                   />
                 </label>
 
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-[#8e9bb5]">
+                  <span className="mb-2 block text-xs font-medium text-[#8e9bb5]">
                     Application
                   </span>
                   <select
                     value={actApp}
                     onChange={(e) => setActApp(e.target.value)}
-                    className="input-apaz w-full rounded-xl px-3.5 py-2.5 text-sm"
+                    className="w-full rounded-2xl border border-white/12 bg-[#070d1a] px-4 py-3 text-sm text-white outline-none transition focus:border-white/30"
                   >
                     {data.apps.map((a) => (
                       <option key={a.id} value={a.id}>
@@ -550,24 +573,24 @@ function ResellerContent() {
                   onClick={() => setActPlan("1y")}
                   className={`rounded-2xl border p-4 text-left transition ${
                     actPlan === "1y"
-                      ? "border-[#40baff] bg-[#40baff]/12"
-                      : "border-white/10 bg-white/[0.02]"
+                      ? "border-white/25 bg-white/[0.08]"
+                      : "border-white/[0.08] bg-black/20 hover:border-white/15"
                   }`}
                 >
-                  <div className="text-sm font-bold text-white">Licence 1 An</div>
-                  <div className="mt-1 text-xs text-[#7dede5]">Coût : 1 crédit</div>
+                  <div className="text-sm font-semibold text-white">Licence 1 An</div>
+                  <div className="mt-1 text-xs text-[#8e9bb5]">Coût : 1 crédit</div>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActPlan("lifetime")}
                   className={`rounded-2xl border p-4 text-left transition ${
                     actPlan === "lifetime"
-                      ? "border-[#7dede5] bg-[#7dede5]/12"
-                      : "border-white/10 bg-white/[0.02]"
+                      ? "border-white/25 bg-white/[0.08]"
+                      : "border-white/[0.08] bg-black/20 hover:border-white/15"
                   }`}
                 >
-                  <div className="text-sm font-bold text-white">Licence À Vie</div>
-                  <div className="mt-1 text-xs text-[#7dede5]">Coût : 2 crédits</div>
+                  <div className="text-sm font-semibold text-white">Licence À Vie</div>
+                  <div className="mt-1 text-xs text-[#8e9bb5]">Coût : 2 crédits</div>
                 </button>
               </div>
 
@@ -576,7 +599,7 @@ function ResellerContent() {
                 value={actNote}
                 onChange={(e) => setActNote(e.target.value)}
                 placeholder="Note client (ex. M. Dupont — TV Salon)"
-                className="input-apaz w-full rounded-xl px-4 py-2.5 text-sm"
+                className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 focus:bg-black/45"
               />
 
               <label className="flex items-center gap-2.5 text-xs text-[#c5d9e8]">
@@ -584,19 +607,19 @@ function ResellerContent() {
                   type="checkbox"
                   checked={withPlaylist}
                   onChange={(e) => setWithPlaylist(e.target.checked)}
-                  className="h-4 w-4 accent-[#40baff]"
+                  className="h-4 w-4 accent-white"
                 />
                 Injecter une playlist M3U / Xtream en même temps que l&apos;activation
               </label>
 
               {withPlaylist && (
-                <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                  <div className="flex gap-2">
+                <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-black/25 p-4">
+                  <div className="inline-flex rounded-xl border border-white/[0.07] bg-black/30 p-1">
                     <button
                       type="button"
                       onClick={() => setPlType("m3u")}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                        plType === "m3u" ? "bg-[#40baff]/20 text-white" : "text-[#8e9bb5]"
+                      className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                        plType === "m3u" ? "bg-white/[0.14] text-white" : "text-[#8e9bb5] hover:text-white"
                       }`}
                     >
                       M3U
@@ -604,8 +627,8 @@ function ResellerContent() {
                     <button
                       type="button"
                       onClick={() => setPlType("xtream")}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                        plType === "xtream" ? "bg-[#40baff]/20 text-white" : "text-[#8e9bb5]"
+                      className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                        plType === "xtream" ? "bg-white/[0.14] text-white" : "text-[#8e9bb5] hover:text-white"
                       }`}
                     >
                       Xtream
@@ -617,42 +640,46 @@ function ResellerContent() {
                     value={plName}
                     onChange={(e) => setPlName(e.target.value)}
                     placeholder="Nom playlist"
-                    className="input-apaz w-full rounded-xl px-3.5 py-2 text-sm"
+                    className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                   />
                   {plType === "m3u" ? (
                     <input
                       type="url"
                       required
+                      dir="ltr"
                       value={plUrl}
                       onChange={(e) => setPlUrl(e.target.value)}
                       placeholder="https://..."
-                      className="input-apaz w-full rounded-xl px-3.5 py-2 text-sm"
+                      className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                     />
                   ) : (
-                    <div className="grid gap-2 sm:grid-cols-3">
+                    <div className="grid gap-2.5 sm:grid-cols-3">
                       <input
                         type="url"
                         required
+                        dir="ltr"
                         value={plServer}
                         onChange={(e) => setPlServer(e.target.value)}
                         placeholder="http://serveur:8080"
-                        className="input-apaz rounded-xl px-3 py-2 text-sm"
+                        className="rounded-2xl border border-white/12 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                       />
                       <input
                         type="text"
                         required
+                        dir="ltr"
                         value={plUser}
                         onChange={(e) => setPlUser(e.target.value)}
                         placeholder="Utilisateur"
-                        className="input-apaz rounded-xl px-3 py-2 text-sm"
+                        className="rounded-2xl border border-white/12 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                       />
                       <input
                         type="password"
                         required
+                        dir="ltr"
                         value={plPass}
                         onChange={(e) => setPlPass(e.target.value)}
                         placeholder="Mot de passe"
-                        className="input-apaz rounded-xl px-3 py-2 text-sm"
+                        className="rounded-2xl border border-white/12 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                       />
                     </div>
                   )}
@@ -661,6 +688,7 @@ function ResellerContent() {
                       type="checkbox"
                       checked={plLock}
                       onChange={(e) => setPlLock(e.target.checked)}
+                      className="accent-white"
                     />
                     Protéger l&apos;URL (masquer sur le portail client)
                   </label>
@@ -670,7 +698,7 @@ function ResellerContent() {
               <button
                 type="submit"
                 disabled={busy}
-                className="btn-apaz flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-semibold text-[#060911] transition hover:bg-white/90 active:scale-[0.99] disabled:opacity-50"
               >
                 <Zap className="h-4 w-4" />
                 {busy
@@ -683,16 +711,16 @@ function ResellerContent() {
 
         {/* TAB 2: MANAGED DEVICES */}
         {tab === "devices" && (
-          <section className="glass-card rounded-3xl p-6">
+          <section className="rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-2xl sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="relative w-full max-w-xs">
-                <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#8e9bb5]" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6e7e99]" />
                 <input
                   type="search"
                   value={searchQ}
                   onChange={(e) => setSearchQ(e.target.value)}
                   placeholder="Rechercher MAC ou note…"
-                  className="input-apaz w-full rounded-xl py-2 pl-9 pr-3 text-xs"
+                  className="w-full rounded-2xl border border-white/12 bg-black/30 py-2.5 pl-10 pr-4 text-xs text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                 />
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -706,10 +734,10 @@ function ResellerContent() {
                     key={val}
                     type="button"
                     onClick={() => setStatusFilter(val)}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                       statusFilter === val
-                        ? "bg-white/15 text-white"
-                        : "bg-white/5 text-[#8e9bb5] hover:text-white"
+                        ? "bg-white/[0.14] text-white"
+                        : "bg-white/[0.04] text-[#8e9bb5] hover:text-white"
                     }`}
                   >
                     {lbl}
@@ -718,23 +746,23 @@ function ResellerContent() {
               </div>
             </div>
 
-            <div className="mt-5 overflow-x-auto">
+            <div className="mt-6 overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-white/10 text-[#8e9bb5]">
+                <thead className="border-b border-white/[0.08] text-[#6e7e99]">
                   <tr>
-                    <th className="pb-3 pr-4">MAC / Note</th>
-                    <th className="pb-3 pr-4">Plateforme</th>
-                    <th className="pb-3 pr-4">Statut</th>
-                    <th className="pb-3 pr-4">Expiration</th>
-                    <th className="pb-3 pr-4">Playlists</th>
-                    <th className="pb-3 text-right">Actions</th>
+                    <th className="pb-3 pr-4 font-medium">MAC / Note</th>
+                    <th className="pb-3 pr-4 font-medium">Plateforme</th>
+                    <th className="pb-3 pr-4 font-medium">Statut</th>
+                    <th className="pb-3 pr-4 font-medium">Expiration</th>
+                    <th className="pb-3 pr-4 font-medium">Playlists</th>
+                    <th className="pb-3 text-right font-medium">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-white/[0.06]">
                   {data.devices.map((d) => (
-                    <tr key={d.id} className="hover:bg-white/[0.02]">
+                    <tr key={d.id} className="transition hover:bg-white/[0.02]">
                       <td className="py-3.5 pr-4">
-                        <div className="mac-mono font-bold text-white">{d.mac_address}</div>
+                        <div className="mac-mono font-semibold text-white">{d.mac_address}</div>
                         {d.note && <div className="text-[11px] text-[#8e9bb5]">{d.note}</div>}
                       </td>
                       <td className="py-3.5 pr-4 uppercase text-[#c5d9e8]">{d.platform}</td>
@@ -751,7 +779,7 @@ function ResellerContent() {
                           {d.device_playlists?.map((pl) => (
                             <span
                               key={pl.id}
-                              className="inline-flex items-center gap-1 rounded-md bg-white/8 px-2 py-0.5 text-[11px] text-[#c5d9e8]"
+                              className="inline-flex items-center gap-1 rounded-lg bg-white/[0.07] px-2 py-0.5 text-[11px] text-[#c5d9e8]"
                             >
                               {pl.name} ({pl.host_preview || pl.type})
                               <button
@@ -770,7 +798,7 @@ function ResellerContent() {
                         <button
                           type="button"
                           onClick={() => setPlTargetDevice({ id: d.id, mac: d.mac_address })}
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-[#7dede5] hover:bg-white/10"
+                          className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-white transition hover:bg-white/[0.1]"
                         >
                           <Plus className="h-3.5 w-3.5" /> Playlist
                         </button>
@@ -789,27 +817,27 @@ function ResellerContent() {
             </div>
 
             {plTargetDevice && (
-              <div className="mt-6 rounded-2xl border border-[#40baff]/35 bg-[#070d1a] p-5">
+              <div className="mt-6 rounded-2xl border border-white/12 bg-black/30 p-5">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-white">
+                  <h3 className="text-sm font-semibold text-white">
                     Envoyer une playlist vers{" "}
                     <span className="mac-mono text-[#7dede5]">{plTargetDevice.mac}</span>
                   </h3>
                   <button
                     type="button"
                     onClick={() => setPlTargetDevice(null)}
-                    className="text-xs text-[#8e9bb5] hover:text-white"
+                    className="text-xs text-[#8e9bb5] transition hover:text-white"
                   >
                     Fermer
                   </button>
                 </div>
                 <form onSubmit={handleInjectPlaylist} className="mt-4 space-y-3">
-                  <div className="flex gap-2">
+                  <div className="inline-flex rounded-xl border border-white/[0.07] bg-black/30 p-1">
                     <button
                       type="button"
                       onClick={() => setPlType("m3u")}
-                      className={`rounded-lg px-3 py-1 text-xs font-semibold ${
-                        plType === "m3u" ? "bg-[#40baff]/25 text-white" : "bg-white/5 text-[#8e9bb5]"
+                      className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+                        plType === "m3u" ? "bg-white/[0.14] text-white" : "text-[#8e9bb5] hover:text-white"
                       }`}
                     >
                       M3U
@@ -817,8 +845,8 @@ function ResellerContent() {
                     <button
                       type="button"
                       onClick={() => setPlType("xtream")}
-                      className={`rounded-lg px-3 py-1 text-xs font-semibold ${
-                        plType === "xtream" ? "bg-[#40baff]/25 text-white" : "bg-white/5 text-[#8e9bb5]"
+                      className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+                        plType === "xtream" ? "bg-white/[0.14] text-white" : "text-[#8e9bb5] hover:text-white"
                       }`}
                     >
                       Xtream
@@ -830,46 +858,54 @@ function ResellerContent() {
                     value={plName}
                     onChange={(e) => setPlName(e.target.value)}
                     placeholder="Nom playlist"
-                    className="input-apaz w-full rounded-xl px-3.5 py-2 text-sm"
+                    className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                   />
                   {plType === "m3u" ? (
                     <input
                       type="url"
                       required
+                      dir="ltr"
                       value={plUrl}
                       onChange={(e) => setPlUrl(e.target.value)}
                       placeholder="https://..."
-                      className="input-apaz w-full rounded-xl px-3.5 py-2 text-sm"
+                      className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                     />
                   ) : (
-                    <div className="grid gap-2 sm:grid-cols-3">
+                    <div className="grid gap-2.5 sm:grid-cols-3">
                       <input
                         type="url"
                         required
+                        dir="ltr"
                         value={plServer}
                         onChange={(e) => setPlServer(e.target.value)}
                         placeholder="http://serveur:8080"
-                        className="input-apaz rounded-xl px-3 py-2 text-sm"
+                        className="rounded-2xl border border-white/12 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                       />
                       <input
                         type="text"
                         required
+                        dir="ltr"
                         value={plUser}
                         onChange={(e) => setPlUser(e.target.value)}
                         placeholder="Utilisateur"
-                        className="input-apaz rounded-xl px-3 py-2 text-sm"
+                        className="rounded-2xl border border-white/12 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                       />
                       <input
                         type="password"
                         required
+                        dir="ltr"
                         value={plPass}
                         onChange={(e) => setPlPass(e.target.value)}
                         placeholder="Mot de passe"
-                        className="input-apaz rounded-xl px-3 py-2 text-sm"
+                        className="rounded-2xl border border-white/12 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                       />
                     </div>
                   )}
-                  <button type="submit" disabled={busy} className="btn-apaz rounded-xl px-5 py-2 text-xs">
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="rounded-2xl bg-white px-5 py-2.5 text-xs font-semibold text-[#060911] transition hover:bg-white/90 disabled:opacity-50"
+                  >
                     Envoyer la playlist
                   </button>
                 </form>
@@ -880,67 +916,75 @@ function ResellerContent() {
 
         {/* TAB 3: MAC TRANSFER & BULK DNS */}
         {tab === "tools" && (
-          <section className="grid gap-6 lg:grid-cols-2">
-            <div className="glass-card rounded-3xl p-6">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-                <ArrowLeftRight className="h-5 w-5 text-[#7dede5]" />
+          <section className="grid gap-5 lg:grid-cols-2">
+            <div className="rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-2xl sm:p-7">
+              <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-white">
+                <ArrowLeftRight className="h-4.5 w-4.5 text-[#7dede5]" />
                 Transfert de licence MAC → MAC
               </h2>
-              <p className="mt-1 text-xs text-[#8e9bb5]">
-                Un client change de TV ou de boîtier ? Migrez sa licence active et ses playlists vers sa nouvelle MAC (1 transfert/an inclus).
+              <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">
+                Migrez une licence active et ses playlists vers une nouvelle MAC (1 transfert/an inclus).
               </p>
               <form onSubmit={handleTransferMac} className="mt-5 space-y-3">
                 <input
                   type="text"
                   required
+                  dir="ltr"
                   value={oldMac}
                   onChange={(e) => setOldMac(formatMacInput(e.target.value))}
                   placeholder="Ancienne MAC (ex. AA:BB:CC:11:22:33)"
-                  className="input-apaz mac-mono w-full rounded-xl px-4 py-2.5 text-sm"
+                  className="mac-mono w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                 />
                 <input
                   type="text"
                   required
+                  dir="ltr"
                   value={newMac}
                   onChange={(e) => setNewMac(formatMacInput(e.target.value))}
                   placeholder="Nouvelle MAC (ex. DD:EE:FF:44:55:66)"
-                  className="input-apaz mac-mono w-full rounded-xl px-4 py-2.5 text-sm"
+                  className="mac-mono w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                 />
-                <button type="submit" disabled={busy} className="btn-apaz w-full rounded-xl py-2.5 text-sm">
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full rounded-2xl bg-white py-3 text-sm font-semibold text-[#060911] transition hover:bg-white/90 disabled:opacity-50"
+                >
                   Transférer la licence
                 </button>
               </form>
             </div>
 
-            <div className="glass-card rounded-3xl p-6">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-                <Globe className="h-5 w-5 text-[#40baff]" />
-                Remplacement DNS en masse (IBOSOL)
+            <div className="rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-2xl sm:p-7">
+              <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-white">
+                <Globe className="h-4.5 w-4.5 text-[#7dede5]" />
+                Remplacement DNS en masse
               </h2>
-              <p className="mt-1 text-xs text-[#8e9bb5]">
-                Changez instantanément un nom de domaine serveur sur toutes les playlists M3U et Xtream de vos clients gérés.
+              <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">
+                Changez un nom de domaine serveur sur toutes les playlists M3U et Xtream de vos clients gérés.
               </p>
               <form onSubmit={handleDnsReplace} className="mt-5 space-y-3">
                 <input
                   type="text"
                   required
+                  dir="ltr"
                   value={oldDomain}
                   onChange={(e) => setOldDomain(e.target.value)}
                   placeholder="Ancien domaine (ex. old-dns.example:8080)"
-                  className="input-apaz w-full rounded-xl px-4 py-2.5 text-sm"
+                  className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                 />
                 <input
                   type="text"
                   required
+                  dir="ltr"
                   value={newDomain}
                   onChange={(e) => setNewDomain(e.target.value)}
                   placeholder="Nouveau domaine (ex. https://new-dns.example)"
-                  className="input-apaz w-full rounded-xl px-4 py-2.5 text-sm"
+                  className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                 />
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full rounded-xl border border-[#40baff]/40 bg-[#40baff]/15 py-2.5 text-sm font-semibold text-white hover:bg-[#40baff]/25"
+                  className="w-full rounded-2xl border border-white/15 bg-white/[0.06] py-3 text-sm font-semibold text-white transition hover:bg-white/[0.12] disabled:opacity-50"
                 >
                   Remplacer sur toute ma flotte
                 </button>
@@ -951,10 +995,10 @@ function ResellerContent() {
 
         {/* TAB 4: SUB-RESELLERS */}
         {tab === "subs" && (
-          <section className="grid gap-6 lg:grid-cols-5">
-            <div className="glass-card space-y-6 rounded-3xl p-6 lg:col-span-2">
+          <section className="grid gap-5 lg:grid-cols-5">
+            <div className="space-y-6 rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-2xl lg:col-span-2">
               <div>
-                <h2 className="flex items-center gap-2 text-base font-bold text-white">
+                <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-white">
                   <UserPlus className="h-4 w-4 text-[#7dede5]" />
                   Créer un sous-revendeur
                 </h2>
@@ -965,15 +1009,16 @@ function ResellerContent() {
                     value={subName}
                     onChange={(e) => setSubName(e.target.value)}
                     placeholder="Nom du sous-revendeur"
-                    className="input-apaz w-full rounded-xl px-3.5 py-2 text-sm"
+                    className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                   />
                   <input
                     type="email"
                     required
+                    dir="ltr"
                     value={subEmail}
                     onChange={(e) => setSubEmail(e.target.value)}
                     placeholder="Email de connexion"
-                    className="input-apaz w-full rounded-xl px-3.5 py-2 text-sm"
+                    className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                   />
                   <input
                     type="password"
@@ -982,7 +1027,7 @@ function ResellerContent() {
                     value={subPass}
                     onChange={(e) => setSubPass(e.target.value)}
                     placeholder="Mot de passe (8 car. min)"
-                    className="input-apaz w-full rounded-xl px-3.5 py-2 text-sm"
+                    className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                   />
                   <input
                     type="number"
@@ -990,18 +1035,22 @@ function ResellerContent() {
                     value={subCredits}
                     onChange={(e) => setSubCredits(Number(e.target.value))}
                     placeholder="Crédits initiaux"
-                    className="input-apaz w-full rounded-xl px-3.5 py-2 text-sm"
+                    className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                   />
-                  <button type="submit" disabled={busy} className="btn-apaz w-full rounded-xl py-2.5 text-xs">
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full rounded-2xl bg-white py-2.5 text-xs font-semibold text-[#060911] transition hover:bg-white/90 disabled:opacity-50"
+                  >
                     Créer le compte
                   </button>
                 </form>
               </div>
 
               {data.sub_resellers.length > 0 && (
-                <div className="border-t border-white/10 pt-5">
-                  <h3 className="flex items-center gap-2 text-sm font-bold text-white">
-                    <Send className="h-4 w-4 text-[#40baff]" />
+                <div className="border-t border-white/[0.08] pt-5">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+                    <Send className="h-4 w-4 text-[#7dede5]" />
                     Transférer des crédits
                   </h3>
                   <form onSubmit={handleSendCredits} className="mt-3 space-y-2.5">
@@ -1009,7 +1058,7 @@ function ResellerContent() {
                       required
                       value={transferSubId}
                       onChange={(e) => setTransferSubId(e.target.value)}
-                      className="input-apaz w-full rounded-xl px-3 py-2 text-sm"
+                      className="w-full rounded-2xl border border-white/12 bg-[#070d1a] px-4 py-2.5 text-sm text-white outline-none transition focus:border-white/30"
                     >
                       <option value="">Choisir un sous-revendeur…</option>
                       {data.sub_resellers.map((s) => (
@@ -1024,12 +1073,12 @@ function ResellerContent() {
                       required
                       value={transferAmount}
                       onChange={(e) => setTransferAmount(Number(e.target.value))}
-                      className="input-apaz w-full rounded-xl px-3.5 py-2 text-sm"
+                      className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 text-sm text-white outline-none transition focus:border-white/30"
                     />
                     <button
                       type="submit"
                       disabled={busy}
-                      className="w-full rounded-xl border border-[#7dede5]/35 bg-[#7dede5]/10 py-2 text-xs font-semibold text-[#c8f4ff] hover:bg-[#7dede5]/20"
+                      className="w-full rounded-2xl border border-white/15 bg-white/[0.06] py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.12] disabled:opacity-50"
                     >
                       Envoyer les crédits
                     </button>
@@ -1038,24 +1087,26 @@ function ResellerContent() {
               )}
             </div>
 
-            <div className="glass-card rounded-3xl p-6 lg:col-span-3">
-              <h2 className="text-base font-bold text-white">Votre réseau ({data.sub_resellers.length})</h2>
-              <div className="mt-4 space-y-3">
+            <div className="rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-2xl lg:col-span-3">
+              <h2 className="text-base font-semibold tracking-tight text-white">
+                Votre réseau ({data.sub_resellers.length})
+              </h2>
+              <div className="mt-4 space-y-2.5">
                 {data.sub_resellers.map((s) => (
                   <div
                     key={s.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-3.5"
                   >
                     <div>
-                      <div className="font-semibold text-white">{s.display_name}</div>
+                      <div className="text-sm font-medium text-white">{s.display_name}</div>
                       <div className="text-xs text-[#8e9bb5]">{s.email}</div>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="rounded-full bg-[#7dede5]/15 px-3 py-1 text-xs font-bold text-[#7dede5]">
+                      <span className="rounded-full bg-white/[0.08] px-3 py-1 text-xs font-medium text-white">
                         {s.credits_balance} crédits
                       </span>
                       <span
-                        className={`text-xs font-semibold ${
+                        className={`text-xs font-medium ${
                           s.is_suspended ? "text-rose-300" : "text-emerald-300"
                         }`}
                       >
@@ -1078,21 +1129,21 @@ function ResellerContent() {
         {tab === "credits" && (
           <section className="space-y-6">
             {data.profile.role === "sub_reseller" ? (
-              <div className="glass-card rounded-3xl p-6 text-sm text-[#c5d9e8]">
-                <h2 className="text-base font-bold text-white">Recharger vos crédits</h2>
+              <div className="rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-6 text-sm text-[#c5d9e8] backdrop-blur-2xl">
+                <h2 className="text-base font-semibold text-white">Recharger vos crédits</h2>
                 <p className="mt-2 text-xs text-[#8e9bb5]">
                   En tant que sous-revendeur, vos recharges de crédits s&apos;effectuent directement auprès de votre revendeur principal.
-                  Votre solde actuel est de <strong className="text-[#7dede5]">{data.profile.credits_balance} crédit(s)</strong> (1 crédit = 1 An · 2 crédits = À Vie).
+                  Votre solde actuel est de <strong className="text-white">{data.profile.credits_balance} crédit(s)</strong> (1 crédit = 1 An · 2 crédits = À Vie).
                 </p>
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8e9bb5]">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#8e9bb5]">
                   <span>
                     <strong className="text-white">1 crédit</strong> = 1 licence 1 An ·{" "}
                     <strong className="text-white">2 crédits</strong> = 1 licence À Vie
                   </span>
-                  <span>Crédit instantané après paiement · Facture PDF Stripe automatique</span>
+                  <span>Crédit instantané après paiement · Facture PDF Stripe</span>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   {(() => {
@@ -1112,34 +1163,34 @@ function ResellerContent() {
                       return (
                         <div
                           key={pack.id}
-                          className={`glass-card flex flex-col justify-between rounded-3xl p-5 ${
-                            isPopular ? "ring-1 ring-[#7dede5]/50" : ""
+                          className={`flex flex-col justify-between rounded-[28px] border bg-white/[0.03] p-5 backdrop-blur-2xl transition hover:bg-white/[0.045] ${
+                            isPopular ? "border-white/20" : "border-white/[0.09]"
                           }`}
                         >
                           <div>
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-semibold uppercase tracking-wider text-[#7dede5]">
+                              <span className="text-xs font-medium text-[#8e9bb5]">
                                 {pack.credits_granted} crédits
                               </span>
                               <div className="flex items-center gap-1.5">
                                 {isPopular && (
-                                  <span className="rounded-full bg-[#7dede5]/20 px-2 py-0.5 text-[10px] font-bold text-[#7dede5]">
+                                  <span className="rounded-full bg-[#7dede5]/15 px-2 py-0.5 text-[10px] font-medium text-[#7dede5]">
                                     Populaire
                                   </span>
                                 )}
                                 {savePct > 0 && (
-                                  <span className="rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                                  <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-medium text-[#c5d9e8]">
                                     -{savePct}%
                                   </span>
                                 )}
                               </div>
                             </div>
-                            <h3 className="mt-1.5 text-lg font-bold text-white">{pack.label}</h3>
+                            <h3 className="mt-2 text-base font-semibold tracking-tight text-white">{pack.label}</h3>
                             <p className="mt-1 text-xs text-[#8e9bb5]">{pack.description}</p>
-                            <div className="mt-4 text-2xl font-extrabold text-white">
+                            <div className="mt-4 text-2xl font-semibold tracking-tight text-white">
                               {formatPrice(pack.price_cents, pack.currency)}
                             </div>
-                            <div className="mt-0.5 text-[11px] text-[#8e9bb5]">
+                            <div className="mt-0.5 text-[11px] text-[#6e7e99]">
                               soit <strong className="text-[#c5d9e8]">{unitStr} {currencySym}</strong> / crédit
                             </div>
                           </div>
@@ -1148,18 +1199,20 @@ function ResellerContent() {
                               type="button"
                               disabled={!data.providers.stripe || busy}
                               onClick={() => handleBuyPack(pack.code, "stripe")}
-                              className="btn-apaz flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs"
+                              className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-white py-2.5 text-xs font-semibold text-[#060911] transition hover:bg-white/90 disabled:opacity-40"
                             >
-                              <CreditCard className="h-3.5 w-3.5" /> Payer par Stripe
+                              <CreditCard className="h-3.5 w-3.5" /> Carte / PayPal (Stripe)
                             </button>
-                            <button
-                              type="button"
-                              disabled={!data.providers.paypal || busy}
-                              onClick={() => handleBuyPack(pack.code, "paypal")}
-                              className="w-full rounded-xl border border-[#40baff]/30 bg-[#40baff]/10 py-2 text-xs font-semibold text-[#c8f4ff] hover:bg-[#40baff]/20 disabled:opacity-40"
-                            >
-                              PayPal
-                            </button>
+                            {data.providers.paypal && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleBuyPack(pack.code, "paypal")}
+                                className="w-full rounded-2xl border border-white/12 bg-white/[0.05] py-2 text-xs font-medium text-white transition hover:bg-white/[0.1] disabled:opacity-40"
+                              >
+                                PayPal
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
@@ -1169,36 +1222,36 @@ function ResellerContent() {
               </>
             )}
 
-            <div className="glass-card rounded-3xl p-6">
-              <h2 className="flex items-center gap-2 text-base font-bold text-white">
-                <History className="h-4 w-4 text-[#40baff]" />
-                Journal comptable des crédits (Ledger immuable)
+            <div className="rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-2xl">
+              <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-white">
+                <History className="h-4 w-4 text-[#7dede5]" />
+                Journal comptable des crédits
               </h2>
               <div className="mt-4 overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-white/10 text-[#8e9bb5]">
+                  <thead className="border-b border-white/[0.08] text-[#6e7e99]">
                     <tr>
-                      <th className="pb-2.5 pr-4">Date</th>
-                      <th className="pb-2.5 pr-4">Opération</th>
-                      <th className="pb-2.5 pr-4">Variation</th>
-                      <th className="pb-2.5 pr-4">Solde après</th>
-                      <th className="pb-2.5">Note</th>
+                      <th className="pb-2.5 pr-4 font-medium">Date</th>
+                      <th className="pb-2.5 pr-4 font-medium">Opération</th>
+                      <th className="pb-2.5 pr-4 font-medium">Variation</th>
+                      <th className="pb-2.5 pr-4 font-medium">Solde après</th>
+                      <th className="pb-2.5 font-medium">Note</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5">
+                  <tbody className="divide-y divide-white/[0.06]">
                     {data.ledger.map((row) => (
                       <tr key={row.id}>
-                        <td className="py-2.5 pr-4 text-[#8e9bb5]">{formatDateFr(row.created_at)}</td>
-                        <td className="py-2.5 pr-4 font-medium text-white">{row.reason}</td>
+                        <td className="py-3 pr-4 text-[#8e9bb5]">{formatDateFr(row.created_at)}</td>
+                        <td className="py-3 pr-4 font-medium text-white">{row.reason}</td>
                         <td
-                          className={`py-2.5 pr-4 font-bold ${
+                          className={`py-3 pr-4 font-semibold ${
                             row.delta > 0 ? "text-emerald-300" : "text-amber-300"
                           }`}
                         >
                           {row.delta > 0 ? `+${row.delta}` : row.delta}
                         </td>
-                        <td className="py-2.5 pr-4 text-[#c5d9e8]">{row.balance_after}</td>
-                        <td className="py-2.5 text-[#8e9bb5]">{row.note || "—"}</td>
+                        <td className="py-3 pr-4 text-[#c5d9e8]">{row.balance_after}</td>
+                        <td className="py-3 text-[#8e9bb5]">{row.note || "—"}</td>
                       </tr>
                     ))}
                     {data.ledger.length === 0 && (
@@ -1215,6 +1268,16 @@ function ResellerContent() {
           </section>
         )}
       </main>
+      <PayPalMeModal
+        session={paypalMeSession}
+        declareEndpoint="/api/reseller/paypal-me/declare"
+        defaultEmail={data.profile.email}
+        onClose={() => setPaypalMeSession(null)}
+        onDeclared={(message) => {
+          setPaypalMeSession(null);
+          setBanner({ kind: "ok", text: message });
+        }}
+      />
       </div>
     </div>
   );
