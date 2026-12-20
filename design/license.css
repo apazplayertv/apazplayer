@@ -590,6 +590,13 @@
   display: none;
 }
 
+@media (max-width: 1240px) {
+  /* Évite que la pilule MAC ne pousse « Réglages » hors de la barre haute sur tablette et petits écrans */
+  .apaz-lic-pill-btn {
+    display: none !important;
+  }
+}
+
 @media (max-width: 760px) {
   /* Ne jamais injecter la pilule MAC dans la barre haute mobile (évite tout débordement) */
   .apaz-lic-pill-btn {

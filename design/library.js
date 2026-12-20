@@ -5,21 +5,34 @@
   let hooks, timer, dialogVersion=0;
   const states=new Map();
   const kindOf=page=>page==='films'?'movies':'series';
-  function scrollToTop(){
-    const apply=()=>{
+  let scrollAnim=0;
+  function scrollToTop(duration=280){
+    if(scrollAnim){cancelAnimationFrame(scrollAnim);scrollAnim=0;}
+    const ws=document.querySelector('.workspace');
+    if(ws&&ws.scrollTop)ws.scrollTop=0;
+    const startY=window.scrollY||document.documentElement?.scrollTop||document.body?.scrollTop||0;
+    const finishFocus=()=>{
+      if(window.ApazTV?.focusTop){window.ApazTV.focusTop();}
+      else{const first=document.querySelector('#content .library-card[data-focus]');if(first)try{first.focus({preventScroll:true});}catch{}}
+    };
+    const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if(startY<=2||reduce||duration<=0){
       try{window.scrollTo({top:0,left:0,behavior:'instant'});}catch{window.scrollTo(0,0);}
       if(document.documentElement)document.documentElement.scrollTop=0;
       if(document.body)document.body.scrollTop=0;
-      const ws=document.querySelector('.workspace');
-      if(ws&&ws.scrollTop)ws.scrollTop=0;
+      finishFocus();
+      return;
+    }
+    const t0=performance.now();
+    const step=now=>{
+      const p=Math.min(1,(now-t0)/duration);
+      const eased=1-Math.pow(1-p,3);
+      const y=Math.round(startY*(1-eased));
+      window.scrollTo(0,y);
+      if(p<1){scrollAnim=requestAnimationFrame(step);}
+      else{scrollAnim=0;finishFocus();}
     };
-    apply();
-    if(window.ApazTV?.focusTop)window.ApazTV.focusTop();
-    requestAnimationFrame(()=>{
-      apply();
-      if(window.ApazTV?.focusTop){window.ApazTV.focusTop();}
-      else{const first=document.querySelector('#content .library-card[data-focus]');if(first)try{first.focus({preventScroll:true});}catch{}}
-    });
+    scrollAnim=requestAnimationFrame(step);
   }
   function current(page,source){const key=source.id+':'+kindOf(page);if(!states.has(key))states.set(key,{source:source.id,kind:kindOf(page),q:'',category:'',sort:'provider',page:1,data:null,error:'',loading:false,version:0});return states.get(key);}
   async function load(s,retryImport=false,scrollAfter=false){clearTimeout(s.poll);const version=++s.version;s.loading=true;s.error='';hooks.paint();try{const query=new URLSearchParams({q:s.q,category:s.category,sort:s.sort,page:String(s.page)});if(retryImport)query.set('retry','1');const data=await hooks.request(`/api/sources/${s.source}/${s.kind}?${query}`);if(version===s.version){s.data=data;s.page=data.page;const source=hooks.active();if(source?.id===s.source)source[s.kind==='movies'?'movieCount':'seriesCount']=data.catalogueTotal;}}catch(e){if(version===s.version)s.error=e.message;}finally{if(version===s.version){s.loading=false;hooks.paint();if(scrollAfter)scrollToTop();if(s.data?.import?.status==='loading')s.poll=setTimeout(()=>{if(find()===s)load(s);},2000);}}}
@@ -31,7 +44,7 @@
   function episodeList(season){return season.episodes.map(e=>`<article class="episode-row"><div><strong>${esc(e.number)}. ${esc(e.title)}</strong><small>${esc(e.duration)}</small>${e.plot?`<p>${esc(e.plot)}</p>`:''}</div><button class="primary" data-focus data-library="play" data-episode="${e.id}">▶ Lire</button></article>`).join('')||'<p>Aucun épisode transmis pour cette saison.</p>';}
   let detailData=null, detailId=null, detailContext=null;
   async function detail(s,id){const version=++dialogVersion;detailId=id;detailContext=s;const source=s.source;detailData=null;const item=s.data.items.find(i=>i.id===id);const listItem={...item,source,kind:s.kind};hooks.openDialog(`<div class="dialog-body"><div class="detail-cover">${item?.hasPoster?`<img src="${esc(poster(s,item))}" alt="">`:""}</div><div class="dialog-topline"><h2 id="dialog-title">${esc(clean(item?.name))}</h2><button class="close-button" data-focus data-action="close" aria-label="Fermer la fiche">×</button></div><div id="library-detail" role="status">Chargement de la fiche…</div></div>`);document.getElementById('dialog').classList.add('content-detail');try{const data=await hooks.request(`/api/sources/${source}/${s.kind}/${id}`);if(version!==dialogVersion||!document.getElementById('dialog').open)return;const target=document.getElementById('library-detail');if(!target)return;detailData=data;const resumed=window.ApazComfort?.series.resume(source,id,data);const selectedSeason=Math.max(0,data.seasons?.findIndex(season=>season.episodes.some(e=>e.id===resumed?.episode))??0);target.removeAttribute('role');target.innerHTML=`<div class="detail-actions">${s.kind==='movies'?'<button class="primary" data-focus data-library="play">▶ Lire le film</button>':`${resumed?`<button class="primary" data-focus data-library="play" data-episode="${resumed.episode}">▶ Reprendre S${esc(resumed.season)} · E${esc(resumed.episodeNumber)}</button>`:''}<button class="secondary" data-focus data-library="episodes">Voir les épisodes ↓</button>`}<button class="secondary" data-focus data-library="list" data-detail-list>${window.ApazExperience.listed(listItem)?'✓ Dans Ma liste':'+ Ma liste'}</button></div><div class="dialog-meta"><span>${esc(data.item.year)}</span><span>${esc(data.genre||data.item.category)}</span><span>${esc(data.duration)}</span></div><p>${esc(data.plot||'Synopsis non renseigné par le fournisseur.')}</p>${data.director?`<p><strong>Réalisation :</strong> ${esc(data.director)}</p>`:''}${data.cast?`<p><strong>Distribution :</strong> ${esc(data.cast)}</p>`:''}${s.kind==='series'?`<label class="field"><span>Saison</span><select id="library-season" data-focus>${data.seasons.map((season,i)=>`<option value="${i}" ${i===selectedSeason?'selected':''}>Saison ${esc(season.number)} · ${season.episodes.length} épisodes</option>`).join('')}</select></label><div id="library-episodes">${data.seasons.length?episodeList(data.seasons[selectedSeason]):'<p>Aucune saison transmise par le fournisseur.</p>'}</div>`:''}`;}catch(e){if(version===dialogVersion&&document.getElementById('library-detail'))document.getElementById('library-detail').innerHTML=`<div class="source-error" role="alert">${esc(e.message)}</div><button class="secondary" data-focus data-library="detail" data-id="${id}">Réessayer</button>`;}}
-  document.addEventListener('click',e=>{const button=e.target.closest('[data-library]');if(!button)return;const s=button.closest('#dialog')&&detailContext?detailContext:find();if(!s)return;const action=button.dataset.library;if(action==='retry-import'){load(s,true);return;}if(action==='episodes'){const season=document.getElementById('library-season');season?.scrollIntoView({block:'center',behavior:'smooth'});season?.focus();}else if(action==='list'){const item=s.data.items.find(i=>i.id===detailId);if(item)window.ApazExperience.toggle({...item,source:s.source,kind:s.kind});}else if(action==='play'){window.ApazPlayer.open({source:s.source,kind:s.kind,id:detailId,...(button.dataset.episode?{episode:button.dataset.episode}:{})});}else if(action==='detail'){const it=s.data?.items?.find(i=>i.id===button.dataset.id);const openDet=()=>detail(s,button.dataset.id);if(window.ApazComfort?.parental&&it?.category)window.ApazComfort.parental.guard(it.category,openDet);else openDet();}else if(action==='next'||action==='previous'){if(s.loading)return;const maxPage=s.data?Math.max(1,Math.ceil(s.data.total/s.data.pageSize)):s.page+1;const targetPage=action==='next'?Math.min(maxPage,s.page+1):Math.max(1,s.page-1);if(targetPage===s.page)return;s.page=targetPage;scrollToTop();load(s,false,true);}});
+  document.addEventListener('click',e=>{const button=e.target.closest('[data-library]');if(!button)return;const s=button.closest('#dialog')&&detailContext?detailContext:find();if(!s)return;const action=button.dataset.library;if(action==='retry-import'){load(s,true);return;}if(action==='episodes'){const season=document.getElementById('library-season');season?.scrollIntoView({block:'center',behavior:'smooth'});season?.focus();}else if(action==='list'){const item=s.data.items.find(i=>i.id===detailId);if(item)window.ApazExperience.toggle({...item,source:s.source,kind:s.kind});}else if(action==='play'){window.ApazPlayer.open({source:s.source,kind:s.kind,id:detailId,...(button.dataset.episode?{episode:button.dataset.episode}:{})});}else if(action==='detail'){const it=s.data?.items?.find(i=>i.id===button.dataset.id);const openDet=()=>detail(s,button.dataset.id);if(window.ApazComfort?.parental&&it?.category)window.ApazComfort.parental.guard(it.category,openDet);else openDet();}else if(action==='next'||action==='previous'){if(s.loading)return;const maxPage=s.data?Math.max(1,Math.ceil(s.data.total/s.data.pageSize)):s.page+1;const targetPage=action==='next'?Math.min(maxPage,s.page+1):Math.max(1,s.page-1);if(targetPage===s.page)return;s.page=targetPage;load(s,false,true);}});
   document.addEventListener('input',e=>{if(e.target.id!=='library-search')return;const s=find();if(!s)return;s.q=e.target.value;s.page=1;s.version++;clearTimeout(timer);timer=setTimeout(()=>load(s),350);});
   document.addEventListener('change',e=>{if(e.target.id==='library-season'){const season=detailData?.seasons[Number(e.target.value)];if(season)document.getElementById('library-episodes').innerHTML=episodeList(season);return;}const s=find();if(!s)return;if(e.target.id==='library-category'){const val=e.target.value;const apply=()=>{s.category=val;s.page=1;load(s);};if(val&&window.ApazComfort?.parental?.isLocked(val)){e.target.value=s.category;window.ApazComfort.parental.guard(val,apply);return;}apply();return;}else if(e.target.id==='library-sort')s.sort=e.target.value;else return;s.page=1;load(s);});
   window.ApazLibrary={setCategory:(source,kind,category)=>{const s=current(kind==='movies'?'films':'series',source);s.version++;s.category=category;s.q='';s.page=1;s.data=null;s.error='';s.loading=false;},init:callbacks=>{hooks=callbacks;},render,openItem:(source,kind,id,item)=>{const s=current(kind==='movies'?'films':'series',source);detail({...s,data:{items:[{hasPoster:true,...item}]}},id);},invalidate:id=>{for(const [key,s] of states){if(s.source===id){s.version++;clearTimeout(s.poll);states.delete(key);}}}};
