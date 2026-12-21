@@ -1,6 +1,7 @@
 """Catalogues Xtream : import à la demande et fiches sans identifiants exposés."""
 import hashlib
 import json
+import re
 import threading
 import time
 import unicodedata
@@ -241,16 +242,42 @@ class Libraries:
         library = self.ensure(source_id, kind, retry=query.get('retry', [''])[0] == '1')
         term = normalized(query.get('q', [''])[0].strip())
         category = query.get('category', [''])[0]
+        quality = query.get('quality', [''])[0].strip().casefold()
         try:
             page = max(1, int(query.get('page', [1])[0]))
         except ValueError:
             raise self.error('Numéro de page invalide.') from None
+        def matches_quality(item):
+            if not quality:
+                return True
+            low = (item['name'] + ' ' + item['category']).casefold()
+            is_4k = bool(re.search(r'\b(?:4k|uhd|2160p?|8k)\b', low))
+            is_fhd = bool(re.search(r'\b(?:fhd|full\s*hd|1080p?)\b', low))
+            is_hdr = bool(re.search(r'\b(?:hdr|dolby\s*vision|dv)\b', low))
+            is_hevc = bool(re.search(r'\b(?:hevc|h\.?\s*265|x265)\b', low))
+            is_raw = bool(re.search(r'\braw\b', low))
+            is_hd = bool(re.search(r'\b(?:hd|720p?)\b', low)) and not is_4k and not is_fhd
+            if quality == '4k':
+                return is_4k
+            if quality == 'fhd':
+                return is_fhd
+            if quality == 'hdr':
+                return is_hdr
+            if quality == 'hd':
+                return is_hd
+            if quality == 'hevc':
+                return is_hevc
+            if quality == 'raw':
+                return is_raw
+            if quality == 'sd':
+                return bool(re.search(r'\b(?:sd|480p?|576p?|low)\b', low)) or not (is_4k or is_fhd or is_hdr or is_hd or is_hevc or is_raw)
+            return True
         raw_items = library['items']
         idx = self._index(source_id, kind, raw_items)
         groups = idx['groups']
         norms = idx['norms']
-        if term or category:
-            pairs = [(raw_items[n], norms[n]) for n in range(len(raw_items)) if (not term or term in norms[n]) and (not category or raw_items[n]['category'] == category)]
+        if term or category or quality:
+            pairs = [(raw_items[n], norms[n]) for n in range(len(raw_items)) if (not term or term in norms[n]) and (not category or raw_items[n]['category'] == category) and matches_quality(raw_items[n])]
         else:
             pairs = list(zip(raw_items, norms))
         sort = query.get('sort', ['provider'])[0]

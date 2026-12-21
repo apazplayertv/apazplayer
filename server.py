@@ -574,11 +574,34 @@ class Handler(SimpleHTTPRequestHandler):
                 query = parse_qs(parts.query)
                 term = query.get("q", [""])[0].strip().casefold()
                 group = query.get("category", [""])[0]
+                quality = query.get("quality", [""])[0].strip().casefold()
                 try:
                     page = max(1, min(1_000_000, int(query.get("page", [1])[0])))
                 except ValueError:
                     raise SourceError("Numéro de page invalide.") from None
-                items = [c for c in source["channels"] if (not term or term in c["name"].casefold()) and (not group or c["category"] == group)]
+                def matches_quality(name):
+                    if not quality:
+                        return True
+                    low = name.casefold()
+                    is_4k = bool(re.search(r"\b(?:4k|uhd|2160p?|8k)\b", low))
+                    is_fhd = bool(re.search(r"\b(?:fhd|full\s*hd|1080p?)\b", low))
+                    is_hevc = bool(re.search(r"\b(?:hevc|h\.?\s*265|x265)\b", low))
+                    is_raw = bool(re.search(r"\braw\b", low))
+                    is_hd = bool(re.search(r"\b(?:hd|720p?)\b", low)) and not is_4k and not is_fhd
+                    if quality == "4k":
+                        return is_4k
+                    if quality == "fhd":
+                        return is_fhd
+                    if quality == "hd":
+                        return is_hd
+                    if quality == "hevc":
+                        return is_hevc
+                    if quality == "raw":
+                        return is_raw
+                    if quality == "sd":
+                        return bool(re.search(r"\b(?:sd|480p?|576p?|low)\b", low)) or not (is_4k or is_fhd or is_hd or is_hevc or is_raw)
+                    return True
+                items = [c for c in source["channels"] if (not term or term in c["name"].casefold()) and (not group or c["category"] == group) and matches_quality(c["name"])]
                 if query.get("sort", [""])[0] == "name":
                     items = sorted(items, key=lambda c: c["name"].casefold())
                 total = len(items)
@@ -632,7 +655,10 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({'url':url,'title':title,'live':live,'duration':total})
             if route == '/api/playback/start':return self.send_json(self.server.playback.start(payload))
             if route == '/api/license/refresh':
-                lic = self.server.licensing.refresh()
+                lic = self.server.licensing.refresh(
+                    lang=payload.get('lang') if isinstance(payload, dict) else None,
+                    reason=(payload.get('reason') if isinstance(payload, dict) else None) or 'refresh',
+                )
                 synced = 0
                 if payload.get('sync_playlists') and lic.get('usable'):
                     for remote in self.server.licensing.fetch_remote_playlists():

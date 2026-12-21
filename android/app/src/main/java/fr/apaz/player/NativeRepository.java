@@ -2,8 +2,6 @@ package fr.apaz.player;
 
 import android.content.Context;
 import android.net.Uri;
-import android.security.keystore.KeyGenParameterSpec;
-import android.security.keystore.KeyProperties;
 import android.util.AtomicFile;
 import org.json.*;
 import java.io.*;
@@ -16,10 +14,13 @@ import java.util.regex.*;
 import java.util.zip.GZIPInputStream;
 import javax.crypto.*;
 import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 
-/** Tous les secrets restent dans le stockage privé chiffré du téléphone. */
+/** Tous les secrets restent dans le stockage privé chiffré de l’appareil. */
 final class NativeRepository {
+    private static final String KEYSTORE_ALIAS="apaz.catalogue";
     private final AtomicFile file;
+    private final AtomicFile keyFile;
     private final SecretKey injectedKey;
     private final LicenseClient license;
     private JSONArray sources=new JSONArray();
@@ -31,14 +32,86 @@ final class NativeRepository {
         boolean tv=((android.app.UiModeManager)context.getSystemService(Context.UI_MODE_SERVICE)).getCurrentModeType()==android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
         this.license=new LicenseClient(context,tv);
         file=new AtomicFile(new File(context.getFilesDir(),"catalogue.enc"));
-        if(file.getBaseFile().exists()){
+        keyFile=new AtomicFile(new File(context.getFilesDir(),"catalogue.key"));
+        if(atomicExists(file)){
             byte[] encrypted=file.readFully();
-            if(encrypted.length<28)throw new IOException("Sauvegarde illisible.");
-            Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Arrays.copyOfRange(encrypted,0,12)));
-            sources=new JSONArray(new String(cipher.doFinal(Arrays.copyOfRange(encrypted,12,encrypted.length)),StandardCharsets.UTF_8));
+            byte[] plain;
+            boolean migratedFromLegacy=false;
+            if(injectedKey!=null){
+                plain=decryptBytes(encrypted,injectedKey);
+            }else{
+                byte[] decoded=null;
+                Exception firstError=null;
+                SecretKey localKey=readLocalKey();
+                if(localKey!=null){
+                    try{decoded=decryptBytes(encrypted,localKey);}catch(Exception e){firstError=e;}
+                }
+                if(decoded==null){
+                    SecretKey legacyKey=readLegacyKeyStoreKey();
+                    if(legacyKey!=null){
+                        try{decoded=decryptBytes(encrypted,legacyKey);migratedFromLegacy=true;}catch(Exception e){if(firstError==null)firstError=e;}
+                    }
+                }
+                if(decoded==null){
+                    if(firstError!=null)throw firstError;
+                    throw new IOException("Clé de déchiffrement introuvable.");
+                }
+                plain=decoded;
+            }
+            sources=new JSONArray(new String(plain,StandardCharsets.UTF_8));
+            if(migratedFromLegacy){
+                try{save();}catch(Exception ignored){}
+            }
         }
         syncLicenseSourceCounts(false);
+    }
+    static void resetLocalSources(Context context){
+        File dir=context.getFilesDir();
+        new File(dir,"catalogue.enc").delete();
+        new File(dir,"catalogue.enc.bak").delete();
+        new File(dir,"catalogue.key").delete();
+        new File(dir,"catalogue.key.bak").delete();
+        try{
+            KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);
+            if(store.containsAlias(KEYSTORE_ALIAS))store.deleteEntry(KEYSTORE_ALIAS);
+        }catch(Throwable ignored){}
+    }
+    private static boolean atomicExists(AtomicFile target){
+        File base=target.getBaseFile();
+        return base.exists()||new File(base.getPath()+".bak").exists();
+    }
+    private static byte[] decryptBytes(byte[] encrypted,SecretKey secretKey)throws Exception {
+        if(encrypted.length<28)throw new IOException("Sauvegarde illisible.");
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE,secretKey,new GCMParameterSpec(128,Arrays.copyOfRange(encrypted,0,12)));
+        return cipher.doFinal(Arrays.copyOfRange(encrypted,12,encrypted.length));
+    }
+    private SecretKey readLocalKey(){
+        if(!atomicExists(keyFile))return null;
+        try{
+            byte[] raw=keyFile.readFully();
+            if(raw.length==32)return new SecretKeySpec(raw,"AES");
+        }catch(Exception ignored){}
+        return null;
+    }
+    private SecretKey getOrCreateLocalKey()throws Exception {
+        SecretKey existing=readLocalKey();
+        if(existing!=null)return existing;
+        byte[] raw=new byte[32];
+        new SecureRandom().nextBytes(raw);
+        FileOutputStream stream=keyFile.startWrite();
+        try{stream.write(raw);keyFile.finishWrite(stream);}catch(Exception e){keyFile.failWrite(stream);throw e;}
+        return new SecretKeySpec(raw,"AES");
+    }
+    private static SecretKey readLegacyKeyStoreKey(){
+        try{
+            KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);
+            if(!store.containsAlias(KEYSTORE_ALIAS))return null;
+            Key k=store.getKey(KEYSTORE_ALIAS,null);
+            return k instanceof SecretKey?(SecretKey)k:null;
+        }catch(Throwable ignored){
+            return null;
+        }
     }
     private void syncLicenseSourceCounts(boolean notify){
         int total=sources.length(),xtream=0,m3u=0;
@@ -53,11 +126,7 @@ final class NativeRepository {
     }
     private SecretKey key()throws Exception {
         if(injectedKey!=null)return injectedKey;
-        KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);
-        if(store.containsAlias("apaz.catalogue"))return (SecretKey)store.getKey("apaz.catalogue",null);
-        KeyGenerator generator=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
-        generator.init(new KeyGenParameterSpec.Builder("apaz.catalogue",KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
-        return generator.generateKey();
+        return getOrCreateLocalKey();
     }
     private void save()throws Exception {
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key());
@@ -197,6 +266,27 @@ final class NativeRepository {
         return obj("item",publicItem(item),"plot",info.optString("plot",info.optString("description")),"genre",info.optString("genre"),"cast",info.optString("cast",info.optString("actors")),"director",info.optString("director"),"duration",info.optString("duration"),"seasons",seasons);
     }
     private static int number(String s){try{return Integer.parseInt(s);}catch(Exception ignored){return Integer.MAX_VALUE;}}
+    private static boolean matchesQuality(String name,String quality){
+        if(quality==null||quality.isEmpty())return true;
+        String low=name==null?"":name.toLowerCase(Locale.ROOT);
+        boolean is4k=low.matches(".*\\b(4k|uhd|2160p?|8k)\\b.*");
+        boolean isFhd=low.matches(".*\\b(fhd|full\\s*hd|1080p?)\\b.*");
+        boolean isHdr=low.matches(".*\\b(hdr|dolby\\s*vision|dv)\\b.*");
+        boolean isHevc=low.matches(".*\\b(hevc|h\\.?\\s*265|x265)\\b.*");
+        boolean isRaw=low.matches(".*\\braw\\b.*");
+        boolean isHd=low.matches(".*\\b(hd|720p?)\\b.*")&&!is4k&&!isFhd;
+        switch(quality){
+            case "4k": return is4k;
+            case "fhd": return isFhd;
+            case "hdr": return isHdr;
+            case "hd": return isHd;
+            case "hevc": return isHevc;
+            case "raw": return isRaw;
+            case "sd": return low.matches(".*\\b(sd|480p?|576p?|low)\\b.*")||!(is4k||isFhd||isHdr||isHd||isHevc||isRaw);
+            default: return true;
+        }
+    }
+    private static int is8kRank(JSONObject item){String n=item.optString("name",""),c=item.optString("category","");return(n.matches("(?i).*\\b8k\\b.*")||c.matches("(?i).*\\b8k\\b.*"))?1:0;}
     synchronized JSONObject call(String address,String method,JSONObject p)throws Exception {
         Uri uri=Uri.parse(address);List<String> path=uri.getPathSegments();
         if(path.size()==2&&path.get(0).equals("api")&&path.get(1).equals("license")&&method.equals("GET")){
@@ -205,7 +295,9 @@ final class NativeRepository {
         }
         if(path.size()==3&&path.get(0).equals("api")&&path.get(1).equals("license")&&path.get(2).equals("refresh")&&method.equals("POST")){
             syncLicenseSourceCounts(false);
-            JSONObject lic=license.refresh();
+            String reqLang=p!=null?p.optString("lang",""):"";
+            String reqReason=p!=null?p.optString("reason","refresh"):"refresh";
+            JSONObject lic=license.refresh(reqLang.isEmpty()?null:reqLang, reqReason);
             int synced=0;
             if(p!=null&&p.optBoolean("sync_playlists",false)&&lic.optBoolean("usable",false)){
                 JSONArray remote=license.fetchRemotePlaylists();
@@ -250,9 +342,10 @@ final class NativeRepository {
         if(!method.equals("GET"))throw new IOException("Action invalide.");
         if(path.size()==6&&kind.equals("channels")&&path.get(5).equals("epg"))return guide(s,entry(s,kind,path.get(4)));
         if(path.size()==5)return detail(s,kind,entry(s,kind,path.get(4)));
-        JSONArray all=library(s,kind);String q=norm(Optional.ofNullable(uri.getQueryParameter("q")).orElse("")),category=Optional.ofNullable(uri.getQueryParameter("category")).orElse("");List<JSONObject> filtered=new ArrayList<>();
-        for(int i=0;i<all.length();i++){JSONObject item=all.getJSONObject(i);if(norm(item.optString("name")).contains(q)&&(category.isEmpty()||item.optString("category").equals(category)))filtered.add(item);}
+        JSONArray all=library(s,kind);String q=norm(Optional.ofNullable(uri.getQueryParameter("q")).orElse("")),category=Optional.ofNullable(uri.getQueryParameter("category")).orElse(""),quality=Optional.ofNullable(uri.getQueryParameter("quality")).orElse("").trim().toLowerCase(Locale.ROOT);List<JSONObject> filtered=new ArrayList<>();
+        for(int i=0;i<all.length();i++){JSONObject item=all.getJSONObject(i);String qText=kind.equals("channels")?item.optString("name"):(item.optString("name")+" "+item.optString("category"));if(norm(item.optString("name")).contains(q)&&(category.isEmpty()||item.optString("category").equals(category))&&matchesQuality(qText,quality))filtered.add(item);}
         String sort=uri.getQueryParameter("sort");if("name".equals(sort))filtered.sort(Comparator.comparing(i->norm(i.optString("name"))));else if("added".equals(sort))filtered.sort(Comparator.comparingLong((JSONObject i)->i.optLong("added",0)).reversed());else if("year".equals(sort))filtered.sort(Comparator.comparing((JSONObject i)->i.optString("year")).reversed());
+        if((kind.equals("movies")||kind.equals("series"))&&!q.contains("8k")&&!norm(category).contains("8k")){filtered.sort(Comparator.comparingInt(NativeRepository::is8kRank));}
         int size=kind.equals("channels")?50:36,page=Math.min(Math.max(1,number(Optional.ofNullable(uri.getQueryParameter("page")).orElse("1"))),Math.max(1,(filtered.size()+size-1)/size));JSONArray out=new JSONArray();
         for(int i=(page-1)*size;i<Math.min(filtered.size(),page*size);i++)out.put(publicItem(filtered.get(i)));
         return obj("items",out,"total",filtered.size(),"catalogueTotal",all.length(),"page",page,"pageSize",size,"categories",categories(all),"warning","");
