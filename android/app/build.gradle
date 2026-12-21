@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'fr.apaz.player'
     compileSdk 36
-    defaultConfig { applicationId 'fr.apaz.player'; minSdk 26; targetSdk 36; versionCode 33; versionName '1.0.20'; testInstrumentationRunner 'android.test.InstrumentationTestRunner' }
+    defaultConfig { applicationId 'fr.apaz.player'; minSdk 26; targetSdk 36; versionCode 36; versionName '1.0.23'; testInstrumentationRunner 'android.test.InstrumentationTestRunner' }
     buildFeatures { buildConfig true }
     flavorDimensions 'distribution'
     productFlavors {
