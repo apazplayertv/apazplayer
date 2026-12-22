@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { computeEffectiveLicense } from "@/lib/crypto";
 import { saveDeviceContact } from "@/lib/device-contact";
 import {
   createStripeCheckout,
@@ -9,7 +10,9 @@ import {
 import { getPortalMultiPack, type PortalPlanCode } from "@/lib/portal-packs";
 import { createSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
-import { deriveDeviceMemberCode, getVipSession } from "@/lib/vip-auth";
+import { getVipSession } from "@/lib/vip-auth";
+import { findDeviceByMemberCode } from "@/lib/vip-device";
+import { normalizeLang } from "@/lib/i18n";
 
 export const runtime = "nodejs";
 
@@ -38,7 +41,14 @@ const LicenseCheckoutSchema = z
   .object({
     plan_code: PlanCodeEnum.optional(),
     items: z.array(CartItemSchema).min(1).max(10).optional(),
+    target_member_code: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^APZ-[A-Z2-9]{6}$/)
+      .optional(),
     contact: ContactSchema,
+    lang: z.string().trim().max(16).optional(),
   })
   .refine((d) => Boolean(d.plan_code) || Boolean(d.items && d.items.length > 0), {
     message: "Panier vide.",
@@ -65,17 +75,8 @@ async function resolveMemberDevice(
     if (data) return data as DeviceRow;
   }
   if (/^APZ-[A-Z2-9]{6}$/i.test(session.code)) {
-    const { data: candidates } = await admin
-      .from("devices")
-      .select("*")
-      .neq("status", "banned")
-      .order("last_seen_at", { ascending: false })
-      .limit(5000);
-    const normCode = session.code.toUpperCase();
-    const found = (candidates || []).find(
-      (c) => c.mac_address && deriveDeviceMemberCode(c.mac_address) === normCode
-    );
-    if (found) return found as DeviceRow;
+    const found = await findDeviceByMemberCode<DeviceRow>(admin, session.code, "*");
+    if (found) return found;
   }
   return null;
 }
@@ -97,18 +98,41 @@ export async function POST(request: Request) {
   }
 
   const admin = createSupabaseAdmin();
-  const device = await resolveMemberDevice(admin, session);
+  const sessionDevice = await resolveMemberDevice(admin, session);
+  let targetDevice: DeviceRow | null = null;
+  if (body.target_member_code) {
+    targetDevice = await findDeviceByMemberCode<DeviceRow>(
+      admin,
+      body.target_member_code,
+      "*"
+    );
+    if (!targetDevice) {
+      return NextResponse.json(
+        {
+          error: "Target device not found. Please check the APZ-XXXXXX code.",
+          error_code: "target_device_not_found",
+        },
+        { status: 404 }
+      );
+    }
+  }
+
+  const device = targetDevice || sessionDevice;
   if (!device) {
     return NextResponse.json(
       {
         error:
           "Aucun appareil lié à ce code membre. Ouvrez le Portail MAC pour activer votre appareil.",
+        error_code: "device_not_found",
       },
       { status: 404 }
     );
   }
   if (device.status === "banned") {
-    return NextResponse.json({ error: "Cet appareil est banni." }, { status: 403 });
+    return NextResponse.json(
+      { error: "Cet appareil est banni.", error_code: "device_banned" },
+      { status: 403 }
+    );
   }
 
   const rawItems: Array<{ code: PortalPlanCode; quantity: number }> =
@@ -140,9 +164,19 @@ export async function POST(request: Request) {
       ? "b2c_1y"
       : null;
 
+  if (body.target_member_code && (!licenseCode || mergedMap.size > 1)) {
+    return NextResponse.json(
+      { error: "Remote device checkout is only available for 1-Year or Lifetime licenses." },
+      { status: 400 }
+    );
+  }
+
   if (licenseCode && device.status === "active_lifetime") {
     return NextResponse.json(
-      { error: "Cet appareil dispose déjà d'une licence À Vie." },
+      {
+        error: "Cet appareil dispose déjà d'une licence À Vie.",
+        error_code: "already_lifetime",
+      },
       { status: 400 }
     );
   }
@@ -152,9 +186,9 @@ export async function POST(request: Request) {
     email: body.contact?.email?.trim() || null,
     phone: body.contact?.phone?.trim() || null,
   };
-  if (cleanContact.name || cleanContact.email || cleanContact.phone) {
+  if (sessionDevice && (cleanContact.name || cleanContact.email || cleanContact.phone)) {
     try {
-      await saveDeviceContact(admin, device.id, cleanContact);
+      await saveDeviceContact(admin, sessionDevice.id, cleanContact);
     } catch (err) {
       console.error("[vip/license-checkout] saveDeviceContact failed:", err);
     }
@@ -225,24 +259,46 @@ export async function POST(request: Request) {
   }
 
   const hasBoutique = boutiqueLabels.length > 0;
+  const effectiveLicense = computeEffectiveLicense(device);
+  const deviceHasActiveLicense =
+    effectiveLicense.status === "active_1y" || effectiveLicense.status === "active_lifetime";
+  const includeFree1yLicense = hasBoutique && !licenseCode && !deviceHasActiveLicense;
+
+  if (hasBoutique && lineItems.length > 0) {
+    const first = lineItems[0];
+    const bonusSuffix = includeFree1yLicense
+      ? "Licence ApazPlayer 1 An offerte + 1 code voucher 1 An offert (autre appareil)"
+      : "1 code voucher Licence ApazPlayer 1 An offert (Windows, Android, Smart TV…)";
+    first.description = first.description
+      ? `${first.description} · + ${bonusSuffix}`
+      : bonusSuffix;
+  }
+
   const packLabel = hasBoutique ? boutiqueLabels.join(" + ") : null;
   const combinedLabel = [
     licenseCode === "b2c_lifetime"
       ? "Licence À Vie"
       : licenseCode === "b2c_1y"
         ? "Licence 1 An"
-        : null,
+        : includeFree1yLicense
+          ? "Licence 1 An offerte"
+          : null,
     packLabel,
   ]
     .filter(Boolean)
     .join(" + ");
 
-  const paymentKind: "b2c_1y" | "b2c_lifetime" = licenseCode || "b2c_lifetime";
-  const skipLicenseActivation = !licenseCode;
+  const paymentKind: "b2c_1y" | "b2c_lifetime" =
+    licenseCode || (includeFree1yLicense ? "b2c_1y" : "b2c_lifetime");
+  const skipLicenseActivation = !licenseCode && !includeFree1yLicense;
 
   const baseUrl = (
     process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin
   ).replace(/\/+$/, "");
+
+  const clientLang = normalizeLang(
+    body.lang || request.headers.get("accept-language")?.split(",")[0] || "fr"
+  );
 
   const { data: payment, error: payErr } = await admin
     .from("payments")
@@ -260,11 +316,20 @@ export async function POST(request: Request) {
         plan_code: licenseCode || cartSummary[0].code,
         cart_items: cartSummary,
         skip_license_activation: skipLicenseActivation,
+        lang: clientLang,
+        ...(body.target_member_code
+          ? {
+              target_member_code: body.target_member_code,
+              purchased_by_member_code: session.code,
+            }
+          : {}),
+        ...(includeFree1yLicense ? { free_1y_license_included: true } : {}),
         ...(hasBoutique
           ? {
               pack_label: packLabel,
               order_voucher: true,
               extra_vouchers_count: 1,
+              gift_1y_voucher: true,
               manual_capture: true,
             }
           : {}),
@@ -294,6 +359,7 @@ export async function POST(request: Request) {
       metadata: {
         device_id: device.id,
         mac_address: device.mac_address,
+        lang: clientLang,
         ...(hasBoutique ? { manual_capture: "true" } : {}),
       },
       lineItems,
