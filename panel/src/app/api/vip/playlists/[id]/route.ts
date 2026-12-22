@@ -2,23 +2,33 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { writeAuditLog } from "@/lib/auth";
 import { decryptJson, encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
+import { isValidHttpUrl, normalizePlaylistUrl } from "@/lib/playlist-url";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DevicePlaylistRow, PlaylistPayload } from "@/lib/types";
 import { resolveVipSessionAndDevice } from "@/lib/vip-device";
 
 export const runtime = "nodejs";
 
+const HttpUrlSchema = (maxLen: number) =>
+  z
+    .string()
+    .trim()
+    .transform((v) => normalizePlaylistUrl(v))
+    .refine((v) => v.length > 0 && v.length <= maxLen && isValidHttpUrl(v), {
+      message: "URL invalide (http:// ou https:// requis).",
+    });
+
 const PlaylistUpdateSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("m3u"),
     name: z.string().trim().min(1).max(80),
-    url: z.string().trim().url().max(4096),
+    url: HttpUrlSchema(4096),
     pin: z.string().trim().regex(/^\d{4,6}$/).optional().or(z.literal("")),
   }),
   z.object({
     type: z.literal("xtream"),
     name: z.string().trim().min(1).max(80),
-    server: z.string().trim().url().max(1024),
+    server: HttpUrlSchema(1024),
     username: z.string().trim().min(1).max(256),
     password: z.string().trim().max(256).optional().or(z.literal("")),
     pin: z.string().trim().regex(/^\d{4,6}$/).optional().or(z.literal("")),
@@ -31,10 +41,16 @@ export async function PATCH(
 ) {
   const { session, device } = await resolveVipSessionAndDevice();
   if (!session) {
-    return NextResponse.json({ error: "Accès membre requis." }, { status: 401 });
+    return NextResponse.json(
+      { error: "Member access required.", error_code: "auth_required" },
+      { status: 401 }
+    );
   }
   if (!device) {
-    return NextResponse.json({ error: "Appareil introuvable." }, { status: 404 });
+    return NextResponse.json(
+      { error: "Device not found.", error_code: "device_not_found" },
+      { status: 404 }
+    );
   }
 
   const { id } = await context.params;
@@ -49,11 +65,17 @@ export async function PATCH(
 
   const existing = existingData as DevicePlaylistRow | null;
   if (!existing) {
-    return NextResponse.json({ error: "Playlist introuvable." }, { status: 404 });
+    return NextResponse.json(
+      { error: "Playlist not found.", error_code: "playlist_not_found" },
+      { status: 404 }
+    );
   }
   if (existing.is_locked_by_reseller) {
     return NextResponse.json(
-      { error: "Cette playlist est protégée par votre revendeur." },
+      {
+        error: "This playlist is locked by your reseller.",
+        error_code: "reseller_locked",
+      },
       { status: 403 }
     );
   }
@@ -62,7 +84,14 @@ export async function PATCH(
   try {
     body = PlaylistUpdateSchema.parse(await request.json());
   } catch {
-    return NextResponse.json({ error: "Champs de playlist invalides." }, { status: 400 });
+    return NextResponse.json(
+      {
+        error:
+          "Invalid playlist details. Please check the URL (http:// or https://) and required fields.",
+        error_code: "invalid_playlist_input",
+      },
+      { status: 400 }
+    );
   }
 
   let payload: PlaylistPayload;
@@ -86,7 +115,10 @@ export async function PATCH(
     }
     if (!resolvedPassword) {
       return NextResponse.json(
-        { error: "Le mot de passe Xtream est requis." },
+        {
+          error: "Xtream password is required.",
+          error_code: "xtream_password_required",
+        },
         { status: 400 }
       );
     }
@@ -114,7 +146,10 @@ export async function PATCH(
     .eq("device_id", device.id);
 
   if (error) {
-    return NextResponse.json({ error: "Échec de la mise à jour." }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to update playlist.", error_code: "playlist_update_failed" },
+      { status: 500 }
+    );
   }
 
   await admin
@@ -139,10 +174,16 @@ export async function DELETE(
 ) {
   const { session, device } = await resolveVipSessionAndDevice();
   if (!session) {
-    return NextResponse.json({ error: "Accès membre requis." }, { status: 401 });
+    return NextResponse.json(
+      { error: "Member access required.", error_code: "auth_required" },
+      { status: 401 }
+    );
   }
   if (!device) {
-    return NextResponse.json({ error: "Appareil introuvable." }, { status: 404 });
+    return NextResponse.json(
+      { error: "Device not found.", error_code: "device_not_found" },
+      { status: 404 }
+    );
   }
 
   const { id } = await context.params;
@@ -156,11 +197,17 @@ export async function DELETE(
     .maybeSingle();
 
   if (!existing) {
-    return NextResponse.json({ error: "Playlist introuvable." }, { status: 404 });
+    return NextResponse.json(
+      { error: "Playlist not found.", error_code: "playlist_not_found" },
+      { status: 404 }
+    );
   }
   if (existing.is_locked_by_reseller) {
     return NextResponse.json(
-      { error: "Cette playlist est protégée par votre revendeur." },
+      {
+        error: "This playlist is locked by your reseller.",
+        error_code: "reseller_locked",
+      },
       { status: 403 }
     );
   }
