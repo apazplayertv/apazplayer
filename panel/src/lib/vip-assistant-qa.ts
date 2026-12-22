@@ -143,33 +143,87 @@ export const VIP_ASSISTANT_UI: Record<
       { label: "Опция для взрослых (18+)", query: "взрослые опция 18 pin" },
     ],
   },
+  de: {
+    title: "ApazPlayer VIP-Assistent",
+    online: "Online · Tarife & MAC-Leitfaden",
+    welcome:
+      "Hallo! Ich bin dein VIP-Assistent. Frag mich alles über unsere Länderpakete, flexible Laufzeiten (1, 3, 6 oder 12 Monate), kompatible Geräte oder die MAC-Aktivierung.",
+    fallback:
+      "Dazu habe ich keine genaue Antwort — wechsle oben zum Tab „Support-Ticket“, um unserem Team direkt zu schreiben. Wir antworten noch am selben Tag!",
+    chips: [
+      { label: "Tarife 1 bis 12 Monate", query: "tarife 1 monat 3 monate 6 monate 1 jahr ohne bindung" },
+      { label: "Preise & Welt-Paket", query: "preise kosten 1 monat 3 monate 6 monate 1 jahr welt" },
+      { label: "Aktivierungsdauer", query: "aktivierung dauer wie lange zeit" },
+      { label: "Sender & Netflix/VOD", query: "sender netflix disney vod inklusive" },
+      { label: "Geräte & Einrichtung", query: "geraete kompatibel installation mac" },
+      { label: "Erwachsenen-Option (+18)", query: "erwachsene option 18 pin" },
+    ],
+  },
+  it: {
+    title: "Assistente VIP ApazPlayer",
+    online: "Online · Guida Piani & MAC",
+    welcome:
+      "Ciao! Sono il tuo assistente VIP. Chiedimi tutto sui pacchetti per Paese, i piani flessibili (1, 3, 6 o 12 mesi), la compatibilità dei dispositivi o l'attivazione tramite indirizzo MAC.",
+    fallback:
+      "Non ho la risposta esatta: apri la scheda «Ticket Supporto» qui sopra per scrivere direttamente al nostro team, rispondiamo in giornata!",
+    chips: [
+      { label: "Piani da 1 a 12 mesi", query: "piani 1 mese 3 mesi 6 mesi 1 anno senza vincoli" },
+      { label: "Prezzi e Pack Mondo", query: "prezzi costi 1 mese 3 mesi 6 mesi 1 anno mondo" },
+      { label: "Tempo di attivazione", query: "tempo attivazione quanto ci vuole" },
+      { label: "Canali e Netflix/VOD", query: "canali netflix disney vod inclusi" },
+      { label: "Dispositivi e Installazione", query: "dispositivi compatibili installazione mac" },
+      { label: "Opzione Adulti (+18)", query: "opzione adulti 18 pin" },
+    ],
+  },
+  nl: {
+    title: "ApazPlayer VIP-assistent",
+    online: "Online · Abonnementen & MAC-gids",
+    welcome:
+      "Hallo! Ik ben je VIP-assistent. Stel me al je vragen over onze landenpakketten, flexibele looptijden (1, 3, 6 of 12 maanden), compatibiliteit of activering op je MAC-adres.",
+    fallback:
+      "Ik heb daar geen exact antwoord op — open het tabblad 'Supportticket' hierboven om rechtstreeks contact op te nemen met ons team, we reageren dezelfde dag nog!",
+    chips: [
+      { label: "Pakketten 1 t/m 12 maanden", query: "pakketten 1 maand 3 maanden 6 maanden 1 jaar vrijblijvend" },
+      { label: "Prijzen & Wereldpakket", query: "prijzen kosten 1 maand 3 maanden 6 maanden 1 jaar wereld" },
+      { label: "Activatietijd", query: "activatie tijd hoe lang duurt" },
+      { label: "Zenders & Netflix/VOD", query: "zenders netflix disney vod inbegrepen" },
+      { label: "Apparaten & Installatie", query: "apparaten compatibel installatie mac" },
+      { label: "18+-optie", query: "volwassenen optie 18 pin" },
+    ],
+  },
 };
 
 export const VIP_QA_ITEMS: VipQaItem[] = [
   {
     keywords: ["essai", "24h", "gratuit", "test", "trial", "free", "prueba", "gratis", "teste", "تجربة", "مجانا", "1 mois", "1 month", "1 mes", "engagement", "commitment", "1个月", "试用", "无合约", "套餐", "1 месяц", "тест", "пробный", "без обязательств", "тарифы"],
     reply: {
-      fr: "Pour découvrir le service en toute liberté, nous proposons une formule 1 mois sans engagement ni renouvellement automatique (également disponible en 3 mois, 6 mois ou 1 an). Choisissez votre bouquet pays sur cette page, sélectionnez votre durée et renseignez votre adresse MAC ApazPlayer : notre équipe active votre accès dans la journée.",
-      en: "To try the service with zero commitment, we offer a flexible 1-month plan with no auto-renewal (as well as 3, 6 and 12-month plans). Select your country bouquet on this page, pick your duration and enter your ApazPlayer MAC address — our team activates your line the same day.",
-      es: "Para probar el servicio sin compromiso, ofrecemos un plan flexible de 1 mes sin renovación automática (además de 3, 6 y 12 meses). Elige tu paquete país en esta página, selecciona tu duración e indica tu MAC de ApazPlayer: activamos tu acceso en el mismo día.",
-      pt: "Para experimentar sem compromisso, oferecemos um plano flexível de 1 mês sem renovação automática (além de 3, 6 e 12 meses). Escolha seu pacote país nesta página, selecione a duração e informe seu endereço MAC do ApazPlayer: ativamos no mesmo dia.",
-      ar: "لتجربة الخدمة بحرية وبدون التزام، نوفر خطة شهر واحد بدون تجديد تلقائي (بالإضافة إلى 3 أشهر، 6 أشهر أو سنة). اختر باقة دولتك والمدة المناسبة وأدخل عنوان MAC الخاص بك وسيتم التفعيل خلال نفس اليوم.",
-      ja: "気軽にお試しいただけるよう、自動更新なしの1ヶ月プラン（および3ヶ月・6ヶ月・1年プラン）をご用意しています。このページで国別パッケージと期間を選び、ApazPlayerのMACアドレスを入力していただければ、当日中に有効化いたします。",
-      zh: "为了方便您无忧体验，我们提供无合约、不自动续费的 1 个月灵活方案（同时提供 3 个月、6 个月及 1 年方案）。在本页选择您需要的国家套餐与时长，并填写 ApazPlayer MAC 地址，我们的团队将在当天为您激活。",
-      ru: "Чтобы вы могли попробовать сервис без обязательств, мы предлагаем гибкий тариф на 1 месяц без автопродления (а также на 3, 6 и 12 месяцев). Выберите пакет страны на этой странице, укажите срок и свой MAC-адрес ApazPlayer — наша команда активирует доступ в тот же день.",
+      fr: "Nous ne proposons plus d'essai 24 h : nos Passes VIP sont disponibles en 3 mois, 6 mois ou 1 an, en paiement unique sans engagement ni renouvellement automatique. Rien n'est débité avant l'activation par notre équipe (7j/7) et vous bénéficiez d'une garantie 14 jours.",
+      en: "We no longer offer a 24h trial: our VIP Passes are available in 3, 6, or 12-month plans as a one-time payment with no commitment or auto-renewal. Nothing is charged before our team activates your Pass (7/7), and every Pass includes a 14-day guarantee.",
+      es: "Ya no ofrecemos prueba de 24 h: nuestros Pases VIP están disponibles en 3, 6 o 12 meses en pago único sin compromiso ni renovación automática. No se cobra nada antes de la activación (7/7) e incluyen garantía de 14 días.",
+      pt: "Não oferecemos mais teste de 24 h: os nossos Passes VIP estão disponíveis em 3, 6 ou 12 meses em pagamento único sem fidelização nem renovação automática. Nada é cobrado antes da ativação (7/7) e incluem garantia de 14 dias.",
+      ar: "لم نعد نوفر تجربة 24 ساعة: باقات VIP متاحة لمدة 3 أشهر أو 6 أشهر أو سنة واحدة بدفعة واحدة بدون التزام أو تجديد تلقائي، بدون خصم قبل التفعيل (7/7) ومع ضمان 14 يوماً.",
+      ja: "24時間無料お試しは終了しました。VIPパスは3ヶ月・6ヶ月・1年の買い切りプラン（自動更新なし）をご用意しています。有効化まで請求は発生せず（毎日対応）、14日間保証付きです。",
+      zh: "我们不再提供 24 小时免费试用：VIP 通行证提供 3 个月、6 个月和 1 年方案，一次性付费无自动续费，团队 7/7 激活前不扣款，并享 14 天保障。",
+      ru: "Пробный период 24 ч больше не предоставляется: VIP-пропуска доступны на 3, 6 или 12 месяцев с разовой оплатой без автопродления. Списание происходит только после активации (7/7), действует гарантия 14 дней.",
+      de: "Wir bieten keinen 24-Stunden-Test mehr an: Unsere VIP-Pässe sind für 3, 6 oder 12 Monate als Einmalzahlung ohne automatische Verlängerung verfügbar. Vor der Aktivierung (7/7) wird nichts abgebucht, inklusive 14-Tage-Garantie.",
+      it: "Non offriamo più la prova gratuita di 24 h: i nostri Pass VIP sono disponibili per 3, 6 o 12 mesi con pagamento unico senza rinnovo automatico. Nessun addebito prima dell'attivazione (7/7) e garanzia di 14 giorni inclusa.",
+      nl: "We bieden geen gratis 24-uursproef meer aan: onze VIP-passen zijn beschikbaar voor 3, 6 of 12 maanden als eenmalige betaling zonder automatische verlenging. Er wordt niets afgeschreven vóór activatie (7/7), inclusief 14 dagen garantie.",
     },
   },
   {
     keywords: ["prix", "tarif", "combien", "cout", "3 mois", "6 mois", "1 an", "monde", "world", "international", "price", "cost", "precio", "preco", "اسعار", "سعر", "料金", "価格", "ワールド", "价格", "费用", "全球", "3个月", "6个月", "1年", "цена", "стоимость", "мир", "3 месяца", "6 месяцев", "1 год"],
     reply: {
-      fr: "Nos formules sont en paiement unique, zéro renouvellement automatique : 1 mois, 3 mois, 6 mois ou 1 an (en Bouquet Pays ou Pack International Full Monde). Tous les tarifs exacts s'affichent directement dans l'étape 2 juste après avoir sélectionné votre bouquet.",
-      en: "All our plans are one-time payments with zero auto-renewal: 1 month, 3 months, 6 months or 1 year (Country Bouquet or Worldwide International Full). Exact pricing is displayed directly in Step 2 as soon as you select your bouquet.",
-      es: "Todos nuestros planes son de pago único sin renovación automática: 1 mes, 3 meses, 6 meses o 1 año (Paquete País o Internacional Full). Los precios exactos aparecen en el Paso 2 al elegir tu paquete.",
-      pt: "Todos os nossos planos são de pagamento único sem renovação automática: 1 mês, 3 meses, 6 meses ou 1 ano (Pacote País ou Internacional Full). Os preços exatos aparecem na Etapa 2 ao escolher seu pacote.",
-      ar: "جميع خططنا بدفعة واحدة وبدون تجديد تلقائي: شهر واحد، 3 أشهر، 6 أشهر أو سنة (باقة دولة أو الباقة العالمية الشاملة). تظهر الأسعار الدقيقة مباشرة في الخطوة 2 بعد اختيار الباقة.",
-      ja: "すべてのプランは自動更新なしの買い切り決済です：1ヶ月、3ヶ月、6ヶ月、1年（国別パッケージまたはワールドフルパッケージ）。正確な料金はパッケージ選択後のステップ2に表示されます。",
-      zh: "我们所有方案均为一次性买断，绝不自动续费：提供 1 个月、3 个月、6 个月或 1 年（国家/地区套餐或全球全包套餐）。选择套餐后，第 2 步将直接显示准确价格。",
-      ru: "Все наши тарифы — это разовый платёж без автопродления: 1, 3, 6 или 12 месяцев (пакет конкретной страны или международный пакет «Весь мир»). Точные цены отображаются на Шаге 2 сразу после выбора пакета.",
+      fr: "Nos Passes VIP sont en paiement unique, zéro renouvellement automatique : 3 mois, 6 mois ou 1 an. Tous les tarifs exacts s'affichent directement dans la section Pass VIP de votre espace membre.",
+      en: "All our VIP Passes are one-time payments with zero auto-renewal: 3 months, 6 months, or 1 year. Exact pricing is displayed directly in the VIP Pass section of your member area.",
+      es: "Todos nuestros Pases VIP son de pago único sin renovación automática: 3, 6 o 12 meses. Los precios exactos aparecen directamente en la sección Pase VIP de tu espacio miembro.",
+      pt: "Todos os nossos Passes VIP são de pagamento único sem renovação automática: 3, 6 ou 12 meses. Os preços exatos aparecem diretamente na secção Passe VIP da sua área de membro.",
+      ar: "جميع باقات VIP بدفعة واحدة وبدون تجديد تلقائي: 3 أشهر، 6 أشهر أو سنة. تظهر الأسعار الدقيقة مباشرة في قسم باقات VIP في مساحتك الخاصة.",
+      ja: "すべてのVIPパスは自動更新なしの買い切り決済です：3ヶ月、6ヶ月、1年。正確な料金はメンバーエリアのVIPパスセクションに表示されます。",
+      zh: "所有 VIP 通行证均为一次性付费、绝不自动续费：3 个月、6 个月或 1 年。准确价格直接显示在会员专区的 VIP 通行证板块。",
+      ru: "Все VIP-пропуска — это разовый платёж без автопродления: 3, 6 или 12 месяцев. Точные цены отображаются в разделе VIP-пропусков вашего личного кабинета.",
+      de: "Alle VIP-Pässe sind Einmalzahlungen ohne automatische Verlängerung: 3, 6 oder 12 Monate. Die genauen Preise stehen direkt im VIP-Pass-Bereich deines Mitgliederbereichs.",
+      it: "Tutti i nostri Pass VIP prevedono un pagamento unico senza rinnovo automatico: 3, 6 o 12 mesi. I prezzi esatti sono visibili direttamente nella sezione Pass VIP della tua area membri.",
+      nl: "Al onze pakketten zijn eenmalige betalingen zonder automatische verlenging: 1, 3, 6 of 12 maanden (Landenpakket of Internationaal Full Wereldpakket). De exacte prijzen worden direct in Stap 2 weergegeven zodra je een pakket kiest.",
     },
   },
   {
@@ -183,6 +237,9 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
       ja: "最適な安定性を保つため、すべてのサブスクリプションはチームがお客様のMACアドレスに個別に設定します。当日中（通常数時間以内）に有効化され、完了次第メールでお知らせしますので、ApazPlayerを再起動するだけでご利用いただけます！",
       zh: "为确保最佳稳定性，每份订阅均由我们的团队在您的 MAC 地址上专属配置您所选的国家/地区套餐。我们保证当天激活（通常仅需数小时），就绪后会立即发邮件通知您，重启 ApazPlayer 即可观看！",
       ru: "Для максимальной стабильности каждая подписка настраивается нашей командой индивидуально под ваш MAC-адрес и выбранный пакет. Активация выполняется в тот же день (обычно за несколько часов), и вы получите письмо — достаточно просто перезапустить ApazPlayer!",
+      de: "Für maximale Stabilität wird jedes Abonnement individuell von unserem Team für deine MAC-Adresse und dein gewähltes Länderpaket eingerichtet. Die Aktivierung erfolgt noch am selben Tag (meist innerhalb weniger Stunden) und du erhältst eine E-Mail — starte ApazPlayer danach einfach neu!",
+      it: "Per garantire la massima stabilità, ogni abbonamento viene configurato manualmente dal nostro team sul tuo indirizzo MAC con il pacchetto Paese scelto. L'attivazione avviene in giornata (spesso in poche ore) e riceverai un'email appena è pronto: ti basterà riavviare ApazPlayer!",
+      nl: "Voor optimale stabiliteit wordt elk abonnement handmatig door ons team op jouw MAC-adres ingesteld met het gekozen landenpakket. Activering gebeurt dezelfde dag nog (vaak binnen enkele uren) en je ontvangt een e-mail zodra alles klaarstaat — herstart ApazPlayer daarna gewoon!",
     },
   },
   {
@@ -196,6 +253,9 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
       ja: "各国パッケージには人気のローカルチャンネル（総合・スポーツPPV・映画・ニュース・キッズ）の4K/8K配信に加え、豊富なVODカタログが含まれます。このページの検索バーからチャンネルを検索できます！",
       zh: "每个国家/地区套餐均包含当地热门电视频道（综合、体育 PPV、影院、新闻、少儿）4K/8K 直播，以及完整点播片库（Netflix、Disney+、Prime Video、Apple TV+、HBO Max、Paramount+、Crunchyroll 等）。您可以直接在本页搜索栏中查找任意频道！",
       ru: "Каждый региональный пакет включает все популярные локальные каналы (общие, спорт PPV, кино, новости, детские) в 4K/8K, а также полные VOD-библиотеки (Netflix, Disney+, Prime Video, Apple TV+, HBO Max, Paramount+, Crunchyroll и др.). Воспользуйтесь поиском на этой странице, чтобы найти любой канал!",
+      de: "Jedes Länderpaket enthält alle beliebten lokalen Sender (Vollprogramm, Live-Sport & PPV, Kino, Nachrichten, Kinder) in 4K/8K sowie vollständige VOD-Bibliotheken (Netflix, Disney+, Prime Video, Apple TV+, HBO Max, Paramount+, Crunchyroll…). Nutze die Suchleiste auf dieser Seite, um jeden Sender zu finden!",
+      it: "Ogni pacchetto Paese include tutti i canali locali più popolari (Generalisti, Sport PPV, Cinema, News, Bambini) in 4K/8K e i cataloghi VOD completi (Netflix, Disney+, Prime Video, Apple TV+, HBO Max, Paramount+, Crunchyroll…). Usa la barra di ricerca su questa pagina per trovare qualsiasi canale!",
+      nl: "Elk landenpakket bevat alle populaire lokale zenders (Algemeen, Live Sport & PPV, Film, Nieuws, Kinderen) in 4K/8K plus volledige VOD-bibliotheken (Netflix, Disney+, Prime Video, Apple TV+, HBO Max, Paramount+, Crunchyroll…). Gebruik de zoekbalk op deze pagina om elke zender te vinden!",
     },
   },
   {
@@ -209,6 +269,9 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
       ja: "ApazPlayerはSamsung (Tizen) / LG (webOS) スマートTV、Android TV / Google TV / Fire Stick、PlayStation 5、Windows PC、macOS、Apple TV、スマホに対応しています。\n3ステップ設定：アプリでMACアドレスを確認し、このページのフォームに入力。当日中に届く確認メール後にアプリを再起動すると自動読み込みされます！",
       zh: "ApazPlayer 支持三星（Tizen）与 LG（webOS）智能电视、Android TV / Google TV / Fire Stick、PlayStation 5、Windows 电脑、macOS、Apple TV 及手机。\n3 步快速配置：\n1. 在屏幕上打开 ApazPlayer 查看您的 MAC 地址（如 AA:BB:CC:DD:EE:FF）。\n2. 在本页表单中填写该 MAC 地址。\n3. 当天收到激活确认邮件后重启应用，频道与片库将自动加载！",
       ru: "ApazPlayer работает на Smart TV Samsung (Tizen) и LG (webOS), Android TV / Google TV / Fire Stick, PlayStation 5, ПК Windows, macOS, Apple TV и смартфонах.\nНастройка за 3 шага:\n1. Откройте ApazPlayer на экране, чтобы увидеть ваш MAC-адрес (напр. AA:BB:CC:DD:EE:FF).\n2. Введите его в форму на этой странице.\n3. Получив письмо о подтверждении активации в тот же день, перезапустите приложение — всё загрузится автоматически!",
+      de: "ApazPlayer läuft auf Samsung (Tizen) & LG (webOS) Smart TVs, Android TV / Google TV / Fire Stick, PlayStation 5, Windows PC, macOS, Apple TV und Mobilgeräten.\nEinrichtung in 3 Schritten:\n1. Öffne ApazPlayer auf deinem Bildschirm, um deine MAC-Adresse (z. B. AA:BB:CC:DD:EE:FF) zu sehen.\n2. Gib sie in das Formular auf dieser Seite ein.\n3. Sobald du noch am selben Tag unsere Bestätigungs-E-Mail erhältst, starte die App neu — alles wird automatisch geladen!",
+      it: "ApazPlayer funziona su Smart TV Samsung (Tizen) e LG (webOS), Android TV / Google TV / Fire Stick, PlayStation 5, PC Windows, macOS, Apple TV e smartphone.\nConfigurazione in 3 passaggi:\n1. Apri ApazPlayer sullo schermo per visualizzare il tuo indirizzo MAC (es. AA:BB:CC:DD:EE:FF).\n2. Inseriscilo nel modulo su questa pagina.\n3. Non appena ricevi la nostra email di conferma in giornata, riavvia l'app: tutto si caricherà automaticamente!",
+      nl: "ApazPlayer werkt op Samsung (Tizen) & LG (webOS) Smart TV's, Android TV / Google TV / Fire Stick, PlayStation 5, Windows PC, macOS, Apple TV en mobiel.\nInstellen in 3 stappen:\n1. Open ApazPlayer op je scherm om je MAC-adres (bijv. AA:BB:CC:DD:EE:FF) te zien.\n2. Vul het in op het formulier op deze pagina.\n3. Zodra je dezelfde dag onze bevestigingsmail ontvangt, herstart je de app — alles wordt automatisch geladen!",
     },
   },
   {
@@ -222,6 +285,9 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
       ja: "標準ではすべてのパッケージがファミリー向け（アダルトなし）です。ご希望の場合は注文前にアダルトオプション（+18）を追加でき、ApazPlayer内のペアレンタルPINでロックすることも可能です。",
       zh: "默认情况下，所有套餐均为 100% 家庭安全内容（不含成人内容）。如有需要，您可在确认前勾选成人附加选项（+18，6 个月 +11.99 € 或 1 年 +19.99 €），并可在 ApazPlayer 内设置家长 PIN 码锁定。",
       ru: "По умолчанию все пакеты на 100% семейные (без контента для взрослых). При желании вы можете добавить опцию «Для взрослых (18+)» (+11,99 € за 6 мес. или +19,99 € за 1 год) и защитить её родительским PIN-кодом в ApazPlayer.",
+      de: "Standardmäßig sind alle Pakete 100 % familienfreundlich (ohne Erwachseneninhalte). Auf Wunsch kannst du die optionale Erwachsenen-Option (+18) hinzufügen (+11,99 € für 6 Monate oder +19,99 € für 1 Jahr), die in ApazPlayer mit einer Jugendschutz-PIN gesperrt werden kann.",
+      it: "Per impostazione predefinita tutti i pacchetti sono adatti a tutta la famiglia (senza contenuti per adulti). Se vuoi, puoi aggiungere l'opzione Adulti (+18) (+11,99 € per 6 mesi o +19,99 € per 1 anno), proteggibile con un PIN parentale in ApazPlayer.",
+      nl: "Standaard zijn alle pakketten 100% gezinsvriendelijk (zonder 18+-content). Indien gewenst kun je de optionele 18+-optie toevoegen (+€11,99 voor 6 maanden of +€19,99 voor 1 jaar), die je in ApazPlayer kunt vergrendelen met een pincode voor ouderlijk toezicht.",
     },
   },
   {
@@ -235,6 +301,9 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
       ja: "プラン（1ヶ月・3ヶ月・6ヶ月・1年）を選択して送信すると、サポートチームへ直接メッセージとして送信されます。自動更新や継続課金はなく、メッセージタブにてスタッフがご案内いたします。",
       zh: "提交您的申请（1、3、6 或 12 个月）后，系统会直接将其发送给我们的支持团队。无自动扣费、无合约限制，我们的团队会在「消息」标签页直接回复您以完成激活。",
       ru: "После отправки заявки (1, 3, 6 или 12 месяцев) она напрямую передаётся нашей службе поддержки. Никаких автосписаний и обязательств: команда ответит вам прямо во вкладке «Сообщения» для завершения активации.",
+      de: "Wenn du deine Anfrage (1, 3, 6 oder 12 Monate) absendest, geht sie direkt als Nachricht an unser Support-Team. Es gibt keine automatische Abbuchung und keine Bindung: Unser Team antwortet dir direkt im Tab „Nachrichten“, um deine Aktivierung abzuschließen.",
+      it: "Quando invii la tua richiesta (1, 3, 6 o 12 mesi), viene inoltrata direttamente come messaggio al nostro team di supporto. Nessun rinnovo automatico né vincolo: il nostro team ti risponderà direttamente nella scheda Messaggi per completare l'attivazione.",
+      nl: "Wanneer je je aanvraag (1, 3, 6 of 12 maanden) verstuurt, wordt deze rechtstreeks als bericht naar ons supportteam verzonden. Geen automatische incasso of verplichtingen: ons team reageert direct in het tabblad Berichten om je activering af te ronden.",
     },
   },
   {
@@ -248,6 +317,9 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
       ja: "アンチフリーズサーバーにより、10Mbps（Full HD）および20Mbps（4K/8K）から快適に視聴できます。有線LANまたは5GHz Wi-Fiを推奨します。パッケージ変更や機種変更も1年プランなら年中無休サポートが無料で対応します！",
       zh: "我们的防卡顿服务器只需 10 Mbps（全高清）或 20 Mbps（4K/8K）即可流畅播放，推荐使用有线网络或 5GHz Wi-Fi。需要更换国家套餐或转移到新电视？1 年方案享 7 天全天候客服免费办理！",
       ru: "Наши серверы Anti-Freeze обеспечивают плавное воспроизведение от 10 Мбит/с (Full HD) и 20 Мбит/с (4K/8K). Рекомендуем кабель Ethernet или стабильный Wi-Fi 5 ГГц. Нужно сменить пакет страны или перенести на новый ТВ? На годовом тарифе поддержка 7/7 сделает это бесплатно!",
+      de: "Unsere Anti-Freeze-Server sorgen für flüssiges Streaming ab 10 Mbit/s (Full HD) und 20 Mbit/s (4K/8K). Ethernet oder stabiles 5-GHz-WLAN wird empfohlen. Du möchtest das Länderpaket wechseln oder auf einen neuen Fernseher umziehen? Im 1-Jahres-Tarif erledigt unser 7/7-Support das kostenlos!",
+      it: "I nostri server Anti-Freeze garantiscono uno streaming fluido da 10 Mbps (Full HD) e 20 Mbps (4K/8K). Consigliamo cavo Ethernet o un buon Wi-Fi 5 GHz. Devi cambiare pacchetto Paese o trasferire su una nuova TV? Con il piano annuale il nostro supporto 7/7 lo fa gratis!",
+      nl: "Onze Anti-Freeze-servers zorgen voor vloeiende streaming vanaf 10 Mbps (Full HD) en 20 Mbps (4K/8K). Een Ethernet-kabel of sterke 5 GHz wifi wordt aanbevolen. Wil je van landenpakket wisselen of overzetten naar een nieuwe tv? Bij het jaarplan regelt onze 7/7-support dit gratis!",
     },
   },
 ];

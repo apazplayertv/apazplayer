@@ -24,7 +24,6 @@ import {
 import type { PanelLang } from "@/lib/i18n";
 import type { MemberMePayload } from "@/components/VipMemberHub";
 import { AppDownloadsSection } from "@/components/AppDownloadsSection";
-import { VipBonusBubble } from "@/components/VipBonusBubble";
 import { VipMultiScreenCard } from "@/components/VipMultiScreenCard";
 import { getChristmasFlashSaleStatus, getPortalMultiPacks } from "@/lib/portal-packs";
 import { trackVipEvent } from "@/lib/vip-analytics";
@@ -406,7 +405,7 @@ const OVERVIEW_COPY: Record<PanelLang, OverviewCopy> = {
     daysLeft: (n) => `${n} j restant${n > 1 ? "s" : ""}`,
     expiresOn: (d) => `Jusqu'au ${d}`,
     noDevice: "Aucun appareil lié",
-    vipTitle: "Pass VIP & Essai 24 h",
+    vipTitle: "Pass VIP",
     vipNone: "Aucun Pass VIP actif",
     vipOrdersCount: (n) => `${n} commande${n > 1 ? "s" : ""} Pass VIP`,
     vipValidating: "En validation",
@@ -441,7 +440,7 @@ const OVERVIEW_COPY: Record<PanelLang, OverviewCopy> = {
     daysLeft: (n) => `${n} day${n > 1 ? "s" : ""} left`,
     expiresOn: (d) => `Until ${d}`,
     noDevice: "No device linked",
-    vipTitle: "VIP Pass & 24h Trial",
+    vipTitle: "VIP Pass",
     vipNone: "No active VIP Pass",
     vipOrdersCount: (n) => `${n} VIP Pass order${n > 1 ? "s" : ""}`,
     vipValidating: "Validating",
@@ -476,7 +475,7 @@ const OVERVIEW_COPY: Record<PanelLang, OverviewCopy> = {
     daysLeft: (n) => `${n} día${n > 1 ? "s" : ""} restante${n > 1 ? "s" : ""}`,
     expiresOn: (d) => `Hasta el ${d}`,
     noDevice: "Sin dispositivo",
-    vipTitle: "Pase VIP y prueba 24 h",
+    vipTitle: "Pase VIP",
     vipNone: "Sin Pase VIP activo",
     vipOrdersCount: (n) => `${n} pedido${n > 1 ? "s" : ""} Pase VIP`,
     vipValidating: "Validando",
@@ -511,7 +510,7 @@ const OVERVIEW_COPY: Record<PanelLang, OverviewCopy> = {
     daysLeft: (n) => `${n} dia${n > 1 ? "s" : ""} restante${n > 1 ? "s" : ""}`,
     expiresOn: (d) => `Até ${d}`,
     noDevice: "Sem aparelho vinculado",
-    vipTitle: "Passe VIP e teste 24 h",
+    vipTitle: "Passe VIP",
     vipNone: "Nenhum Passe VIP ativo",
     vipOrdersCount: (n) => `${n} pedido${n > 1 ? "s" : ""} Passe VIP`,
     vipValidating: "Em validação",
@@ -546,7 +545,7 @@ const OVERVIEW_COPY: Record<PanelLang, OverviewCopy> = {
     daysLeft: (n) => `متبقي ${n} يوم`,
     expiresOn: (d) => `حتى ${d}`,
     noDevice: "لا يوجد جهاز مرتبط",
-    vipTitle: "بطاقة VIP وتجربة 24 س",
+    vipTitle: "بطاقة VIP",
     vipNone: "لا توجد بطاقة VIP نشطة",
     vipOrdersCount: (n) => `${n} طلب VIP`,
     vipValidating: "قيد التحقق",
@@ -581,7 +580,7 @@ const OVERVIEW_COPY: Record<PanelLang, OverviewCopy> = {
     daysLeft: (n) => `残り ${n} 日`,
     expiresOn: (d) => `${d} まで`,
     noDevice: "端末未連携",
-    vipTitle: "VIPパス・24時間お試し",
+    vipTitle: "VIPパス",
     vipNone: "有効なVIPパスなし",
     vipOrdersCount: (n) => `VIP注文 ${n}件`,
     vipValidating: "確認中",
@@ -616,7 +615,7 @@ const OVERVIEW_COPY: Record<PanelLang, OverviewCopy> = {
     daysLeft: (n) => `剩余 ${n} 天`,
     expiresOn: (d) => `有效期至 ${d}`,
     noDevice: "未绑定设备",
-    vipTitle: "VIP 通行证与 24 小时试用",
+    vipTitle: "VIP 通行证",
     vipNone: "暂无有效 VIP 通行证",
     vipOrdersCount: (n) => `${n} 个 VIP 订单`,
     vipValidating: "审核中",
@@ -651,7 +650,7 @@ const OVERVIEW_COPY: Record<PanelLang, OverviewCopy> = {
     daysLeft: (n) => `Осталось ${n} дн.`,
     expiresOn: (d) => `До ${d}`,
     noDevice: "Нет привязанного устройства",
-    vipTitle: "VIP-пропуск и тест 24 ч",
+    vipTitle: "VIP-пропуск",
     vipNone: "Нет активного VIP-пропуска",
     vipOrdersCount: (n) => `Заказов VIP: ${n}`,
     vipValidating: "На проверке",
@@ -686,7 +685,7 @@ const OVERVIEW_COPY: Record<PanelLang, OverviewCopy> = {
     daysLeft: (n) => `Noch ${n} Tag${n > 1 ? "e" : ""}`,
     expiresOn: (d) => `Bis ${d}`,
     noDevice: "Kein Gerät verknüpft",
-    vipTitle: "VIP-Pass & 24-Std.-Test",
+    vipTitle: "VIP-Pass",
     vipNone: "Kein aktiver VIP-Pass",
     vipOrdersCount: (n) => `${n} VIP-Bestellung${n > 1 ? "en" : ""}`,
     vipValidating: "In Prüfung",
@@ -721,7 +720,7 @@ const OVERVIEW_COPY: Record<PanelLang, OverviewCopy> = {
     daysLeft: (n) => `${n} giorn${n > 1 ? "i" : "o"} rimast${n > 1 ? "i" : "o"}`,
     expiresOn: (d) => `Fino al ${d}`,
     noDevice: "Nessun dispositivo collegato",
-    vipTitle: "Pass VIP e prova 24 h",
+    vipTitle: "Pass VIP",
     vipNone: "Nessun Pass VIP attivo",
     vipOrdersCount: (n) => `${n} ordin${n > 1 ? "i" : "e"} VIP`,
     vipValidating: "In verifica",
@@ -756,7 +755,7 @@ const OVERVIEW_COPY: Record<PanelLang, OverviewCopy> = {
     daysLeft: (n) => `Nog ${n} dag${n > 1 ? "en" : ""}`,
     expiresOn: (d) => `Tot ${d}`,
     noDevice: "Geen apparaat gekoppeld",
-    vipTitle: "VIP-pas & 24u-test",
+    vipTitle: "VIP-pas",
     vipNone: "Geen actieve VIP-pas",
     vipOrdersCount: (n) => `${n} VIP-bestelling${n > 1 ? "en" : ""}`,
     vipValidating: "In controle",
@@ -1525,81 +1524,13 @@ export function VipActivationTab({
           ? formatShortDate(dev.trial_ends_at)
           : "";
 
-  const trialClaim = me?.bonus?.claim || null;
-  const isLongTrial =
-    Boolean(trialClaim?.activated_at && trialClaim?.ends_at) &&
-    Date.parse(trialClaim!.ends_at!) - Date.parse(trialClaim!.activated_at!) > 48 * 3600_000;
-  const trialCardTitle = isLongTrial
-    ? lang === "fr"
-      ? "Pass VIP & essai 1 mois"
-      : lang === "en"
-        ? "VIP Pass & 1-month trial"
-        : ov.vipTitle.replace(/24\s*h/i, "1 month")
-    : ov.vipTitle;
   const isTrialPausedForFlash = getChristmasFlashSaleStatus().phase === "christmas_flash";
-  const trialPausedLabel =
-    lang === "fr"
-      ? "Essai 24 h en rupture"
-      : lang === "es"
-        ? "Prueba 24 h agotada"
-        : lang === "pt"
-          ? "Teste 24 h esgotado"
-          : lang === "de"
-            ? "24h-Test ausgebucht"
-            : lang === "it"
-              ? "Prova 24 h esaurita"
-              : lang === "nl"
-                ? "24u-proef uitverkocht"
-                : lang === "ru"
-                  ? "Тест 24 ч распродан"
-                  : lang === "ar"
-                    ? "تجربة 24 ساعة مكتملة"
-                    : lang === "ja"
-                      ? "24時間お試し満枠"
-                      : lang === "zh"
-                        ? "24小时试用已满"
-                        : "24h trial sold out";
-  const trialPausedSub =
-    lang === "fr"
-      ? "Reprise le 26 déc. · Flash Noël : 3 mois à 24,99 €"
-      : lang === "es"
-        ? "Vuelve el 26 dic. · Flash: 3 meses por 24,99 €"
-        : lang === "pt"
-          ? "Volta em 26 dez. · Flash: 3 meses por 24,99 €"
-          : lang === "de"
-            ? "Ab 26. Dez. zurück · Flash: 3 Mon. 24,99 €"
-            : lang === "it"
-              ? "Torna il 26 dic. · Flash: 3 mesi 24,99 €"
-              : lang === "nl"
-                ? "Terug op 26 dec. · Flash: 3 mnd €24,99"
-                : lang === "ru"
-                  ? "С 26 дек. · Флеш: 3 мес. 24,99 €"
-                  : lang === "ar"
-                    ? "يعود 26 ديسمبر · فلاش: 3 أشهر بـ 24,99 €"
-                    : lang === "ja"
-                      ? "12/26再開 · 3ヶ月 24.99 €"
-                      : lang === "zh"
-                        ? "12/26恢复 · 3个月 24.99 €"
-                        : "Back Dec 26 · Flash: 3 mo at €24.99";
-
-  const trialStatusText =
-    trialClaim?.status === "active"
-      ? isLongTrial
-        ? lang === "fr"
-          ? "Pass & essai 1 mois actif"
-          : lang === "en"
-            ? "1-month pass active"
-            : ov.trialActive.replace(/24\s*h/i, "1 month")
-        : ov.trialActive
-      : trialClaim?.status === "pending"
-        ? ov.trialPending
-        : trialClaim?.status === "expired"
-          ? ov.trialExpired
-          : isTrialPausedForFlash
-            ? trialPausedLabel
-            : me?.bonus?.enabled
-              ? ov.trialAvailable
-              : ov.vipNone;
+  const trialCardTitle = ov.vipTitle;
+  const trialStatusText = me?.vip_pass
+    ? me.vip_pass.label
+    : orders.length > 0
+      ? ov.vipOrdersCount(orders.length)
+      : ov.vipNone;
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -1707,21 +1638,11 @@ export function VipActivationTab({
                 <p className="text-[10px] font-medium uppercase tracking-wider text-[#8e9bb5]">
                   {trialCardTitle}
                 </p>
-                <p
-                  className={`mt-2 text-xs font-semibold sm:text-sm ${
-                    !trialClaim && isTrialPausedForFlash && orders.length === 0
-                      ? "text-rose-200"
-                      : "text-white"
-                  }`}
-                >
+                <p className="mt-2 text-xs font-semibold text-white sm:text-sm">
                   {orders.length > 0 ? ov.vipOrdersCount(orders.length) : trialStatusText}
                 </p>
                 <p className="mt-1 text-[11px] text-[#8e9bb5]">
-                  {orders.length > 0
-                    ? trialStatusText
-                    : !trialClaim && isTrialPausedForFlash
-                      ? trialPausedSub
-                      : "—"}
+                  {me.vip_pass?.expires_at ? ov.expiresOn(formatShortDate(me.vip_pass.expires_at)) : "—"}
                 </p>
               </div>
             )}
@@ -1827,20 +1748,6 @@ export function VipActivationTab({
                 {lang === "fr" ? "Support VIP" : "VIP Support"}
               </button>
             </div>
-          )}
-
-          {/* 24h Pass active/pending/expired banner (moved here from Home tab) */}
-          {dev && Boolean(me.bonus?.claim) && (
-            <VipBonusBubble
-              lang={lang}
-              initialState={me.bonus}
-              defaultName={me.contact?.name || ""}
-              defaultEmail={me.contact?.email || me.customer_email || ""}
-              defaultPhone={me.contact?.phone || ""}
-              onOpenMessages={onOpenMessages}
-              onOpenCatalog={onOpenCatalog}
-              onClaimed={onActivated}
-            />
           )}
 
           {/* VIP Pass Orders */}

@@ -60,9 +60,8 @@ import {
 import type { CartEntry } from "@/components/PortalCartDrawer";
 import { VipInstallAppBanner } from "@/components/VipInstallAppBanner";
 import { VipAiTriagePanel } from "@/components/VipAiTriagePanel";
-import { VipBonusBubble, type BonusState } from "@/components/VipBonusBubble";
+import type { BonusState } from "@/components/VipBonusBubble";
 import { VipFreeYearCard } from "@/components/VipFreeYearCard";
-import { VipTrialRequestCard } from "@/components/VipTrialRequestCard";
 import { VipPassPodiumCarousel } from "@/components/VipPassPodiumCarousel";
 import { isChristmasSeason } from "@/components/VipChristmasSnow";
 import type { ExternalVoucherState } from "@/lib/vip-external-voucher";
@@ -126,7 +125,7 @@ export interface MemberMePayload {
   }>;
   vip_orders?: MemberVipOrder[];
   vip_pass?: {
-    plan: "3m" | "6m" | "12m";
+    plan: "1m" | "3m" | "6m" | "12m";
     label: string;
     activated_at: string;
     expires_at: string | null;
@@ -5589,13 +5588,6 @@ export function MemberHomeTab({
                 </div>
               );
             })}
-            <VipTrialRequestCard
-              lang={lang}
-              defaultName={contactName || initialName}
-              defaultEmail={contactEmail || initialEmail}
-              defaultPhone={contactPhone || initialPhone}
-              onOpenCatalogue={() => onOpenCatalogue()}
-            />
           </div>
           )}
 
