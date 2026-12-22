@@ -422,6 +422,19 @@
   border: 1px solid rgba(125, 237, 229, 0.24);
 }
 
+.apaz-lic-qr-wrap.is-clickable {
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.apaz-lic-qr-wrap.is-clickable:hover,
+.apaz-lic-qr-wrap.is-clickable:active {
+  transform: scale(0.98);
+  border-color: #7dede5;
+  box-shadow: 0 0 24px -6px rgba(125, 237, 229, 0.55);
+}
+
 .apaz-lic-qr {
   width: 156px;
   height: 156px;
