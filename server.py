@@ -450,6 +450,17 @@ class LocalServer(ThreadingHTTPServer):
             store.path.parent,
             source_counts_provider=self._local_source_counts,
         )
+        self.licensing.start_heartbeat_loop(60.0)
+
+    def _source_type_for_id(self, source_id):
+        if not source_id:
+            return None
+        with self.store.lock:
+            for s in self.store.sources:
+                if s.get("id") == source_id:
+                    t = s.get("type")
+                    return t if t in ("xtream", "m3u") else None
+        return None
 
     def _local_source_counts(self):
         with self.store.lock:
@@ -652,8 +663,16 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             if route == '/api/playback/resolve' and os.environ.get('APAZ_DESKTOP_TOKEN'):
                 url,title,live,total=self.server.playback.resolve(payload)
+                kind = str(payload.get('kind') or '')
+                live_state = 'playing_live' if live or kind == 'channels' else ('playing_series' if kind == 'series' else 'playing_vod')
+                self.server.licensing.set_live_state(live_state, self.server._source_type_for_id(payload.get('source')))
                 return self.send_json({'url':url,'title':title,'live':live,'duration':total})
-            if route == '/api/playback/start':return self.send_json(self.server.playback.start(payload))
+            if route == '/api/playback/start':
+                result = self.server.playback.start(payload)
+                kind = str(payload.get('kind') or '')
+                live_state = 'playing_live' if kind == 'channels' else ('playing_series' if kind == 'series' else 'playing_vod')
+                self.server.licensing.set_live_state(live_state, self.server._source_type_for_id(payload.get('source')))
+                return self.send_json(result)
             if route == '/api/license/refresh':
                 lic = self.server.licensing.refresh(
                     lang=payload.get('lang') if isinstance(payload, dict) else None,

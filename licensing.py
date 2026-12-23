@@ -189,13 +189,30 @@ def _parse_iso(value: str | None) -> datetime | None:
         return None
 
 
+def _resolve_app_version(explicit: str | None = None) -> str:
+    if explicit and explicit.strip():
+        return explicit.strip()
+    env_ver = os.environ.get("APAZ_APP_VERSION", "").strip()
+    if env_ver:
+        return env_ver
+    try:
+        pkg = Path(__file__).resolve().parent / "package.json"
+        if pkg.is_file():
+            ver = str(json.loads(pkg.read_text(encoding="utf-8")).get("version") or "").strip()
+            if ver:
+                return ver
+    except Exception:
+        pass
+    return "1.0.10"
+
+
 class LicenseManager:
     def __init__(
         self,
         data_dir: Path,
         panel_url: str | None = None,
         public_key_pem: str | None = None,
-        app_version: str = "1.0.0",
+        app_version: str | None = None,
         opener=None,
         source_counts_provider=None,
     ):
@@ -213,12 +230,16 @@ class LicenseManager:
             self.public_key_pem = (
                 base64.b64decode(b64).decode("utf-8").strip() if b64 else None
             )
-        self.app_version = app_version
+        self.app_version = _resolve_app_version(app_version)
         self._opener = opener
         self._source_counts_provider = source_counts_provider
         self.lock = threading.Lock()
         self._state: dict | None = None
         self._fingerprint = get_hardware_fingerprint(self.data_dir)
+        self._live_state: str = "browsing"
+        self._active_source_type: str | None = None
+        self._heartbeat_stop = threading.Event()
+        self._heartbeat_thread: threading.Thread | None = None
 
     @property
     def configured(self) -> bool:
@@ -277,6 +298,10 @@ class LicenseManager:
             "configured": True,
             "mac_address": cached.get("mac_address") or payload.get("mac_address"),
             "device_key": cached.get("device_key"),
+            "member_code": cached.get("member_code"),
+            "member_qr_url": cached.get("member_qr_url"),
+            "member_qr_data_url": cached.get("member_qr_data_url"),
+            "app_version": self.app_version,
             "portal_url": cached.get("portal_url"),
             "qr_url": cached.get("qr_url"),
             "qr_data_url": cached.get("qr_data_url"),
@@ -291,7 +316,7 @@ class LicenseManager:
             "offline_expired": offline_expired,
         }
 
-    def refresh(self) -> dict:
+    def refresh(self, lang: str | None = None, reason: str | None = None) -> dict:
         if not self.configured:
             return {
                 "configured": False,
@@ -306,6 +331,10 @@ class LicenseManager:
                 "platform": _detect_platform(),
                 "app_version": self.app_version,
             }
+            if isinstance(lang, str) and lang.strip():
+                req_body["lang"] = lang.strip().lower()[:8]
+            if reason in ("startup", "refresh", "sources"):
+                req_body["reason"] = reason
             if cached and cached.get("mac_address"):
                 req_body["mac_address"] = cached["mac_address"]
             if self._source_counts_provider:
@@ -358,7 +387,75 @@ class LicenseManager:
     def notify_sources_changed(self) -> None:
         if not self.configured:
             return
-        threading.Thread(target=self.refresh, daemon=True).start()
+        threading.Thread(
+            target=self.refresh, kwargs={"reason": "sources"}, daemon=True
+        ).start()
+
+    def set_live_state(self, state: str | None, source_type: str | None = None) -> None:
+        allowed_states = {"idle", "browsing", "playing_live", "playing_vod", "playing_series"}
+        next_state = state if state in allowed_states else "browsing"
+        next_source = source_type if source_type in ("xtream", "m3u", "portal") else None
+        changed = next_state != self._live_state or next_source != self._active_source_type
+        self._live_state = next_state
+        self._active_source_type = next_source
+        if changed and self.configured and not self._heartbeat_stop.is_set():
+            threading.Thread(target=self.send_heartbeat, daemon=True).start()
+
+    def send_heartbeat(self) -> bool:
+        if not self.configured:
+            return False
+        state = self._state or self._load_cache()
+        token = state.get("device_token") if isinstance(state, dict) else None
+        if not token:
+            return False
+        body: dict = {
+            "state": self._live_state,
+            "source_type": self._active_source_type,
+            "platform": _detect_platform(),
+            "app_version": self.app_version,
+        }
+        if self._source_counts_provider:
+            try:
+                counts = self._source_counts_provider()
+                if isinstance(counts, dict):
+                    for key in ("local_sources_count", "local_xtream_count", "local_m3u_count"):
+                        val = counts.get(key)
+                        if isinstance(val, int) and val >= 0:
+                            body[key] = val
+            except Exception:
+                pass
+        try:
+            self._http_json(
+                "POST",
+                f"{self.panel_url}/api/v1/device/heartbeat",
+                payload=body,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            return True
+        except Exception:
+            return False
+
+    def start_heartbeat_loop(self, interval_sec: float = 60.0) -> None:
+        if not self.configured:
+            return
+        if self._heartbeat_thread is not None and self._heartbeat_thread.is_alive():
+            return
+        self._heartbeat_stop.clear()
+
+        def _loop() -> None:
+            if self._heartbeat_stop.wait(4.0):
+                return
+            while not self._heartbeat_stop.is_set():
+                self.send_heartbeat()
+                if self._heartbeat_stop.wait(max(30.0, float(interval_sec))):
+                    break
+
+        t = threading.Thread(target=_loop, name="apaz-heartbeat", daemon=True)
+        self._heartbeat_thread = t
+        t.start()
+
+    def stop_heartbeat_loop(self) -> None:
+        self._heartbeat_stop.set()
 
     def fetch_remote_playlists(self) -> list[dict]:
         if not self.configured:

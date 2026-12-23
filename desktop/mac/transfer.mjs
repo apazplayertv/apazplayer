@@ -5,8 +5,8 @@ const project=resolve(fileURLToPath(new URL('../..',import.meta.url)));
 const destination=join(project,'livraison/mac/ApazPlayer-Mac-Sources');
 await mkdir(destination,{recursive:true});
 // Explicit allowlist: never copy .local, signing material or developer runtime.
-for(const file of ['package.json','package-lock.json','server.py','catalogues.py','playback.py','guide.py','mobile_access.py',
- 'desktop/main.cjs','desktop/preload.cjs','desktop/platform.cjs','desktop/mac-storage.cjs','desktop/native-player.js','desktop/player-menu.lua',
+for(const file of ['package.json','package-lock.json','server.py','catalogues.py','playback.py','guide.py','mobile_access.py','licensing.py',
+ 'desktop/main.cjs','desktop/preload.cjs','desktop/platform.cjs','desktop/mac-storage.cjs','desktop/native-player.js','desktop/i18n.js','desktop/player-menu.lua','desktop/apaz-osc.lua',
  'desktop/mac/prepare.mjs','desktop/mac/verify.mjs','desktop/mac/electron-builder.yml','desktop/mac/README.md','tests/mac-desktop.test.mjs',
  '.github/workflows/mac-test-build.yml']){
  await mkdir(resolve(destination,file,'..'),{recursive:true});await cp(join(project,file),join(destination,file));

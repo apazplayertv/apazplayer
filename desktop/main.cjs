@@ -76,7 +76,7 @@ else {
  }
  function backend(){return new Promise((resolve,reject)=>{
   const prodLicenseEnv=app.isPackaged?{APAZ_PANEL_URL:process.env.APAZ_PANEL_URL||'https://panel.apazplayer.com',APAZ_LICENSE_PUBLIC_KEY_B64:process.env.APAZ_LICENSE_PUBLIC_KEY_B64||'LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUNvd0JRWURLMlZ3QXlFQWZFMDUvRHhNalZqMS9Ma1BrSEdLZm9RbkJHcTl3OFIweUZjMlJZMDF2SU09Ci0tLS0tRU5EIFBVQkxJQyBLRVktLS0tLQo='}:{};
-  service=spawn(paths.backend,[...paths.args,'--port','0','--data-dir',join(app.getPath('userData'),'catalogue'),'--parent-pid',String(process.pid)],{windowsHide:true,env:{...prodLicenseEnv,...process.env,APAZ_DESKTOP_TOKEN:secret,...(storage?{APAZ_STORAGE_URL:storage.url}:{})},stdio:['ignore','pipe','pipe']});
+  service=spawn(paths.backend,[...paths.args,'--port','0','--data-dir',join(app.getPath('userData'),'catalogue'),'--parent-pid',String(process.pid)],{windowsHide:true,env:{...prodLicenseEnv,...process.env,APAZ_APP_VERSION:app.getVersion(),APAZ_DESKTOP_TOKEN:secret,...(storage?{APAZ_STORAGE_URL:storage.url}:{})},stdio:['ignore','pipe','pipe']});
   let out='';const timer=setTimeout(()=>reject(Error('Le service local ne démarre pas.')),20000);
   service.stderr.on('data',()=>{});
   service.stdout.on('data',chunk=>{if(base)return;out+=chunk.toString();if(out.length>8192)out=out.slice(-4096);const match=out.match(/http:\/\/127\.0\.0\.1:(\d+)/);if(match){base=match[0];out='';clearTimeout(timer);resolve();}});
@@ -91,9 +91,9 @@ else {
   const keepFullscreen=Boolean(current)&&fullscreen;
   const generation=++launchVersion;closePlayer(keepFullscreen);failureCode='unknown';const media=await request('/api/playback/resolve',item);if(generation!==launchVersion)throw Error('cancelled');current=item;lastPosition=Math.max(0,Number(item.position)||0);completed=false;
   const pipe=ipcPath(process.platform,process.platform==='darwin'?'/tmp':app.getPath('temp'),randomBytes(12).toString('hex'));playerPipe=pipe;
-  const uiLang=/^(fr|en|es|pt|ar)$/.test(item.uiLanguage)?item.uiLanguage:'fr';
+  const uiLang=/^(fr|en|es|pt|ar|ja)$/.test(item.uiLanguage)?item.uiLanguage:'fr';
   if(!playerPrefs)playerPrefs=loadPlayerPrefs();
-  mpv=spawn(paths.mpv,['--no-config','--no-terminal','--idle=yes','--force-window=yes','--no-border','--window-dragging=yes','--geometry=1280x720',...(keepFullscreen?['--fullscreen']:(playerPrefs.maximized?['--window-maximized=yes']:[])),'--volume='+String(playerPrefs.volume),'--input-ipc-server='+pipe,'--input-conf='+join(root,'input.conf'),'--hwdec=auto-safe','--osc=no','--osd-bar=no','--cache=yes','--demuxer-max-bytes=64MiB','--demuxer-max-back-bytes=16MiB','--network-timeout=25','--title=ApazPlayer - '+media.title,'--force-media-title='+media.title,'--keep-open=yes','--script='+join(root,'player-menu.lua'),'--script='+join(root,'apaz-osc.lua'),'--script-opts=apaz-lang='+uiLang+',apaz-live='+(media.live?'yes':'no')+',apaz-has-next='+(item.nextEpisode?'yes':'no'),'--alang='+((/^(fr|en|es|de|it|pt|ar)$/.test(item.preferences?.audioLanguage))?item.preferences.audioLanguage:''),'--slang='+((/^(fr|en|es|de|it|pt|ar)$/.test(item.preferences?.subtitleLanguage))?item.preferences.subtitleLanguage:''),...(item.preferences?.subtitleLanguage==='off'?['--sid=no']:[])],{windowsHide:false,stdio:'ignore'});
+  mpv=spawn(paths.mpv,['--no-config','--no-terminal','--idle=yes','--force-window=yes','--no-border','--window-dragging=yes','--geometry=1280x720',...(keepFullscreen?['--fullscreen']:(playerPrefs.maximized?['--window-maximized=yes']:[])),'--volume='+String(playerPrefs.volume),'--input-ipc-server='+pipe,'--input-conf='+join(root,'input.conf'),'--hwdec=auto-safe','--osc=no','--osd-bar=no','--cache=yes','--demuxer-max-bytes=64MiB','--demuxer-max-back-bytes=16MiB','--network-timeout=25','--title=ApazPlayer - '+media.title,'--force-media-title='+media.title,'--keep-open=yes','--script='+join(root,'player-menu.lua'),'--script='+join(root,'apaz-osc.lua'),'--script-opts=apaz-lang='+uiLang+',apaz-live='+(media.live?'yes':'no')+',apaz-has-next='+(item.nextEpisode?'yes':'no'),'--alang='+((/^(fr|en|es|de|it|pt|ar|ja)$/.test(item.preferences?.audioLanguage))?item.preferences.audioLanguage:''),'--slang='+((/^(fr|en|es|de|it|pt|ar|ja)$/.test(item.preferences?.subtitleLanguage))?item.preferences.subtitleLanguage:''),...(item.preferences?.subtitleLanguage==='off'?['--sid=no']:[])],{windowsHide:false,stdio:'ignore'});
   const child=mpv;mpv.once('error',()=>{failureCode='engine';playbackFailure();});mpv.once('exit',()=>{if(mpv===child)closePlayer();});
   await new Promise((resolve,reject)=>{
    let attempts=0;
@@ -144,7 +144,8 @@ async function installUpdate(lang='fr'){
   en:{t:v=>`Updating ApazPlayer to v${v}…`,b:'Installing the update. ApazPlayer will restart automatically in a few seconds, please wait…'},
   es:{t:v=>`Actualizando ApazPlayer a v${v}…`,b:'Instalación en curso. ApazPlayer se reiniciará automáticamente en unos segundos, por favor espera…'},
   pt:{t:v=>`A atualizar o ApazPlayer para v${v}…`,b:'Instalação em curso. O ApazPlayer vai reiniciar automaticamente dentro de alguns segundos, aguarde…'},
-  ar:{t:v=>`جارٍ تحديث ApazPlayer إلى v${v}…`,b:'جارٍ التثبيت. سيعيد ApazPlayer التشغيل تلقائياً خلال بضع ثوانٍ، يرجى الانتظار…'}
+  ar:{t:v=>`جارٍ تحديث ApazPlayer إلى v${v}…`,b:'جارٍ التثبيت. سيعيد ApazPlayer التشغيل تلقائياً خلال بضع ثوانٍ، يرجى الانتظار…'},
+  ja:{t:v=>`ApazPlayer v${v} にアップデート中…`,b:'インストール中です。数秒後にApazPlayerが自動で再起動しますのでお待ちください…'}
  };
  const loc=splashI18n[lang]?lang:'fr';
  const {version,url,filename,portable}=pendingUpdate;

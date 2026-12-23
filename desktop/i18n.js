@@ -1,16 +1,28 @@
-/* Langue de l'interface Windows : français (par défaut) ou anglais.
-   Le français est le texte d'origine ; en anglais, les textes affichés sont traduits à l'affichage. */
+/* Langue de l'interface ApazPlayer : français, anglais, espagnol, portugais, arabe.
+   Le français est le texte d'origine ; dans les autres langues, les textes affichés sont traduits à l'affichage.
+   Au premier démarrage, un sélecteur de langue plein écran s'affiche avant l'écran d'activation. */
 (()=>{
  'use strict';
  const KEY='apaz-ui-language';
- const supported=['fr','en'];
- const read=()=>{try{return localStorage.getItem(KEY);}catch{return null;}};
- const system=()=>String((typeof navigator!=='undefined'&&navigator.language)||'fr').toLowerCase().startsWith('fr')?'fr':'en';
- const stored=read();
+ const CHOSEN_KEY='apaz-lang-chosen-v1';
+ const PROMPT_VER_KEY='apaz-lang-prompt-ver-v1';
+ const PROMPT_VERSION='1.0.10';
+ const supported=['fr','en','es','pt','ar','ja'];
+ const LOCALES={fr:'fr-FR',en:'en-GB',es:'es-ES',pt:'pt-PT',ar:'ar-SA',ja:'ja-JP'};
+ const LANGUAGES=[['fr','Français'],['en','English'],['es','Español'],['pt','Português'],['ar','العربية'],['ja','日本語']];
+ const read=k=>{try{return localStorage.getItem(k);}catch{return null;}};
+ const write=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
+ const system=()=>{
+  const raw=String((typeof navigator!=='undefined'&&navigator.language)||'fr').toLowerCase().slice(0,2);
+  return supported.includes(raw)?raw:'en';
+ };
+ const stored=read(KEY);
  const lang=supported.includes(stored)?stored:system();
+ const needsLanguageChoice=!read(CHOSEN_KEY)||read(PROMPT_VER_KEY)!==PROMPT_VERSION;
  const NUM='[\\d\\s.,\\u202f\\u00a0]+';
  const one=n=>String(n).replace(/[^\d]/g,'')==='1';
- const D={
+
+ const D_EN={
   // Navigation et accueil
   'Accueil':'Home','Films':'Movies','Séries':'Series','Ma liste':'My list','Sources':'Sources','Paramètres':'Settings',
   'Explorez votre catalogue, à votre façon.':'Explore your catalogue, your way.','À regarder, à votre rythme.':'Something to watch, at your own pace.',
@@ -76,7 +88,7 @@
   'Votre catalogue est indisponible':'Your catalogue is unavailable','Choisissez votre source':'Choose your source','Sélectionnez une source pour retrouver votre catalogue.':'Select a source to find your catalogue.',
   'Voir mes sources':'View my sources','Votre catalogue commence ici':'Your catalogue starts here',
   'Ajoutez votre playlist M3U ou votre compte Xtream pour retrouver vos chaînes, films et séries.':'Add your M3U playlist or Xtream account to find your channels, movies and series.',
-  '+ Ajouter ma première source':'+ Add my first source','Aucun contenu n’est fourni par ApazPlayer.':'ApazPlayer does not provide any content.',
+  '+ Ajouter ma première source':'+ Add my first source','QR Code · Smartphone / Licence':'QR Code · Phone / License','Aucun contenu n’est fourni par ApazPlayer.':'ApazPlayer does not provide any content.',
   'Ouvrir ApazPlayer pour connecter une source':'Open ApazPlayer to connect a source','Cette copie affiche seulement l’interface. Lance Lancer-ApazPlayer.cmd, puis utilise l’application locale.':'This copy only shows the interface. Run Lancer-ApazPlayer.cmd, then use the local app.',
   'Ouvrir l’application locale →':'Open the local app →','Ajoutez votre première source':'Add your first source',
   'La recherche sera disponible une fois votre playlist M3U ou compte Xtream connecté.':'Search will be available once your M3U playlist or Xtream account is connected.',
@@ -134,11 +146,19 @@
   // Page d'accueil statique
   'ApazPlayer — Votre cinéma, votre télévision':'ApazPlayer — Your cinema, your television','DONNEZ DES AILES À VOS ENVIES.':'GIVE YOUR AMBITIONS WINGS.','LE PLAISIR DE REGARDER.':'THE JOY OF WATCHING.',
   'DÉMO':'DEMO','Rechercher':'Search','Naviguer':'Navigate','Entrée':'Enter','Choisir':'Choose','Échap':'Esc','Retour':'Back','Navigation principale':'Main navigation',
-  'Plus : sources et paramètres':'More: sources and settings','Rechercher un contenu':'Search for content','Heure de Paris':'Paris time',
+  'Plus : sources et paramètres':'More: sources and settings','Rechercher un contenu':'Search for content','Heure de Paris':'Paris time','Heure locale':'Local time',
   'APAZPLAYER WINDOWS · VOS CONTENUS':'APAZPLAYER WINDOWS · YOUR CONTENT','Application Windows · données conservées sur cet ordinateur':'Windows app · data kept on this computer',
   'TV en direct':'Live TV','● DIRECT':'● LIVE','PROGRAMME FICTIF':'SAMPLE PROGRAM','APAZPLAYER · VOTRE ESPACE PERSONNEL':'APAZPLAYER · YOUR PERSONAL SPACE','VOTRE CATALOGUE':'YOUR CATALOGUE','ACTUALISATION':'REFRESH',
   'BIENVENUE SUR APAZPLAYER':'WELCOME TO APAZPLAYER','EXPLOREZ VOTRE CATALOGUE':'EXPLORE YOUR CATALOGUE','VOTRE ESPACE APAZPLAYER':'YOUR APAZPLAYER SPACE','Qu’allez-vous regarder ?':'What are you going to watch?',
   'VOTRE SALON, VOS ENVIES':'YOUR LIVING ROOM, YOUR WISHES','MAQUETTE INTERACTIVE · CONTENUS FICTIFS':'INTERACTIVE MOCKUP · SAMPLE CONTENT','ApazPlayer, accueil':'ApazPlayer, home','▶ Regarder':'▶ Watch','Recommencer':'Restart',
+  // Licence, Activation & QR Code
+  'Appareil suspendu':'Device suspended','Votre période d’essai de 30 jours est terminée':'Your 30-day free trial has ended','Activation & Portail ApazPlayer':'Activation & ApazPlayer Portal',
+  'Activez cet appareil depuis votre téléphone ou ordinateur sur le portail ApazPlayer, puis cliquez sur « Actualiser ».':'Activate this device from your phone or computer on the ApazPlayer portal, then click “Refresh”.',
+  'Licence À vie active sur cet appareil. Vous pouvez gérer vos playlists à distance sur le portail.':'Lifetime license active on this device. You can manage your playlists remotely on the portal.',
+  'LICENCE À VIE':'LIFETIME LICENSE','LICENCE 1 AN':'1-YEAR LICENSE','ESSAI 30 JOURS':'30-DAY TRIAL','ACTIVATION REQUISE':'ACTIVATION REQUIRED',
+  'Scannez avec votre téléphone':'Scan with your phone','ADRESSE MAC':'MAC ADDRESS','DEVICE KEY':'DEVICE KEY','Portail :':'Portal:',
+  'J’ai activé mon appareil — Actualiser':'I activated my device — Refresh','Activer sur le portail':'Activate on portal','Continuer l’essai':'Continue trial',
+  'Vérification…':'Checking…','Activer maintenant':'Activate now','Serveur d’activation injoignable. Vérifiez votre connexion Internet.':'Activation server unreachable. Check your Internet connection.',
   // Messages du service local
   'Accès réservé au réseau privé.':'Access restricted to the private network.','Accès réservé à ApazPlayer Windows.':'Access restricted to ApazPlayer Windows.','Action réservée au PC.':'Action reserved for the PC.',
   'Chaîne introuvable.':'Channel not found.','Épisode introuvable.':'Episode not found.','FFmpeg est nécessaire pour la lecture sur ce PC.':'FFmpeg is required for playback on this PC.',
@@ -150,10 +170,118 @@
   'Les films et séries sont disponibles ici pour les comptes Xtream. La classification M3U sera ajoutée séparément.':'Movies and series are available here for Xtream accounts. M3U classification will be added separately.',
   'Liste de catégorie invalide.':'Invalid category list.','Numéro de page invalide.':'Invalid page number.','Segment vidéo indisponible.':'Video segment unavailable.'
  };
- // Libellés des thèmes : uniquement dans les boutons de thème, pour ne pas toucher aux titres du catalogue.
- const THEMES={'Océan':'Ocean','Violet':'Purple','Coucher de soleil':'Sunset','Forêt':'Forest','Rose':'Pink'};
+
+ const D_ES={
+  'Accueil':'Inicio','Films':'Películas','Séries':'Series','Ma liste':'Mi lista','Sources':'Fuentes','Paramètres':'Ajustes','TV en direct':'TV en vivo',
+  'Catégories':'Categorías','Rechercher':'Buscar','Fermer':'Cerrar','Annuler':'Cancelar','Actualiser':'Actualizar','Retirer':'Eliminar','Réessayer':'Reintentar',
+  'Ajouter une source':'Añadir una fuente','+ Ajouter une source':'+ Añadir una fuente','QR Code · Smartphone / Licence':'Código QR · Móvil / Licencia','+ Ajouter ma première source':'+ Añadir mi primera fuente',
+  'Ajouter ma source':'Añadir mi fuente','Gérer mes sources':'Gestionar mis fuentes','Voir mes sources':'Ver mis fuentes','Vos sources':'Tus fuentes',
+  'Mon espace':'Mi espacio','Votre espace':'Tu espacio','Aucune source':'Sin fuente','Aucune source connectée':'Ninguna fuente conectada',
+  'Playlist M3U':'Lista M3U','Compte Xtream':'Cuenta Xtream','Nom de la source':'Nombre de la fuente','Adresse du serveur':'Dirección del servidor',
+  'Nom d’utilisateur':'Usuario','Mot de passe':'Contraseña','Vérifier et ajouter':'Verificar y añadir','Adresse de la playlist M3U':'Dirección de la lista M3U',
+  'Toutes les chaînes':'Todos los canales','Vos chaînes':'Tus canales','Mes chaînes favorites':'Mis canales favoritos','Rechercher une chaîne':'Buscar un canal',
+  'Rechercher un titre':'Buscar un título','Toutes les catégories':'Todas las categorías','Catégorie':'Categoría','Trier':'Ordenar','En direct':'En vivo',
+  '▶ Regarder':'▶ Ver','▶ Lire le film':'▶ Ver película','Reprendre':'Reanudar','Reprendre la lecture':'Reanudar reproducción','Recommencer':'Reiniciar',
+  'Découvrir':'Descubrir','Favoris':'Favoritos','Vos favoris':'Tus favoritos','+ Ma liste':'+ Mi lista','✓ Dans Ma liste':'✓ En Mi lista',
+  'Personnalisez ApazPlayer':'Personaliza ApazPlayer','Couleur du thème':'Color del tema','Votre lecture':'Tu reproducción','Langue de l’application':'Idioma de la aplicación',
+  'Langue audio préférée':'Idioma de audio preferido','Sous-titres préférés':'Subtítulos preferidos','Désactivés':'Desactivados','Automatique':'Automático',
+  'Enchaîner automatiquement l’épisode suivant':'Reproducir automáticamente el siguiente episodio','Version et mises à jour':'Versión y actualizaciones','Version installée':'Versión instalada',
+  'Naviguer':'Navegar','Entrée':'Entrar','Choisir':'Elegir','Échap':'Esc','Retour':'Volver','Guide TV':'Guía TV','Programme':'Guía',
+  'Appareil suspendu':'Dispositivo suspendido','Votre période d’essai de 30 jours est terminée':'Tu período de prueba de 30 días ha terminado',
+  'Activation & Portail ApazPlayer':'Activación y Portal ApazPlayer',
+  'Activez cet appareil depuis votre téléphone ou ordinateur sur le portail ApazPlayer, puis cliquez sur « Actualiser ».':'Activa este dispositivo desde tu teléfono u ordenador en el portal de ApazPlayer y luego pulsa « Actualizar ».',
+  'Licence À vie active sur cet appareil. Vous pouvez gérer vos playlists à distance sur le portail.':'Licencia de por vida activa en este dispositivo. Puedes gestionar tus listas a distancia en el portal.',
+  'LICENCE À VIE':'LICENCIA DE POR VIDA','LICENCE 1 AN':'LICENCIA 1 AÑO','ESSAI 30 JOURS':'PRUEBA 30 DÍAS','ACTIVATION REQUISE':'ACTIVACIÓN REQUERIDA',
+  'Scannez avec votre téléphone':'Escanea con tu teléfono','ADRESSE MAC':'DIRECCIÓN MAC','DEVICE KEY':'DEVICE KEY','Portail :':'Portal:',
+  'J’ai activé mon appareil — Actualiser':'Ya activé mi dispositivo — Actualizar','Activer sur le portail':'Activar en el portal','Continuer l’essai':'Continuar prueba',
+  'Vérification…':'Verificando…','Activer maintenant':'Activar ahora','Serveur d’activation injoignable. Vérifiez votre connexion Internet.':'Servidor de activación inaccesible. Comprueba tu conexión a Internet.'
+ };
+
+ const D_PT={
+  'Accueil':'Início','Films':'Filmes','Séries':'Séries','Ma liste':'Minha lista','Sources':'Fontes','Paramètres':'Configurações','TV en direct':'TV ao vivo',
+  'Catégories':'Categorias','Rechercher':'Pesquisar','Fermer':'Fechar','Annuler':'Cancelar','Actualiser':'Atualizar','Retirer':'Remover','Réessayer':'Tentar novamente',
+  'Ajouter une source':'Adicionar fonte','+ Ajouter une source':'+ Adicionar fonte','QR Code · Smartphone / Licence':'Código QR · Telemóvel / Licença','+ Ajouter ma première source':'+ Adicionar minha primeira fonte',
+  'Ajouter ma source':'Adicionar minha fonte','Gérer mes sources':'Gerenciar fontes','Voir mes sources':'Ver fontes','Vos sources':'Suas fontes',
+  'Mon espace':'Meu espaço','Votre espace':'Seu espaço','Aucune source':'Nenhuma fonte','Aucune source connectée':'Nenhuma fonte conectada',
+  'Playlist M3U':'Playlist M3U','Compte Xtream':'Conta Xtream','Nom de la source':'Nome da fonte','Adresse du serveur':'Endereço do servidor',
+  'Nom d’utilisateur':'Usuário','Mot de passe':'Senha','Vérifier et ajouter':'Verificar e adicionar','Adresse de la playlist M3U':'Endereço da playlist M3U',
+  'Toutes les chaînes':'Todos os canais','Vos chaînes':'Seus canais','Mes chaînes favorites':'Meus canais favoritos','Rechercher une chaîne':'Pesquisar canal',
+  'Rechercher un titre':'Pesquisar título','Toutes les catégories':'Todas as categorias','Catégorie':'Categoria','Trier':'Ordenar','En direct':'Ao vivo',
+  '▶ Regarder':'▶ Assistir','▶ Lire le film':'▶ Assistir filme','Reprendre':'Continuar','Reprendre la lecture':'Continuar reprodução','Recommencer':'Reiniciar',
+  'Découvrir':'Descobrir','Favoris':'Favoritos','Vos favoris':'Seus favoritos','+ Ma liste':'+ Minha lista','✓ Dans Ma liste':'✓ Na Minha lista',
+  'Personnalisez ApazPlayer':'Personalize o ApazPlayer','Couleur du thème':'Cor do tema','Votre lecture':'Sua reprodução','Langue de l’application':'Idioma do aplicativo',
+  'Langue audio préférée':'Idioma de áudio preferido','Sous-titres préférés':'Legendas preferidas','Désactivés':'Desativadas','Automatique':'Automático',
+  'Enchaîner automatiquement l’épisode suivant':'Reproduzir automaticamente o próximo episódio','Version et mises à jour':'Versão e atualizações','Version installée':'Versão instalada',
+  'Naviguer':'Navegar','Entrée':'Enter','Choisir':'Escolher','Échap':'Esc','Retour':'Voltar','Guide TV':'Guia TV','Programme':'Guia',
+  'Appareil suspendu':'Dispositivo suspenso','Votre période d’essai de 30 jours est terminée':'Seu período de teste de 30 dias terminou',
+  'Activation & Portail ApazPlayer':'Ativação e Portal ApazPlayer',
+  'Activez cet appareil depuis votre téléphone ou ordinateur sur le portail ApazPlayer, puis cliquez sur « Actualiser ».':'Ative este dispositivo pelo celular ou computador no portal ApazPlayer e clique em « Atualizar ».',
+  'Licence À vie active sur cet appareil. Vous pouvez gérer vos playlists à distance sur le portail.':'Licença vitalícia ativa neste dispositivo. Você pode gerenciar suas playlists remotamente no portal.',
+  'LICENCE À VIE':'LICENÇA VITALÍCIA','LICENCE 1 AN':'LICENÇA 1 ANO','ESSAI 30 JOURS':'TESTE 30 DIAS','ACTIVATION REQUISE':'ATIVAÇÃO NECESSÁRIA',
+  'Scannez avec votre téléphone':'Escaneie com seu celular','ADRESSE MAC':'ENDEREÇO MAC','DEVICE KEY':'DEVICE KEY','Portail :':'Portal:',
+  'J’ai activé mon appareil — Actualiser':'Já ativei meu dispositivo — Atualizar','Activer sur le portail':'Ativar no portal','Continuer l’essai':'Continuar teste',
+  'Vérification…':'Verificando…','Activer maintenant':'Ativar agora','Serveur d’activation injoignable. Vérifiez votre connexion Internet.':'Servidor de ativação inacessível. Verifique sua conexão com a Internet.'
+ };
+
+ const D_AR={
+  'Accueil':'الرئيسية','Films':'الأفلام','Séries':'المسلسلات','Ma liste':'قائمتي','Sources':'المصادر','Paramètres':'الإعدادات','TV en direct':'البث المباشر',
+  'Catégories':'الفئات','Rechercher':'بحث','Fermer':'إغلاق','Annuler':'إلغاء','Actualiser':'تحديث','Retirer':'إزالة','Réessayer':'إعادة المحاولة',
+  'Ajouter une source':'إضافة مصدر','+ Ajouter une source':'+ إضافة مصدر','QR Code · Smartphone / Licence':'رمز QR · الهاتف / الترخيص','+ Ajouter ma première source':'+ إضافة أول مصدر',
+  'Ajouter ma source':'إضافة مصدري','Gérer mes sources':'إدارة مصادري','Voir mes sources':'عرض مصادري','Vos sources':'مصادرك',
+  'Mon espace':'مساحتي','Votre espace':'مساحتك','Aucune source':'لا يوجد مصدر','Aucune source connectée':'لا يوجد مصدر متصل',
+  'Playlist M3U':'قائمة M3U','Compte Xtream':'حساب Xtream','Nom de la source':'اسم المصدر','Adresse du serveur':'عنوان الخادم',
+  'Nom d’utilisateur':'اسم المستخدم','Mot de passe':'كلمة المرور','Vérifier et ajouter':'التحقق والإضافة','Adresse de la playlist M3U':'رابط قائمة M3U',
+  'Toutes les chaînes':'جميع القنوات','Vos chaînes':'قنواتك','Mes chaînes favorites':'قنواتي المفضلة','Rechercher une chaîne':'البحث عن قناة',
+  'Rechercher un titre':'البحث عن عنوان','Toutes les catégories':'جميع الفئات','Catégorie':'الفئة','Trier':'ترتيب','En direct':'مباشر',
+  '▶ Regarder':'▶ مشاهدة','▶ Lire le film':'▶ تشغيل الفيلم','Reprendre':'استئناف','Reprendre la lecture':'استئناف التشغيل','Recommencer':'إعادة من البداية',
+  'Découvrir':'استكشاف','Favoris':'المفضلة','Vos favoris':'مفضلاتك','+ Ma liste':'+ قائمتي','✓ Dans Ma liste':'✓ في قائمتي',
+  'Personnalisez ApazPlayer':'تخصيص ApazPlayer','Couleur du thème':'لون المظهر','Votre lecture':'التشغيل','Langue de l’application':'لغة التطبيق',
+  'Langue audio préférée':'لغة الصوت المفضلة','Sous-titres préférés':'الترجمة المفضلة','Désactivés':'معطلة','Automatique':'تلقائي',
+  'Enchaîner automatiquement l’épisode suivant':'تشغيل الحلقة التالية تلقائياً','Version et mises à jour':'الإصدار والتحديثات','Version installée':'الإصدار المثبت',
+  'Naviguer':'تنقل','Entrée':'تأكيد','Choisir':'اختيار','Échap':'رجوع','Retour':'رجوع','Guide TV':'دليل البرامج','Programme':'الدليل',
+  'Appareil suspendu':'الجهاز موقوف','Votre période d’essai de 30 jours est terminée':'انتهت فترة التجربة المجانية لمدة 30 يوماً',
+  'Activation & Portail ApazPlayer':'التفعيل وبوابة ApazPlayer',
+  'Activez cet appareil depuis votre téléphone ou ordinateur sur le portail ApazPlayer, puis cliquez sur « Actualiser ».':'فعّل هذا الجهاز من هاتفك أو حاسوبك عبر بوابة ApazPlayer ثم اضغط على « تحديث ».',
+  'Licence À vie active sur cet appareil. Vous pouvez gérer vos playlists à distance sur le portail.':'رخصة مدى الحياة مفعلة على هذا الجهاز. يمكنك إدارة قوائم التشغيل عن بُعد عبر البوابة.',
+  'LICENCE À VIE':'رخصة مدى الحياة','LICENCE 1 AN':'رخصة سنة واحدة','ESSAI 30 JOURS':'تجربة 30 يوماً','ACTIVATION REQUISE':'التفعيل مطلوب',
+  'Scannez avec votre téléphone':'امسح بهاتفك','ADRESSE MAC':'عنوان MAC','DEVICE KEY':'مفتاح الجهاز','Portail :':'البوابة:',
+  'J’ai activé mon appareil — Actualiser':'لقد فعّلت جهازي — تحديث','Activer sur le portail':'التفعيل عبر البوابة','Continuer l’essai':'متابعة التجربة',
+  'Vérification…':'جاري التحقق…','Activer maintenant':'فعّل الآن','Serveur d’activation injoignable. Vérifiez votre connexion Internet.':'تعذر الوصول إلى خادم التفعيل. تحقق من اتصالك بالإنترنت.'
+ };
+
+ const D_JA={
+  'Accueil':'ホーム','Films':'映画','Séries':'シリーズ','Ma liste':'マイリスト','Sources':'ソース','Paramètres':'設定','TV en direct':'ライブTV',
+  'Catégories':'カテゴリー','Rechercher':'検索','Fermer':'閉じる','Annuler':'キャンセル','Actualiser':'更新','Retirer':'削除','Réessayer':'再試行',
+  'Ajouter une source':'ソースを追加','+ Ajouter une source':'+ ソースを追加','QR Code · Smartphone / Licence':'QRコード · スマホ / ライセンス','+ Ajouter ma première source':'+ 最初のソースを追加',
+  'Ajouter ma source':'ソースを追加','Gérer mes sources':'ソースを管理','Voir mes sources':'ソースを見る','Vos sources':'ソース一覧',
+  'Mon espace':'マイスペース','Votre espace':'マイスペース','Aucune source':'ソースなし','Aucune source connectée':'接続されたソースはありません',
+  'Playlist M3U':'M3Uプレイリスト','Compte Xtream':'Xtreamアカウント','Nom de la source':'ソース名','Adresse du serveur':'サーバーURL',
+  'Nom d’utilisateur':'ユーザー名','Mot de passe':'パスワード','Vérifier et ajouter':'確認して追加','Adresse de la playlist M3U':'M3UプレイリストURL',
+  'Toutes les chaînes':'すべてのチャンネル','Vos chaînes':'チャンネル一覧','Mes chaînes favorites':'お気に入りチャンネル','Rechercher une chaîne':'チャンネルを検索',
+  'Rechercher un titre':'タイトルを検索','Toutes les catégories':'すべてのカテゴリー','Catégorie':'カテゴリー','Trier':'並び替え','En direct':'ライブ',
+  '▶ Regarder':'▶ 再生','▶ Lire le film':'▶ 映画を再生','Reprendre':'再開','Reprendre la lecture':'視聴を続ける','Recommencer':'最初から再生',
+  'Découvrir':'見つける','Favoris':'お気に入り','Vos favoris':'お気に入り','+ Ma liste':'+ マイリスト','✓ Dans Ma liste':'✓ マイリスト済み',
+  'Personnalisez ApazPlayer':'ApazPlayerをカスタマイズ','Couleur du thème':'テーマカラー','Votre lecture':'再生設定','Langue de l’application':'アプリ言語',
+  'Langue audio préférée':'優先音声言語','Sous-titres préférés':'優先字幕言語','Désactivés':'オフ','Automatique':'自動',
+  'Enchaîner automatiquement l’épisode suivant':'次のエピソードを自動再生','Version et mises à jour':'バージョンとアップデート','Version installée':'インストール済みバージョン',
+  'Naviguer':'移動','Entrée':'決定','Choisir':'選択','Échap':'戻る','Retour':'戻る','Guide TV':'番組表','Programme':'番組表',
+  'Tous':'すべて','Film':'映画','Série':'シリーズ','SÉRIE':'シリーズ','À la une':'注目','Voir la fiche':'詳細を見る','On reprend ?':'続きを見ますか？',
+  'Votre prochain moment est ici':'次のお気に入りがここに','Le direct à portée de main':'ライブTVをすぐに','Toutes les chaînes →':'すべてのチャンネル →',
+  'À découvrir':'おすすめ','En cours':'放送中','Ensuite':'次の番組','Source active':'有効なソース','Ordre du fournisseur':'プロバイダー順','Nom A–Z':'名前順 A–Z',
+  '← Précédent':'← 前へ','Suivant →':'次へ →','Confidentialité':'プライバシー','Licences des composants':'ライセンス情報',
+  'Appareil suspendu':'デバイス利用停止','Votre période d’essai gratuit est terminée':'無料トライアル期間が終了しました',
+  'Activation & Portail ApazPlayer':'アクティベーション・ポータル',
+  'LICENCE À VIE':'永久ライセンス','LICENCE 1 AN':'1年ライセンス','ESSAI 14 JOURS':'14日間トライアル','ACTIVATION REQUISE':'有効化が必要です',
+  'Scannez avec votre téléphone':'スマホでスキャン','ADRESSE MAC':'MACアドレス','DEVICE KEY':'デバイスキー','Portail :':'ポータル：',
+  'Continuer l’essai':'トライアルを続ける','Vérification…':'確認中…','Activer maintenant':'今すぐ有効化',
+  'Serveur d’activation injoignable. Vérifiez votre connexion Internet.':'アクティベーションサーバーに接続できません。インターネット接続をご確認ください。'
+ };
+
+ const DICTS={en:D_EN,es:D_ES,pt:D_PT,ar:D_AR,ja:D_JA};
+ const D=DICTS[lang]||null;
+ const THEMES={en:{'Océan':'Ocean','Violet':'Purple','Coucher de soleil':'Sunset','Forêt':'Forest','Rose':'Pink'},es:{'Océan':'Océano','Violet':'Violeta','Coucher de soleil':'Atardecer','Forêt':'Bosque','Rose':'Rosa'},pt:{'Océan':'Oceano','Violet':'Roxo','Coucher de soleil':'Pôr do sol','Forêt':'Floresta','Rose':'Rosa'},ar:{'Océan':'محيط','Violet':'بنفسجي','Coucher de soleil':'غروب','Forêt':'غابة','Rose':'وردي'},ja:{'Océan':'オーシャン','Violet':'バイオレット','Coucher de soleil':'サンセット','Forêt':'フォレスト','Rose':'ローズ'}}[lang]||{};
  const plural=(n,a,b)=>one(n)?a:b;
- const R=[
+ const R_EN=[
   [new RegExp('^('+NUM+') résultats?$'),(m,n)=>n+' '+plural(n,'result','results')],
   [new RegExp('^(.*) · ('+NUM+') titres( chargés)?$'),(m,s,n,l)=>s+' · '+n+' '+plural(n,'title','titles')+(l?' loaded':'')],
   [new RegExp('^('+NUM+') titres chargés$'),(m,n)=>n+' titles loaded'],
@@ -179,15 +307,49 @@
   [/^Précédents : (.*)$/,(m,t)=>'Previous: '+tr(t)],[/^Suivants : (.*)$/,(m,t)=>'Next: '+tr(t)],
   [/^Informations sur (.*)$/,(m,t)=>'Information about '+t],[/^Sélection (\d+)$/,(m,n)=>'Selection '+n],
   [/^Retirer des favoris : (.*)$/,(m,t)=>'Remove from favorites: '+t],[/^Ajouter aux favoris : (.*)$/,(m,t)=>'Add to favorites: '+t],
-  [/^Catégories indisponibles pour : (.*)\.$/,(m,t)=>'Categories unavailable for: '+t+'.']
+  [/^Catégories indisponibles pour : (.*)\.$/,(m,t)=>'Categories unavailable for: '+t+'.'],
+  [/^Licence 1 An active jusqu’au (.*)\.$/,(m,d)=>'1-Year license active until '+d+'.'],
+  [/^Essai gratuit actif : (\d+) jour\(s\) restant\(s\) \(fin le (.*)\)\.$/,(m,d,dt)=>'Free trial active: '+d+' day(s) left (ends '+dt+').'],
+  [/^(\d+) jour\(s\) restant\(s\)$/,(m,d)=>d+' day(s) left'],
+  [/^Version d’essai 30 jours :$/,(m)=>'30-day free trial:']
  ];
+ const R_LICENSE={
+  es:[
+   [/^Licence 1 An active jusqu’au (.*)\.$/,(m,d)=>'Licencia 1 Año activa hasta '+d+'.'],
+   [/^Essai gratuit actif : (\d+) jour\(s\) restant\(s\) \(fin le (.*)\)\.$/,(m,d,dt)=>'Prueba gratis activa: '+d+' día(s) restante(s) (termina '+dt+').'],
+   [/^(\d+) jour\(s\) restant\(s\)$/,(m,d)=>d+' día(s) restante(s)'],
+   [/^Version d’essai 30 jours :$/,(m)=>'Prueba gratis 30 días:']
+  ],
+  pt:[
+   [/^Licence 1 An active jusqu’au (.*)\.$/,(m,d)=>'Licença 1 Ano ativa até '+d+'.'],
+   [/^Essai gratuit actif : (\d+) jour\(s\) restant\(s\) \(fin le (.*)\)\.$/,(m,d,dt)=>'Teste grátis ativo: '+d+' dia(s) restante(s) (termina '+dt+').'],
+   [/^(\d+) jour\(s\) restant\(s\)$/,(m,d)=>d+' dia(s) restante(s)'],
+   [/^Version d’essai 30 jours :$/,(m)=>'Teste grátis 30 dias:']
+  ],
+  ar:[
+   [/^Licence 1 An active jusqu’au (.*)\.$/,(m,d)=>'رخصة سنة نشطة حتى '+d+'.'],
+   [/^Essai gratuit actif : (\d+) jour\(s\) restant\(s\) \(fin le (.*)\)\.$/,(m,d,dt)=>'التجربة المجانية نشطة: متبقي '+d+' يوم (تنتهي '+dt+').'],
+   [/^(\d+) jour\(s\) restant\(s\)$/,(m,d)=>'متبقي '+d+' يوم'],
+   [/^Version d’essai 30 jours :$/,(m)=>'تجربة مجانية 30 يوماً:']
+  ],
+  ja:[
+   [/^Licence 1 An active jusqu’au (.*)\.$/,(m,d)=>'1年ライセンス有効期限：'+d+'。'],
+   [/^Essai gratuit actif : (\d+) jour\(s\) restant\(s\) \(fin le (.*)\)\.$/,(m,d,dt)=>'無料トライアル中：残り'+d+'日（'+dt+'まで）。'],
+   [/^(\d+) jour\(s\) restant\(s\)$/,(m,d)=>'残り'+d+'日'],
+   [/^Version d’essai 30 jours :$/,(m)=>'無料トライアル：']
+  ]
+ };
+ const R=lang==='en'?R_EN:(R_LICENSE[lang]||[]);
+
  const cache=new Map();
  function tr(text){
+  if(!D)return text;
   const key=String(text).replace(/\s+/g,' ').trim();
   if(!key||!/[A-Za-zÀ-ÿ]/.test(key))return text;
   let out=cache.get(key);
   if(out===undefined){
    out=D[key];
+   if(out===undefined&&lang!=='en')out=D_EN[key];
    if(out===undefined)for(const [re,fn] of R){const m=key.match(re);if(m){out=fn(...m);break;}}
    if(out===undefined&&key.includes(' · ')){const parts=key.split(' · '),mapped=parts.map(p=>tr(p));if(mapped.some((p,i)=>p!==parts[i]))out=mapped.join(' · ');}
    if(out===undefined)out=key;
@@ -217,26 +379,76 @@
   let n=walker.nextNode();
   while(n){if(n.nodeType===3)text(n);else if(!SKIP.has(n.tagName))attrs(n);n=walker.nextNode();}
  }
+ function showLanguagePicker(){
+  if(typeof document==='undefined'||!document.body||document.getElementById('apaz-lang-picker'))return;
+  const wrap=document.createElement('div');
+  wrap.id='apaz-lang-picker';
+  wrap.className='apaz-lic-overlay is-blocking';
+  wrap.setAttribute('data-no-i18n','');
+  wrap.setAttribute('role','dialog');
+  wrap.setAttribute('aria-modal','true');
+  wrap.innerHTML=`
+   <div class="apaz-lic-card apaz-lang-card">
+    <div class="apaz-lang-head">
+     <img src="assets/apaz-bird.svg" alt="ApazPlayer" width="46" height="40">
+     <span class="apaz-lic-pill">APAZPLAYER</span>
+    </div>
+    <h2>Choisissez votre langue · Choose your language</h2>
+    <p class="apaz-lic-sub">Sélectionnez la langue de l’application. Vous pourrez la modifier à tout moment dans les Paramètres.</p>
+    <div class="apaz-lang-grid">
+     ${LANGUAGES.map(([code,label])=>`<button type="button" class="apaz-lang-btn ${code===lang?'is-selected':''}" data-focus data-pick-lang="${code}"><span class="apaz-lang-code">${code.toUpperCase()}</span><strong>${label}</strong></button>`).join('')}
+    </div>
+   </div>`;
+  wrap.querySelectorAll('[data-pick-lang]').forEach(btn=>{
+   btn.addEventListener('click',()=>{
+    const code=btn.getAttribute('data-pick-lang');
+    write(CHOSEN_KEY,'1');
+    write(PROMPT_VER_KEY,PROMPT_VERSION);
+    write(KEY,code);
+    window.ApazI18n.needsLanguageChoice=false;
+    if(code!==lang){
+     location.reload();
+    }else{
+     wrap.remove();
+     try{window.dispatchEvent(new CustomEvent('apaz:language-chosen',{detail:{lang:code}}));}catch{}
+    }
+   });
+  });
+  document.body.appendChild(wrap);
+  const first=wrap.querySelector('.apaz-lang-btn.is-selected')||wrap.querySelector('.apaz-lang-btn');
+  if(first&&first.focus)try{first.focus();}catch{}
+ }
  function start(){
-  document.documentElement.lang=lang;
-  tree(document.documentElement);
-  new MutationObserver(records=>{
-   for(const r of records){
-    if(r.type==='childList')r.addedNodes.forEach(tree);
-    else if(r.type==='characterData')text(r.target);
-    else if(r.type==='attributes')attrs(r.target);
-   }
+  if(document.documentElement){
+   document.documentElement.lang=lang;
+   document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  }
+  if(lang!=='fr'){
+   tree(document.documentElement);
+   new MutationObserver(records=>{
+    for(const r of records){
+     if(r.type==='childList')r.addedNodes.forEach(tree);
+     else if(r.type==='characterData')text(r.target);
+     else if(r.type==='attributes')attrs(r.target);
+    }
+    if(document.title){const t=tr(document.title);if(t!==document.title)document.title=t;}
+   }).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS});
    if(document.title){const t=tr(document.title);if(t!==document.title)document.title=t;}
-  }).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS});
-  if(document.title){const t=tr(document.title);if(t!==document.title)document.title=t;}
+  }
+  if(needsLanguageChoice&&typeof document!=='undefined'&&document.body){
+   showLanguagePicker();
+  }
  }
  function set(value){
   if(!supported.includes(value)||value===lang)return;
-  try{localStorage.setItem(KEY,value);}catch{}
+  write(CHOSEN_KEY,'1');
+  write(PROMPT_VER_KEY,PROMPT_VERSION);
+  write(KEY,value);
   location.reload();
  }
- window.ApazI18n={lang,locale:lang==='en'?'en-GB':'fr-FR',languages:[['fr','Français'],['en','English']],set,t:lang==='en'?tr:s=>s};
- if(lang==='en'){
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
- }else if(document.documentElement)document.documentElement.lang='fr';
+ window.ApazI18n={lang,locale:LOCALES[lang]||'fr-FR',dir:lang==='ar'?'rtl':'ltr',languages:LANGUAGES,needsLanguageChoice,set,t:lang==='fr'?s=>s:tr};
+ if(typeof document!=='undefined'){
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});
+  else start();
+ }
 })();

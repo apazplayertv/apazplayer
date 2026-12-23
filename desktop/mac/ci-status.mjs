@@ -2,10 +2,10 @@
 import {execFileSync} from 'node:child_process';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
-const credentials=execFileSync('git',['-c','credential.interactive=false','credential','fill'],{input:'protocol=https\nhost=github.com\nusername=ApazStudio\n\n',encoding:'utf8',stdio:['pipe','pipe','pipe']});
+const credentials=execFileSync('git',['-c','credential.interactive=false','credential','fill'],{input:'protocol=https\nhost=github.com\nusername=apazplayertv\n\n',encoding:'utf8',stdio:['pipe','pipe','pipe']});
 const token=credentials.split(/\r?\n/).find(line=>line.startsWith('password='))?.slice(9);
-if(!token)throw Error('Connexion GitHub ApazStudio requise.');
-const base='https://api.github.com/repos/ApazStudio/apazplayer';
+if(!token)throw Error('Connexion GitHub apazplayertv requise.');
+const base='https://api.github.com/repos/apazplayertv/apazplayer';
 async function get(path,raw=false){const response=await fetch(base+path,{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});if(!response.ok)throw Error('GitHub HTTP '+response.status+' '+path);return raw?response:response.json();}
 const mode=process.argv[2]||'status';
 if(mode==='watch'){
@@ -28,7 +28,7 @@ if(mode==='watch'){
  const id=Number(process.argv[3]);if(!Number.isSafeInteger(id)||id<=0)throw Error('Run invalide.');
  const response=await fetch(base+'/actions/runs/'+id+'/rerun',{method:'POST',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
  if(!response.ok)throw Error('Relance GitHub HTTP '+response.status);
- console.log('Relance demandée : https://github.com/ApazStudio/apazplayer/actions/runs/'+id);
+ console.log('Relance demandée : https://github.com/apazplayertv/apazplayer/actions/runs/'+id);
 }else if(mode==='annotations'){
  const rows=await get('/check-runs/'+Number(process.argv[3])+'/annotations');console.log(JSON.stringify(rows.map(r=>({title:r.title,message:r.message})),null,2));
 }else if(mode==='logs'){

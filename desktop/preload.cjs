@@ -5,6 +5,6 @@ contextBridge.exposeInMainWorld('ApazDesktop',{
  close:()=>ipcRenderer.invoke('apaz:close-player'),
  onProgress:callback=>{const listener=(_event,data)=>callback(data);ipcRenderer.on('apaz:progress',listener);return()=>ipcRenderer.removeListener('apaz:progress',listener);},
  checkUpdate:()=>ipcRenderer.invoke('apaz:check-update'),
- installUpdate:()=>ipcRenderer.invoke('apaz:install-update'),
+ installUpdate:lang=>ipcRenderer.invoke('apaz:install-update',lang),
  onUpdateState:callback=>{const listener=(_event,data)=>callback(data);ipcRenderer.on('apaz:update-state',listener);return()=>ipcRenderer.removeListener('apaz:update-state',listener);}
 });

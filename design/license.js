@@ -18,17 +18,17 @@
   const LIC_I18N = {
     fr: {
       bannedTitle: 'Appareil suspendu',
-      expiredTitle: 'Débloquez votre 1 An gratuit (0 EUR)',
+      expiredTitle: 'Prolongez votre essai (+7 jours offerts)',
       modalTitle: 'Espace Membre & Playlists',
-      trialTitle: '1 An Offert - Activez-le en 1 scan',
-      blockingSub: 'Vos 72h d’essai sont terminées. Scannez ce QR Code pour activer 1 An gratuit (0 EUR, sans CB) depuis votre Espace VIP.',
-      lifetimeSub: 'Licence À vie active sur cet appareil. Gérez vos playlists M3U/Xtream et vos Passes VIP depuis votre Espace Membre.',
-      yearSub: (d) => `Licence 1 An active jusqu’au ${d}. Gérez vos playlists M3U/Xtream et vos Passes VIP depuis votre Espace Membre.`,
-      trialSub: (days, end) => `${days} jour(s) d’essai restant(s) (fin le ${end}). Scannez pour activer 1 An gratuit (0 EUR, sans CB) et vos bonus VIP.`,
+      trialTitle: '72h offertes · +7 jours bonus en 1 scan',
+      blockingSub: 'Vos 72h d’essai sont terminées. Scannez ce QR Code pour activer +7 jours offerts (sans CB) ou votre licence depuis votre Espace Membre.',
+      lifetimeSub: 'Licence À vie active sur cet appareil. Gérez vos playlists M3U/Xtream illimitées et vos Passes VIP depuis votre Espace Membre.',
+      yearSub: (d) => `Licence 1 An active jusqu’au ${d}. Gérez vos playlists M3U/Xtream illimitées et vos Passes VIP depuis votre Espace Membre.`,
+      trialSub: (days, end) => `${days} jour(s) d’essai restant(s) (fin le ${end}). Scannez pour ajouter votre playlist et activer +7 jours offerts.`,
       pillLifetime: 'LICENCE À VIE',
       pillYear: 'LICENCE 1 AN',
-      pillTrial: 'ESSAI 72H · 1 AN OFFERT',
-      pillExpired: '1 AN OFFERT',
+      pillTrial: 'ESSAI 72H · +7 JOURS OFFERTS',
+      pillExpired: '+7 JOURS OFFERTS',
       close: 'Fermer',
       scanPhone: 'Scannez avec votre téléphone',
       macLabel: 'ADRESSE MAC',
@@ -40,39 +40,39 @@
       openPortal: 'Ouvrir le portail',
       continueTrial: 'Continuer l’essai',
       continueApp: 'Continuer',
-      bannerDesktop: (days, mac) => `Essai 72h : <strong>${days} jour(s) restant(s)</strong> · 1 An offert (0 EUR, sans CB) · MAC <code dir="ltr">${mac}</code>`,
-      bannerMobile: (days) => `Essai 72h : <strong>${days}j</strong> · 1 An offert`,
-      activateBtn: 'Activer 1 An / QR Code',
+      bannerDesktop: (days, mac) => `Essai : <strong>${days} jour(s) restant(s)</strong> · +7 jours offerts sur l’Espace Membre · MAC <code dir="ltr">${mac}</code>`,
+      bannerMobile: (days) => `Essai : <strong>${days}j</strong> · +7j offerts`,
+      activateBtn: 'Espace Membre / QR Code',
       pillLifetimeShort: (mac) => `MAC ${mac} · À vie`,
       pillActiveShort: (mac) => `MAC ${mac} · Actif`,
       pillTrialShort: (mac, days) => `MAC ${mac} · J-${days}`,
       offlineErr: 'Serveur injoignable. Vérifiez votre connexion Internet.',
       qrBadge: '★ 1 SCAN = TOUT GÉRER',
-      qrBadgeOffer: '0 EUR · SANS CB · 10 SEC',
+      qrBadgeOffer: '72H + 7 JOURS OFFERTS · SANS CB',
       memberDirectNote: 'Connexion directe en 1 scan',
       openMember: 'Ouvrir l’Espace Membre',
       copyCodeBtn: 'Copier le Code Membre',
       copiedBtn: 'Code copié ✓',
-      step1Title: 'Activez votre licence 1 An gratuite (0 EUR) en 1 clic',
-      step1Desc: 'Déblocage automatique sur cet appareil, sans carte bancaire.',
-      step2Title: 'Découvrez nos Passes VIP & avantages membres',
-      step2Desc: 'Accès direct à votre Espace VIP dès l’ouverture du QR Code.',
-      step3Title: 'Envoyez vos playlists M3U / Xtream depuis votre téléphone',
-      step3Desc: 'Synchronisation chiffrée sans rien taper.',
+      step1Title: 'Activez +7 jours supplémentaires offerts en 1 clic',
+      step1Desc: 'Prolongation immédiate sur cet appareil, sans carte bancaire.',
+      step2Title: 'Ajoutez votre playlist M3U / Xtream depuis votre téléphone',
+      step2Desc: '1 playlist incluse en essai · Illimité avec Licence 1 An ou À vie.',
+      step3Title: 'Actualisez dans Sources pour charger vos chaînes',
+      step3Desc: 'Ajoutez sur votre Espace Membre puis cliquez sur Actualiser.',
     },
     en: {
       bannedTitle: 'Device suspended',
-      expiredTitle: 'Unlock your free 1-Year license (0 EUR)',
+      expiredTitle: 'Extend your trial (+7 free days)',
       modalTitle: 'Member Area & Playlists',
-      trialTitle: '1 Free Year - Activate in 1 scan',
-      blockingSub: 'Your 72h trial has ended. Scan this QR Code to activate 1 Free Year (0 EUR, no card) from your VIP Area.',
-      lifetimeSub: 'Lifetime license active on this device. Manage your M3U/Xtream playlists and VIP Passes from your Member Area.',
-      yearSub: (d) => `1-Year license active until ${d}. Manage your M3U/Xtream playlists and VIP Passes from your Member Area.`,
-      trialSub: (days, end) => `${days} trial day(s) left (ends ${end}). Scan to activate 1 Free Year (0 EUR, no card) and your VIP perks.`,
+      trialTitle: '72h free · +7 bonus days in 1 scan',
+      blockingSub: 'Your 72h trial has ended. Scan this QR Code to activate +7 free days (no card) or your license from your Member Area.',
+      lifetimeSub: 'Lifetime license active on this device. Manage unlimited M3U/Xtream playlists and VIP Passes from your Member Area.',
+      yearSub: (d) => `1-Year license active until ${d}. Manage unlimited M3U/Xtream playlists and VIP Passes from your Member Area.`,
+      trialSub: (days, end) => `${days} trial day(s) left (ends ${end}). Scan to add your playlist and unlock +7 free days.`,
       pillLifetime: 'LIFETIME LICENSE',
       pillYear: '1-YEAR LICENSE',
-      pillTrial: '72H TRIAL · 1 FREE YEAR',
-      pillExpired: '1 FREE YEAR',
+      pillTrial: '72H TRIAL · +7 FREE DAYS',
+      pillExpired: '+7 FREE DAYS',
       close: 'Close',
       scanPhone: 'Scan with your phone',
       macLabel: 'MAC ADDRESS',
@@ -84,25 +84,25 @@
       openPortal: 'Open portal',
       continueTrial: 'Continue free trial',
       continueApp: 'Continue',
-      bannerDesktop: (days, mac) => `72h trial: <strong>${days} day(s) left</strong> · 1 Free Year (0 EUR, no card) · MAC <code dir="ltr">${mac}</code>`,
-      bannerMobile: (days) => `72h trial: <strong>${days}d</strong> · 1 Free Year`,
-      activateBtn: 'Activate 1 Year / QR',
+      bannerDesktop: (days, mac) => `Trial: <strong>${days} day(s) left</strong> · +7 free days in Member Area · MAC <code dir="ltr">${mac}</code>`,
+      bannerMobile: (days) => `Trial: <strong>${days}d</strong> · +7d free`,
+      activateBtn: 'Member Area / QR',
       pillLifetimeShort: (mac) => `MAC ${mac} · Lifetime`,
       pillActiveShort: (mac) => `MAC ${mac} · Active`,
       pillTrialShort: (mac, days) => `MAC ${mac} · ${days}d left`,
       offlineErr: 'Server unreachable. Check your Internet connection.',
       qrBadge: '★ 1 SCAN = MANAGE ALL',
-      qrBadgeOffer: '0 EUR · NO CARD · 10 SEC',
+      qrBadgeOffer: '72H + 7 FREE DAYS · NO CARD',
       memberDirectNote: 'Instant 1-scan sign-in',
       openMember: 'Open Member Area',
       copyCodeBtn: 'Copy Member Code',
       copiedBtn: 'Code copied ✓',
-      step1Title: 'Activate your free 1-Year license (0 EUR) in 1 click',
-      step1Desc: 'Automatic unlock on this device, no credit card required.',
-      step2Title: 'Explore our VIP Passes & member perks',
-      step2Desc: 'Direct access to your VIP Area right from the QR Code.',
-      step3Title: 'Send your M3U / Xtream playlists from your phone',
-      step3Desc: 'Encrypted sync with no manual typing required.',
+      step1Title: 'Activate +7 extra free days in 1 click',
+      step1Desc: 'Instant extension on this device, no credit card required.',
+      step2Title: 'Add your M3U / Xtream playlist from your phone',
+      step2Desc: '1 playlist included in trial · Unlimited with 1-Year or Lifetime license.',
+      step3Title: 'Refresh in Sources to load your channels',
+      step3Desc: 'Add in your Member Area then click Refresh.',
     },
     es: {
       bannedTitle: 'Dispositivo suspendido',
@@ -832,6 +832,7 @@
     } else if (modalWasOpen && !modalWasBlocking) {
       renderModal(false);
     }
+    try { window.dispatchEvent(new CustomEvent('apaz:license-updated', { detail: state })); } catch {}
   }
 
   async function openModalWithFreshLang(blocking = false) {
@@ -907,7 +908,29 @@
     }
   }
 
-  window.ApazLicense = { init, open: () => openModalWithFreshLang(false), getState: () => state, getVipUrl: () => buildVipLink() };
+  async function syncNow() {
+    const out = await refreshFromBackend(true, 'refresh');
+    if (out?.license) {
+      state = out.license;
+      applyState();
+    }
+    return out;
+  }
+
+  function isPaidLicense() {
+    if (/[?&]preview_trial=1(?:&|$)/.test(location.search)) return false;
+    if (!state || !state.configured) return true;
+    return state.status === 'active_1y' || state.status === 'active_lifetime';
+  }
+
+  window.ApazLicense = {
+    init,
+    open: () => openModalWithFreshLang(false),
+    getState: () => state,
+    getVipUrl: () => buildVipLink(),
+    isPaidLicense,
+    syncNow,
+  };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init, { once: true });
   } else {
