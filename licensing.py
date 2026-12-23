@@ -140,6 +140,8 @@ def _detect_platform() -> str:
         return "windows"
     if sys_name == "darwin":
         return "macos"
+    if sys_name == "linux":
+        return "linux"
     return "unknown"
 
 

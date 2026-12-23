@@ -19,7 +19,7 @@ const vpython=join(tools,'venv/bin/python');
 run(vpython,['-m','pip','install','pyinstaller==6.16.0','certifi==2025.10.5']);
 if(runtime!==resolve(project,'desktop/runtime'))throw Error('Invalid output path');
 await rm(runtime,{recursive:true,force:true});await mkdir(runtime,{recursive:true});
-run(vpython,['-m','PyInstaller','--noconfirm','--clean','--onedir','--name','apaz-backend','--distpath',join(tools,'dist'),'--workpath',join(tools,'work'),'--specpath',tools,'--add-data','design:design','--hidden-import','certifi','--collect-data','certifi','server.py']);
+run(vpython,['-m','PyInstaller','--noconfirm','--clean','--onedir','--name','apaz-backend','--distpath',join(tools,'dist'),'--workpath',join(tools,'work'),'--specpath',tools,'--add-data',join(project,'design')+':design','--hidden-import','certifi','--collect-data','certifi',join(project,'server.py')]);
 await cp(join(tools,'dist/apaz-backend'),join(runtime,'backend'),{recursive:true});
 const design=join(runtime,'backend/_internal/design');
 let html=await readFile(join(design,'index.html'),'utf8');

@@ -71,7 +71,7 @@ else {
   const sock=socket;socket=null;
   if(sock&&!sock.destroyed){try{sock.write(JSON.stringify({command:['quit']})+'\n');}catch{}sock.end();}
   if(child&&child.exitCode===null){const killer=setTimeout(()=>{try{if(child.exitCode===null)child.kill();}catch{}},250);killer.unref();child.once('exit',()=>clearTimeout(killer));}
-  if(process.platform==='darwin'&&playerPipe){try{unlinkSync(playerPipe);}catch{}playerPipe=null;}
+  if((process.platform==='darwin'||process.platform==='linux')&&playerPipe){try{unlinkSync(playerPipe);}catch{}playerPipe=null;}
   if(!quitting&&!keepFullscreen){mainWindow?.show();mainWindow?.focus();}
  }
  function backend(){return new Promise((resolve,reject)=>{
@@ -90,7 +90,7 @@ else {
   if(!item||typeof item!=='object'||JSON.stringify(item).length>10000)throw Error('Contenu invalide.');
   const keepFullscreen=Boolean(current)&&fullscreen;
   const generation=++launchVersion;closePlayer(keepFullscreen);failureCode='unknown';const media=await request('/api/playback/resolve',item);if(generation!==launchVersion)throw Error('cancelled');current=item;lastPosition=Math.max(0,Number(item.position)||0);completed=false;
-  const pipe=ipcPath(process.platform,process.platform==='darwin'?'/tmp':app.getPath('temp'),randomBytes(12).toString('hex'));playerPipe=pipe;
+  const pipe=ipcPath(process.platform,(process.platform==='darwin'||process.platform==='linux')?'/tmp':app.getPath('temp'),randomBytes(12).toString('hex'));playerPipe=pipe;
   const uiLang=/^(fr|en|es|pt|ar|ja)$/.test(item.uiLanguage)?item.uiLanguage:'fr';
   if(!playerPrefs)playerPrefs=loadPlayerPrefs();
   mpv=spawn(paths.mpv,['--no-config','--no-terminal','--idle=yes','--force-window=yes','--no-border','--window-dragging=yes','--geometry=1280x720',...(keepFullscreen?['--fullscreen']:(playerPrefs.maximized?['--window-maximized=yes']:[])),'--volume='+String(playerPrefs.volume),'--input-ipc-server='+pipe,'--input-conf='+join(root,'input.conf'),'--hwdec=auto-safe','--osc=no','--osd-bar=no','--cache=yes','--demuxer-max-bytes=64MiB','--demuxer-max-back-bytes=16MiB','--network-timeout=25','--title=ApazPlayer - '+media.title,'--force-media-title='+media.title,'--keep-open=yes','--script='+join(root,'player-menu.lua'),'--script='+join(root,'apaz-osc.lua'),'--script-opts=apaz-lang='+uiLang+',apaz-live='+(media.live?'yes':'no')+',apaz-has-next='+(item.nextEpisode?'yes':'no'),'--alang='+((/^(fr|en|es|de|it|pt|ar|ja)$/.test(item.preferences?.audioLanguage))?item.preferences.audioLanguage:''),'--slang='+((/^(fr|en|es|de|it|pt|ar|ja)$/.test(item.preferences?.subtitleLanguage))?item.preferences.subtitleLanguage:''),...(item.preferences?.subtitleLanguage==='off'?['--sid=no']:[])],{windowsHide:false,stdio:'ignore'});
@@ -234,13 +234,13 @@ $timer.Start()
   return {ok:false};
  }
 }
- ipcMain.handle('apaz:info',event=>{if(!trusted(event))throw Error('Accès refusé.');return {platform:process.platform==='darwin'?'mac':'windows',version:app.getVersion()};});
+ ipcMain.handle('apaz:info',event=>{if(!trusted(event))throw Error('Accès refusé.');return {platform:process.platform==='darwin'?'mac':process.platform==='linux'?'linux':'windows',version:app.getVersion()};});
  ipcMain.handle('apaz:play',(event,item)=>{if(!trusted(event))throw Error('Accès refusé.');return play(item);});
  ipcMain.handle('apaz:close-player',event=>{if(!trusted(event))throw Error('Accès refusé.');launchVersion++;closePlayer();});
  ipcMain.handle('apaz:check-update',event=>{if(!trusted(event))throw Error('Accès refusé.');return checkForUpdates();});
  ipcMain.handle('apaz:install-update',(event,lang)=>{if(!trusted(event))throw Error('Accès refusé.');return installUpdate(lang);});
  app.whenReady().then(async()=>{try{
-  if(process.platform==='darwin')storage=await startStorage(require('electron').safeStorage,secret);
+  if(process.platform==='darwin'||process.platform==='linux')storage=await startStorage(require('electron').safeStorage,secret);
   await backend();await session.defaultSession.clearCache();protocol.handle('apaz',async request=>{const url=new URL(request.url);if(url.hostname!=='player')return new Response(null,{status:403});const media=isMediaPath(url.pathname);try{const result=await localResponse(url.pathname+url.search,{method:request.method,headers:{'X-Apaz-Desktop':secret,...(request.headers.has('content-type')?{'Content-Type':request.headers.get('content-type')}:{})},body:['GET','HEAD'].includes(request.method)?undefined:await request.arrayBuffer()},media);const headers=new Headers(result.headers);if(!media)headers.set('Cache-Control','no-store');if(url.pathname.endsWith('.js'))headers.set('Content-Type','text/javascript');if(url.pathname.endsWith('.svg'))headers.set('Content-Type','image/svg+xml');if(url.pathname.endsWith('.css'))headers.set('Content-Type','text/css');return new Response(result.body,{status:result.status,headers});}catch{return Response.json({error:'Le service local est indisponible.'},{status:502});}});
   session.defaultSession.setPermissionRequestHandler((_web,_permission,callback)=>callback(false));
   const bounds=loadWindowBounds();

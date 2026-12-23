@@ -31,8 +31,8 @@ from guide import Guide
 from licensing import LicenseManager
 
 ROOT = Path(__file__).resolve().parent
-if sys.platform == 'darwin' and getattr(sys, 'frozen', False):
-    # Homebrew's system certificate path does not exist on customer Macs.
+if sys.platform in ('darwin', 'linux') and getattr(sys, 'frozen', False):
+    # Bundled CA certificates ensure HTTPS works across customer machines.
     import certifi
     os.environ['SSL_CERT_FILE'] = certifi.where()
 MAX_BYTES = 64 * 1024 * 1024
@@ -249,10 +249,11 @@ def load_source(config, downloader=download):
 
 
 def dpapi(data, decrypt=False):
-    if sys.platform == 'darwin':
+    if sys.platform in ('darwin', 'linux'):
         endpoint = os.environ.get('APAZ_STORAGE_URL', '')
+        label = 'macOS' if sys.platform == 'darwin' else 'Linux'
         if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]+', endpoint):
-            raise SourceError('Le trousseau macOS est indisponible.', 'storage', 500)
+            raise SourceError(f'Le trousseau {label} est indisponible.', 'storage', 500)
         request = Request(endpoint + ('/decrypt' if decrypt else '/encrypt'), data=data,
                           headers={'X-Apaz-Desktop': os.environ.get('APAZ_DESKTOP_TOKEN', '')}, method='POST')
         try:
@@ -261,7 +262,7 @@ def dpapi(data, decrypt=False):
             with build_opener(ProxyHandler({})).open(request, timeout=120) as response:
                 return response.read()
         except Exception:
-            raise SourceError('Impossible d’accéder au stockage chiffré macOS.', 'storage', 500) from None
+            raise SourceError(f'Impossible d’accéder au stockage chiffré {label}.', 'storage', 500) from None
     if os.name != "nt":
         raise SourceError("La sauvegarde chiffrée de cette version nécessite Windows.", "storage", 500)
 

@@ -1,0 +1,43 @@
+appId: fr.apaz.player.linux
+productName: ApazPlayer
+extraMetadata:
+  main: desktop/main.cjs
+  version: 1.0.18
+directories:
+  output: livraison/linux
+files:
+  - desktop/main.cjs
+  - desktop/preload.cjs
+  - desktop/platform.cjs
+  - desktop/mac-storage.cjs
+  - package.json
+  - '!node_modules/**'
+extraResources:
+  - from: desktop/runtime
+    to: .
+asar: true
+linux:
+  category: AudioVideo
+  maintainer: ApazPlayer Support <support@apazplayer.com>
+  synopsis: Lecteur multimédia moderne pour vos playlists M3U et Xtream
+  description: ApazPlayer est un lecteur multimédia moderne et rapide. Il ne fournit aucun contenu ; vous ajoutez librement vos propres playlists M3U ou comptes Xtream.
+  icon: desktop/runtime/icon.png
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+  artifactName: ApazPlayer-${version}-Linux-x64.${ext}
+deb:
+  depends:
+    - mpv
+    - libsecret-1-0
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+  artifactName: ApazPlayer-${version}-Linux-x64.deb

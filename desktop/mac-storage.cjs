@@ -2,7 +2,7 @@ const http=require('node:http');
 const {timingSafeEqual}=require('node:crypto');
 // Only the private Python service receives the capability token. No renderer route.
 async function startStorage(safeStorage,token){
- if(!safeStorage.isEncryptionAvailable())throw Error('Le trousseau macOS est indisponible.');
+ if(!safeStorage.isEncryptionAvailable())throw Error('Le trousseau système est indisponible.');
  const server=http.createServer(async(req,res)=>{
   const supplied=Buffer.from(String(req.headers['x-apaz-desktop']||'')),expected=Buffer.from(token);
   if(req.method!=='POST'||!['/encrypt','/decrypt'].includes(req.url)||supplied.length!==expected.length||!timingSafeEqual(supplied,expected)){res.writeHead(403);res.end();return;}
