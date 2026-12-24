@@ -70,6 +70,7 @@ import {
 } from "@/lib/vip-thread-ai";
 import type { BonusState } from "@/components/VipBonusBubble";
 import { VipFreeYearCard } from "@/components/VipFreeYearCard";
+import { VipLinkedDevicesCard } from "@/components/VipLinkedDevicesCard";
 import { VipPassPodiumCarousel } from "@/components/VipPassPodiumCarousel";
 import { isChristmasSeason } from "@/components/VipChristmasSnow";
 import type { ExternalVoucherState } from "@/lib/vip-external-voucher";
@@ -6061,7 +6062,8 @@ export function MemberHomeTab({
 
       {/* SECTION 1 : Mes Playlists */}
       {dev && (
-        <div id="member-playlists-section" className="order-5 scroll-mt-6">
+        <div id="member-playlists-section" className="order-5 scroll-mt-6 space-y-5">
+        <VipLinkedDevicesCard />
         <MemberPlaylistsSection
           lang={lang}
           platform={dev.platform}

@@ -7,6 +7,7 @@ import {
   verifyToken,
 } from "@/lib/crypto";
 import { checkRateLimitShared, getClientIp } from "@/lib/rate-limit";
+import { getSyncedPlaylistsForDevice } from "@/lib/account-sync";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DevicePlaylistRow, DeviceRow, PlaylistPayload } from "@/lib/types";
 
@@ -69,6 +70,18 @@ export async function GET(request: Request) {
       },
       { status: 402 }
     );
+  }
+
+  // Sync multi-appareils optionnelle (V1) : si l'appareil est lié à un compte
+  // avec sync_enabled=true, renvoie les playlists partagées ; sinon fallback
+  // transparent vers device_playlists (aucun impact sur la production).
+  try {
+    const synced = await getSyncedPlaylistsForDevice(admin, device);
+    if (synced) {
+      return NextResponse.json(synced);
+    }
+  } catch {
+    // Fallback silencieux vers device_playlists
   }
 
   const { data: rows, error } = await admin
