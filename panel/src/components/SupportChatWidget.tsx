@@ -96,7 +96,7 @@ const UI_COPY: Record<
       { label: "Tarifs 1 An / À Vie", query: "prix tarifs paiement" },
       { label: "Activer (MAC & QR)", query: "comment activer mac qr code" },
       { label: "Ajouter playlist M3U", query: "ajouter playlist m3u xtream" },
-      { label: "Chaînes incluses ?", query: "est-ce que vous fournissez des chaines iptv" },
+      { label: "Chaînes incluses ?", query: "est-ce que vous fournissez des chaines" },
       { label: "Devenir Revendeur", query: "revendeur b2b credits" },
     ],
   },
@@ -127,7 +127,7 @@ const UI_COPY: Record<
       { label: "Pricing (1Y / Lifetime)", query: "price cost payment stripe" },
       { label: "Activate (MAC & QR)", query: "how to activate mac qr code" },
       { label: "Add M3U / Xtream", query: "add playlist m3u xtream" },
-      { label: "Channels included?", query: "do you provide channels iptv" },
+      { label: "Channels included?", query: "do you provide channels" },
       { label: "Become a Reseller", query: "reseller b2b credits" },
     ],
   },
@@ -158,7 +158,7 @@ const UI_COPY: Record<
       { label: "Precios (1 Año / Vitalicio)", query: "precio tarifas pago" },
       { label: "Activar (MAC y QR)", query: "como activar mac qr" },
       { label: "Añadir lista M3U", query: "playlist m3u xtream" },
-      { label: "¿Incluye canales?", query: "incluye canales iptv" },
+      { label: "¿Incluye canales?", query: "incluye canales" },
       { label: "Ser Revendedor", query: "revendedor creditos b2b" },
     ],
   },
@@ -189,7 +189,7 @@ const UI_COPY: Record<
       { label: "Preços (1 Ano / Vitalício)", query: "preco pagamento stripe" },
       { label: "Ativar (MAC e QR)", query: "ativar mac qr code" },
       { label: "Adicionar playlist M3U", query: "playlist m3u xtream" },
-      { label: "Inclui canais?", query: "fornece canais iptv" },
+      { label: "Inclui canais?", query: "fornece canais" },
       { label: "Ser Revendedor", query: "revendedor creditos b2b" },
     ],
   },
@@ -220,7 +220,7 @@ const UI_COPY: Record<
       { label: "الأسعار والدفع", query: "سعر دفع مدى الحياة" },
       { label: "تفعيل MAC و QR", query: "تفعيل mac qr" },
       { label: "إضافة قائمة M3U", query: "قائمة m3u xtream" },
-      { label: "هل توجد قنوات؟", query: "قنوات iptv محتوى" },
+      { label: "هل توجد قنوات؟", query: "قنوات محتوى" },
       { label: "برنامج الموزعين", query: "موزع رصيد b2b" },
     ],
   },
@@ -251,7 +251,7 @@ const UI_COPY: Record<
       { label: "料金・お支払い", query: "料金 価格 支払い 永久" },
       { label: "MAC・QR有効化", query: "有効化 mac qr" },
       { label: "M3Uプレイリスト追加", query: "プレイリスト m3u xtream" },
-      { label: "チャンネルは含まれる？", query: "チャンネル iptv コンテンツ" },
+      { label: "チャンネルは含まれる？", query: "チャンネル コンテンツ" },
       { label: "販売代理店プログラム", query: "代理店 クレジット b2b" },
     ],
   },
@@ -282,7 +282,7 @@ const UI_COPY: Record<
       { label: "价格与付款", query: "价格 费用 支付 终身" },
       { label: "激活 (MAC / QR)", query: "激活 mac qr 二维码" },
       { label: "添加 M3U / Xtream", query: "播放列表 m3u xtream" },
-      { label: "包含电视频道吗？", query: "频道 iptv 内容" },
+      { label: "包含电视频道吗？", query: "频道 内容" },
       { label: "成为经销商", query: "经销商 积分 b2b" },
     ],
   },
@@ -313,8 +313,101 @@ const UI_COPY: Record<
       { label: "Цены (1 год / Навсегда)", query: "цена оплата навсегда" },
       { label: "Активация (MAC / QR)", query: "активация mac qr" },
       { label: "Добавить M3U / Xtream", query: "плейлист m3u xtream" },
-      { label: "Есть ли каналы?", query: "каналы iptv контент" },
+      { label: "Есть ли каналы?", query: "каналы контент" },
       { label: "Стать реселлером", query: "реселлер кредиты b2b" },
+    ],
+  },
+  de: {
+    title: "ApazPlayer-Assistent",
+    online: "Online · Sofortige Antwort",
+    tooltip: "Brauchst du Hilfe?",
+    placeholder: "Stelle deine Frage…",
+    welcome:
+      "Hallo! Ich bin der ApazPlayer-Assistent. Stelle eine Frage oder wechsle zu Support-Ticket, um direkt mit unserem Team zu chatten.",
+    fallback:
+      "Ich habe nicht die genaue Antwort darauf – wechsle zum Tab „Support Ticket“ oben, um das ApazPlayer-Team direkt zu kontaktieren!",
+    tabAssistant: "Assistent",
+    tabSupport: "Support Ticket",
+    newTicketBtn: "Neues Ticket / Fehler melden",
+    myTickets: "Meine Tickets",
+    emailPh: "Deine E-Mail-Adresse *",
+    macPh: "MAC-Adresse (optional, z.B. A4:7F:…)",
+    subjectPh: "Betreff (z.B. Aktivierungsproblem…)*",
+    msgPh: "Beschreibe dein Problem, Fehler oder Feedback… *",
+    sendTicket: "An den Support senden",
+    sending: "Wird gesendet…",
+    replyPh: "Antwort an den Support…",
+    ticketCreatedNotice:
+      "Deine Anfrage wurde erhalten! Eine Bestätigungs-E-Mail wurde gerade an dich gesendet. Unser Team wird dir hier und per E-Mail in Kürze antworten.",
+    chips: [
+      { label: "14-tägige kostenlose Testversion", query: "kostenlose testversion 14 tage" },
+      { label: "Preise (1 Jahr / Lebenslang)", query: "preis kosten zahlung stripe" },
+      { label: "Aktivieren (MAC & QR)", query: "wie man mac qr code aktiviert" },
+      { label: "M3U / Xtream hinzufügen", query: "playlist m3u xtream hinzufügen" },
+      { label: "Sind Kanäle enthalten?", query: "bietet ihr kanäle an" },
+      { label: "Werde Wiederverkäufer", query: "wiederverkäufer b2b credits" },
+    ],
+  },
+  it: {
+    title: "Assistente ApazPlayer",
+    online: "Online · Risposta immediata",
+    tooltip: "Hai bisogno di aiuto?",
+    placeholder: "Fai la tua domanda…",
+    welcome:
+      "Ciao! Sono l'assistente di ApazPlayer. Fai una domanda o passa a Support Ticket per chattare direttamente con il nostro team.",
+    fallback:
+      "Non ho la risposta esatta a questo — passa alla scheda “Support Ticket” sopra per contattare direttamente il team di ApazPlayer!",
+    tabAssistant: "Assistente",
+    tabSupport: "Support Ticket",
+    newTicketBtn: "Nuovo ticket / Segnala un bug",
+    myTickets: "I miei ticket",
+    emailPh: "Il tuo indirizzo email *",
+    macPh: "Indirizzo MAC (opzionale, es. A4:7F:…)",
+    subjectPh: "Oggetto (es. Problema di attivazione…)*",
+    msgPh: "Descrivi il tuo problema, bug o feedback… *",
+    sendTicket: "Invia al supporto",
+    sending: "Invio in corso…",
+    replyPh: "Rispondi al supporto…",
+    ticketCreatedNotice:
+      "La tua richiesta è stata ricevuta! Un'email di conferma è stata appena inviata a te. Il nostro team risponderà a breve qui e via email.",
+    chips: [
+      { label: "Prova gratuita di 14 giorni", query: "prova gratuita 14 giorni" },
+      { label: "Prezzi (1 anno / a vita)", query: "prezzo costo pagamento stripe" },
+      { label: "Attiva (MAC & QR)", query: "come attivare mac qr code" },
+      { label: "Aggiungi M3U / Xtream", query: "aggiungi playlist m3u xtream" },
+      { label: "Canali inclusi?", query: "fornite canali" },
+      { label: "Diventa un rivenditore", query: "rivenditore b2b crediti" },
+    ],
+  },
+  nl: {
+    title: "ApazPlayer Assistent",
+    online: "Online · Directe reactie",
+    tooltip: "Heb je hulp nodig?",
+    placeholder: "Stel je vraag…",
+    welcome:
+      "Hallo! Ik ben de ApazPlayer-assistent. Stel een vraag of ga naar Support Ticket om direct met ons team te chatten.",
+    fallback:
+      "Ik heb niet het exacte antwoord daarop – ga naar het tabblad “Support Ticket” hierboven om het ApazPlayer-team direct te berichten!",
+    tabAssistant: "Assistent",
+    tabSupport: "Support Ticket",
+    newTicketBtn: "Nieuw ticket / Meld een bug",
+    myTickets: "Mijn tickets",
+    emailPh: "Je e-mailadres *",
+    macPh: "MAC-adres (optioneel, bijv. A4:7F:…)",
+    subjectPh: "Onderwerp (bijv. Activatieprobleem…)*",
+    msgPh: "Beschrijf je probleem, bug of feedback… *",
+    sendTicket: "Verstuur naar support",
+    sending: "Versturen…",
+    replyPh: "Antwoord aan support…",
+    ticketCreatedNotice:
+      "Je aanvraag is ontvangen! Een bevestigingsmail is zojuist naar je verzonden. Ons team zal hier en per e-mail binnenkort reageren.",
+    chips: [
+      { label: "14 dagen gratis proefperiode", query: "gratis proefperiode 14 dagen" },
+      { label: "Prijzen (1 jaar / levenslang)", query: "prijs kosten betaling stripe" },
+      { label: "Activeren (MAC & QR)", query: "hoe mac qr code te activeren" },
+      { label: "Voeg M3U / Xtream toe", query: "voeg afspeellijst m3u xtream toe" },
+      { label: "Kanalen inbegrepen?", query: "bieden jullie kanalen aan" },
+      { label: "Word een wederverkoper", query: "wederverkoper b2b credits" },
     ],
   },
 };
@@ -324,8 +417,7 @@ const QA_BANK: QaItem[] = [
     keywords: [
       "chaine",
       "chaîne",
-      "abonnement iptv",
-      "iptv",
+      "abonnement",
       "contenu",
       "film",
       "serie",
@@ -352,14 +444,17 @@ const QA_BANK: QaItem[] = [
       "подписка",
     ],
     reply: {
-      fr: "ApazPlayer est exclusivement un lecteur multimédia logiciel : nous ne fournissons, n'hébergeons et ne vendons aucune chaîne TV ni abonnement IPTV. L'activation débloque uniquement l'application, dans laquelle vous ajoutez librement vos propres playlists M3U ou comptes Xtream.",
-      en: "ApazPlayer is strictly a software media player: we do not provide, host or sell any TV channels or IPTV subscriptions. Activation only unlocks the app, where you freely add your own M3U playlists or Xtream accounts.",
-      es: "ApazPlayer es exclusivamente un reproductor multimedia: no proporcionamos, alojamos ni vendemos canales de TV ni suscripciones IPTV. La activación solo desbloquea la app para que añadas tus propias listas M3U o cuentas Xtream.",
-      pt: "O ApazPlayer é exclusivamente um reprodutor multimídia: não fornecemos, hospedamos nem vendemos canais de TV ou assinaturas IPTV. A ativação apenas desbloqueia o app para você adicionar suas próprias playlists M3U ou contas Xtream.",
-      ar: "ApazPlayer هو مشغل وسائط برمجي فقط: لا نوفر ولا نستضيف ولا نبيع أي قنوات تلفزيونية أو اشتراكات IPTV. التفعيل يفتح التطبيق فقط لتضيف قوائم M3U أو حسابات Xtream الخاصة بك بحرية.",
-      ja: "ApazPlayerはソフトウェアメディアプレーヤー専用です。TVチャンネルやIPTVサブスクリプションの提供・ホスティング・販売は一切行っていません。ライセンス有効化はアプリのロックを解除するものであり、ご自身のM3UプレイリストやXtreamアカウントを自由に追加していただけます。",
-      zh: "ApazPlayer 仅是一款软件媒体播放器：我们不提供、不托管也不销售任何电视频道或 IPTV 订阅。激活仅用于解锁播放器应用，您可以在其中自由添加自己的 M3U 播放列表或 Xtream 账号。",
-      ru: "ApazPlayer — это исключительно программный медиаплеер: мы не предоставляем, не размещаем и не продаём телеканалы или IPTV-подписки. Активация лишь разблокирует приложение, куда вы самостоятельно добавляете свои плейлисты M3U или аккаунты Xtream.",
+      fr: "ApazPlayer est exclusivement un lecteur multimédia logiciel : nous ne fournissons, n'hébergeons et ne vendons aucune chaîne TV ni aucun abonnement. L'activation débloque uniquement l'application, dans laquelle vous ajoutez librement vos propres playlists M3U ou comptes Xtream.",
+      en: "ApazPlayer is strictly a software media player: we do not provide, host or sell any TV channels or subscriptions. Activation only unlocks the app, where you freely add your own M3U playlists or Xtream accounts.",
+      es: "ApazPlayer es exclusivamente un reproductor multimedia: no proporcionamos, alojamos ni vendemos canales de TV ni suscripciones. La activación solo desbloquea la app para que añadas tus propias listas M3U o cuentas Xtream.",
+      pt: "O ApazPlayer é exclusivamente um reprodutor multimídia: não fornecemos, hospedamos nem vendemos canais de TV ou assinaturas. A ativação apenas desbloqueia o app para você adicionar suas próprias playlists M3U ou contas Xtream.",
+      ar: "ApazPlayer هو مشغل وسائط برمجي فقط: لا نوفر ولا نستضيف ولا نبيع أي قنوات تلفزيونية أو اشتراكات. التفعيل يفتح التطبيق فقط لتضيف قوائم M3U أو حسابات Xtream الخاصة بك بحرية.",
+      ja: "ApazPlayerはソフトウェアメディアプレーヤー専用です。TVチャンネルやサブスクリプションの提供・ホスティング・販売は一切行っていません。ライセンス有効化はアプリのロックを解除するものであり、ご自身のM3UプレイリストやXtreamアカウントを自由に追加していただけます。",
+      zh: "ApazPlayer 仅是一款软件媒体播放器：我们不提供、不托管也不销售任何电视频道或订阅。激活仅用于解锁播放器应用，您可以在其中自由添加自己的 M3U 播放列表或 Xtream 账号。",
+      ru: "ApazPlayer — это исключительно программный медиаплеер: мы не предоставляем, не размещаем и не продаём телеканалы или подписки. Активация лишь разблокирует приложение, куда вы самостоятельно добавляете свои плейлисты M3U или аккаунты Xtream.",
+      de: "ApazPlayer ist strikt ein Software-Mediaplayer: Wir bieten keine TV-Kanäle oder Abonnements an, hosten oder verkaufen diese. Die Aktivierung schaltet nur die App frei, in der du deine eigenen M3U-Playlists oder Xtream-Konten frei hinzufügen kannst.",
+      it: "ApazPlayer è strettamente un lettore multimediale software: non forniamo, ospitiamo o vendiamo canali TV o abbonamenti. L'attivazione sblocca solo l'app, dove puoi aggiungere liberamente le tue playlist M3U o account Xtream.",
+      nl: "ApazPlayer is strikt een softwaremediaplayer: we bieden geen tv-zenders of abonnementen aan, hosten of verkopen deze. Activatie ontgrendelt alleen de app, waar je vrij je eigen M3U-afspeellijsten of Xtream-accounts kunt toevoegen.",
     },
   },
   {
@@ -373,6 +468,9 @@ const QA_BANK: QaItem[] = [
       ja: "ApazPlayerを初めて開いた瞬間から、クレジットカード不要で14日間の無料トライアルを自動的にご利用いただけます。初日でもトライアル終了時でも、いつでもライセンスを有効化できます。",
       zh: "首次打开 ApazPlayer 即可自动享受 14 天免费试用，无需绑定银行卡。您可以在第 1 天或试用结束时随时激活许可证。",
       ru: "При первом запуске ApazPlayer вы автоматически получаете 14 дней бесплатного пробного периода без привязки карты. Активировать лицензию можно сразу или по окончании пробного периода.",
+      de: "Du erhältst automatisch eine 14-tägige kostenlose Testversion ab dem ersten Mal, dass du ApazPlayer öffnest, ohne dass eine Kreditkarte erforderlich ist. Du kannst deine Lizenz am ersten Tag oder am Ende der Testphase aktivieren.",
+      it: "Ottieni automaticamente una prova gratuita di 14 giorni dalla prima volta che apri ApazPlayer, senza bisogno di una carta di credito. Puoi attivare la tua licenza il primo giorno o alla fine della prova.",
+      nl: "Je krijgt automatisch een gratis proefperiode van 14 dagen vanaf het eerste moment dat je ApazPlayer opent, zonder dat een creditcard vereist is. Je kunt je licentie op de eerste dag of aan het einde van de proefperiode activeren.",
     },
   },
   {
@@ -423,6 +521,9 @@ const QA_BANK: QaItem[] = [
       ja: "ライセンスはすべて買い切り決済です（月額課金・自動更新なし）：\n• 1年ライセンス：5.99 €\n• 永久ライセンス：9.99 €（おすすめ・全アップデート込み）\nStripeによる安全なカード決済で、デバイスが即座に有効化されます。",
       zh: "我们的许可证均为一次性买断（无月度订阅，无自动续费）：\n• 1 年许可证：5.99 €\n• 终身许可证：9.99 €（推荐，包含所有更新）\n通过 Stripe 进行 100% 安全的银行卡支付，付款后设备立即解锁。",
       ru: "Все наши лицензии оплачиваются один раз (без ежемесячной подписки и скрытых списаний):\n• Лицензия на 1 год: 5,99 €\n• Пожизненная лицензия: 9,99 € (рекомендуем, все обновления включены)\nОплата картой через Stripe на 100% безопасна и мгновенно разблокирует устройство.",
+      de: "Unsere Lizenzen sind einmalige Zahlungen (kein monatliches Abonnement, keine versteckten Verlängerungen):\n• 1-Jahres-Lizenz: €5,99\n• Lebenslange Lizenz: €9,99 (empfohlen, alle Updates inklusive)\nDie Kartenzahlung ist zu 100 % durch Stripe gesichert und schaltet dein Gerät sofort frei.",
+      it: "Le nostre licenze sono pagamenti una tantum (nessun abbonamento mensile, nessun rinnovo nascosto):\n• Licenza di 1 anno: €5,99\n• Licenza a vita: €9,99 (consigliata, tutti gli aggiornamenti inclusi)\nIl pagamento con carta è 100% sicuro tramite Stripe e sblocca il tuo dispositivo immediatamente.",
+      nl: "Onze licenties zijn eenmalige betalingen (geen maandabonnement, geen verborgen verlengingen):\n• 1-Jaar Licentie: €5,99\n• Levenslange Licentie: €9,99 (aanbevolen, alle updates inbegrepen)\nBetaling per kaart is 100% beveiligd door Stripe en ontgrendelt je apparaat onmiddellijk.",
     },
     link: {
       label: {
@@ -434,6 +535,9 @@ const QA_BANK: QaItem[] = [
         ja: "アクティベーションポータルを開く",
         zh: "打开激活门户",
         ru: "Открыть портал активации",
+        de: "Aktivierungsportal öffnen",
+        it: "Apri il Portale di Attivazione",
+        nl: "Activatieportaal openen",
       },
       href: "/portal",
     },
@@ -470,6 +574,9 @@ const QA_BANK: QaItem[] = [
       ja: "30秒でデバイスを有効化できます：\n1. TV・PS5・PCでApazPlayerを開きます。\n2. 画面のQRコードをスマホでスキャン（またはクライアントポータルでMACアドレスとデバイスキーを入力）します。\n3. 1年（5.99 €）、永久（9.99 €）、またはバウチャーコードを選択します。\n4. ApazPlayerで「更新」を押すと即座に有効化されます！",
       zh: "30 秒即可激活您的设备：\n1. 在电视、PS5 或电脑上打开 ApazPlayer。\n2. 用手机扫描屏幕上的二维码（或在客户门户中输入 MAC 地址 + Device Key）。\n3. 选择 1 年（5.99 €）、终身（9.99 €）或输入预付兑换码。\n4. 在 ApazPlayer 中点击“刷新”，即刻解锁！",
       ru: "Активируйте устройство за 30 секунд:\n1. Откройте ApazPlayer на ТВ, PS5 или ПК.\n2. Отсканируйте QR-код на экране телефоном (или введите MAC-адрес и Device Key в Клиентском портале).\n3. Выберите 1 год (5,99 €), Навсегда (9,99 €) или введите ваучер.\n4. Нажмите «Обновить» в ApazPlayer — готово!",
+      de: "Aktiviere dein Gerät in 30 Sekunden:\n1. Öffne ApazPlayer auf deinem TV, PS5 oder PC.\n2. Scanne den QR-Code auf dem Bildschirm mit deinem Handy (oder gib deine MAC-Adresse + Device Key im Client-Portal ein).\n3. Wähle 1 Jahr (€5,99), Lebenslang (€9,99) oder löse einen Gutschein-Code ein.\n4. Klicke auf „Aktualisieren“ in ApazPlayer — du bist freigeschaltet!",
+      it: "Attiva il tuo dispositivo in 30 secondi:\n1. Apri ApazPlayer sulla tua TV, PS5 o PC.\n2. Scansiona il codice QR sullo schermo con il tuo telefono (o inserisci il tuo indirizzo MAC + Device Key nel Portale Clienti).\n3. Scegli 1 anno (€5,99), a vita (€9,99) o riscattare un codice voucher.\n4. Clicca su “Aggiorna” in ApazPlayer — sei sbloccato!",
+      nl: "Activeer je apparaat in 30 seconden:\n1. Open ApazPlayer op je TV, PS5 of PC.\n2. Scan de QR-code op het scherm met je telefoon (of voer je MAC-adres + Device Key in het Klantenportaal in).\n3. Kies 1 jaar (€5,99), levenslang (€9,99) of verzilver een vouchercode.\n4. Klik op “Vernieuwen” in ApazPlayer — je bent ontgrendeld!",
     },
     link: {
       label: {
@@ -481,6 +588,9 @@ const QA_BANK: QaItem[] = [
         ja: "デバイスを有効化",
         zh: "激活我的设备",
         ru: "Активировать устройство",
+        de: "Aktiviere mein Gerät",
+        it: "Attiva il mio dispositivo",
+        nl: "Activeer mijn apparaat",
       },
       href: "/portal",
     },
@@ -511,6 +621,9 @@ const QA_BANK: QaItem[] = [
       ja: "リモコンでの文字入力は不要です！MACアドレスとデバイスキーでクライアントポータルにログイン（またはQRコードをスキャン）し、スマホからM3UリンクやXtream情報を貼り付けてください。すべてAES-256で暗号化され、画面に自動同期されます。",
       zh: "无需用电视遥控器逐字输入！使用 MAC 地址 + Device Key 登录客户门户（或直接扫描二维码），然后在手机上粘贴您的 M3U 链接或 Xtream 账号。所有信息均经 AES-256 加密并自动同步到您的设备。",
       ru: "Не нужно вводить ссылки с пульта ТВ! Войдите в Клиентский портал по MAC + Device Key (или отсканируйте QR-код) и вставьте ссылку M3U или данные Xtream с телефона. Всё шифруется по AES-256 и синхронизируется автоматически.",
+      de: "Keine Notwendigkeit, mit deiner TV-Fernbedienung zu tippen! Melde dich im Kundenportal mit deiner MAC + Geräte-Schlüssel an (oder scanne den QR-Code), und füge dann deinen M3U-Link oder Xtream-Anmeldeinformationen von deinem Telefon ein. Alles ist AES-256 verschlüsselt und wird automatisch synchronisiert.",
+      it: "Non c'è bisogno di digitare con il telecomando della TV! Accedi al Portale Clienti con il tuo MAC + Chiave Dispositivo (o scansiona il Codice QR), quindi incolla il tuo link M3U o le credenziali Xtream dal tuo telefono. Tutto è crittografato con AES-256 e sincronizzato automaticamente.",
+      nl: "Geen behoefte om met je TV-afstandsbediening te typen! Meld je aan bij het Klantenportaal met je MAC + Apparaatsleutel (of scan de QR-code), en plak vervolgens je M3U-link of Xtream-inloggegevens van je telefoon. Alles is AES-256 versleuteld en wordt automatisch gesynchroniseerd.",
     },
     link: {
       label: {
@@ -522,6 +635,9 @@ const QA_BANK: QaItem[] = [
         ja: "プレイリストを管理",
         zh: "管理我的播放列表",
         ru: "Управлять плейлистами",
+        de: "Verwalte meine Wiedergabelisten",
+        it: "Gestisci le mie playlist",
+        nl: "Beheer mijn afspeellijsten",
       },
       href: "/portal",
     },
@@ -537,6 +653,9 @@ const QA_BANK: QaItem[] = [
       ja: "B2B販売代理店パネルでは、法人様向けのボリューム割引、有効期限なしのクレジット、ワンクリックMAC有効化、サブ代理店管理、MAC移行・一括DNS変更を提供しています。アカウント開設は support@apazplayer.com までご連絡ください！",
       zh: "我们的 B2B 经销商后台为专业合作伙伴提供阶梯优惠价：积分永久有效、一键激活 MAC、子经销商管理、MAC 转移以及批量更换 DNS。请发送邮件至 support@apazplayer.com 开通您的账户！",
       ru: "Наша B2B-панель реселлера предлагает выгодные оптовые тарифы: бессрочные кредиты, активацию MAC в 1 клик, создание субреселлеров, перенос MAC и массовую замену DNS. Напишите на support@apazplayer.com для открытия аккаунта!",
+      de: "Unser B2B-Reseller-Panel bietet exklusive Mengenpreise für Fachleute mit unbefristeten Guthaben, 1-Klick-MAC-Aktivierung, Sub-Reseller, MAC-Transfer und Massen-DNS-Ersetzung. E-Mail an support@apazplayer.com, um dein Konto zu eröffnen!",
+      it: "Il nostro pannello rivenditore B2B offre prezzi esclusivi per volume per professionisti con crediti non scaduti, attivazione MAC con un clic, sub-rivenditori, trasferimento MAC e sostituzione DNS in blocco. Invia un'email a support@apazplayer.com per aprire il tuo account!",
+      nl: "Ons B2B-resellerpaneel biedt exclusieve volumekortingen voor professionals met niet-vervalde tegoeden, 1-klik MAC-activatie, sub-resellers, MAC-overdracht en bulk DNS-vervanging. Stuur een e-mail naar support@apazplayer.com om je account te openen!",
     },
     link: {
       label: {
@@ -548,6 +667,9 @@ const QA_BANK: QaItem[] = [
         ja: "販売代理店エリア",
         zh: "经销商专区",
         ru: "Кабинет реселлера",
+        de: "Wiederverkäuferbereich",
+        it: "Area Rivenditore",
+        nl: "Resellergebied",
       },
       href: "/reseller",
     },
@@ -591,6 +713,9 @@ const QA_BANK: QaItem[] = [
       ja: "ApazPlayerはWindows、macOS、Android / Android TV / Google TV、PlayStation 5、Samsung Tizen、LG webOSに対応しています。公式サイトから最新バージョンをダウンロードできます。",
       zh: "ApazPlayer 支持 Windows、macOS、Android 与 Android TV / Google TV、PlayStation 5、Samsung Tizen 以及 LG webOS。您可以直接从官网下载最新版本。",
       ru: "ApazPlayer доступен на Windows, macOS, Android и Android TV / Google TV, PlayStation 5, Samsung Tizen и LG webOS. Вы можете скачать последнюю версию на нашем официальном сайте.",
+      de: "ApazPlayer ist verfügbar auf Windows, macOS, Android & Android TV / Google TV, PlayStation 5, Samsung Tizen und LG webOS. Du kannst die neueste Version direkt von unserer offiziellen Seite herunterladen.",
+      it: "ApazPlayer è disponibile su Windows, macOS, Android e Android TV / Google TV, PlayStation 5, Samsung Tizen e LG webOS. Puoi scaricare l'ultima versione direttamente dal nostro sito ufficiale.",
+      nl: "ApazPlayer is beschikbaar op Windows, macOS, Android en Android TV / Google TV, PlayStation 5, Samsung Tizen en LG webOS. Je kunt de nieuwste versie rechtstreeks van onze officiële site downloaden.",
     },
     link: {
       label: {
@@ -602,6 +727,9 @@ const QA_BANK: QaItem[] = [
         ja: "ApazPlayer をダウンロード",
         zh: "下载 ApazPlayer",
         ru: "Скачать ApazPlayer",
+        de: "Lade ApazPlayer herunter",
+        it: "Scarica ApazPlayer",
+        nl: "Download ApazPlayer",
       },
       href: "https://apazplayer.com",
     },
@@ -781,6 +909,48 @@ const HANDOFF_COPY: Record<
     aiFirstHint: "Наш ИИ-ассистент мгновенно решает большинство вопросов и при необходимости переводит чат на команду.",
     tryAiBtn: "Сначала спросить ИИ",
   },
+  de: {
+    title: "Übertragung an den menschlichen Support",
+    subtitle:
+      "Deine Unterhaltung wird direkt an unser Team gesendet – du musst nichts wiederholen.",
+    ctaBtn: "Dieses Gespräch an unser Team übertragen",
+    manualLink: "Immer noch nicht gelöst? Sprich mit einem menschlichen Agenten",
+    emailPh: "Deine E-Mail-Adresse *",
+    macPh: "MAC-Adresse (optional, z.B. AA:BB:…)",
+    confirmBtn: "Jetzt live übertragen",
+    transferring: "Übertrage…",
+    cancel: "Mit KI fortfahren",
+    aiFirstHint: "Unser KI-Assistent löst die meisten Probleme sofort (und übergibt automatisch an unser Team, falls nötig).",
+    tryAiBtn: "Frag zuerst die KI",
+  },
+  it: {
+    title: "Trasferisci al supporto umano",
+    subtitle:
+      "La tua conversazione sarà inviata direttamente al nostro team — non è necessario ripetere nulla.",
+    ctaBtn: "Trasferisci questa chat al nostro team",
+    manualLink: "Ancora non risolto? Parla con un agente umano",
+    emailPh: "Il tuo indirizzo email *",
+    macPh: "Indirizzo MAC (opzionale, es. AA:BB:…)",
+    confirmBtn: "Trasferisci ora in diretta",
+    transferring: "Trasferimento in corso…",
+    cancel: "Continua con l'IA",
+    aiFirstHint: "Il nostro assistente IA risolve la maggior parte dei problemi istantaneamente (e passa automaticamente al nostro team se necessario).",
+    tryAiBtn: "Chiedi prima all'IA",
+  },
+  nl: {
+    title: "Overdragen aan menselijke ondersteuning",
+    subtitle:
+      "Je gesprek wordt rechtstreeks naar ons team gestuurd — je hoeft niets te herhalen.",
+    ctaBtn: "Dit gesprek naar ons team overdragen",
+    manualLink: "Nog steeds niet opgelost? Praat met een menselijke agent",
+    emailPh: "Je e-mailadres *",
+    macPh: "MAC-adres (optioneel, bijv. AA:BB:…)",
+    confirmBtn: "Nu live overdragen",
+    transferring: "Overdragen…",
+    cancel: "Doorgaan met AI",
+    aiFirstHint: "Onze AI-assistent lost de meeste problemen onmiddellijk op (en geeft automatisch door aan ons team indien nodig).",
+    tryAiBtn: "Vraag eerst AI",
+  },
 };
 
 export function SupportChatWidget() {
@@ -959,6 +1129,7 @@ export function SupportChatWidget() {
           category: escalationCategory || "support",
           subject: finalSubject,
           message: transcript.slice(0, 3950),
+          lang,
         }),
       });
       const data = await res.json();
@@ -1036,6 +1207,7 @@ export function SupportChatWidget() {
           category: tCategory,
           subject: tSubject,
           message: tMessage,
+          lang,
         }),
       });
       const data = await res.json();
@@ -1088,7 +1260,7 @@ export function SupportChatWidget() {
     }
   }
 
-  if (pathname?.startsWith("/admin")) {
+  if (pathname?.startsWith("/admin") || pathname?.startsWith("/vip")) {
     return null;
   }
 
@@ -1166,6 +1338,33 @@ export function SupportChatWidget() {
       other: "Другое",
       refresh: "Обновить",
     },
+    de: {
+      bug: "Fehler / Problem",
+      activation: "Aktivierung / MAC",
+      payment: "Zahlung",
+      suggestion: "Vorschlag",
+      support: "Andere Frage",
+      other: "Sonstiges",
+      refresh: "Aktualisieren",
+    },
+    it: {
+      bug: "Bug / Problema",
+      activation: "Attivazione / MAC",
+      payment: "Pagamento",
+      suggestion: "Suggerimento",
+      support: "Altra domanda",
+      other: "Altro",
+      refresh: "Aggiorna",
+    },
+    nl: {
+      bug: "Fout / Probleem",
+      activation: "Activatie / MAC",
+      payment: "Betaling",
+      suggestion: "Suggestie",
+      support: "Andere vraag",
+      other: "Overig",
+      refresh: "Vernieuwen",
+    },
   }[lang];
 
   return (
@@ -1208,36 +1407,38 @@ export function SupportChatWidget() {
               </button>
             </div>
 
-            {/* 2-Tab Switcher: Assistant vs Support Ticket */}
-            <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl bg-[#040a18]/70 p-1">
-              <button
-                type="button"
-                onClick={() => setMode("assistant")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
-                  mode === "assistant"
-                    ? "bg-[#40baff]/25 text-white"
-                    : "text-[#8e9bb5] hover:text-white"
-                }`}
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                {copy.tabAssistant}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("support");
-                  if (savedTickets.length === 0) setSupportView("new");
-                }}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
-                  mode === "support"
-                    ? "bg-[#7dede5]/25 text-white"
-                    : "text-[#8e9bb5] hover:text-white"
-                }`}
-              >
-                <LifeBuoy className="h-3.5 w-3.5" />
-                {copy.tabSupport}
-              </button>
-            </div>
+            {/* 2-Tab Switcher: only show Support Ticket tab if user already has tickets or AI escalated */}
+            {(savedTickets.length > 0 || escalationReady || mode === "support") && (
+              <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl bg-[#040a18]/70 p-1">
+                <button
+                  type="button"
+                  onClick={() => setMode("assistant")}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
+                    mode === "assistant"
+                      ? "bg-[#40baff]/25 text-white"
+                      : "text-[#8e9bb5] hover:text-white"
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {copy.tabAssistant}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("support");
+                    if (savedTickets.length === 0) setSupportView("new");
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
+                    mode === "support"
+                      ? "bg-[#7dede5]/25 text-white"
+                      : "text-[#8e9bb5] hover:text-white"
+                  }`}
+                >
+                  <LifeBuoy className="h-3.5 w-3.5" />
+                  {copy.tabSupport}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* MODE 1: INSTANT ASSISTANT */}

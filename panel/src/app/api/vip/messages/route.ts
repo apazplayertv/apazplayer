@@ -1,17 +1,30 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { hashSecret, normalizeMac } from "@/lib/crypto";
-import { getMailConfig, sendSupportEmail } from "@/lib/mail";
+import { extractDeviceContact, saveDeviceContact } from "@/lib/device-contact";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
 import {
   deleteSupportAttachments,
   formatMessageWithAttachments,
   parseMessageAttachments,
-  stripAttachmentsForEmail,
+  uploadSupportAttachment,
+  validateAttachmentFile,
   type MessageAttachment,
 } from "@/lib/support-attachments";
-import { deriveDeviceMemberCode, getVipSession } from "@/lib/vip-auth";
+import { normalizeLang, type PanelLang } from "@/lib/i18n";
+import { runSupportAi, type SupportAiHistoryItem } from "@/lib/support-ai-engine";
+import { getVipSession } from "@/lib/vip-auth";
+import { sendAdminTelegramAlert } from "@/lib/telegram";
+import { translateToFrenchIfNeeded } from "@/lib/telegram-translate";
+import { findDeviceByMemberCode } from "@/lib/vip-device";
+import {
+  formatAiMessageBody,
+  formatEscalatedNoteBody,
+  isThreadAiActive,
+  stripAiMarkers,
+} from "@/lib/vip-thread-ai";
+import { sendVipMemberWelcomeEmail } from "@/lib/welcome-email";
 
 export const runtime = "nodejs";
 
@@ -39,15 +52,10 @@ async function resolveSessionMac(
 ): Promise<string | null> {
   if (session.macAddress) return session.macAddress;
   if (/^APZ-[A-Z2-9]{6}$/i.test(session.code)) {
-    const { data: candidates } = await admin
-      .from("devices")
-      .select("mac_address")
-      .neq("status", "banned")
-      .order("last_seen_at", { ascending: false })
-      .limit(5000);
-    const normCode = session.code.toUpperCase();
-    const found = (candidates || []).find(
-      (c) => c.mac_address && deriveDeviceMemberCode(c.mac_address) === normCode
+    const found = await findDeviceByMemberCode<{ id: string; mac_address: string }>(
+      admin,
+      session.code,
+      "id, mac_address"
     );
     if (found?.mac_address) return found.mac_address;
   }
@@ -201,13 +209,49 @@ export async function POST(request: Request) {
     subject?: string;
     message?: string;
     email?: string;
+    phone?: string;
+    lang?: string;
     category?: string;
+    ai_context?: string;
+    escalate_to_human?: boolean;
     attachments?: MessageAttachment[];
-  };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
+  } = {};
+  let incomingFiles: File[] = [];
+
+  const contentType = (request.headers.get("content-type") || "").toLowerCase();
+  if (contentType.includes("multipart/form-data")) {
+    try {
+      const form = await request.formData();
+      body = {
+        ticket_id: String(form.get("ticket_id") || "").trim() || undefined,
+        subject: String(form.get("subject") || "").trim() || undefined,
+        message: String(form.get("message") || ""),
+        email: String(form.get("email") || "").trim() || undefined,
+        phone: String(form.get("phone") || "").trim() || undefined,
+        lang: String(form.get("lang") || "").trim() || undefined,
+        category: String(form.get("category") || "").trim() || undefined,
+        ai_context: String(form.get("ai_context") || "").trim() || undefined,
+      };
+      incomingFiles = form
+        .getAll("files")
+        .filter((f): f is File => f instanceof File && f.size > 0)
+        .slice(0, 5);
+    } catch {
+      return NextResponse.json({ error: "Requête multipart invalide." }, { status: 400 });
+    }
+  } else {
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
+    }
+  }
+
+  for (const file of incomingFiles) {
+    const check = validateAttachmentFile(file);
+    if (!check.ok) {
+      return NextResponse.json({ error: check.error }, { status: 400 });
+    }
   }
 
   const rawText = String(body.message || "").trim().slice(0, 3000);
@@ -216,7 +260,8 @@ export async function POST(request: Request) {
         (a) => a && typeof a.path === "string" && typeof a.name === "string"
       ).slice(0, 5)
     : [];
-  if (rawText.length < 2 && incomingAttachments.length === 0) {
+  const isEscalationRequest = Boolean(body.escalate_to_human && body.ticket_id);
+  if (!isEscalationRequest && rawText.length < 2 && incomingAttachments.length === 0 && incomingFiles.length === 0) {
     return NextResponse.json({ error: "Votre message est trop court." }, { status: 400 });
   }
   const message = rawText;
@@ -247,6 +292,97 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Conversation introuvable." }, { status: 404 });
     }
 
+    const reqLang: PanelLang = normalizeLang(body.lang || "fr");
+    const ESCALATED_NOTE_TEXT: Record<PanelLang, string> = {
+      fr: "Conversation transmise à notre équipe humaine. Un conseiller va vous répondre rapidement.",
+      en: "Conversation transferred to our human team. An advisor will reply shortly.",
+      es: "Conversación transferida a nuestro equipo humano. Un asesor te responderá pronto.",
+      pt: "Conversa transferida para nossa equipe humana. Um atendente responderá em breve.",
+      ar: "تم تحويل المحادثة إلى فريقنا البشري. سيرد عليك أحد المستشارين قريباً.",
+      ja: "この会話は担当チームへ引き継がれました。担当者が間もなくご連絡します。",
+      zh: "对话已转交给人工团队，顾问将尽快回复您。",
+      ru: "Диалог передан нашей команде. Специалист скоро ответит.",
+      de: "Das Gespräch wurde an unser menschliches Team übergeben. Ein Berater antwortet in Kürze.",
+      it: "Conversazione trasferita al nostro team umano. Un consulente risponderà a breve.",
+      nl: "Gesprek doorgestuurd naar ons menselijke team. Een adviseur antwoordt je binnenkort.",
+    };
+
+    const { data: existingMsgs } = await admin
+      .from("support_messages")
+      .select("id, sender, body, created_at")
+      .eq("ticket_id", ticket.id)
+      .order("created_at", { ascending: true });
+    const threadMsgs = (existingMsgs || []) as Array<{
+      id: string;
+      sender: "user" | "admin";
+      body: string;
+      created_at: string;
+    }>;
+
+    // Sub-case 1A: Explicit handoff from AI assistant to human team
+    if (body.escalate_to_human) {
+      const noteText = ESCALATED_NOTE_TEXT[reqLang] || ESCALATED_NOTE_TEXT.fr;
+      const { data: escMsg } = await admin
+        .from("support_messages")
+        .insert({
+          ticket_id: ticket.id,
+          sender: "user",
+          body: formatEscalatedNoteBody(noteText),
+        })
+        .select("id, sender, body, created_at")
+        .single();
+
+      await admin
+        .from("support_tickets")
+        .update({
+          status: "open",
+          unread_by_admin: true,
+          unread_by_user: false,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", ticket.id);
+
+      const recentUserText = threadMsgs
+        .filter((m) => m.sender === "user")
+        .map((m) => stripAiMarkers(parseMessageAttachments(m.body).text).text)
+        .filter(Boolean)
+        .slice(-3)
+        .join("\n— ");
+      const escPreview = recentUserText.length > 320 ? `${recentUserText.slice(0, 317)}...` : recentUserText;
+      const escTr = recentUserText ? await translateToFrenchIfNeeded(recentUserText) : null;
+      const escLines =
+        escTr && !escTr.isFrench && escTr.frenchText
+          ? [
+              `🌐 Langue : ${escTr.detectedLang.toUpperCase()} (traduit auto)`,
+              `🇫🇷 ${escTr.frenchText.length > 350 ? `${escTr.frenchText.slice(0, 347)}...` : escTr.frenchText}`,
+              `Original : ${escPreview}`,
+            ]
+          : [escPreview || "(Demande de relais humain depuis l'échange +7j)"];
+
+      await sendAdminTelegramAlert({
+        title: `🙋 RELAIS HUMAIN DEMANDÉ · ${ticket.ticket_code}`,
+        lines: [
+          `Membre : ${session.code}`,
+          ticket.mac_address ? `MAC : ${ticket.mac_address}` : null,
+          ticket.email && !ticket.email.endsWith("@member.apazplayer.local") ? `E-mail : ${ticket.email}` : null,
+          ticket.subject ? `Objet : ${ticket.subject}` : null,
+          "",
+          ...escLines,
+        ],
+        ctaLabel: "Répondre dans le panel Admin",
+        ctaUrl: "https://panel.apazplayer.com/admin",
+        silent: false,
+      }).catch((err) => {
+        console.error("[vip/messages] escalation telegram alert failed:", err);
+      });
+
+      return NextResponse.json({
+        ok: true,
+        escalated: true,
+        message: escMsg,
+      });
+    }
+
     const safeAttachments = incomingAttachments.filter((a) =>
       a.path.startsWith(`${ticket.id}/`)
     );
@@ -266,16 +402,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Impossible d'envoyer le message." }, { status: 500 });
     }
 
-    await admin
-      .from("support_tickets")
-      .update({
-        status: "open",
-        unread_by_admin: true,
-        unread_by_user: false,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", ticket.id);
-
     // Record immediate VIP presence ping when member replies
     void admin.from("audit_logs").insert({
       actor_role: "device",
@@ -289,6 +415,98 @@ export async function POST(request: Request) {
       },
     });
 
+    // Sub-case 1B: AI assistant automatically takes over replies inside active +7d trial threads
+    const aiActive = safeAttachments.length === 0 && isThreadAiActive(ticket.subject, threadMsgs);
+    if (aiActive && message) {
+      const history: SupportAiHistoryItem[] = threadMsgs
+        .slice(-10)
+        .map((m) => {
+          const clean = stripAiMarkers(parseMessageAttachments(m.body).text).text;
+          return {
+            role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
+            content: clean.slice(0, 750),
+          };
+        })
+        .filter((h) => h.content.length > 0);
+
+      const aiResult = await runSupportAi({
+        request,
+        message: message.slice(0, 600),
+        lang: reqLang,
+        history,
+        vipSession: session,
+      });
+
+      const nowIso = new Date().toISOString();
+      const { data: aiInserted } = await admin
+        .from("support_messages")
+        .insert({
+          ticket_id: ticket.id,
+          sender: "admin",
+          body: formatAiMessageBody(aiResult.reply, aiResult.should_escalate),
+        })
+        .select("id, sender, body, created_at")
+        .single();
+
+      await admin
+        .from("support_tickets")
+        .update({
+          status: "open",
+          unread_by_admin: false,
+          unread_by_user: false,
+          updated_at: nowIso,
+        })
+        .eq("id", ticket.id);
+
+      return NextResponse.json({
+        ok: true,
+        ai_handled: true,
+        should_escalate: aiResult.should_escalate,
+        message: inserted,
+        ai_message: aiInserted || null,
+      });
+    }
+
+    await admin
+      .from("support_tickets")
+      .update({
+        status: "open",
+        unread_by_admin: true,
+        unread_by_user: false,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", ticket.id);
+
+    // Real-time audible Telegram alert for member reply (auto-translated to French if needed)
+    const replyPreview = message.length > 280 ? `${message.slice(0, 277)}...` : message;
+    const replyTr = message ? await translateToFrenchIfNeeded(message) : null;
+    const replyBodyLines =
+      replyTr && !replyTr.isFrench && replyTr.frenchText
+        ? [
+            `🌐 Langue : ${replyTr.detectedLang.toUpperCase()} (traduit auto)`,
+            `🇫🇷 ${replyTr.frenchText.length > 350 ? `${replyTr.frenchText.slice(0, 347)}...` : replyTr.frenchText}`,
+            `Original : ${replyPreview}`,
+          ]
+        : [replyPreview || (safeAttachments.length > 0 ? "(Pièce jointe)" : "")];
+
+    await sendAdminTelegramAlert({
+      title: `💬 MESSAGE MEMBRE VIP · ${ticket.ticket_code}`,
+      lines: [
+        `Membre : ${session.code}`,
+        ticket.mac_address ? `MAC : ${ticket.mac_address}` : null,
+        ticket.email && !ticket.email.endsWith("@member.apazplayer.local") ? `E-mail : ${ticket.email}` : null,
+        ticket.subject ? `Objet : ${ticket.subject}` : null,
+        safeAttachments.length > 0 ? `📎 ${safeAttachments.length} pièce(s) jointe(s)` : null,
+        "",
+        ...replyBodyLines,
+      ],
+      ctaLabel: "Répondre dans le panel Admin",
+      ctaUrl: "https://panel.apazplayer.com/admin",
+      silent: false,
+    }).catch((err) => {
+      console.error("[vip/messages] reply telegram alert failed:", err);
+    });
+
     // No per-reply email to admin during an ongoing conversation (prevents inbox spam;
     // live alerts, sound chime, browser notifications and the Admin banner handle replies).
     return NextResponse.json({ ok: true, message: inserted });
@@ -298,32 +516,99 @@ export async function POST(request: Request) {
   const subject = String(body.subject || "").trim().slice(0, 120) || "Message depuis l'Espace Membre";
   const rawEmail = String(body.email || "").trim().toLowerCase();
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) ? rawEmail : null;
+  const rawPhone = String(body.phone || "").trim().slice(0, 40);
+  const phoneDigits = rawPhone.replace(/[^\d]/g, "");
+  const validPhone =
+    phoneDigits.length >= 8 && !/^(\d)\1+$/.test(phoneDigits) ? rawPhone : null;
   const allowedCats = new Set(["activation", "payment", "bug", "suggestion", "support"]);
   const category = body.category && allowedCats.has(body.category) ? body.category : "support";
 
   let devicePlatform = "other";
+  let deviceCountry: string | null = null;
+  let deviceId: string | null = session.deviceId || null;
+  let existingContact: { email: string | null; phone: string | null; name: string | null } = {
+    email: null,
+    phone: null,
+    name: null,
+  };
   let fallbackEmail = validEmail;
-  if (session.deviceId) {
+  if (!deviceId && resolvedMac) {
+    const { data: macDev } = await admin
+      .from("devices")
+      .select("id")
+      .eq("mac_address", resolvedMac)
+      .maybeSingle();
+    if (macDev?.id) deviceId = String(macDev.id);
+  }
+  if (deviceId) {
     const [devRes, payRes] = await Promise.all([
-      admin.from("devices").select("platform").eq("id", session.deviceId).maybeSingle(),
+      admin.from("devices").select("*").eq("id", deviceId).maybeSingle(),
       !fallbackEmail
         ? admin
             .from("payments")
             .select("customer_email")
-            .eq("device_id", session.deviceId)
+            .eq("device_id", deviceId)
             .not("customer_email", "is", null)
             .order("created_at", { ascending: false })
             .limit(1)
         : Promise.resolve({ data: [] }),
     ]);
-    if (devRes.data?.platform) devicePlatform = mapPlatform(devRes.data.platform);
+    if (devRes.data) {
+      const row = devRes.data as Record<string, unknown>;
+      if (typeof row.platform === "string") devicePlatform = mapPlatform(row.platform);
+      if (typeof row.country_code === "string") deviceCountry = row.country_code;
+      else if (typeof row.last_country === "string") deviceCountry = row.last_country;
+      existingContact = extractDeviceContact(row);
+    }
+    if (!fallbackEmail && existingContact.email) {
+      fallbackEmail = existingContact.email.toLowerCase();
+    }
     if (!fallbackEmail && payRes.data?.[0]?.customer_email) {
       fallbackEmail = payRes.data[0].customer_email;
     }
   }
 
+  const effectiveEmail = fallbackEmail;
+  const effectivePhone = validPhone || existingContact.phone;
+
+  if (!effectiveEmail && !effectivePhone) {
+    return NextResponse.json(
+      {
+        error: "Veuillez renseigner votre adresse e-mail ou votre numéro WhatsApp pour recevoir notre réponse.",
+        code: "CONTACT_REQUIRED",
+      },
+      { status: 400 }
+    );
+  }
+
+  // Persist newly provided contact details on the member's device profile
+  const isBrandNewEmail =
+    Boolean(validEmail) &&
+    validEmail !== (existingContact.email || "").trim().toLowerCase();
+  if (deviceId && (validEmail || validPhone)) {
+    const nextEmail = validEmail || existingContact.email;
+    const nextPhone = validPhone || existingContact.phone;
+    if (nextEmail !== existingContact.email || nextPhone !== existingContact.phone) {
+      await saveDeviceContact(admin, deviceId, {
+        email: nextEmail,
+        phone: nextPhone,
+        name: existingContact.name,
+      }).catch(() => {});
+    }
+  }
+
   const mac = resolvedMac ? normalizeMac(resolvedMac) : null;
-  const ticketEmail = fallbackEmail || `${session.code.toLowerCase()}@member.apazplayer.local`;
+  if (isBrandNewEmail && validEmail) {
+    sendVipMemberWelcomeEmail({
+      to: validEmail,
+      memberCode: session.code,
+      macAddress: mac,
+      customerName: existingContact.name,
+      lang: body.lang,
+      countryCode: deviceCountry,
+    }).catch(() => {});
+  }
+  const ticketEmail = effectiveEmail || `${session.code.toLowerCase()}@member.apazplayer.local`;
   const ticketCode = generateMemberTicketCode();
   const accessTokenHash = hashSecret(crypto.randomBytes(24).toString("hex"));
 
@@ -348,38 +633,69 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Impossible de créer la conversation." }, { status: 500 });
   }
 
+  const uploadedAttachments: MessageAttachment[] = [];
+  for (const file of incomingFiles) {
+    try {
+      const att = await uploadSupportAttachment(admin, ticket.id, file);
+      uploadedAttachments.push(att);
+    } catch {
+      // Skip individual failed upload without failing the whole thread
+    }
+  }
+  const storedFirstBody = formatMessageWithAttachments(message, uploadedAttachments);
+
   const { data: firstMsg } = await admin
     .from("support_messages")
     .insert({
       ticket_id: ticket.id,
       sender: "user",
-      body: message,
+      body: storedFirstBody,
     })
     .select("id, sender, body, created_at")
     .single();
 
-  const cfg = getMailConfig();
-  if (cfg) {
-    sendSupportEmail({
-      to: cfg.user,
-      replyTo: validEmail || undefined,
-      subject: `[Espace Membre] ${ticketCode} — ${subject}`,
-      badge: "NOUVEAU MESSAGE MEMBRE",
-      headline: `Message de ${session.code}`,
-      includeSignature: true,
-      ctaLabel: "Répondre dans le panel Admin",
-      ctaUrl: "https://panel.apazplayer.com/admin",
-      text: [
-        `Code Membre : ${session.code}`,
-        ...(mac ? [`Adresse MAC : ${mac}`] : []),
-        ...(fallbackEmail ? [`E-mail : ${fallbackEmail}`] : []),
-        `Sujet : ${subject}`,
-        "",
-        stripAttachmentsForEmail(message),
-      ].join("\n"),
-    }).catch(() => {});
-  }
+  // Real-time audible Telegram alert for new member conversation (auto-translated to French if needed)
+  const firstPreview = message.length > 280 ? `${message.slice(0, 277)}...` : message;
+  const hiddenAiContext = String(body.ai_context || "").trim().slice(0, 900);
+  const firstTr = message ? await translateToFrenchIfNeeded(message) : null;
+  const firstBodyLines =
+    firstTr && !firstTr.isFrench && firstTr.frenchText
+      ? [
+          `🌐 Langue : ${firstTr.detectedLang.toUpperCase()} (traduit auto)`,
+          `🇫🇷 ${firstTr.frenchText.length > 350 ? `${firstTr.frenchText.slice(0, 347)}...` : firstTr.frenchText}`,
+          `Original : ${firstPreview}`,
+        ]
+      : [firstPreview || (uploadedAttachments.length > 0 ? "(Pièce jointe)" : "")];
 
+  await sendAdminTelegramAlert({
+    title: `💬 NOUVEAU MESSAGE MEMBRE VIP · ${ticket.ticket_code}`,
+    lines: [
+      `Membre : ${session.code}`,
+      mac ? `MAC : ${mac}` : null,
+      effectiveEmail ? `E-mail : ${effectiveEmail}` : null,
+      effectivePhone ? `Téléphone : ${effectivePhone}` : null,
+      `Plateforme : ${devicePlatform} · Catégorie : ${category}`,
+      `Objet : ${subject}`,
+      uploadedAttachments.length > 0 ? `📎 ${uploadedAttachments.length} pièce(s) jointe(s)` : null,
+      "",
+      ...firstBodyLines,
+      ...(hiddenAiContext
+        ? [
+            "",
+            `📝 Résumé échange préalable (masqué au client) :`,
+            hiddenAiContext.length > 600 ? `${hiddenAiContext.slice(0, 597)}...` : hiddenAiContext,
+          ]
+        : []),
+    ],
+    ctaLabel: "Répondre dans le panel Admin",
+    ctaUrl: "https://panel.apazplayer.com/admin",
+    silent: false,
+  }).catch((err) => {
+    console.error("[vip/messages] new thread telegram alert failed:", err);
+  });
+
+  // Member messages stay exclusively inside the panel's live Admin messaging
+  // (no alert email sent to the real support inbox, which is reserved for VIP Pass requests & security/dispute alerts).
   return NextResponse.json({
     ok: true,
     thread: {
@@ -451,10 +767,16 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Impossible de supprimer le message." }, { status: 500 });
   }
 
+  const nowIso = new Date().toISOString();
+  await admin
+    .from("support_tickets")
+    .update({ updated_at: nowIso })
+    .eq("id", ticket.id);
+
   const { attachments } = parseMessageAttachments(msg.body || "");
   if (attachments.length > 0) {
     await deleteSupportAttachments(admin, attachments);
   }
 
-  return NextResponse.json({ ok: true, deletedId: messageId });
+  return NextResponse.json({ ok: true, deletedId: messageId, updated_at: nowIso });
 }

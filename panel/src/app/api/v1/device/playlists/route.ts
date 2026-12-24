@@ -6,7 +6,7 @@ import {
   verifySecret,
   verifyToken,
 } from "@/lib/crypto";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkRateLimitShared, getClientIp } from "@/lib/rate-limit";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DevicePlaylistRow, DeviceRow, PlaylistPayload } from "@/lib/types";
 
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
     if (mac && key) {
       const ip = getClientIp(request);
       const normMac = normalizeMac(mac);
-      const rl = checkRateLimit(`device_playlists:${ip}:${normMac}`, 10, 60_000);
+      const rl = await checkRateLimitShared(`device_playlists:${ip}:${normMac}`, 10, 60_000);
       if (!rl.allowed) {
         return NextResponse.json(
           { error: "Trop de tentatives. Réessayez dans un instant." },

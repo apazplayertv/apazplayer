@@ -7,7 +7,7 @@ import { resolveWelcomeLocale } from "@/lib/welcome-email";
 
 export const runtime = "nodejs";
 
-const VALID_LOCALES = new Set<MailLocale>(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru"]);
+const VALID_LOCALES = new Set<MailLocale>(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"]);
 
 const BADGE_BY_LOCALE: Record<MailLocale, string> = {
   fr: "Support Client",
@@ -18,6 +18,9 @@ const BADGE_BY_LOCALE: Record<MailLocale, string> = {
   ja: "カスタマーサポート",
   zh: "客户支持",
   ru: "Служба поддержки",
+  de: "Kundensupport",
+  it: "Supporto Clienti",
+  nl: "Klantenservice",
 };
 
 const PORTAL_CTA_BY_LOCALE: Record<MailLocale, string> = {
@@ -29,6 +32,9 @@ const PORTAL_CTA_BY_LOCALE: Record<MailLocale, string> = {
   ja: "ApazPlayer ポータルを開く",
   zh: "打开我的 ApazPlayer 门户",
   ru: "Открыть портал ApazPlayer",
+  de: "Mein ApazPlayer-Portal öffnen",
+  it: "Apri il mio portale ApazPlayer",
+  nl: "Open mijn ApazPlayer-portaal",
 };
 
 export async function POST(
@@ -50,6 +56,7 @@ export async function POST(
     text?: string;
     lang?: string;
     includePortalLink?: boolean;
+    template?: string;
   };
   try {
     body = await request.json();
@@ -60,6 +67,7 @@ export async function POST(
   const subject = String(body.subject || "").trim().slice(0, 200);
   const text = String(body.text || "").trim().slice(0, 10_000);
   const includePortalLink = Boolean(body.includePortalLink);
+  const template = typeof body.template === "string" ? body.template.trim().slice(0, 64) : undefined;
 
   if (!subject || !text) {
     return NextResponse.json({ error: "Objet et message requis." }, { status: 400 });
@@ -162,6 +170,7 @@ export async function POST(
         locale,
         mac: macAddress,
         include_portal_link: includePortalLink,
+        ...(template ? { template } : {}),
       },
     });
 

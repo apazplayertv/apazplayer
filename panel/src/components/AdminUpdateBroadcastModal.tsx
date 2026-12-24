@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Globe2, Loader2, Megaphone, Send, X } from "lucide-react";
 
-type LocaleCode = "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru";
+type LocaleCode = "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl";
 
 const FR_COUNTRIES = new Set([
   "FR", "BE", "CH", "LU", "MC", "MA", "DZ", "TN", "SN", "CI", "CM", "GA", "RE", "BF", "ML",
@@ -15,6 +15,9 @@ const PT_COUNTRIES = new Set(["BR", "PT", "AO", "MZ"]);
 const AR_COUNTRIES = new Set(["SA", "AE", "EG", "SY", "LY", "QA", "KW", "BH", "OM", "JO", "LB", "IQ"]);
 const ZH_COUNTRIES = new Set(["CN", "TW", "HK", "MO"]);
 const RU_COUNTRIES = new Set(["RU", "BY", "KZ", "KG"]);
+const DE_COUNTRIES = new Set(["DE", "AT"]);
+const IT_COUNTRIES = new Set(["IT", "SM", "VA"]);
+const NL_COUNTRIES = new Set(["NL"]);
 
 function detectLocale(countryCode?: string | null): LocaleCode {
   const cc = (countryCode || "").trim().toUpperCase();
@@ -25,6 +28,9 @@ function detectLocale(countryCode?: string | null): LocaleCode {
   if (cc === "JP") return "ja";
   if (ZH_COUNTRIES.has(cc)) return "zh";
   if (RU_COUNTRIES.has(cc)) return "ru";
+  if (DE_COUNTRIES.has(cc)) return "de";
+  if (IT_COUNTRIES.has(cc)) return "it";
+  if (NL_COUNTRIES.has(cc)) return "nl";
   return "en";
 }
 
@@ -37,6 +43,9 @@ const LOCALE_LABELS: Record<LocaleCode, string> = {
   ja: "JA",
   zh: "ZH",
   ru: "RU",
+  de: "DE",
+  it: "IT",
+  nl: "NL",
 };
 
 const PREVIEW_TEMPLATES: Record<
@@ -91,6 +100,24 @@ const PREVIEW_TEMPLATES: Record<
     defaultNotes:
       "• Повышена плавность и стабильность воспроизведения\n• Улучшены интерфейс и навигация\n• Общие исправления для ещё более комфортного просмотра",
   },
+  de: {
+    subject: (v) => `Neue ApazPlayer v${v} Aktualisierung verfügbar`,
+    intro: (v) => `Eine neue ApazPlayer-Aktualisierung (v${v}) wurde gerade veröffentlicht.`,
+    defaultNotes:
+      "• Verbesserte Spielerflüssigkeit und Wiedergabestabilität\n• Optimierungen der Benutzeroberfläche und Navigation\n• Allgemeine Fehlerbehebungen für ein noch besseres Seherlebnis",
+  },
+  it: {
+    subject: (v) => `Nuovo aggiornamento ApazPlayer v${v} disponibile`,
+    intro: (v) => `È stato appena rilasciato un nuovo aggiornamento di ApazPlayer (v${v}).`,
+    defaultNotes:
+      "• Miglioramenti della fluidità e stabilità della riproduzione\n• Ottimizzazioni dell'interfaccia e della navigazione\n• Correzioni generali per un'esperienza visiva ancora migliore",
+  },
+  nl: {
+    subject: (v) => `Nieuwe ApazPlayer v${v} update beschikbaar`,
+    intro: (v) => `Er is zojuist een nieuwe ApazPlayer-update (v${v}) uitgebracht.`,
+    defaultNotes:
+      "• Verbeterde soepelheid van de speler en stabiliteit van de afspelen\n• Optimalisaties van de interface en navigatie\n• Algemene bugfixes voor een nog betere kijkervaring",
+  },
 };
 
 export interface BroadcastRecipientPayment {
@@ -130,6 +157,9 @@ export function AdminUpdateBroadcastModal({
     ja: "",
     zh: "",
     ru: "",
+    de: "",
+    it: "",
+    nl: "",
   });
   const [previewLocale, setPreviewLocale] = useState<LocaleCode>("fr");
   const [sending, setSending] = useState(false);
@@ -137,7 +167,7 @@ export function AdminUpdateBroadcastModal({
 
   const recipientSummary = useMemo(() => {
     const seen = new Set<string>();
-    const byLocale: Record<LocaleCode, number> = { fr: 0, en: 0, es: 0, pt: 0, ar: 0, ja: 0, zh: 0, ru: 0 };
+    const byLocale: Record<LocaleCode, number> = { fr: 0, en: 0, es: 0, pt: 0, ar: 0, ja: 0, zh: 0, ru: 0, de: 0, it: 0, nl: 0 };
     for (const p of selectedPayments) {
       const email = (p.customer_email || "").trim().toLowerCase();
       if (!email || !email.includes("@") || seen.has(email)) continue;
@@ -359,7 +389,7 @@ export function AdminUpdateBroadcastModal({
             {customMode && (
               <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.02] p-3">
                 <div className="flex flex-wrap gap-1">
-                  {(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru"] as LocaleCode[]).map((loc) => (
+                  {(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"] as LocaleCode[]).map((loc) => (
                     <button
                       key={loc}
                       type="button"
@@ -399,7 +429,7 @@ export function AdminUpdateBroadcastModal({
                 Aperçu du message
               </span>
               <div className="flex gap-1">
-                {(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru"] as LocaleCode[]).map((loc) => (
+                {(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"] as LocaleCode[]).map((loc) => (
                   <button
                     key={loc}
                     type="button"

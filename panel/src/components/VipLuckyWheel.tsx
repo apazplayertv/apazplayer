@@ -314,6 +314,102 @@ const WHEEL_COPY: Record<
       "Войдите через Клиентский портал (QR-код) или с помощью кода участника APZ-XXXXXX, чтобы участвовать.",
     errorFallback: "Не удалось запустить колесо прямо сейчас.",
   },
+  de: {
+    badge: "VIP-Rad · 1 Drehung / Tag",
+    title: "Drehe, um deinen VIP-Preis zu gewinnen",
+    subtitle:
+      "1-Jahres- oder Lebenslange ApazPlayer-Lizenz, Android / Windows-Aktivierung oder 1-Monat / 3-Monat TV-Paket.",
+    spinBtn: "Drehe das Rad",
+    spinningBtn: "Drehen…",
+    alreadySpunBadge: "Nächste Drehung wird aufgeladen",
+    winHeading: "Herzlichen Glückwunsch! Du hast gewonnen:",
+    loseHeading: "Heute kein Glück!",
+    loseDesc:
+      "Komm morgen zurück, um dein Glück erneut zu versuchen! In der Zwischenzeit, entdecke deine exklusiven VIP-Mitgliederangebote direkt hier unten.",
+    autoActivatedNote:
+      "Deine Lizenz wurde automatisch auf deinem Gerät aktiviert! Drücke Aktualisieren in ApazPlayer.",
+    voucherNote:
+      "Kopiere diesen Aktivierungscode und löse ihn im Client-Portal auf deinem Android-Gerät oder Windows-PC ein.",
+    bouquetNote:
+      "Dein kostenloses TV-Paket wird innerhalb von 24 Stunden aktiviert (du musst deine App oder dein Portal nicht ständig aktualisieren). Unser VIP-Team wurde automatisch mit deinem Gewinncode benachrichtigt – du kannst die Aktivierung in deinen VIP-Nachrichten verfolgen.",
+    copyCode: "Code kopieren",
+    copied: "Kopiert!",
+    exploreVipBtn: "VIP-Angebote erkunden",
+    openMessagesBtn: "VIP-Nachrichten öffnen",
+    oneSpinNote: "1 kostenlose Drehung jeden Tag · Garantierter Preis bei der 7. Drehung",
+    nextSpinLabel: "Nächste Drehung in",
+    loyaltyTitle: "Treue",
+    loyaltySub: "Garantierter Preis bei der 7. Drehung!",
+    loyaltyReady: "Diese Drehung ist 100% garantiert zu gewinnen!",
+    dayUnit: "d",
+    noDeviceNote:
+      "Melde dich im Client-Portal (QR-Code) oder mit deinem APZ-XXXXXX-Mitgliedscode an, um zu drehen.",
+    errorFallback: "Derzeit kann das Rad nicht gedreht werden.",
+  },
+  it: {
+    badge: "Ruota VIP · 1 Giro / Giorno",
+    title: "Gira per vincere il tuo premio VIP",
+    subtitle:
+      "Licenza ApazPlayer di 1 anno o a vita, attivazione Android / Windows, o pacchetto TV di 1 mese / 3 mesi.",
+    spinBtn: "Gira la Ruota",
+    spinningBtn: "Girando…",
+    alreadySpunBadge: "Ricaricando il prossimo giro",
+    winHeading: "Congratulazioni! Hai vinto:",
+    loseHeading: "Nessuna fortuna oggi!",
+    loseDesc:
+      "Torna domani per riprovare la tua fortuna! Nel frattempo, esplora le tue offerte esclusive per membri VIP qui sotto.",
+    autoActivatedNote:
+      "La tua licenza è stata attivata automaticamente sul tuo dispositivo! Premi Aggiorna all'interno di ApazPlayer.",
+    voucherNote:
+      "Copia questo codice di attivazione e riscattalo nel Portale Clienti sul tuo dispositivo Android o PC Windows.",
+    bouquetNote:
+      "Il tuo pacchetto TV gratuito sarà attivato entro 24 ore (non è necessario continuare ad aggiornare la tua app o portale). Il nostro team VIP è stato automaticamente informato con il tuo codice vincente — puoi seguire l'attivazione nei tuoi Messaggi VIP.",
+    copyCode: "Copia codice",
+    copied: "Copiato!",
+    exploreVipBtn: "Esplora Offerte VIP",
+    openMessagesBtn: "Apri Messaggi VIP",
+    oneSpinNote: "1 giro gratuito ogni giorno · Premio garantito al 7° giro",
+    nextSpinLabel: "Prossimo giro tra",
+    loyaltyTitle: "Fedeltà",
+    loyaltySub: "Premio garantito al 7° giro!",
+    loyaltyReady: "Questo giro è garantito al 100% per vincere!",
+    dayUnit: "g",
+    noDeviceNote:
+      "Accedi dal Portale Clienti (codice QR) o con il tuo codice membro APZ-XXXXXX per girare.",
+    errorFallback: "Impossibile girare la ruota in questo momento.",
+  },
+  nl: {
+    badge: "VIP Wiel · 1 Draai / Dag",
+    title: "Draai om je VIP-prijs te winnen",
+    subtitle:
+      "1-Jaar of Levenslange ApazPlayer Licentie, Android / Windows Activatie, of 1-Maand / 3-Maand TV Pakket.",
+    spinBtn: "Draai het Wiel",
+    spinningBtn: "Draaien…",
+    alreadySpunBadge: "Volgende draai wordt opgeladen",
+    winHeading: "Gefeliciteerd! Je hebt gewonnen:",
+    loseHeading: "Vandaag geen geluk!",
+    loseDesc:
+      "Kom morgen terug om je geluk opnieuw te proberen! Ondertussen, ontdek je exclusieve VIP-lid aanbiedingen hier beneden.",
+    autoActivatedNote:
+      "Je licentie is automatisch geactiveerd op je apparaat! Druk op Vernieuwen in ApazPlayer.",
+    voucherNote:
+      "Kopieer deze activatiecode en los deze in bij het Klantenportaal op je Android-apparaat of Windows-PC.",
+    bouquetNote:
+      "Je gratis TV-pakket wordt binnen 24 uur geactiveerd (je hoeft je app of portaal niet steeds te vernieuwen). Ons VIP-team is automatisch op de hoogte gesteld met je winnende code — je kunt de activatie volgen in je VIP-berichten.",
+    copyCode: "Code kopiëren",
+    copied: "Gekopieerd!",
+    exploreVipBtn: "Ontdek VIP Aanbiedingen",
+    openMessagesBtn: "Open VIP Berichten",
+    oneSpinNote: "1 gratis draai elke dag · Gegarandeerde prijs bij de 7e draai",
+    nextSpinLabel: "Volgende draai in",
+    loyaltyTitle: "Loyaliteit",
+    loyaltySub: "Gegarandeerde prijs bij de 7e draai!",
+    loyaltyReady: "Deze draai is 100% gegarandeerd om te winnen!",
+    dayUnit: "d",
+    noDeviceNote:
+      "Log in vanuit het Klantenportaal (QR-code) of met je APZ-XXXXXX Lidcode om te draaien.",
+    errorFallback: "Op dit moment kan het wiel niet gedraaid worden.",
+  },
 };
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {

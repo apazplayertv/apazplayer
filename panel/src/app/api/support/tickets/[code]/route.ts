@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { verifySecret } from "@/lib/crypto";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
+import { sendAdminTelegramAlert } from "@/lib/telegram";
+import { translateToFrenchIfNeeded } from "@/lib/telegram-translate";
 
 export async function GET(
   request: Request,
@@ -85,7 +87,7 @@ export async function POST(
   const admin = createSupabaseAdmin();
   const { data: ticket } = await admin
     .from("support_tickets")
-    .select("id, access_token_hash, status")
+    .select("id, ticket_code, email, subject, access_token_hash, status")
     .eq("ticket_code", code.trim().toUpperCase())
     .maybeSingle();
 
@@ -115,6 +117,32 @@ export async function POST(
       updated_at: new Date().toISOString(),
     })
     .eq("id", ticket.id);
+
+  const preview = body.length > 280 ? `${body.slice(0, 277)}...` : body;
+  const tr = await translateToFrenchIfNeeded(body);
+  const msgLines =
+    !tr.isFrench && tr.frenchText
+      ? [
+          `🌐 Langue : ${tr.detectedLang.toUpperCase()} (traduit auto)`,
+          `🇫🇷 ${tr.frenchText.length > 350 ? `${tr.frenchText.slice(0, 347)}...` : tr.frenchText}`,
+          `Original : ${preview}`,
+        ]
+      : [preview];
+
+  await sendAdminTelegramAlert({
+    title: `💬 RÉPONSE CLIENT · ${ticket.ticket_code || code.trim().toUpperCase()}`,
+    lines: [
+      ticket.email ? `E-mail : ${ticket.email}` : null,
+      ticket.subject ? `Objet : ${ticket.subject}` : null,
+      "",
+      ...msgLines,
+    ],
+    ctaLabel: "Répondre dans le panel Admin",
+    ctaUrl: "https://panel.apazplayer.com/admin",
+    silent: false,
+  }).catch((err) => {
+    console.error("[support/tickets/[code]] telegram alert failed:", err);
+  });
 
   return NextResponse.json({ message: msg }, { status: 201 });
 }

@@ -114,6 +114,7 @@ export async function verifyStripeCheckoutSession(sessionId: string): Promise<{
   paymentId: string | null;
   kind: string | null;
   customerEmail: string | null;
+  customerName: string | null;
 }> {
   const stripe = getStripe();
   const session = await stripe.checkout.sessions.retrieve(sessionId, {
@@ -134,6 +135,7 @@ export async function verifyStripeCheckoutSession(sessionId: string): Promise<{
     paymentId: session.metadata?.payment_id || null,
     kind: session.metadata?.kind || null,
     customerEmail: session.customer_details?.email || session.customer_email || null,
+    customerName: session.customer_details?.name?.trim() || null,
   };
 }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { writeAuditLog } from "@/lib/auth";
+import { enforceIpGuard } from "@/lib/ip-guard";
 import { getMailConfig, sendSupportEmail } from "@/lib/mail";
 import { checkRateLimit, getRequestGeoMeta } from "@/lib/rate-limit";
 import { createSupabaseAdmin, createSupabaseServerClient, isSupabaseConfigured } from "@/lib/supabase/server";
@@ -100,6 +101,10 @@ export async function POST(request: Request) {
   }
 
   const meta = getRequestGeoMeta(request);
+
+  // Filtrage IP automatisé (respecte l'allowlist admin si configurée)
+  const guard = await enforceIpGuard(request, { source: "admin_login" });
+  if (guard.blockedResponse) return guard.blockedResponse;
 
   // Pré-filtre rapide en mémoire contre les rafales sur une même instance
   const burst = checkRateLimit(`panel_login_burst:${meta.ip}`, 15, 60_000);

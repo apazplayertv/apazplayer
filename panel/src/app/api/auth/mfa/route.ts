@@ -97,10 +97,13 @@ export async function POST(request: Request) {
       await supabase.auth.mfa.unenroll({ factorId: f.id }).catch(() => {});
     }
 
+    const isSuperAdmin = profile.role === "super_admin";
     const { data, error } = await supabase.auth.mfa.enroll({
       factorType: "totp",
-      issuer: "ApazPlayer Admin",
-      friendlyName: body.friendly_name || "ApazPlayer Admin 2FA",
+      issuer: isSuperAdmin ? "ApazPlayer Admin" : "ApazPlayer Revendeur",
+      friendlyName:
+        body.friendly_name ||
+        (isSuperAdmin ? "ApazPlayer Admin 2FA" : "ApazPlayer Revendeur 2FA"),
     });
 
     if (error || !data) {

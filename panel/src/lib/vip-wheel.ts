@@ -31,6 +31,9 @@ const LOSE_SHORT: Record<PanelLang, [string, string]> = {
   ja: ["残念", "ハズレ"],
   zh: ["再接", "再厉"],
   ru: ["Не повезло", "сегодня"],
+  de: ["Leider", "nichts"],
+  it: ["Ritenta", "domani"],
+  nl: ["Geen", "geluk"],
 };
 
 const LOSE_TITLE: Record<PanelLang, string> = {
@@ -42,6 +45,9 @@ const LOSE_TITLE: Record<PanelLang, string> = {
   ja: "今日はハズレでした",
   zh: "今天手气不佳",
   ru: "Сегодня не повезло",
+  de: "Heute leider kein Glück",
+  it: "Niente fortuna oggi",
+  nl: "Vandaag geen geluk",
 };
 
 export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
@@ -60,6 +66,9 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       ja: ["永久", "ライセンス"],
       zh: ["终身", "许可证"],
       ru: ["Пожизн.", "лицензия"],
+      de: ["Lebenslange", "Lizenz"],
+      it: ["Licenza", "a vita"],
+      nl: ["Levenslange", "licentie"],
     },
     title: {
       fr: "Licence ApazPlayer À Vie",
@@ -70,6 +79,9 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       ja: "ApazPlayer 永久ライセンス",
       zh: "ApazPlayer 终身许可证",
       ru: "Пожизненная лицензия ApazPlayer",
+      de: "ApazPlayer Lebenslange Lizenz",
+      it: "Licenza ApazPlayer a vita",
+      nl: "ApazPlayer Levenslange licentie",
     },
   },
   {
@@ -96,6 +108,9 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       ja: ["TVパック", "3ヶ月無料"],
       zh: ["电视套餐", "免费3个月"],
       ru: ["ТВ-пакет", "3 месяца"],
+      de: ["TV-Paket", "3 Monate"],
+      it: ["Pack TV", "3 Mesi"],
+      nl: ["TV-pakket", "3 Maanden"],
     },
     title: {
       fr: "Bouquet TV VIP · 3 Mois offerts",
@@ -106,6 +121,9 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       ja: "VIP TVパック・3ヶ月無料",
       zh: "VIP 电视套餐 · 免费 3 个月",
       ru: "VIP ТВ-пакет · 3 месяца бесплатно",
+      de: "VIP-TV-Paket · 3 Monate gratis",
+      it: "Pacchetto TV VIP · 3 Mesi gratis",
+      nl: "VIP TV-pakket · 3 Maanden gratis",
     },
   },
   {
@@ -132,6 +150,9 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       ja: ["1年間", "ライセンス"],
       zh: ["1年期", "许可证"],
       ru: ["Лицензия", "на 1 год"],
+      de: ["1-Jahres-", "Lizenz"],
+      it: ["Licenza", "1 Anno"],
+      nl: ["1-Jaar", "licentie"],
     },
     title: {
       fr: "Licence ApazPlayer 1 An",
@@ -142,6 +163,9 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       ja: "ApazPlayer 1年間ライセンス",
       zh: "ApazPlayer 1 年许可证",
       ru: "Лицензия ApazPlayer на 1 год",
+      de: "ApazPlayer 1-Jahres-Lizenz",
+      it: "Licenza ApazPlayer 1 Anno",
+      nl: "ApazPlayer 1-Jaar licentie",
     },
   },
   {
@@ -168,6 +192,9 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       ja: ["TVパック", "1ヶ月無料"],
       zh: ["电视套餐", "免费1个月"],
       ru: ["ТВ-пакет", "1 месяц"],
+      de: ["TV-Paket", "1 Monat"],
+      it: ["Pack TV", "1 Mese"],
+      nl: ["TV-pakket", "1 Maand"],
     },
     title: {
       fr: "Bouquet TV VIP · 1 Mois offert",
@@ -178,6 +205,9 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       ja: "VIP TVパック・1ヶ月無料",
       zh: "VIP 电视套餐 · 免费 1 个月",
       ru: "VIP ТВ-пакет · 1 месяц бесплатно",
+      de: "VIP-TV-Paket · 1 Monat gratis",
+      it: "Pacchetto TV VIP · 1 Mese gratis",
+      nl: "VIP TV-pakket · 1 Maand gratis",
     },
   },
   {
@@ -204,6 +234,9 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       ja: ["Android /", "Windows"],
       zh: ["Android /", "Windows"],
       ru: ["Android /", "Windows"],
+      de: ["Android /", "Windows"],
+      it: ["Android /", "Windows"],
+      nl: ["Android /", "Windows"],
     },
     title: {
       fr: "Activation Android / Windows (1 An)",
@@ -214,6 +247,9 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       ja: "Android / Windows アクティベーション (1年)",
       zh: "Android / Windows 激活（1 年）",
       ru: "Активация Android / Windows (1 год)",
+      de: "Android- / Windows-Aktivierung (1 Jahr)",
+      it: "Attivazione Android / Windows (1 Anno)",
+      nl: "Android / Windows activering (1 jaar)",
     },
   },
   {

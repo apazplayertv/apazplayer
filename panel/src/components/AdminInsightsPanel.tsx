@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Activity, BarChart3, Flame, Sparkles, TrendingUp, Zap } from "lucide-react";
+import { CountryFlag } from "@/components/CountryFlag";
 
 export interface InsightsDevice {
   id: string;
@@ -442,7 +443,7 @@ export function AdminInsightsPanel({ devices, onQuickFilter }: AdminInsightsPane
                   className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[11px] transition hover:bg-white/[0.06]"
                 >
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <span>{countryCodeToFlag(d.country_code)}</span>
+                    <CountryFlag code={d.country_code} width={16} />
                     <span className="truncate font-semibold text-white">
                       {formatPlatformLabel(getPlatformKey(d))}
                     </span>

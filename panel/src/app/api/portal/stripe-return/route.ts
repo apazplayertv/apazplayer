@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
+import { writeAuditLog } from "@/lib/auth";
 import { verifyStripeCheckoutSession } from "@/lib/payments/stripe";
 import {
   fulfillCompletedPayment,
   recordAuthorizedBoutiquePayment,
 } from "@/lib/payments/fulfillment";
+import { sendAdminTelegramAlert } from "@/lib/telegram";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -22,6 +24,7 @@ export async function GET(request: Request) {
         paymentId: verified.paymentId,
         paymentIntentId: verified.paymentIntentId,
         customerEmail: verified.customerEmail,
+        customerName: verified.customerName,
       });
       return NextResponse.redirect(
         fromVip ? `${baseUrl}/vip?paid=1` : `${baseUrl}/portal?payment=pending&provider=stripe`
@@ -36,6 +39,7 @@ export async function GET(request: Request) {
         paymentId: verified.paymentId,
         providerEventId: `stripe_cs_${sessionId}`,
         customerEmail: verified.customerEmail,
+        customerName: verified.customerName,
       });
       return NextResponse.redirect(
         fromVip ? `${baseUrl}/vip?paid=1` : `${baseUrl}/portal?payment=success&provider=stripe`
@@ -46,6 +50,32 @@ export async function GET(request: Request) {
     );
   } catch (err) {
     console.error("[portal stripe-return] error:", err);
+    const errObj = err as { message?: string; code?: string } | null;
+    const errMsg = errObj?.message || String(err);
+    await Promise.all([
+      writeAuditLog({
+        actorRole: "payment_webhook",
+        action: "payment.stripe.return_error",
+        targetType: "payment",
+        targetId: sessionId,
+        metadata: {
+          session_id: sessionId,
+          from_vip: fromVip,
+          error_code: errObj?.code || null,
+          error_message: errMsg,
+        },
+      }).catch(() => {}),
+      sendAdminTelegramAlert({
+        title: "🚨 ERREUR RETOUR STRIPE (/api/portal/stripe-return)",
+        lines: [
+          `Session : ${sessionId}`,
+          `Origine : ${fromVip ? "Espace VIP" : "Portail"}`,
+          `Erreur : ${errObj?.code ? `[${errObj.code}] ` : ""}${errMsg}`,
+        ],
+        ctaLabel: "Ouvrir le panel Admin",
+        ctaUrl: "https://panel.apazplayer.com/admin",
+      }).catch(() => {}),
+    ]);
     return NextResponse.redirect(fromVip ? `${baseUrl}/vip?canceled=1` : `${baseUrl}/portal?payment=error`);
   }
 }

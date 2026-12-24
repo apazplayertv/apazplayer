@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { writeAuditLog } from "@/lib/auth";
-import { saveDeviceContact } from "@/lib/device-contact";
+import { extractDeviceContact, saveDeviceContact } from "@/lib/device-contact";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
-import { deriveDeviceMemberCode, getVipSession } from "@/lib/vip-auth";
+import { getVipSession, setVipBoutiqueUnlockedCookie } from "@/lib/vip-auth";
+import { findDeviceByMemberCode } from "@/lib/vip-device";
+import { sendVipMemberWelcomeEmail } from "@/lib/welcome-email";
 
 export const runtime = "nodejs";
 
@@ -28,6 +30,12 @@ const ContactSchema = z.object({
     .string()
     .trim()
     .max(40)
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  lang: z
+    .string()
+    .trim()
+    .max(10)
     .optional()
     .transform((v) => (v && v.length > 0 ? v : null)),
 });
@@ -82,15 +90,10 @@ export async function POST(request: Request) {
   }
 
   if (!deviceId && /^APZ-[A-Z2-9]{6}$/i.test(session.code)) {
-    const { data: candidates } = await admin
-      .from("devices")
-      .select("id, mac_address")
-      .neq("status", "banned")
-      .order("last_seen_at", { ascending: false })
-      .limit(5000);
-    const normCode = session.code.toUpperCase();
-    const found = (candidates || []).find(
-      (c) => c.mac_address && deriveDeviceMemberCode(c.mac_address) === normCode
+    const found = await findDeviceByMemberCode<{ id: string; mac_address: string }>(
+      admin,
+      session.code,
+      "id, mac_address"
     );
     if (found?.id) deviceId = String(found.id);
   }
@@ -103,11 +106,49 @@ export async function POST(request: Request) {
   }
 
   try {
+    const { data: existingDevice } = await admin
+      .from("devices")
+      .select("*")
+      .eq("id", deviceId)
+      .maybeSingle();
+    const existingRow = (existingDevice || null) as Record<string, unknown> | null;
+    const prevContact = extractDeviceContact(existingRow);
+    const deviceMac =
+      (typeof existingRow?.mac_address === "string" && existingRow.mac_address) ||
+      session.macAddress ||
+      null;
+    const deviceCountry =
+      (typeof existingRow?.country_code === "string" && existingRow.country_code) ||
+      (typeof existingRow?.last_country === "string" && existingRow.last_country) ||
+      null;
+
     const saved = await saveDeviceContact(admin, deviceId, {
       email: body.email,
       name: body.name,
       phone: body.phone,
     });
+
+    const isNewEmail =
+      Boolean(saved.email) &&
+      saved.email!.trim().toLowerCase() !== (prevContact.email || "").trim().toLowerCase();
+
+    let welcomeEmailSent = false;
+    if (isNewEmail && saved.email) {
+      const res = await sendVipMemberWelcomeEmail({
+        to: saved.email,
+        memberCode: session.code,
+        macAddress: deviceMac,
+        customerName: saved.name,
+        lang: body.lang,
+        countryCode: deviceCountry,
+      }).catch(() => ({ sent: false }));
+      welcomeEmailSent = Boolean(res?.sent);
+    }
+
+    if (saved.email && saved.name) {
+      await setVipBoutiqueUnlockedCookie(session.code, deviceMac || "").catch(() => {});
+    }
+
     await writeAuditLog({
       actorRole: "member",
       action: "vip.contact_saved",
@@ -118,9 +159,10 @@ export async function POST(request: Request) {
         email: saved.email,
         name: saved.name,
         phone: saved.phone,
+        welcome_email_sent: welcomeEmailSent,
       },
     });
-    return NextResponse.json({ ok: true, contact: saved });
+    return NextResponse.json({ ok: true, contact: saved, welcomeEmailSent });
   } catch (err) {
     console.error("[vip/contact] save failed:", err);
     return NextResponse.json(

@@ -4,7 +4,8 @@ import { signToken, verifyToken } from "./crypto";
 import { createSupabaseAdmin, isSupabaseConfigured } from "./supabase/server";
 
 export const VIP_COOKIE_NAME = "apaz_vip_session";
-const VIP_TTL_SECONDS = 60 * 60 * 24; // 24 hours
+export const VIP_BOUTIQUE_COOKIE_NAME = "apaz_vip_boutique";
+const VIP_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days for persistent PWA/mobile login
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export function getVipMasterPassword(): string | null {
@@ -129,23 +130,21 @@ export async function verifyVipCredential(rawCandidate: string): Promise<VipVeri
     if (error || !data) {
       // 3. Per-device deterministic Member Code (APZ-XXXXXX) displayed in app Settings
       if (/^APZ-[A-Z2-9]{6}$/.test(normalized)) {
-        const { data: devices } = await admin
-          .from("devices")
-          .select("id, mac_address, status")
-          .neq("status", "banned")
-          .order("last_seen_at", { ascending: false })
-          .limit(5000);
-        for (const d of devices || []) {
-          if (d.mac_address && deriveDeviceMemberCode(d.mac_address) === normalized) {
-            return {
-              ok: true,
-              source: "device_code",
-              code: normalized,
-              label: d.mac_address,
-              macAddress: d.mac_address,
-              deviceId: d.id,
-            };
-          }
+        const { findDeviceByMemberCode } = await import("./vip-device");
+        const found = await findDeviceByMemberCode<{
+          id: string;
+          mac_address: string;
+          status?: string;
+        }>(admin, normalized, "id, mac_address, status");
+        if (found?.id && found.mac_address) {
+          return {
+            ok: true,
+            source: "device_code",
+            code: normalized,
+            label: found.mac_address,
+            macAddress: found.mac_address,
+            deviceId: found.id,
+          };
         }
       }
       return { ok: false, reason: "invalid" };
@@ -207,6 +206,41 @@ export async function setVipSessionCookie(
 export async function clearVipSessionCookie(): Promise<void> {
   const store = await cookies();
   store.delete(VIP_COOKIE_NAME);
+  store.delete(VIP_BOUTIQUE_COOKIE_NAME);
+}
+
+export async function setVipBoutiqueUnlockedCookie(
+  code: string,
+  macAddress = ""
+): Promise<void> {
+  const token = signToken(
+    {
+      sub: `boutique:${code}`,
+      kind: "vip_boutique",
+      mac: macAddress || "",
+      app_id: "boutique",
+    },
+    VIP_TTL_SECONDS
+  );
+  const store = await cookies();
+  store.set(VIP_BOUTIQUE_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: VIP_TTL_SECONDS,
+  });
+}
+
+export async function hasVipBoutiqueAccess(session: VipSessionInfo | null): Promise<boolean> {
+  if (!session) return false;
+  if (session.code === "MASTER") return true;
+  const store = await cookies();
+  const token = store.get(VIP_BOUTIQUE_COOKIE_NAME)?.value;
+  if (!token) return false;
+  const claims = verifyToken(token);
+  if (!claims || claims.kind !== "vip_boutique") return false;
+  return claims.sub === `boutique:${session.code}`;
 }
 
 export interface VipSessionInfo {

@@ -1,0 +1,420 @@
+{
+  "fr": {
+    "lang": "fr",
+    "downloadName": "ApazPlayer-VIP-Catalogue-FR.pdf",
+    "pdfBytes": 777927,
+    "pageCount": 5,
+    "pages": [
+      {
+        "page": 1,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 80696
+      },
+      {
+        "page": 2,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 130706
+      },
+      {
+        "page": 3,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 141374
+      },
+      {
+        "page": 4,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 118010
+      },
+      {
+        "page": 5,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 128278
+      }
+    ]
+  },
+  "en": {
+    "lang": "en",
+    "downloadName": "ApazPlayer-VIP-Catalogue-EN.pdf",
+    "pdfBytes": 767208,
+    "pageCount": 5,
+    "pages": [
+      {
+        "page": 1,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 77096
+      },
+      {
+        "page": 2,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 119540
+      },
+      {
+        "page": 3,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 132374
+      },
+      {
+        "page": 4,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 112268
+      },
+      {
+        "page": 5,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 121634
+      }
+    ]
+  },
+  "es": {
+    "lang": "es",
+    "downloadName": "ApazPlayer-VIP-Catalogue-ES.pdf",
+    "pdfBytes": 767767,
+    "pageCount": 5,
+    "pages": [
+      {
+        "page": 1,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 77906
+      },
+      {
+        "page": 2,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 121582
+      },
+      {
+        "page": 3,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 135890
+      },
+      {
+        "page": 4,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 110732
+      },
+      {
+        "page": 5,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 121354
+      }
+    ]
+  },
+  "pt": {
+    "lang": "pt",
+    "downloadName": "ApazPlayer-VIP-Catalogue-PT.pdf",
+    "pdfBytes": 763714,
+    "pageCount": 5,
+    "pages": [
+      {
+        "page": 1,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 81776
+      },
+      {
+        "page": 2,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 120332
+      },
+      {
+        "page": 3,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 138648
+      },
+      {
+        "page": 4,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 114806
+      },
+      {
+        "page": 5,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 121004
+      }
+    ]
+  },
+  "ar": {
+    "lang": "ar",
+    "downloadName": "ApazPlayer-VIP-Catalogue-AR.pdf",
+    "pdfBytes": 820453,
+    "pageCount": 5,
+    "pages": [
+      {
+        "page": 1,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 71008
+      },
+      {
+        "page": 2,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 106682
+      },
+      {
+        "page": 3,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 121378
+      },
+      {
+        "page": 4,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 92342
+      },
+      {
+        "page": 5,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 99488
+      }
+    ]
+  },
+  "ja": {
+    "lang": "ja",
+    "downloadName": "ApazPlayer-VIP-Catalogue-JA.pdf",
+    "pdfBytes": 922544,
+    "pageCount": 5,
+    "pages": [
+      {
+        "page": 1,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 73676
+      },
+      {
+        "page": 2,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 105370
+      },
+      {
+        "page": 3,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 127976
+      },
+      {
+        "page": 4,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 100494
+      },
+      {
+        "page": 5,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 116230
+      }
+    ]
+  },
+  "zh": {
+    "lang": "zh",
+    "downloadName": "ApazPlayer-VIP-Catalogue-ZH.pdf",
+    "pdfBytes": 1039861,
+    "pageCount": 5,
+    "pages": [
+      {
+        "page": 1,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 84050
+      },
+      {
+        "page": 2,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 128672
+      },
+      {
+        "page": 3,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 139080
+      },
+      {
+        "page": 4,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 106664
+      },
+      {
+        "page": 5,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 126212
+      }
+    ]
+  },
+  "ru": {
+    "lang": "ru",
+    "downloadName": "ApazPlayer-VIP-Catalogue-RU.pdf",
+    "pdfBytes": 779294,
+    "pageCount": 5,
+    "pages": [
+      {
+        "page": 1,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 79224
+      },
+      {
+        "page": 2,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 119824
+      },
+      {
+        "page": 3,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 139238
+      },
+      {
+        "page": 4,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 105194
+      },
+      {
+        "page": 5,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 123778
+      }
+    ]
+  },
+  "de": {
+    "lang": "de",
+    "downloadName": "ApazPlayer-VIP-Catalogue-DE.pdf",
+    "pdfBytes": 771900,
+    "pageCount": 5,
+    "pages": [
+      {
+        "page": 1,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 81752
+      },
+      {
+        "page": 2,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 134010
+      },
+      {
+        "page": 3,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 136182
+      },
+      {
+        "page": 4,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 121002
+      },
+      {
+        "page": 5,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 136966
+      }
+    ]
+  },
+  "it": {
+    "lang": "it",
+    "downloadName": "ApazPlayer-VIP-Catalogue-IT.pdf",
+    "pdfBytes": 768078,
+    "pageCount": 5,
+    "pages": [
+      {
+        "page": 1,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 77598
+      },
+      {
+        "page": 2,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 127066
+      },
+      {
+        "page": 3,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 137646
+      },
+      {
+        "page": 4,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 114840
+      },
+      {
+        "page": 5,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 125622
+      }
+    ]
+  },
+  "nl": {
+    "lang": "nl",
+    "downloadName": "ApazPlayer-VIP-Catalogue-NL.pdf",
+    "pdfBytes": 768303,
+    "pageCount": 5,
+    "pages": [
+      {
+        "page": 1,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 76606
+      },
+      {
+        "page": 2,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 126348
+      },
+      {
+        "page": 3,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 136936
+      },
+      {
+        "page": 4,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 119728
+      },
+      {
+        "page": 5,
+        "width": 1440,
+        "height": 2038,
+        "bytes": 127454
+      }
+    ]
+  }
+}

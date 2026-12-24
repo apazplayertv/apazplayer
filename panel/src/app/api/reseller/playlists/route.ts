@@ -2,22 +2,32 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePanelUser, writeAuditLog } from "@/lib/auth";
 import { encryptJson, extractHostPreview } from "@/lib/crypto";
+import { isValidHttpUrl, normalizePlaylistUrl } from "@/lib/playlist-url";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { PlaylistPayload } from "@/lib/types";
+
+const HttpUrlSchema = (maxLen: number) =>
+  z
+    .string()
+    .trim()
+    .transform((v) => normalizePlaylistUrl(v))
+    .refine((v) => v.length > 0 && v.length <= maxLen && isValidHttpUrl(v), {
+      message: "URL invalide (http:// ou https:// requis).",
+    });
 
 const ResellerPlaylistSchema = z.discriminatedUnion("type", [
   z.object({
     device_id: z.string().uuid(),
     type: z.literal("m3u"),
     name: z.string().trim().min(1).max(80),
-    url: z.string().trim().url().max(4096),
+    url: HttpUrlSchema(4096),
     is_locked_by_reseller: z.boolean().default(true),
   }),
   z.object({
     device_id: z.string().uuid(),
     type: z.literal("xtream"),
     name: z.string().trim().min(1).max(80),
-    server: z.string().trim().url().max(1024),
+    server: HttpUrlSchema(1024),
     username: z.string().trim().min(1).max(256),
     password: z.string().trim().min(1).max(256),
     is_locked_by_reseller: z.boolean().default(true),

@@ -17,6 +17,11 @@ import {
   verifySecret,
 } from "@/lib/crypto";
 import { extractDeviceTelemetry } from "@/lib/device-telemetry";
+import {
+  buildShortVipQrUrl,
+  FREE_OFFER_TRIAL_HOURS,
+} from "@/lib/free-offer";
+import { enforceIpGuard, loadIpGuardConfig } from "@/lib/ip-guard";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
@@ -31,6 +36,7 @@ const HandshakeSchema = z.object({
     .enum([
       "windows",
       "macos",
+      "linux",
       "android",
       "android_tv",
       "ps5",
@@ -41,7 +47,7 @@ const HandshakeSchema = z.object({
     ])
     .default("unknown"),
   app_version: z.string().max(32).default(""),
-  lang: z.enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru"]).optional(),
+  lang: z.enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"]).optional(),
   reason: z.enum(["startup", "refresh", "sources"]).optional(),
   local_sources_count: z.number().int().min(0).max(500).optional(),
   local_xtream_count: z.number().int().min(0).max(500).optional(),
@@ -49,6 +55,13 @@ const HandshakeSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const guardConfig = await loadIpGuardConfig();
+  const guard = await enforceIpGuard(request, {
+    source: "device_handshake",
+    forceLogOnly: !guardConfig.settings.protect_handshake,
+  });
+  if (guard.blockedResponse) return guard.blockedResponse;
+
   const ip = getClientIp(request);
   const limit = checkRateLimit(`handshake:${ip}`, 30, 60_000);
   if (!limit.allowed) {
@@ -151,7 +164,9 @@ export async function POST(request: Request) {
       : reportedXtream + reportedM3u;
 
   if (!device) {
-    // Premier lancement : création de la MAC virtuelle déterministe + Device Key + Essai 30 jours
+    // Premier lancement : création de la MAC virtuelle déterministe + Device Key
+    // Option 1 (toutes plateformes) : essai gratuit 72h, puis 1 An offert (365j) à débloquer en 1 clic sur /vip.
+    // Les appareils déjà existants en base (active_1y / active_lifetime) ne sont jamais modifiés.
     const virtualMac = body.hardware_fingerprint
       ? deriveVirtualMac(body.hardware_fingerprint, body.app_id)
       : reqMac || generateRandomVirtualMac();
@@ -160,7 +175,7 @@ export async function POST(request: Request) {
     const keyHash = hashSecret(plainKey);
     const keyEnc = encryptString(plainKey);
     const trialEnds = new Date(
-      now.getTime() + Number(appRow.trial_days || 30) * 86_400_000
+      now.getTime() + FREE_OFFER_TRIAL_HOURS * 3_600_000
     ).toISOString();
 
     const baseInsert = {
@@ -183,21 +198,25 @@ export async function POST(request: Request) {
       status: "trial",
       trial_starts_at: nowIso,
       trial_ends_at: trialEnds,
+      license_expires_at: null,
+      note: "",
       last_ip: ip,
       last_seen_at: nowIso,
     };
 
+    const computedMemberCode = deriveDeviceMemberCode(virtualMac);
     let { data: inserted, error: insertErr } = await admin
       .from("devices")
       .insert({
         ...baseInsert,
+        member_code: computedMemberCode,
         latitude: telemetry.latitude,
         longitude: telemetry.longitude,
       })
       .select("*")
       .single();
 
-    if (insertErr && /latitude|longitude/i.test(insertErr.message || "")) {
+    if (insertErr && /latitude|longitude|member_code/i.test(insertErr.message || "")) {
       const retry = await admin.from("devices").insert(baseInsert).select("*").single();
       inserted = retry.data;
       insertErr = retry.error;
@@ -212,7 +231,8 @@ export async function POST(request: Request) {
     device = inserted as DeviceRow;
   } else {
     // Mise à jour de la date de dernier contact et synchronisation du statut expiré si dépassé
-    const effective = computeEffectiveLicense(device, now);
+    const resolvedPlatform =
+      body.platform !== "unknown" ? body.platform : device.platform;
     const prevLastSeenMs = device.last_seen_at ? Date.parse(device.last_seen_at) : 0;
     const elapsedSinceLastMs = Number.isFinite(prevLastSeenMs)
       ? now.getTime() - prevLastSeenMs
@@ -224,7 +244,7 @@ export async function POST(request: Request) {
     const updates: Record<string, unknown> = {
       last_seen_at: nowIso,
       last_ip: ip,
-      platform: body.platform !== "unknown" ? body.platform : device.platform,
+      platform: resolvedPlatform,
       app_version: body.app_version || device.app_version,
       country_code: telemetry.country_code || device.country_code || null,
       city: telemetry.city || device.city || null,
@@ -232,6 +252,20 @@ export async function POST(request: Request) {
       handshake_count:
         Number(device.handshake_count || 1) + (shouldIncrementOpens ? 1 : 0),
     };
+
+    const nextTrialEndsAt = device.trial_ends_at;
+    const nextLicenseExpiresAt = device.license_expires_at;
+    const nextStatus = device.status;
+
+    const effective = computeEffectiveLicense(
+      {
+        ...device,
+        status: nextStatus,
+        trial_ends_at: nextTrialEndsAt,
+        license_expires_at: nextLicenseExpiresAt,
+      },
+      now
+    );
     if (hasLocalSourceMetrics) {
       updates.local_sources_count = reportedTotal;
       if (body.local_xtream_count !== undefined || body.local_m3u_count !== undefined) {
@@ -242,13 +276,18 @@ export async function POST(request: Request) {
     if (fpHash && !device.hardware_fingerprint_hash && authenticatedViaKey) {
       updates.hardware_fingerprint_hash = fpHash;
     }
-    if (effective.status === "expired" && device.status !== "expired") {
+    if (effective.status === "expired" && nextStatus !== "expired") {
       updates.status = "expired";
     }
+    const computedMemberCode =
+      !device.member_code && device.mac_address
+        ? deriveDeviceMemberCode(device.mac_address)
+        : null;
     let { data: updated, error: updateErr } = await admin
       .from("devices")
       .update({
         ...updates,
+        ...(computedMemberCode ? { member_code: computedMemberCode } : {}),
         ...(telemetry.latitude !== null && telemetry.longitude !== null
           ? { latitude: telemetry.latitude, longitude: telemetry.longitude }
           : {}),
@@ -256,7 +295,7 @@ export async function POST(request: Request) {
       .eq("id", device.id)
       .select("*")
       .single();
-    if (updateErr && /latitude|longitude/i.test(updateErr.message || "")) {
+    if (updateErr && /latitude|longitude|member_code/i.test(updateErr.message || "")) {
       const retry = await admin
         .from("devices")
         .update(updates)
@@ -304,10 +343,10 @@ export async function POST(request: Request) {
 
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
   const portalUrl = `${baseUrl}/portal`;
-  const qrLangParam = body.lang ? `&lang=${encodeURIComponent(body.lang)}` : "";
 
   const memberCode = deriveDeviceMemberCode(device.mac_address);
-  const memberQrUrl = `${baseUrl}/vip?code=${encodeURIComponent(memberCode)}&mac=${encodeURIComponent(device.mac_address)}${qrLangParam}`;
+  // Short QR URL (/v/APZ-XXXXXX?l=fr) so QR codes stay low-density and fast to scan from a couch.
+  const memberQrUrl = buildShortVipQrUrl(baseUrl, memberCode, body.lang);
   let memberQrDataUrl = "";
   try {
     memberQrDataUrl = await QRCode.toDataURL(memberQrUrl, {

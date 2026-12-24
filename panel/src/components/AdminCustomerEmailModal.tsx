@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Globe2, HelpCircle, ListVideo, Loader2, Mail, PencilLine, Send, X } from "lucide-react";
+import { Globe2, HelpCircle, ListVideo, Loader2, Mail, PencilLine, Send, Sparkles, X } from "lucide-react";
 
-type LocaleCode = "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru";
-type TemplateKey = "playlist_help" | "general_help" | "custom";
+type LocaleCode = "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl";
+export type CustomerEmailTemplateKey = "playlist_help" | "vip_pass_24h" | "general_help" | "custom";
 
 const FR_COUNTRIES = new Set([
   "FR", "BE", "CH", "LU", "MC", "MA", "DZ", "TN", "SN", "CI", "CM", "GA", "RE", "BF", "ML",
@@ -16,6 +16,9 @@ const PT_COUNTRIES = new Set(["BR", "PT", "AO", "MZ"]);
 const AR_COUNTRIES = new Set(["SA", "AE", "EG", "SY", "LY", "QA", "KW", "BH", "OM", "JO", "LB", "IQ"]);
 const ZH_COUNTRIES = new Set(["CN", "TW", "HK", "MO"]);
 const RU_COUNTRIES = new Set(["RU", "BY", "KZ", "KG"]);
+const DE_COUNTRIES = new Set(["DE", "AT"]);
+const IT_COUNTRIES = new Set(["IT", "SM", "VA"]);
+const NL_COUNTRIES = new Set(["NL"]);
 
 function detectLocale(countryCode?: string | null): LocaleCode {
   const cc = (countryCode || "").trim().toUpperCase();
@@ -26,6 +29,9 @@ function detectLocale(countryCode?: string | null): LocaleCode {
   if (cc === "JP") return "ja";
   if (ZH_COUNTRIES.has(cc)) return "zh";
   if (RU_COUNTRIES.has(cc)) return "ru";
+  if (DE_COUNTRIES.has(cc)) return "de";
+  if (IT_COUNTRIES.has(cc)) return "it";
+  if (NL_COUNTRIES.has(cc)) return "nl";
   return "en";
 }
 
@@ -38,10 +44,13 @@ const LOCALE_LABELS: Record<LocaleCode, string> = {
   ja: "JA",
   zh: "ZH",
   ru: "RU",
+  de: "DE",
+  it: "IT",
+  nl: "NL",
 };
 
 function buildTemplate(
-  template: TemplateKey,
+  template: CustomerEmailTemplateKey,
   locale: LocaleCode,
   macAddress?: string | null
 ): { subject: string; text: string; includePortalLink: boolean } {
@@ -149,6 +158,202 @@ function buildTemplate(
           "Вы можете легко добавить его через личный портал по кнопке ниже или прямо в приложении. Просто ответьте на это письмо — мы с радостью поможем вам шаг за шагом!",
         ].join("\n"),
       },
+      de: {
+        subject: "Brauchen Sie Hilfe beim Hinzufügen Ihrer Playlist zu ApazPlayer?",
+        text: [
+          "Hallo,",
+          "",
+          `Vielen Dank nochmals für die Aktivierung Ihrer ApazPlayer-Lizenz${macLine}.`,
+          "",
+          "Wir haben festgestellt, dass noch keine Playlist auf Ihrem Gerät hinzugefügt wurde. Haben Sie Schwierigkeiten beim Hinzufügen Ihrer Playlist (M3U-Link oder Xtream-Anmeldeinformationen), oder gibt es etwas, bei dem wir Ihnen helfen können?",
+          "",
+          "Sie können es ganz einfach über Ihr persönliches Portal mit dem untenstehenden Button hinzufügen oder direkt in der App. Zögern Sie nicht, direkt auf diese E-Mail zu antworten – wir helfen Ihnen gerne Schritt für Schritt!",
+        ].join("\n"),
+      },
+      it: {
+        subject: "Hai bisogno di aiuto per aggiungere la tua playlist su ApazPlayer?",
+        text: [
+          "Ciao,",
+          "",
+          `Grazie ancora per aver attivato la tua licenza ApazPlayer${macLine}.`,
+          "",
+          "Abbiamo notato che non è stata ancora aggiunta alcuna playlist al tuo dispositivo. Hai problemi ad aggiungere la tua playlist (link M3U o credenziali Xtream), o c'è qualcosa con cui possiamo aiutarti?",
+          "",
+          "Puoi facilmente aggiungerla dal tuo portale personale utilizzando il pulsante qui sotto, o direttamente all'interno dell'app. Sentiti libero di rispondere direttamente a questa email — saremo felici di guidarti passo dopo passo!",
+        ].join("\n"),
+      },
+      nl: {
+        subject: "Heb je hulp nodig bij het toevoegen van je afspeellijst aan ApazPlayer?",
+        text: [
+          "Hallo,",
+          "",
+          `Nogmaals bedankt voor het activeren van je ApazPlayer-licentie${macLine}.`,
+          "",
+          "We hebben opgemerkt dat er nog geen afspeellijst aan je apparaat is toegevoegd. Heb je problemen met het toevoegen van je afspeellijst (M3U-link of Xtream-inloggegevens), of is er iets waar we je mee kunnen helpen?",
+          "",
+          "Je kunt het eenvoudig toevoegen via je persoonlijke portal met de onderstaande knop, of direct in de app. Voel je vrij om direct op deze e-mail te antwoorden — we helpen je graag stap voor stap!",
+        ].join("\n"),
+      },
+    };
+    return { ...map[locale], includePortalLink: true };
+  }
+
+  if (template === "vip_pass_24h") {
+    const map: Record<LocaleCode, { subject: string; text: string }> = {
+      fr: {
+        subject: "🎁 Un Pass VIP 24 h offert pour profiter d'ApazPlayer",
+        text: [
+          "Bonjour,",
+          "",
+          `Merci encore pour votre confiance et votre licence ApazPlayer${macLine}.`,
+          "",
+          "Nous avons remarqué que vous n'avez pas encore ajouté de playlist sur votre appareil. Pour vous permettre de tester l'application dans les meilleures conditions, nous vous proposons un Pass VIP 24 h offert (sans engagement).",
+          "",
+          "Il vous suffit de répondre directement à cet e-mail ou de vous reconnecter à votre espace membre VIP / à l'application ApazPlayer pour que nous l'activions immédiatement sur votre appareil.",
+          "",
+          "À très vite sur ApazPlayer !",
+        ].join("\n"),
+      },
+      en: {
+        subject: "🎁 A free 24-hour VIP Pass to enjoy ApazPlayer",
+        text: [
+          "Hello,",
+          "",
+          `Thank you again for your ApazPlayer license${macLine}.`,
+          "",
+          "We noticed that no playlist has been added to your device yet. To help you get started and enjoy the app smoothly, we would love to offer you a free 24-hour VIP Pass (no commitment).",
+          "",
+          "Simply reply to this email or log back into your VIP member area / the ApazPlayer app, and we will activate it on your device right away.",
+          "",
+          "See you soon on ApazPlayer!",
+        ].join("\n"),
+      },
+      es: {
+        subject: "🎁 Un Pase VIP 24 h gratis para disfrutar de ApazPlayer",
+        text: [
+          "Hola,",
+          "",
+          `Gracias de nuevo por tu licencia de ApazPlayer${macLine}.`,
+          "",
+          "Hemos notado que todavía no has añadido ninguna lista a tu dispositivo. Para que puedas probar la aplicación sin complicaciones, te ofrecemos un Pase VIP de 24 h gratis (sin compromiso).",
+          "",
+          "Solo tienes que responder a este correo o volver a conectarte a tu área de miembro VIP / a la app ApazPlayer para que lo activemos de inmediato.",
+          "",
+          "¡Te esperamos en ApazPlayer!",
+        ].join("\n"),
+      },
+      pt: {
+        subject: "🎁 Um Passe VIP 24 h grátis para aproveitar o ApazPlayer",
+        text: [
+          "Olá,",
+          "",
+          `Obrigado novamente pela sua licença do ApazPlayer${macLine}.`,
+          "",
+          "Notamos que ainda não há nenhuma playlist no seu dispositivo. Para ajudar você a começar da melhor forma, oferecemos um Passe VIP de 24 h grátis (sem compromisso).",
+          "",
+          "Basta responder a este e-mail ou acessar novamente sua área de membro VIP / o aplicativo ApazPlayer para ativarmos imediatamente no seu dispositivo.",
+          "",
+          "Até breve no ApazPlayer!",
+        ].join("\n"),
+      },
+      ar: {
+        subject: "🎁 باقة VIP مجانية لمدة 24 ساعة للاستمتاع بـ ApazPlayer",
+        text: [
+          "مرحباً،",
+          "",
+          `شكراً مجدداً على رخصة ApazPlayer الخاصة بك${macLine}.`,
+          "",
+          "لاحظنا أنه لم تتم إضافة أي قائمة تشغيل على جهازك بعد. لمساعدتك في البدء والاستمتاع بالتطبيق، نقدم لك باقة VIP مجانية لمدة 24 ساعة (دون أي التزام).",
+          "",
+          "ما عليك سوى الرد على هذا البريد الإلكتروني أو العودة لتسجيل الدخول إلى مساحة الأعضاء VIP أو تطبيق ApazPlayer لتفعيلها فوراً على جهازك.",
+          "",
+          "نراك قريباً على ApazPlayer!",
+        ].join("\n"),
+      },
+      ja: {
+        subject: "🎁 ApazPlayer を快適にお試しいただける 24時間無料 VIP パスのご案内",
+        text: [
+          "こんにちは。",
+          "",
+          `ApazPlayer ライセンス${macLine}をご利用いただきありがとうございます。`,
+          "",
+          "まだデバイスにプレイリストが追加されていないようです。アプリを快適にお試しいただけるよう、24時間無料の VIP パスをご用意いたしました。",
+          "",
+          "このメールにご返信いただくか、VIP メンバーページまたは ApazPlayer アプリに再度ログインしていただければ、すぐに有効化いたします。",
+          "",
+          "ApazPlayer でお待ちしています！",
+        ].join("\n"),
+      },
+      zh: {
+        subject: "🎁 赠送 24 小时免费 VIP 体验卡，畅享 ApazPlayer",
+        text: [
+          "您好，",
+          "",
+          `再次感谢您的 ApazPlayer 许可证${macLine}。`,
+          "",
+          "我们注意到您的设备尚未添加播放列表。为了让您更顺畅地体验应用，我们为您赠送一张 24 小时免费 VIP 体验卡（无任何绑定）。",
+          "",
+          "只需直接回复此邮件，或重新登录您的 VIP 会员中心 / ApazPlayer 应用，我们即可立即为您激活。",
+          "",
+          "期待您在 ApazPlayer 中开启体验！",
+        ].join("\n"),
+      },
+      ru: {
+        subject: "🎁 Бесплатный VIP-пасс на 24 часа для знакомства с ApazPlayer",
+        text: [
+          "Здравствуйте!",
+          "",
+          `Ещё раз спасибо за вашу лицензию ApazPlayer${macLine}.`,
+          "",
+          "Мы заметили, что на вашем устройстве ещё не добавлен плейлист. Чтобы вам было проще начать, мы предлагаем вам бесплатный VIP-пасс на 24 часа (без обязательств).",
+          "",
+          "Просто ответьте на это письмо или войдите в личный кабинет VIP / приложение ApazPlayer — и мы сразу активируем его для вашего устройства.",
+          "",
+          "До встречи в ApazPlayer!",
+        ].join("\n"),
+      },
+      de: {
+        subject: "🎁 Ein kostenloser 24-Stunden VIP-Pass, um ApazPlayer zu genießen",
+        text: [
+          "Hallo,",
+          "",
+          `Vielen Dank nochmals für deine ApazPlayer-Lizenz${macLine}.`,
+          "",
+          "Wir haben festgestellt, dass noch keine Playlist auf deinem Gerät hinzugefügt wurde. Um dir den Einstieg zu erleichtern und die App reibungslos zu genießen, möchten wir dir einen kostenlosen 24-Stunden VIP-Pass (ohne Verpflichtung) anbieten.",
+          "",
+          "Antworte einfach auf diese E-Mail oder melde dich wieder in deinem VIP-Mitgliederbereich / der ApazPlayer-App an, und wir aktivieren ihn sofort auf deinem Gerät.",
+          "",
+          "Bis bald auf ApazPlayer!",
+        ].join("\n"),
+      },
+      it: {
+        subject: "🎁 Un Pass VIP gratuito di 24 ore per goderti ApazPlayer",
+        text: [
+          "Ciao,",
+          "",
+          `Grazie ancora per la tua licenza ApazPlayer${macLine}.`,
+          "",
+          "Abbiamo notato che non è stata ancora aggiunta alcuna playlist al tuo dispositivo. Per aiutarti a iniziare e goderti l'app senza problemi, ci piacerebbe offrirti un Pass VIP gratuito di 24 ore (senza impegno).",
+          "",
+          "Basta rispondere a questa email o accedere di nuovo alla tua area membri VIP / all'app ApazPlayer, e lo attiveremo subito sul tuo dispositivo.",
+          "",
+          "A presto su ApazPlayer!",
+        ].join("\n"),
+      },
+      nl: {
+        subject: "🎁 Een gratis VIP-pas van 24 uur om ApazPlayer te genieten",
+        text: [
+          "Hallo,",
+          "",
+          `Bedankt nogmaals voor je ApazPlayer-licentie${macLine}.`,
+          "",
+          "We hebben opgemerkt dat er nog geen afspeellijst aan je apparaat is toegevoegd. Om je te helpen beginnen en de app soepel te genieten, willen we je graag een gratis VIP-pas van 24 uur aanbieden (zonder verplichtingen).",
+          "",
+          "Beantwoord gewoon deze e-mail of log opnieuw in op je VIP-lidmaatschap / de ApazPlayer-app, en we activeren het meteen op je apparaat.",
+          "",
+          "Tot snel op ApazPlayer!",
+        ].join("\n"),
+      },
     };
     return { ...map[locale], includePortalLink: true };
   }
@@ -251,6 +456,42 @@ function buildTemplate(
         "Всегда рады помочь!",
       ].join("\n"),
     },
+    de: {
+      subject: "Läuft alles reibungslos auf ApazPlayer?",
+      text: [
+        "Hallo,",
+        "",
+        `Ich wollte nach dem Aktivieren deiner ApazPlayer-Lizenz${macLine} nachfragen.`,
+        "",
+        "Läuft alles reibungslos bei dir? Wenn du Fragen hast oder Hilfe bei der Einrichtung der App benötigst, antworte einfach direkt auf diese E-Mail.",
+        "",
+        "Wir helfen dir jederzeit gerne!",
+      ].join("\n"),
+    },
+    it: {
+      subject: "Tutto funziona bene su ApazPlayer?",
+      text: [
+        "Ciao,",
+        "",
+        `Volevamo controllare se tutto funziona correttamente dopo l'attivazione della tua licenza ApazPlayer${macLine}.`,
+        "",
+        "Tutto funziona bene da parte tua? Se hai domande o hai bisogno di assistenza per configurare l'app, rispondi semplicemente a questa email.",
+        "",
+        "Siamo sempre felici di aiutarti!",
+      ].join("\n"),
+    },
+    nl: {
+      subject: "Werkt alles soepel op ApazPlayer?",
+      text: [
+        "Hallo,",
+        "",
+        `Ik wilde even checken of alles goed werkt na de activatie van je ApazPlayer-licentie${macLine}.`,
+        "",
+        "Werkt alles soepel aan jouw kant? Als je vragen hebt of hulp nodig hebt bij het instellen van de app, reageer dan gewoon direct op deze e-mail.",
+        "",
+        "We helpen je altijd graag!",
+      ].join("\n"),
+    },
   };
   return { ...map[locale], includePortalLink: false };
 }
@@ -262,6 +503,7 @@ export interface CustomerEmailTarget {
   countryCode?: string | null;
   platform?: string | null;
   hasZeroPlaylists?: boolean;
+  initialTemplate?: CustomerEmailTemplateKey;
 }
 
 interface AdminCustomerEmailModalProps {
@@ -276,7 +518,7 @@ export function AdminCustomerEmailModal({
   onSent,
 }: AdminCustomerEmailModalProps) {
   const [locale, setLocale] = useState<LocaleCode>("fr");
-  const [template, setTemplate] = useState<TemplateKey>("playlist_help");
+  const [template, setTemplate] = useState<CustomerEmailTemplateKey>("playlist_help");
   const [subject, setSubject] = useState("");
   const [text, setText] = useState("");
   const [includePortalLink, setIncludePortalLink] = useState(true);
@@ -286,7 +528,8 @@ export function AdminCustomerEmailModal({
   useEffect(() => {
     if (!target) return;
     const detected = detectLocale(target.countryCode);
-    const initialTpl: TemplateKey = target.hasZeroPlaylists ? "playlist_help" : "general_help";
+    const initialTpl: CustomerEmailTemplateKey =
+      target.initialTemplate || (target.hasZeroPlaylists ? "playlist_help" : "general_help");
     const built = buildTemplate(initialTpl, detected, target.macAddress);
     setLocale(detected);
     setTemplate(initialTpl);
@@ -307,7 +550,7 @@ export function AdminCustomerEmailModal({
 
   if (!target) return null;
 
-  function applyPreset(nextTpl: TemplateKey, nextLocale: LocaleCode) {
+  function applyPreset(nextTpl: CustomerEmailTemplateKey, nextLocale: LocaleCode) {
     setTemplate(nextTpl);
     setLocale(nextLocale);
     const built = buildTemplate(nextTpl, nextLocale, target?.macAddress);
@@ -338,6 +581,7 @@ export function AdminCustomerEmailModal({
           text: cleanText,
           lang: locale,
           includePortalLink,
+          template,
         }),
       });
       const json = await res.json().catch(() => ({}));

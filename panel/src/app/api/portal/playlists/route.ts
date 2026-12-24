@@ -1,21 +1,32 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getPortalDevice, writeAuditLog } from "@/lib/auth";
-import { encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
+import { computeEffectiveLicense, encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
+import { getMaxPlaylistsForStatus } from "@/lib/free-offer";
+import { isValidHttpUrl, normalizePlaylistUrl } from "@/lib/playlist-url";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { PlaylistPayload } from "@/lib/types";
+
+const HttpUrlSchema = (maxLen: number) =>
+  z
+    .string()
+    .trim()
+    .transform((v) => normalizePlaylistUrl(v))
+    .refine((v) => v.length > 0 && v.length <= maxLen && isValidHttpUrl(v), {
+      message: "URL invalide (http:// ou https:// requis).",
+    });
 
 const PlaylistCreateSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("m3u"),
     name: z.string().trim().min(1).max(80),
-    url: z.string().trim().url().max(4096),
+    url: HttpUrlSchema(4096),
     pin: z.string().trim().regex(/^\d{4,6}$/).optional().or(z.literal("")),
   }),
   z.object({
     type: z.literal("xtream"),
     name: z.string().trim().min(1).max(80),
-    server: z.string().trim().url().max(1024),
+    server: HttpUrlSchema(1024),
     username: z.string().trim().min(1).max(256),
     password: z.string().trim().min(1).max(256),
     pin: z.string().trim().regex(/^\d{4,6}$/).optional().or(z.literal("")),
@@ -53,6 +64,27 @@ export async function POST(request: Request) {
   const pinHash = body.pin ? hashSecret(body.pin) : null;
 
   const admin = createSupabaseAdmin();
+
+  const eff = computeEffectiveLicense(device, new Date());
+  const maxPlaylists = getMaxPlaylistsForStatus(eff.status);
+  if (maxPlaylists !== null) {
+    const { count: existingCount } = await admin
+      .from("device_playlists")
+      .select("id", { count: "exact", head: true })
+      .eq("device_id", device.id);
+    if ((existingCount ?? 0) >= maxPlaylists) {
+      return NextResponse.json(
+        {
+          error:
+            "Votre essai gratuit est limité à 1 playlist. Activez une Licence 1 An ou À vie pour ajouter des playlists illimitées.",
+          error_code: "playlist_limit_reached",
+          max_playlists: maxPlaylists,
+        },
+        { status: 403 }
+      );
+    }
+  }
+
   const { data: created, error } = await admin
     .from("device_playlists")
     .insert({

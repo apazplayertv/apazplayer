@@ -3,6 +3,7 @@ export type UserRole = "super_admin" | "reseller" | "sub_reseller";
 export type DevicePlatform =
   | "windows"
   | "macos"
+  | "linux"
   | "android"
   | "android_tv"
   | "ps5"
@@ -17,6 +18,15 @@ export type LicenseStatus =
   | "active_lifetime"
   | "expired"
   | "banned";
+
+export type DeviceLiveState =
+  | "idle"
+  | "browsing"
+  | "playing_live"
+  | "playing_vod"
+  | "playing_series";
+
+export type DeviceActiveSourceType = "xtream" | "m3u" | "portal";
 
 export interface ProfileRow {
   id: string;
@@ -48,6 +58,7 @@ export interface DeviceRow {
   id: string;
   app_id: string;
   mac_address: string;
+  member_code?: string | null;
   device_key_hash: string;
   device_key_enc: string;
   device_key_iv: string;
@@ -80,6 +91,10 @@ export interface DeviceRow {
   local_m3u_count: number;
   last_ip: string | null;
   last_seen_at: string;
+  last_heartbeat_at?: string | null;
+  live_state?: DeviceLiveState | null;
+  active_source_type?: DeviceActiveSourceType | null;
+  live_session_started_at?: string | null;
   created_at: string;
   updated_at: string;
 }

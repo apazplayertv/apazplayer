@@ -20,6 +20,9 @@ import {
   X,
 } from "lucide-react";
 import { ISO_NUMERIC_TO_ALPHA2, resolveDeviceCoords } from "@/lib/geo-coords";
+import { formatVipPassShort, type VipPassPlan } from "@/lib/vip-pass";
+import { playDeviceArrivalChime, unlockOrderAudio } from "@/components/AdminVipOrdersAlert";
+import { CountryFlag } from "@/components/CountryFlag";
 
 export interface WorldMapDevice {
   id: string;
@@ -36,6 +39,10 @@ export interface WorldMapDevice {
   local_sources_count: number;
   effective_status: string;
   last_seen_at: string;
+  vip_pass_plan?: VipPassPlan | null;
+  vip_pass_label?: string | null;
+  vip_pass_expires_at?: string | null;
+  vip_pass_source?: "manual" | "stripe" | "boutique" | null;
 }
 
 interface AdminWorldMapProps {
@@ -45,64 +52,23 @@ interface AdminWorldMapProps {
   onSelectCountry: (countryCode: string) => void;
   onSelectDevice?: (deviceId: string) => void;
   onRefresh?: () => Promise<void> | void;
+  suppressArrivalSound?: boolean;
 }
 
-type AutoRefreshMinutes = 0 | 5 | 30 | 60;
+type AutoRefreshMinutes = 0 | 1 | 5 | 30 | 60;
+
+const BLOCKED_VIP_COUNTRIES = new Set<string>();
 
 const REFRESH_OPTIONS: Array<{ value: AutoRefreshMinutes; label: string }> = [
+  { value: 1, label: "1 min" },
+  { value: 5, label: "5 min" },
   { value: 30, label: "30 min" },
   { value: 60, label: "1 h" },
-  { value: 5, label: "5 min" },
   { value: 0, label: "Off" },
 ];
 
 const LS_REFRESH_KEY = "apaz_map_auto_refresh_min";
 const LS_SOUND_KEY = "apaz_map_sound_enabled";
-
-/** Soft, melodic ascending chime synthesized via Web Audio API (no external asset). */
-function playArrivalChime(ctxRef: React.MutableRefObject<AudioContext | null>) {
-  if (typeof window === "undefined") return;
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!ctxRef.current) {
-      ctxRef.current = new AudioCtx();
-    }
-    const ctx = ctxRef.current;
-    if (ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
-    }
-
-    const now = ctx.currentTime;
-    // Gentle E-major warm chime (E5 -> G#5 -> B5 -> E6)
-    const notes = [
-      { freq: 659.25, delay: 0, dur: 0.42, peak: 0.085 },
-      { freq: 830.61, delay: 0.11, dur: 0.45, peak: 0.085 },
-      { freq: 987.77, delay: 0.22, dur: 0.52, peak: 0.09 },
-      { freq: 1318.51, delay: 0.34, dur: 0.68, peak: 0.065 },
-    ];
-
-    for (const n of notes) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(n.freq, now + n.delay);
-
-      gain.gain.setValueAtTime(0.0001, now + n.delay);
-      gain.gain.linearRampToValueAtTime(n.peak, now + n.delay + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + n.delay + n.dur);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + n.delay);
-      osc.stop(now + n.delay + n.dur + 0.02);
-    }
-  } catch {
-    // Ignore audio restrictions silently
-  }
-}
 
 interface MapCluster {
   key: string;
@@ -111,6 +77,7 @@ interface MapCluster {
   city: string | null;
   countryCode: string | null;
   devices: WorldMapDevice[];
+  vipCount: number;
   paidCount: number;
   playlistCount: number;
   recent1h: boolean;
@@ -123,7 +90,7 @@ interface Viewport {
   ty: number;
 }
 
-type PinStatus = "paid" | "active" | "trial";
+type PinStatus = "vip" | "paid" | "active" | "trial";
 
 const PIN_PALETTES: Record<
   PinStatus,
@@ -137,6 +104,15 @@ const PIN_PALETTES: Record<
     bodyEnd: string;
   }
 > = {
+  vip: {
+    color: "#f042ff",
+    wingStart: "#fdf4ff",
+    wingEnd: "#e879f9",
+    accent: "#c026d3",
+    bodyStart: "#f5d0fe",
+    bodyMid: "#f042ff",
+    bodyEnd: "#a21caf",
+  },
   paid: {
     color: "#22c55e",
     wingStart: "#dcfce7",
@@ -198,6 +174,24 @@ function LegendBirdIcon({ status }: { status: PinStatus }) {
   );
 }
 
+function LegendDotIcon({ status }: { status: PinStatus }) {
+  const p = PIN_PALETTES[status];
+  return (
+    <span
+      aria-hidden="true"
+      className="relative inline-flex h-2.5 w-2.5 shrink-0 items-center justify-center"
+    >
+      <span
+        className="h-2 w-2 rounded-full border border-[#041022]"
+        style={{
+          backgroundColor: p.color,
+          boxShadow: `0 0 6px ${p.color}cc`,
+        }}
+      />
+    </span>
+  );
+}
+
 const MAP_WIDTH = 960;
 const MAP_HEIGHT = 430;
 const MIN_SCALE = 1;
@@ -253,6 +247,7 @@ export function AdminWorldMap({
   onSelectCountry,
   onSelectDevice,
   onRefresh,
+  suppressArrivalSound = false,
 }: AdminWorldMapProps) {
   const [hoveredClusterKey, setHoveredClusterKey] = useState<string | null>(null);
   const [pinnedClusterKey, setPinnedClusterKey] = useState<string | null>(null);
@@ -260,15 +255,18 @@ export function AdminWorldMap({
   const [isDragging, setIsDragging] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"all" | PinStatus>("all");
+  const [platformFilter, setPlatformFilter] = useState<string>("all");
+  const [hideBlockedCountries, setHideBlockedCountries] = useState(false);
+  const [noPlaylistOnly, setNoPlaylistOnly] = useState(false);
+  const [liveOnly, setLiveOnly] = useState(false);
   const [showLabelsOverride, setShowLabelsOverride] = useState<boolean | null>(null);
   const [autoRefreshMin, setAutoRefreshMin] = useState<AutoRefreshMinutes>(30);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastRefreshLabel, setLastRefreshLabel] = useState<string | null>(null);
   const [recentArrivals, setRecentArrivals] = useState<WorldMapDevice[]>([]);
   const [highlightedIds, setHighlightedIds] = useState<Set<string>>(() => new Set());
 
-  const audioCtxRef = useRef<AudioContext | null>(null);
   const knownDeviceIdsRef = useRef<Set<string> | null>(null);
   const arrivalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const soundEnabledRef = useRef(soundEnabled);
@@ -278,7 +276,7 @@ export function AdminWorldMap({
   useEffect(() => {
     try {
       const savedMin = Number(localStorage.getItem(LS_REFRESH_KEY));
-      if (savedMin === 0 || savedMin === 5 || savedMin === 30 || savedMin === 60) {
+      if (savedMin === 0 || savedMin === 1 || savedMin === 5 || savedMin === 30 || savedMin === 60) {
         setAutoRefreshMin(savedMin);
       }
       const savedSound = localStorage.getItem(LS_SOUND_KEY);
@@ -291,21 +289,7 @@ export function AdminWorldMap({
 
   // Unlock Web Audio context on first user interaction so future timed chimes always play
   const unlockAudio = useCallback(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return;
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new AudioCtx();
-      }
-      if (audioCtxRef.current.state === "suspended") {
-        audioCtxRef.current.resume().catch(() => {});
-      }
-    } catch {
-      // ignore
-    }
+    unlockOrderAudio();
   }, []);
 
   const triggerRefresh = useCallback(async () => {
@@ -351,8 +335,8 @@ export function AdminWorldMap({
     }
 
     if (newcomers.length > 0) {
-      if (soundEnabledRef.current) {
-        playArrivalChime(audioCtxRef);
+      if (soundEnabledRef.current && !suppressArrivalSound) {
+        playDeviceArrivalChime();
       }
       setRecentArrivals(newcomers);
       setHighlightedIds(new Set(newcomers.map((d) => d.id)));
@@ -362,7 +346,7 @@ export function AdminWorldMap({
         setHighlightedIds(new Set());
       }, 15_000);
     }
-  }, [trackedDevices]);
+  }, [trackedDevices, suppressArrivalSound]);
 
   useEffect(() => {
     return () => {
@@ -391,6 +375,7 @@ export function AdminWorldMap({
   const dragRef = useRef<{
     active: boolean;
     moved: boolean;
+    captured: boolean;
     startClientX: number;
     startClientY: number;
     startTx: number;
@@ -398,6 +383,7 @@ export function AdminWorldMap({
   }>({
     active: false,
     moved: false,
+    captured: false,
     startClientX: 0,
     startClientY: 0,
     startTx: 0,
@@ -444,20 +430,49 @@ export function AdminWorldMap({
   // Quantize zoom scale so panning stays 60fps while zooming splits dense clusters cleanly
   const clusterZoomBucket = Math.round(viewport.scale * 4) / 4;
 
+  const live15mCount = useMemo(() => {
+    const nowMs = Date.now();
+    return devices.filter((d) => {
+      if (!d.last_seen_at) return false;
+      const ageMin = (nowMs - Date.parse(d.last_seen_at)) / 60_000;
+      return Number.isFinite(ageMin) && ageMin <= 15;
+    }).length;
+  }, [devices]);
+
+  const availablePlatforms = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const d of devices) {
+      const key = String(d.platform || "unknown").toLowerCase();
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  }, [devices]);
+
   const { clusters, countryCounts, locatedCount, unlocatedCount, active24hCount, statusCounts } =
     useMemo(() => {
       const nowMs = Date.now();
       const byKey = new Map<string, MapCluster & { sumX: number; sumY: number }>();
       const byCountry = new Map<string, number>();
-      const counts: Record<PinStatus, number> = { paid: 0, active: 0, trial: 0 };
+      const counts: Record<PinStatus, number> = { vip: 0, paid: 0, active: 0, trial: 0 };
       let located = 0;
       let unlocated = 0;
       let recent24 = 0;
 
       // Dynamic grid shrinks as you zoom in so city pins separate smoothly
-      const clusterGrid = Math.max(0.6, 5.5 / Math.max(1, clusterZoomBucket));
+      const clusterGrid = Math.max(0.6, 7.5 / Math.max(1, clusterZoomBucket));
 
       for (const d of devices) {
+        if (liveOnly) {
+          const ageMin = d.last_seen_at ? (nowMs - Date.parse(d.last_seen_at)) / 60_000 : Infinity;
+          if (!Number.isFinite(ageMin) || ageMin > 15) continue;
+        }
+        const ccPre = d.country_code ? d.country_code.toUpperCase() : null;
+        if (hideBlockedCountries && ccPre && BLOCKED_VIP_COUNTRIES.has(ccPre)) continue;
+        if (platformFilter !== "all" && String(d.platform || "unknown").toLowerCase() !== platformFilter) {
+          continue;
+        }
+        const hasSourcePre = Math.max(d.playlists_count || 0, d.local_sources_count || 0) > 0;
+        if (noPlaylistOnly && hasSourcePre) continue;
         const coords = resolveDeviceCoords(d);
         const cc = d.country_code ? d.country_code.toUpperCase() : null;
         if (cc) {
@@ -481,8 +496,9 @@ export function AdminWorldMap({
         const is24h = Number.isFinite(ageHours) && ageHours <= 24;
         if (is24h) recent24++;
 
+        const isVip = Boolean(d.vip_pass_plan);
         const isPaid = d.effective_status === "active_1y" || d.effective_status === "active_lifetime";
-        const deviceStatus: PinStatus = isPaid ? "paid" : is24h ? "active" : "trial";
+        const deviceStatus: PinStatus = isVip ? "vip" : isPaid ? "paid" : is24h ? "active" : "trial";
         counts[deviceStatus]++;
 
         if (statusFilter !== "all" && deviceStatus !== statusFilter) {
@@ -502,6 +518,7 @@ export function AdminWorldMap({
           existing.x = existing.sumX / existing.devices.length;
           existing.y = existing.sumY / existing.devices.length;
           if (d.city && !existing.city) existing.city = d.city;
+          if (isVip) existing.vipCount++;
           if (isPaid) existing.paidCount++;
           if (hasSource) existing.playlistCount++;
           if (is1h) existing.recent1h = true;
@@ -516,6 +533,7 @@ export function AdminWorldMap({
             city: d.city,
             countryCode: cc,
             devices: [d],
+            vipCount: isVip ? 1 : 0,
             paidCount: isPaid ? 1 : 0,
             playlistCount: hasSource ? 1 : 0,
             recent1h: is1h,
@@ -524,8 +542,11 @@ export function AdminWorldMap({
         }
       }
 
-      // Toujours dessiner les clusters payants au-dessus des essais pour qu'ils restent bien visibles
+      // Toujours dessiner les Pass VIP tout en haut, puis les licences payantes
       const sortedClusters = Array.from(byKey.values()).sort((a, b) => {
+        const aVip = a.vipCount > 0 ? 1 : 0;
+        const bVip = b.vipCount > 0 ? 1 : 0;
+        if (aVip !== bVip) return aVip - bVip;
         const aPaid = a.paidCount > 0 ? 1 : 0;
         const bPaid = b.paidCount > 0 ? 1 : 0;
         if (aPaid !== bPaid) return aPaid - bPaid;
@@ -540,7 +561,7 @@ export function AdminWorldMap({
         active24hCount: recent24,
         statusCounts: counts,
       };
-    }, [devices, projection, clusterZoomBucket, statusFilter]);
+    }, [devices, projection, clusterZoomBucket, statusFilter, liveOnly, hideBlockedCountries, platformFilter, noPlaylistOnly]);
 
   const topCountries = useMemo(
     () => Array.from(countryCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8),
@@ -595,27 +616,40 @@ export function AdminWorldMap({
   }, [zoomAt]);
 
   function handlePointerDown(e: React.PointerEvent<SVGSVGElement>) {
+    dragRef.current.moved = false;
+    dragRef.current.captured = false;
     if (e.button !== 0 || viewport.scale <= 1) return;
     dragRef.current = {
       active: true,
       moved: false,
+      captured: false,
       startClientX: e.clientX,
       startClientY: e.clientY,
       startTx: viewport.tx,
       startTy: viewport.ty,
     };
-    setIsDragging(true);
-    e.currentTarget.setPointerCapture(e.pointerId);
   }
 
   function handlePointerMove(e: React.PointerEvent<SVGSVGElement>) {
     if (!dragRef.current.active || !svgRef.current) return;
-    const rect = svgRef.current.getBoundingClientRect();
-    const dx = ((e.clientX - dragRef.current.startClientX) / rect.width) * MAP_WIDTH;
-    const dy = ((e.clientY - dragRef.current.startClientY) / rect.height) * MAP_HEIGHT;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+    const clientDx = e.clientX - dragRef.current.startClientX;
+    const clientDy = e.clientY - dragRef.current.startClientY;
+    if (!dragRef.current.moved) {
+      if (Math.hypot(clientDx, clientDy) <= 4) return;
       dragRef.current.moved = true;
+      setIsDragging(true);
+      if (!dragRef.current.captured) {
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          dragRef.current.captured = true;
+        } catch {
+          // ignore
+        }
+      }
     }
+    const rect = svgRef.current.getBoundingClientRect();
+    const dx = (clientDx / rect.width) * MAP_WIDTH;
+    const dy = (clientDy / rect.height) * MAP_HEIGHT;
     setViewport((prev) =>
       clampViewport(prev.scale, dragRef.current.startTx + dx, dragRef.current.startTy + dy)
     );
@@ -624,11 +658,14 @@ export function AdminWorldMap({
   function handlePointerUp(e: React.PointerEvent<SVGSVGElement>) {
     if (!dragRef.current.active) return;
     dragRef.current.active = false;
-    setIsDragging(false);
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // ignore
+    if (isDragging) setIsDragging(false);
+    if (dragRef.current.captured) {
+      dragRef.current.captured = false;
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
     }
   }
 
@@ -733,6 +770,7 @@ export function AdminWorldMap({
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             {(
               [
+                { status: "vip" as const, label: "Pass VIP", activeCls: "border-fuchsia-400/60 bg-fuchsia-500/20 text-fuchsia-100 shadow-[0_0_12px_rgba(240,66,255,0.28)]" },
                 { status: "paid" as const, label: "Payant", activeCls: "border-emerald-400/50 bg-emerald-400/15 text-emerald-200" },
                 { status: "active" as const, label: "Actif < 24h", activeCls: "border-[#7dede5]/50 bg-[#7dede5]/15 text-[#c7fffb]" },
                 { status: "trial" as const, label: "Essai", activeCls: "border-[#40baff]/50 bg-[#40baff]/15 text-[#cfefff]" },
@@ -757,7 +795,11 @@ export function AdminWorldMap({
                         : "border-white/10 bg-white/[0.03] text-[#b4c5dc] hover:border-white/25 hover:text-white"
                   }`}
                 >
-                  <LegendBirdIcon status={item.status} />
+                  {item.status === "vip" ? (
+                    <LegendBirdIcon status={item.status} />
+                  ) : (
+                    <LegendDotIcon status={item.status} />
+                  )}
                   <span>{item.label}</span>
                   <span className="text-[10px] opacity-75">{statusCounts[item.status]}</span>
                 </button>
@@ -804,6 +846,76 @@ export function AdminWorldMap({
             </div>
           )}
 
+          {BLOCKED_VIP_COUNTRIES.size > 0 && (
+            <button
+              type="button"
+              onClick={() => setHideBlockedCountries((v) => !v)}
+              title="Masquer les pays géobloqués pour les Passes VIP"
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${
+                hideBlockedCountries
+                  ? "border-rose-400/55 bg-rose-500/20 text-rose-100 shadow-[0_0_12px_rgba(244,63,94,0.28)]"
+                  : "border-white/10 bg-white/[0.03] text-[#c5d9e8] hover:border-rose-400/35 hover:text-white"
+              }`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${hideBlockedCountries ? "bg-rose-400" : "bg-rose-400/55"}`} />
+              <span>{hideBlockedCountries ? "Bloqués masqués" : "Sans bloqués"}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setNoPlaylistOnly((v) => !v)}
+            title="Afficher uniquement les appareils sans aucune playlist (prospects chauds)"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${
+              noPlaylistOnly
+                ? "border-amber-400/55 bg-amber-500/20 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.28)]"
+                : "border-white/10 bg-white/[0.03] text-[#c5d9e8] hover:border-amber-400/35 hover:text-white"
+            }`}
+          >
+            <span>0 playlist</span>
+          </button>
+
+          {availablePlatforms.length > 1 && (
+            <select
+              aria-label="Filtrer par plateforme"
+              title="Filtrer les marqueurs par plateforme"
+              value={platformFilter}
+              onChange={(e) => {
+                setPinnedClusterKey(null);
+                setPlatformFilter(e.target.value);
+              }}
+              className="cursor-pointer rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] font-semibold text-[#c5d9e8] outline-none transition hover:border-white/25"
+            >
+              <option value="all" className="bg-[#051226] text-white">
+                Toutes plateformes
+              </option>
+              {availablePlatforms.map(([plat, count]) => (
+                <option key={plat} value={plat} className="bg-[#051226] text-white">
+                  {plat.replace("_", " ").toUpperCase()} ({count})
+                </option>
+              ))}
+            </select>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setLiveOnly((v) => !v)}
+            title="Afficher uniquement les appareils actifs dans les 15 dernières minutes"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${
+              liveOnly
+                ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200 shadow-[0_0_12px_rgba(52,211,153,0.3)]"
+                : "border-white/10 bg-white/[0.03] text-[#c5d9e8] hover:border-emerald-400/35 hover:text-white"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                liveOnly || live15mCount > 0 ? "animate-pulse bg-emerald-400" : "bg-[#6f7e99]"
+              }`}
+            />
+            <span>En live</span>
+            <span className="tabular-nums opacity-85">({live15mCount})</span>
+          </button>
+
           <button
             type="button"
             title={
@@ -820,7 +932,7 @@ export function AdminWorldMap({
                 // ignore
               }
               if (next) {
-                playArrivalChime(audioCtxRef);
+                playDeviceArrivalChime();
               }
             }}
             className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold transition ${
@@ -928,11 +1040,13 @@ export function AdminWorldMap({
                   ? "Nouvelle installation !"
                   : `${recentArrivals.length} nouvelles installations !`}
               </div>
-              <div className="truncate text-[11px] text-[#7dede5]">
-                {countryCodeToFlag(recentArrivals[0].country_code)}{" "}
-                {[recentArrivals[0].city, recentArrivals[0].country_code].filter(Boolean).join(", ") ||
-                  "Nouvel appareil"}{" "}
-                · {formatPlatformShort(recentArrivals[0])}
+              <div className="flex items-center gap-1.5 truncate text-[11px] text-[#7dede5]">
+                <CountryFlag code={recentArrivals[0].country_code} width={16} />
+                <span className="truncate">
+                  {[recentArrivals[0].city, recentArrivals[0].country_code].filter(Boolean).join(", ") ||
+                    "Nouvel appareil"}{" "}
+                  · {formatPlatformShort(recentArrivals[0])}
+                </span>
               </div>
             </div>
             <button
@@ -1033,17 +1147,22 @@ export function AdminWorldMap({
             <g>
               {countries.map((c) => {
                 const count = c.alpha2 ? countryCounts.get(c.alpha2) || 0 : 0;
+                const isBlocked = Boolean(c.alpha2 && BLOCKED_VIP_COUNTRIES.has(c.alpha2));
                 const isSelected = Boolean(c.alpha2 && selectedCountry === c.alpha2);
                 const fill = isSelected
                   ? "rgba(125, 237, 229, 0.28)"
-                  : count > 0
-                    ? "rgba(64, 186, 255, 0.17)"
-                    : "#0c1b33";
+                  : isBlocked
+                    ? "rgba(244, 63, 94, 0.10)"
+                    : count > 0
+                      ? "rgba(64, 186, 255, 0.17)"
+                      : "#0c1b33";
                 const stroke = isSelected
                   ? "rgba(125, 237, 229, 0.85)"
-                  : count > 0
-                    ? "rgba(125, 237, 229, 0.4)"
-                    : "rgba(64, 186, 255, 0.16)";
+                  : isBlocked
+                    ? "rgba(251, 113, 133, 0.42)"
+                    : count > 0
+                      ? "rgba(125, 237, 229, 0.4)"
+                      : "rgba(64, 186, 255, 0.16)";
 
                 return (
                   <path
@@ -1051,7 +1170,8 @@ export function AdminWorldMap({
                     d={c.d}
                     fill={fill}
                     stroke={stroke}
-                    strokeWidth={(isSelected ? 1.1 : count > 0 ? 0.8 : 0.5) / Math.sqrt(viewport.scale)}
+                    strokeDasharray={isBlocked && !isSelected ? "2.5 2" : undefined}
+                    strokeWidth={(isSelected ? 1.1 : count > 0 || isBlocked ? 0.8 : 0.5) / Math.sqrt(viewport.scale)}
                     className={
                       count > 0
                         ? "cursor-pointer transition-colors duration-200 hover:fill-[#40baff]/30"
@@ -1065,7 +1185,7 @@ export function AdminWorldMap({
               })}
             </g>
 
-            {/* Device city pins (Apaz bird markers) */}
+            {/* Device city pins (Hybrid: Apaz birds for VIP & New Arrivals, crisp glowing dots for Paid/Active/Trial) */}
             <g>
               {clusters.map((cluster) => {
                 const count = cluster.devices.length;
@@ -1076,25 +1196,37 @@ export function AdminWorldMap({
                 const isNewArrival =
                   highlightedIds.size > 0 && cluster.devices.some((d) => highlightedIds.has(d.id));
                 const status: PinStatus =
-                  cluster.paidCount > 0
-                    ? "paid"
-                    : cluster.recent24h
-                      ? "active"
-                      : "trial";
+                  cluster.vipCount > 0
+                    ? "vip"
+                    : cluster.paidCount > 0
+                      ? "paid"
+                      : cluster.recent24h
+                        ? "active"
+                        : "trial";
                 const palette = PIN_PALETTES[status];
                 const color = palette.color;
+                const useBirdMarker = status === "vip" || isNewArrival;
 
-                // Compact, crisp bird sizing: ~15.5px for single device, gently larger for clusters
+                // Compact, crisp bird sizing for VIP / Paid / Live arrivals
                 const baseWidth =
                   count === 1
                     ? 15.5
-                    : Math.min(23.5, 16.5 + Math.sqrt(count - 1) * 2.7);
+                    : Math.min(22.5, 16.5 + Math.sqrt(count - 1) * 2.5);
                 const birdWidth = isHovered ? baseWidth * 1.18 : baseWidth;
                 const birdScale = birdWidth / 72;
                 const birdHeight = birdWidth * (64 / 72);
-                const pulseStart = baseWidth * 0.34;
                 const badgeX = birdWidth * 0.36;
                 const badgeY = -birdHeight * 0.34;
+
+                // Sleek dot / cluster bubble sizing for Active & Trial devices
+                const baseDotRadius =
+                  count === 1
+                    ? 3.2
+                    : Math.min(8, 5.4 + Math.sqrt(count - 1) * 1.05);
+                const dotRadius = isHovered ? baseDotRadius * 1.2 : baseDotRadius;
+
+                const pulseStart = useBirdMarker ? baseWidth * 0.34 : baseDotRadius + 0.8;
+                const labelY = useBirdMarker ? birdHeight * 0.54 + 6.5 : dotRadius + 7.5;
 
                 return (
                   <g
@@ -1104,11 +1236,19 @@ export function AdminWorldMap({
                     onMouseEnter={() => {
                       if (!pinnedClusterKey) setHoveredClusterKey(cluster.key);
                     }}
+                    onMouseLeave={() => {
+                      if (!pinnedClusterKey) setHoveredClusterKey((prev) => (prev === cluster.key ? null : prev));
+                    }}
                     onClick={(e) => {
                       e.stopPropagation();
                       handlePinClick(cluster);
                     }}
                   >
+                    {/* Invisible generous hit target so small dots are easy to hover and click */}
+                    <circle
+                      r={useBirdMarker ? Math.max(baseWidth * 0.65, 10) : Math.max(baseDotRadius * 2.4, 8)}
+                      fill="transparent"
+                    />
                     {/* Special golden-cyan arrival burst when a brand-new installation lands */}
                     {isNewArrival && (
                       <>
@@ -1132,94 +1272,153 @@ export function AdminWorldMap({
                       </>
                     )}
 
-                    {/* Lighter animated radar pulse reserved for Paid & Live (<1h) so dense regions stay crisp */}
-                    {(cluster.recent1h || cluster.paidCount > 0) && (
-                      <circle r={pulseStart} fill="none" stroke={color} strokeWidth={1.15} opacity={0.65}>
+                    {/* Lighter animated radar pulse reserved for VIP & Live (<1h) so dense regions stay crisp */}
+                    {(cluster.recent1h || cluster.vipCount > 0) && (
+                      <circle
+                        r={pulseStart}
+                        fill="none"
+                        stroke={color}
+                        strokeWidth={cluster.vipCount > 0 ? 1.4 : 0.95}
+                        opacity={cluster.vipCount > 0 ? 0.8 : 0.65}
+                      >
                         <animate
                           attributeName="r"
                           from={String(pulseStart)}
-                          to={String(pulseStart + 11)}
-                          dur={cluster.paidCount > 0 ? "2.1s" : "2.6s"}
+                          to={String(pulseStart + (cluster.vipCount > 0 ? 14 : 8.5))}
+                          dur={cluster.vipCount > 0 ? "1.8s" : "2.6s"}
                           repeatCount="indefinite"
                         />
                         <animate
                           attributeName="opacity"
-                          from="0.6"
+                          from={cluster.vipCount > 0 ? "0.78" : "0.6"}
                           to="0"
-                          dur={cluster.paidCount > 0 ? "2.1s" : "2.6s"}
+                          dur={cluster.vipCount > 0 ? "1.8s" : "2.6s"}
                           repeatCount="indefinite"
                         />
                       </circle>
                     )}
 
-                    {/* Soft ambient halo */}
-                    <circle
-                      r={birdWidth * (isHovered || isSelected ? 0.62 : 0.45)}
-                      fill={color}
-                      opacity={isHovered || isSelected ? 0.28 : 0.14}
-                    />
-
-                    {/* Apaz bird vector logo, centered on the pin coordinates */}
-                    <g
-                      transform={`scale(${birdScale}) translate(-36, -32)`}
-                      filter={isHovered || status === "paid" ? "url(#apazPinGlow)" : undefined}
-                    >
-                      {/* Dark crisp silhouette outline so overlapping birds stay readable */}
-                      <g
-                        fill="none"
-                        stroke="#041022"
-                        strokeWidth={5.5}
-                        strokeLinejoin="round"
-                        strokeLinecap="round"
-                      >
-                        <path d="M5 7c15 2 29 10 37 22L28 38C25 24 13 18 5 7Z" />
-                        <path d="m5 27 24 9-8 8C14 40 9 34 5 27Z" />
-                        <path d="m12 57 14-21 10-6 5-7c4-6 12-6 16 1l10 5-12 3c-4 10-15 17-30 18L12 57Z" />
-                      </g>
-
-                      {/* Colored bird fills with status gradient */}
-                      <path
-                        d="M5 7c15 2 29 10 37 22L28 38C25 24 13 18 5 7Z"
-                        fill={`url(#apazBirdWing-${status})`}
-                      />
-                      <path
-                        d="m5 27 24 9-8 8C14 40 9 34 5 27Z"
-                        fill={palette.accent}
-                      />
-                      <path
-                        d="m12 57 14-21 10-6 5-7c4-6 12-6 16 1l10 5-12 3c-4 10-15 17-30 18L12 57Z"
-                        fill={`url(#apazBirdBody-${status})`}
-                      />
-                      {/* Iconic play cutout */}
-                      <path d="m35 32 10 5-10 5z" fill="#041022" opacity={0.82} />
-                    </g>
-
-                    {/* Cluster count pill badge in top-right corner */}
-                    {count > 1 && (
-                      <g transform={`translate(${badgeX}, ${badgeY})`} className="pointer-events-none">
+                    {useBirdMarker ? (
+                      <>
+                        {/* Soft ambient halo */}
                         <circle
-                          r={count >= 10 ? 5.6 : 4.8}
-                          fill="#041022"
-                          stroke={color}
-                          strokeWidth={1.15}
+                          r={birdWidth * (isHovered || isSelected || status === "vip" ? 0.62 : 0.45)}
+                          fill={color}
+                          opacity={isHovered || isSelected ? 0.3 : status === "vip" ? 0.2 : 0.14}
                         />
-                        <text
-                          y={0.4}
-                          textAnchor="middle"
-                          dominantBaseline="central"
-                          fill="#ffffff"
-                          fontSize={count >= 10 ? 6.5 : 7.2}
-                          fontWeight={800}
+
+                        {/* Apaz bird vector logo, centered on the pin coordinates */}
+                        <g
+                          transform={`scale(${birdScale}) translate(-36, -32)`}
+                          filter={isHovered || status === "vip" || status === "paid" ? "url(#apazPinGlow)" : undefined}
                         >
-                          {count}
-                        </text>
-                      </g>
+                          {/* Dark crisp silhouette outline so overlapping birds stay readable */}
+                          <g
+                            fill="none"
+                            stroke="#041022"
+                            strokeWidth={5.5}
+                            strokeLinejoin="round"
+                            strokeLinecap="round"
+                          >
+                            <path d="M5 7c15 2 29 10 37 22L28 38C25 24 13 18 5 7Z" />
+                            <path d="m5 27 24 9-8 8C14 40 9 34 5 27Z" />
+                            <path d="m12 57 14-21 10-6 5-7c4-6 12-6 16 1l10 5-12 3c-4 10-15 17-30 18L12 57Z" />
+                          </g>
+
+                          {/* Colored bird fills with status gradient */}
+                          <path
+                            d="M5 7c15 2 29 10 37 22L28 38C25 24 13 18 5 7Z"
+                            fill={`url(#apazBirdWing-${status})`}
+                          />
+                          <path
+                            d="m5 27 24 9-8 8C14 40 9 34 5 27Z"
+                            fill={palette.accent}
+                          />
+                          <path
+                            d="m12 57 14-21 10-6 5-7c4-6 12-6 16 1l10 5-12 3c-4 10-15 17-30 18L12 57Z"
+                            fill={`url(#apazBirdBody-${status})`}
+                          />
+                          {/* Iconic play cutout */}
+                          <path d="m35 32 10 5-10 5z" fill="#041022" opacity={0.82} />
+                        </g>
+
+                        {/* Cluster count pill badge in top-right corner */}
+                        {count > 1 && (
+                          <g transform={`translate(${badgeX}, ${badgeY})`} className="pointer-events-none">
+                            <circle
+                              r={count >= 10 ? 5.6 : 4.8}
+                              fill="#041022"
+                              stroke={color}
+                              strokeWidth={1.15}
+                            />
+                            <text
+                              y={0.4}
+                              textAnchor="middle"
+                              dominantBaseline="central"
+                              fill="#ffffff"
+                              fontSize={count >= 10 ? 6.5 : 7.2}
+                              fontWeight={800}
+                            >
+                              {count}
+                            </text>
+                          </g>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {/* Soft ambient halo for glowing dot */}
+                        <circle
+                          r={dotRadius * (isHovered || isSelected ? 2.25 : 1.75)}
+                          fill={color}
+                          opacity={isHovered || isSelected ? 0.28 : 0.14}
+                        />
+
+                        {count === 1 ? (
+                          <>
+                            <circle
+                              r={dotRadius}
+                              fill={color}
+                              stroke="#041022"
+                              strokeWidth={1.1}
+                              filter={isHovered ? "url(#apazPinGlow)" : undefined}
+                            />
+                            <circle
+                              r={dotRadius * 0.38}
+                              fill="#ffffff"
+                              opacity={0.78}
+                              className="pointer-events-none"
+                            />
+                          </>
+                        ) : (
+                          <>
+                            <circle
+                              r={dotRadius}
+                              fill="#051226"
+                              fillOpacity={0.92}
+                              stroke={color}
+                              strokeWidth={isHovered ? 1.7 : 1.35}
+                              filter={isHovered ? "url(#apazPinGlow)" : undefined}
+                            />
+                            <text
+                              y={0.35}
+                              textAnchor="middle"
+                              dominantBaseline="central"
+                              fill="#ffffff"
+                              fontSize={count >= 100 ? 5.6 : count >= 10 ? 6.4 : 7.1}
+                              fontWeight={800}
+                              className="pointer-events-none select-none"
+                            >
+                              {count}
+                            </text>
+                          </>
+                        )}
+                      </>
                     )}
 
                     {/* Crisp city label when zoomed, in fullscreen, toggled on, or hovered */}
                     {(showCityLabels || isHovered) && cluster.city && (
                       <text
-                        y={birdHeight * 0.54 + 6.5}
+                        y={labelY}
                         textAnchor="middle"
                         fill={isHovered ? "#ffffff" : "#dbeafe"}
                         stroke="#041022"
@@ -1254,7 +1453,7 @@ export function AdminWorldMap({
           >
             <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-1.5">
               <div className="flex min-w-0 items-center gap-1.5 font-bold text-white">
-                <span>{countryCodeToFlag(activeCluster.countryCode)}</span>
+                <CountryFlag code={activeCluster.countryCode} width={18} />
                 <span className="truncate">
                   {[activeCluster.city, activeCluster.countryCode].filter(Boolean).join(", ") ||
                     "Localisation"}
@@ -1277,6 +1476,11 @@ export function AdminWorldMap({
             </div>
 
             <div className="mt-1.5 flex flex-wrap gap-1.5 text-[10px]">
+              {activeCluster.vipCount > 0 && (
+                <span className="rounded border border-fuchsia-400/40 bg-fuchsia-500/20 px-1.5 py-0.5 font-bold text-fuchsia-200">
+                  {activeCluster.vipCount} VIP
+                </span>
+              )}
               {activeCluster.paidCount > 0 && (
                 <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-semibold text-emerald-300">
                   {activeCluster.paidCount} payant{activeCluster.paidCount > 1 ? "s" : ""}
@@ -1292,6 +1496,7 @@ export function AdminWorldMap({
             <div className="mt-2 max-h-44 space-y-1 overflow-y-auto pr-0.5">
               {(isPinned ? activeCluster.devices : activeCluster.devices.slice(0, 4)).map((d) => {
                 const hasSrc = Math.max(d.playlists_count || 0, d.local_sources_count || 0) > 0;
+                const vipLabel = formatVipPassShort(d.vip_pass_plan);
                 return isPinned && onSelectDevice ? (
                   <button
                     key={d.id}
@@ -1304,9 +1509,14 @@ export function AdminWorldMap({
                     className="flex w-full items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2 py-1.5 text-left text-[11px] text-[#c5d9e8] transition hover:border-[#7dede5]/45 hover:bg-[#40baff]/15"
                   >
                     <div className="min-w-0">
-                      <div className="truncate font-semibold text-white">
+                      <div className="flex items-center gap-1.5 truncate font-semibold text-white">
                         <span className="text-[#7dede5]">{formatPlatformShort(d)}</span>
-                        {hasSrc ? " · Playlist" : ""}
+                        {vipLabel && (
+                          <span className="rounded bg-fuchsia-500/25 px-1 py-0.2 text-[9px] font-bold text-fuchsia-200">
+                            VIP {vipLabel}
+                          </span>
+                        )}
+                        {hasSrc ? <span className="text-[#8e9bb5]">· Playlist</span> : null}
                       </div>
                       <div className="mac-mono truncate text-[10px] text-[#8e9bb5]">
                         {d.mac_address}
@@ -1319,8 +1529,13 @@ export function AdminWorldMap({
                     key={d.id}
                     className="flex items-center justify-between gap-2 text-[11px] text-[#c5d9e8]"
                   >
-                    <span className="truncate font-medium">
+                    <span className="flex items-center gap-1.5 truncate font-medium">
                       <span className="text-[#7dede5]">{formatPlatformShort(d)}</span>
+                      {vipLabel && (
+                        <span className="rounded bg-fuchsia-500/25 px-1 text-[9px] font-bold text-fuchsia-200">
+                          VIP {vipLabel}
+                        </span>
+                      )}
                       {hasSrc ? " · Playlist" : ""}
                     </span>
                     <span className="shrink-0 text-[10px] text-[#8e9bb5]">
@@ -1376,7 +1591,7 @@ export function AdminWorldMap({
                       : "border-white/10 bg-white/[0.04] text-[#c5d9e8] hover:border-white/25 hover:bg-white/10"
                   }`}
                 >
-                  <span>{countryCodeToFlag(cc)}</span>
+                  <CountryFlag code={cc} width={16} />
                   <span>{cc}</span>
                   <span className="text-[#8e9bb5]">{count}</span>
                 </button>
@@ -1390,7 +1605,7 @@ export function AdminWorldMap({
               onClick={() => onSelectCountry("all")}
               className="inline-flex items-center gap-1 rounded-full bg-[#7dede5]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#7dede5] hover:bg-[#7dede5]/25"
             >
-              Filtre pays : {countryCodeToFlag(selectedCountry)} {selectedCountry}
+              Filtre pays : <CountryFlag code={selectedCountry} width={15} /> {selectedCountry}
               <X className="h-3 w-3" />
             </button>
           )}

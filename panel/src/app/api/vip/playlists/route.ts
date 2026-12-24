@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { writeAuditLog } from "@/lib/auth";
-import { decryptJson, encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
-import { isValidHttpUrl, normalizePlaylistUrl } from "@/lib/playlist-url";
+import { computeEffectiveLicense, decryptJson, encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
+import { getMaxPlaylistsForStatus } from "@/lib/free-offer";
+import { isValidHttpUrl, maskPlaylistUrl, normalizePlaylistUrl } from "@/lib/playlist-url";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DevicePlaylistRow, PlaylistPayload } from "@/lib/types";
 import { resolveVipSessionAndDevice } from "@/lib/vip-device";
@@ -85,7 +86,7 @@ export async function GET() {
         decrypted?.type === "m3u"
           ? row.is_locked_by_reseller
             ? "••••••••"
-            : decrypted.url
+            : maskPlaylistUrl(decrypted.url)
           : undefined,
       server:
         decrypted?.type === "xtream"
@@ -153,6 +154,27 @@ export async function POST(request: Request) {
   const pinHash = body.pin ? hashSecret(body.pin) : null;
 
   const admin = createSupabaseAdmin();
+
+  const eff = computeEffectiveLicense(device, new Date());
+  const maxPlaylists = getMaxPlaylistsForStatus(eff.status);
+  if (maxPlaylists !== null) {
+    const { count: existingCount } = await admin
+      .from("device_playlists")
+      .select("id", { count: "exact", head: true })
+      .eq("device_id", device.id);
+    if ((existingCount ?? 0) >= maxPlaylists) {
+      return NextResponse.json(
+        {
+          error:
+            "Votre essai gratuit est limité à 1 playlist. Activez une Licence 1 An ou À vie pour ajouter des playlists illimitées.",
+          error_code: "playlist_limit_reached",
+          max_playlists: maxPlaylists,
+        },
+        { status: 403 }
+      );
+    }
+  }
+
   const { data: created, error } = await admin
     .from("device_playlists")
     .insert({

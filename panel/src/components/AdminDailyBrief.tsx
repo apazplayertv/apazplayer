@@ -15,6 +15,7 @@ import {
   Tv,
 } from "lucide-react";
 import { formatPrice } from "@/components/StatusBadge";
+import { CountryFlag } from "@/components/CountryFlag";
 
 export interface DailyBriefDevice {
   id: string;
@@ -239,26 +240,35 @@ export function AdminDailyBrief({
   );
 
   return (
-    <section className="rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-5 backdrop-blur-2xl">
+    <section
+      className="admin-fade-up relative overflow-hidden rounded-[28px] border border-white/[0.1] bg-gradient-to-br from-[#0b172c]/80 via-[#071021]/78 to-[#091529]/80 p-5 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
+      style={{ animationDelay: "130ms" }}
+    >
+      <div className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-[#7dede5]/45 to-transparent" />
+      <div className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-[#40baff]/10 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-16 -left-16 h-44 w-44 rounded-full bg-[#7dede5]/8 blur-3xl" />
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="relative flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="h-2 w-2 rounded-full bg-[#7dede5]" />
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#7dede5] opacity-70" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#7dede5] shadow-[0_0_10px_#7dede5]" />
+          </span>
           <h2 className="text-xs font-semibold tracking-wide text-white">
             Actualité du jour
           </h2>
-          <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[11px] capitalize text-[#8e9bb5]">
+          <span className="rounded-full border border-white/[0.07] bg-white/[0.05] px-2.5 py-0.5 text-[11px] capitalize text-[#9fb2cc]">
             {dateLabel}
           </span>
           {brief.online1h > 0 && (
-            <span className="rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+            <span className="rounded-full border border-emerald-400/25 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300 shadow-[0_0_14px_-5px_rgba(52,211,153,0.65)]">
               {brief.online1h} en ligne (&lt; 1 h)
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-full border border-white/[0.08] bg-black/30 p-0.5 text-[11px]">
+          <div className="inline-flex rounded-full border border-white/[0.1] bg-black/35 p-0.5 text-[11px] shadow-inner">
             {(
               [
                 { id: "today", label: "Aujourd'hui" },
@@ -270,9 +280,9 @@ export function AdminDailyBrief({
                 key={opt.id}
                 type="button"
                 onClick={() => setWindowMode(opt.id)}
-                className={`rounded-full px-2.5 py-0.5 font-medium transition ${
+                className={`rounded-full px-2.5 py-0.5 font-medium transition-all duration-200 ${
                   windowMode === opt.id
-                    ? "bg-white/[0.14] text-white"
+                    ? "bg-gradient-to-r from-[#40baff]/30 to-[#7dede5]/25 text-white shadow-[0_0_12px_-3px_rgba(125,237,229,0.55)]"
                     : "text-[#8e9bb5] hover:text-white"
                 }`}
               >
@@ -285,7 +295,7 @@ export function AdminDailyBrief({
             type="button"
             onClick={() => setCollapsed((v) => !v)}
             title={collapsed ? "Déplier le résumé" : "Réduire le résumé"}
-            className="rounded-xl border border-white/[0.08] bg-white/[0.04] p-1.5 text-[#8e9bb5] transition hover:bg-white/[0.08] hover:text-white"
+            className="rounded-xl border border-white/[0.08] bg-white/[0.04] p-1.5 text-[#8e9bb5] transition hover:border-[#7dede5]/35 hover:bg-white/[0.08] hover:text-white"
           >
             {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
           </button>
@@ -293,7 +303,7 @@ export function AdminDailyBrief({
       </div>
 
       {!collapsed && (
-        <div className="mt-4 space-y-3.5">
+        <div className="relative mt-4 space-y-3.5">
           {/* 6 compact clickable daily tiles */}
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
             {/* Tile 1: New installs */}
@@ -302,16 +312,16 @@ export function AdminDailyBrief({
               onClick={() =>
                 onAction({ type: windowMode === "7d" ? "filter_7d" : "filter_24h" })
               }
-              className="rounded-2xl border border-white/[0.07] bg-black/25 p-3.5 text-left transition hover:border-white/[0.16] hover:bg-white/[0.04]"
+              className="admin-glass-card group rounded-2xl border border-white/[0.08] bg-black/30 p-3.5 text-left hover:border-[#40baff]/40 hover:bg-[#40baff]/[0.06]"
             >
-              <div className="flex items-center justify-between text-[11px] font-medium text-[#8e9bb5]">
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#9fb2cc]">
                 <span>Nouveaux appareils</span>
-                <Tv className="h-3.5 w-3.5 text-[#8e9bb5]" />
+                <Tv className="h-3.5 w-3.5 text-[#40baff] transition-transform duration-200 group-hover:scale-110" />
               </div>
-              <div className="mt-1.5 text-xl font-semibold tracking-tight text-white">
+              <div className="mt-1.5 text-xl font-bold tracking-tight text-white tabular-nums">
                 +{brief.newDevicesCount}
               </div>
-              <div className="mt-0.5 truncate text-[10px] text-[#6e7e99]">
+              <div className="mt-0.5 truncate text-[10px] text-[#7c90ad]">
                 {brief.topNewPlats.length > 0
                   ? brief.topNewPlats
                       .map(([k, n]) => `${n} ${formatPlatformShort(k)}`)
@@ -326,16 +336,16 @@ export function AdminDailyBrief({
               onClick={() =>
                 onAction({ type: windowMode === "7d" ? "filter_7d" : "filter_24h" })
               }
-              className="rounded-2xl border border-white/[0.07] bg-black/25 p-3.5 text-left transition hover:border-white/[0.16] hover:bg-white/[0.04]"
+              className="admin-glass-card group rounded-2xl border border-white/[0.08] bg-black/30 p-3.5 text-left hover:border-[#7dede5]/40 hover:bg-[#7dede5]/[0.06]"
             >
-              <div className="flex items-center justify-between text-[11px] font-medium text-[#8e9bb5]">
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#9fb2cc]">
                 <span>Appareils actifs</span>
-                <Activity className="h-3.5 w-3.5 text-[#7dede5]" />
+                <Activity className="h-3.5 w-3.5 text-[#7dede5] transition-transform duration-200 group-hover:scale-110" />
               </div>
-              <div className="mt-1.5 text-xl font-semibold tracking-tight text-white">
+              <div className="mt-1.5 text-xl font-bold tracking-tight text-white tabular-nums">
                 {brief.activeCount}
               </div>
-              <div className="mt-0.5 truncate text-[10px] text-[#6e7e99]">
+              <div className="mt-0.5 truncate text-[10px] text-[#7c90ad]">
                 {brief.countries.length} pays différent{brief.countries.length > 1 ? "s" : ""}
               </div>
             </button>
@@ -344,16 +354,16 @@ export function AdminDailyBrief({
             <button
               type="button"
               onClick={() => onAction({ type: "filter_playlist" })}
-              className="rounded-2xl border border-white/[0.07] bg-black/25 p-3.5 text-left transition hover:border-white/[0.16] hover:bg-white/[0.04]"
+              className="admin-glass-card group rounded-2xl border border-white/[0.08] bg-black/30 p-3.5 text-left hover:border-emerald-400/40 hover:bg-emerald-500/[0.06]"
             >
-              <div className="flex items-center justify-between text-[11px] font-medium text-[#8e9bb5]">
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#9fb2cc]">
                 <span>Avec playlist</span>
-                <ListVideo className="h-3.5 w-3.5 text-emerald-400" />
+                <ListVideo className="h-3.5 w-3.5 text-emerald-400 transition-transform duration-200 group-hover:scale-110" />
               </div>
-              <div className="mt-1.5 text-xl font-semibold tracking-tight text-emerald-300">
+              <div className="mt-1.5 text-xl font-bold tracking-tight text-emerald-300 tabular-nums">
                 {brief.activeWithPlaylist}
               </div>
-              <div className="mt-0.5 truncate text-[10px] text-[#6e7e99]">
+              <div className="mt-0.5 truncate text-[10px] text-[#7c90ad]">
                 {brief.activeWithPlaylist > 0
                   ? `${brief.activeXtream} Xtream · ${brief.activeM3u} M3U · ${brief.activePortal} Port.`
                   : "0 source active sur la période"}
@@ -364,17 +374,17 @@ export function AdminDailyBrief({
             <button
               type="button"
               onClick={() => onAction({ type: "tab_payments" })}
-              className={`rounded-2xl border p-3.5 text-left transition ${
+              className={`admin-glass-card group rounded-2xl border p-3.5 text-left ${
                 brief.salesCount > 0
-                  ? "border-emerald-400/25 bg-emerald-500/[0.07] hover:bg-emerald-500/[0.12]"
-                  : "border-white/[0.07] bg-black/25 hover:border-white/[0.16] hover:bg-white/[0.04]"
+                  ? "border-emerald-400/30 bg-emerald-500/[0.09] hover:border-emerald-400/55 hover:bg-emerald-500/[0.14]"
+                  : "border-white/[0.08] bg-black/30 hover:border-emerald-400/35 hover:bg-emerald-500/[0.06]"
               }`}
             >
-              <div className="flex items-center justify-between text-[11px] font-medium text-[#8e9bb5]">
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#9fb2cc]">
                 <span>Ventes</span>
-                <CreditCard className="h-3.5 w-3.5 text-emerald-300" />
+                <CreditCard className="h-3.5 w-3.5 text-emerald-300 transition-transform duration-200 group-hover:scale-110" />
               </div>
-              <div className="mt-1.5 text-xl font-semibold tracking-tight text-emerald-300">
+              <div className="mt-1.5 text-xl font-bold tracking-tight text-emerald-300 tabular-nums">
                 {formatPrice(brief.salesCents)}
               </div>
               <div className="mt-0.5 truncate text-[10px] text-[#8e9bb5]">
@@ -388,20 +398,20 @@ export function AdminDailyBrief({
             <button
               type="button"
               onClick={() => onAction({ type: "tab_vip" })}
-              className={`rounded-2xl border p-3.5 text-left transition ${
+              className={`admin-glass-card group rounded-2xl border p-3.5 text-left ${
                 brief.vipLoginsCount > 0
-                  ? "border-white/15 bg-white/[0.04] hover:bg-white/[0.07]"
-                  : "border-white/[0.07] bg-black/25 hover:border-white/[0.16] hover:bg-white/[0.04]"
+                  ? "border-[#7dede5]/25 bg-[#7dede5]/[0.06] hover:border-[#7dede5]/45 hover:bg-[#7dede5]/[0.1]"
+                  : "border-white/[0.08] bg-black/30 hover:border-[#7dede5]/35 hover:bg-[#7dede5]/[0.05]"
               }`}
             >
-              <div className="flex items-center justify-between text-[11px] font-medium text-[#8e9bb5]">
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#9fb2cc]">
                 <span>Espace membre</span>
-                <KeyRound className="h-3.5 w-3.5 text-[#7dede5]" />
+                <KeyRound className="h-3.5 w-3.5 text-[#7dede5] transition-transform duration-200 group-hover:scale-110" />
               </div>
-              <div className="mt-1.5 text-xl font-semibold tracking-tight text-white">
+              <div className="mt-1.5 text-xl font-bold tracking-tight text-white tabular-nums">
                 {brief.vipLoginsCount}
               </div>
-              <div className="mt-0.5 truncate text-[10px] text-[#6e7e99]">
+              <div className="mt-0.5 truncate text-[10px] text-[#7c90ad]">
                 {brief.vipUniqueCount > 0
                   ? `${brief.vipUniqueCount} membre${brief.vipUniqueCount > 1 ? "s" : ""} unique${brief.vipUniqueCount > 1 ? "s" : ""}`
                   : "Aucune connexion /vip"}
@@ -409,7 +419,7 @@ export function AdminDailyBrief({
             </button>
 
             {/* Tile 6: Alerts / Action needed */}
-            <div className="rounded-2xl border border-white/[0.07] bg-black/25 p-3.5">
+            <div className="admin-glass-card rounded-2xl border border-white/[0.08] bg-black/30 p-3.5 hover:border-amber-300/35">
               <div>
                 <div className="flex items-center justify-between text-[11px] font-medium text-[#8e9bb5]">
                   <span>À surveiller</span>
@@ -483,7 +493,7 @@ export function AdminDailyBrief({
                       onClick={() => onAction({ type: "filter_country", value: cc })}
                       className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-[#c5d9e8] transition hover:border-[#7dede5]/50 hover:text-white"
                     >
-                      <span>{countryCodeToFlag(cc)}</span>
+                      <CountryFlag code={cc} width={15} />
                       <span>{cc}</span>
                       <span className="text-[#7dede5]">{count}</span>
                     </button>

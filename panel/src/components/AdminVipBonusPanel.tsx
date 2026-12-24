@@ -72,7 +72,9 @@ export function AdminVipBonusPanel({
 
   useEffect(() => {
     void load();
-    const id = window.setInterval(() => void load(), 30_000);
+    const id = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 90_000);
     return () => window.clearInterval(id);
   }, [load]);
 
@@ -153,7 +155,7 @@ export function AdminVipBonusPanel({
             <Gift className="h-4 w-4" />
           </span>
           <div>
-            <h3 className="text-sm font-semibold text-white">Bonus Pass VIP 24 h</h3>
+            <h3 className="text-sm font-semibold text-white">Bonus Pass VIP</h3>
             <p className="text-xs text-[#8e9bb5]">
               {taken}/{quota} réclamés · {pending} à activer · offre jusqu&apos;au 31 décembre
             </p>

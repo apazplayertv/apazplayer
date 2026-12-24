@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { requirePanelUser } from "@/lib/auth";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import { SUPPORT_ATTACHMENTS_BUCKET } from "@/lib/support-attachments";
-import { deriveDeviceMemberCode, getVipSession } from "@/lib/vip-auth";
+import { getVipSession } from "@/lib/vip-auth";
+import { findDeviceByMemberCode } from "@/lib/vip-device";
 
 export const runtime = "nodejs";
 
@@ -32,15 +33,10 @@ async function canAccessTicket(
 
   let resolvedMac = session.macAddress;
   if (!resolvedMac && /^APZ-[A-Z2-9]{6}$/i.test(session.code)) {
-    const { data: candidates } = await admin
-      .from("devices")
-      .select("mac_address")
-      .neq("status", "banned")
-      .order("last_seen_at", { ascending: false })
-      .limit(5000);
-    const normCode = session.code.toUpperCase();
-    const found = (candidates || []).find(
-      (c) => c.mac_address && deriveDeviceMemberCode(c.mac_address) === normCode
+    const found = await findDeviceByMemberCode<{ id: string; mac_address: string }>(
+      admin,
+      session.code,
+      "id, mac_address"
     );
     if (found?.mac_address) resolvedMac = found.mac_address;
   }
@@ -84,17 +80,56 @@ export async function GET(
   const wantDownload = url.searchParams.get("download") === "1";
   const rawName = storagePath.split("/").pop() || "fichier";
   const displayName = rawName.replace(/^[0-9a-f-]{36}_/i, "") || rawName;
-  const contentType = data.type || "application/octet-stream";
-  const isInlineSafe = contentType.startsWith("image/") || contentType === "application/pdf";
+  const ext = (displayName.split(".").pop() || "").toLowerCase();
+  const audioMimeByExt: Record<string, string> = {
+    webm: "audio/webm",
+    ogg: "audio/ogg",
+    mp4: "audio/mp4",
+    m4a: "audio/mp4",
+    mp3: "audio/mpeg",
+    wav: "audio/wav",
+    aac: "audio/aac",
+  };
+  const contentType = audioMimeByExt[ext] || data.type || "application/octet-stream";
+  const isInlineSafe =
+    contentType.startsWith("image/") ||
+    contentType.startsWith("audio/") ||
+    contentType === "application/pdf";
 
-  const bytes = await data.arrayBuffer();
+  const bytes = new Uint8Array(await data.arrayBuffer());
+  const total = bytes.byteLength;
+  const commonHeaders: Record<string, string> = {
+    "Content-Type": contentType,
+    "Content-Disposition": `${!wantDownload && isInlineSafe ? "inline" : "attachment"}; filename="${displayName.replace(/"/g, "")}"`,
+    "Cache-Control": "private, max-age=3600",
+    "X-Content-Type-Options": "nosniff",
+    "Accept-Ranges": "bytes",
+  };
+
+  const rangeHeader = request.headers.get("range");
+  if (rangeHeader && isInlineSafe && !wantDownload && total > 0) {
+    const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+    if (match) {
+      const start = match[1] ? Number.parseInt(match[1], 10) : 0;
+      const end = match[2] ? Math.min(Number.parseInt(match[2], 10), total - 1) : total - 1;
+      if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && start <= end && end < total) {
+        return new NextResponse(bytes.slice(start, end + 1), {
+          status: 206,
+          headers: {
+            ...commonHeaders,
+            "Content-Range": `bytes ${start}-${end}/${total}`,
+            "Content-Length": String(end - start + 1),
+          },
+        });
+      }
+    }
+  }
+
   return new NextResponse(bytes, {
     status: 200,
     headers: {
-      "Content-Type": contentType,
-      "Content-Disposition": `${!wantDownload && isInlineSafe ? "inline" : "attachment"}; filename="${displayName.replace(/"/g, "")}"`,
-      "Cache-Control": "private, max-age=3600",
-      "X-Content-Type-Options": "nosniff",
+      ...commonHeaders,
+      "Content-Length": String(total),
     },
   });
 }

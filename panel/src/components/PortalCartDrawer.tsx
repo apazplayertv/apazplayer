@@ -1,14 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  CheckCircle2,
+  Clock,
   CreditCard,
+  Gift,
   Loader2,
+  Lock,
+  Mail,
   Minus,
+  Phone,
   Plus,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
   Trash2,
+  User,
   X,
 } from "lucide-react";
 import {
@@ -16,6 +24,11 @@ import {
   getPortalMultiPack,
   type PortalPlanCode,
 } from "@/lib/portal-packs";
+import {
+  formatLocalApproxPrice,
+  LOCAL_CURRENCY_CHECKOUT_NOTE,
+  resolveLocalCurrency,
+} from "@/lib/local-currency";
 import type { PanelLang } from "@/lib/i18n";
 import { usePanelI18n } from "@/components/PanelI18nProvider";
 
@@ -56,9 +69,17 @@ const CART_COPY: Record<
     removeAria: string;
     shippingTitle: string;
     shippingSub: string;
+    liveBadge: string;
+    perk1: string;
+    perk2: string;
+    perk3: string;
+    perk4: string;
+    vipItemSub: string;
+    optionalTag: string;
     namePh: string;
     emailPh: string;
     phonePh: string;
+    contactHint: string;
     totalDue: string;
     stripeBusy: string;
     stripePay: string;
@@ -66,6 +87,15 @@ const CART_COPY: Record<
     footerMixed: string;
     footerBoutique: string;
     footerLicense: string;
+    freeLicenseBadge: string;
+    freeLicenseTitle: string;
+    freeLicenseSub: string;
+    freeLicenseSubWithDevice: string;
+    freeLicenseTags: [string, string];
+    freeLicenseCompare: string;
+    freeLicensePrice: string;
+    pillGiftTag: string;
+    checkoutBonusStrip: string;
   }
 > = {
   fr: {
@@ -85,19 +115,36 @@ const CART_COPY: Record<
     decreaseQtyAria: "Diminuer la quantité",
     increaseQtyAria: "Augmenter la quantité",
     removeAria: "Retirer du panier",
-    shippingTitle: "Vos coordonnées pour votre assistance",
+    shippingTitle: "Activation & accompagnement VIP",
     shippingSub:
-      "Dès le paiement validé, notre équipe vous recontacte directement pour mettre en place votre assistance personnalisée.",
-    namePh: "Nom / Prénom",
+      "Dès validation, notre équipe vous contacte rapidement dans la journée (généralement entre quelques minutes et quelques heures, 7j/7) pour tout configurer avec vous jusqu'à ce que tout fonctionne parfaitement.",
+    liveBadge: "Équipe disponible 7j/7 · Prise en charge le jour même",
+    perk1: "Réponse rapide dans la journée (messagerie, e-mail ou WhatsApp)",
+    perk2: "Activé directement à distance sur votre matériel — aucune configuration à faire",
+    perk3: "Paiement unique 100 % sécurisé — sans renouvellement auto",
+    perk4: "Garantie 14 jours (droit de rétractation) · Remboursement en 1 clic depuis votre espace membre",
+    vipItemSub: "Activé à distance dans la journée (7j/7 · zéro config) · Prévenu par mail et messagerie",
+    optionalTag: "Optionnel",
+    namePh: "Prénom ou pseudo",
     emailPh: "Adresse e-mail",
     phonePh: "Téléphone / WhatsApp",
+    contactHint: "Vos coordonnées restent strictement confidentielles.",
     totalDue: "Total à régler",
-    stripeBusy: "Redirection Stripe…",
-    stripePay: "Payer (Carte · PayPal · Apple Pay)",
+    stripeBusy: "Redirection sécurisée…",
+    stripePay: "Payer en toute sécurité (Carte · Apple Pay · PayPal)",
     paypalPay: "Payer avec PayPal",
-    footerMixed: "Activation immédiate de votre licence + prise en charge de votre assistance",
-    footerBoutique: "Notre équipe vous recontacte rapidement après validation",
+    footerMixed: "Licence activée immédiatement + accompagnement VIP le jour même",
+    footerBoutique: "Paiement sécurisé SSL · Prise en charge dans la journée, 7j/7",
     footerLicense: "Activation instantanée · Paiement unique sans abonnement",
+    freeLicenseBadge: "CADEAU OFFERT",
+    freeLicenseTitle: "Code Voucher · Licence ApazPlayer 1 An",
+    freeLicenseSub: "Offert avec votre Pass VIP : à activer sur un 2e appareil de votre choix (Windows, Android TV, Smart TV, Mac…) ou à offrir à un proche.",
+    freeLicenseSubWithDevice: "Offert avec votre Pass VIP : licence 1 An activée sur votre appareil + 1 code voucher 1 An pour un autre écran (Windows, Android TV, Smart TV, Mac…).",
+    freeLicenseTags: ["Windows · Android · Smart TV · Mac", "Transférable à un proche"],
+    freeLicenseCompare: "9,99 €",
+    freeLicensePrice: "0,00 €",
+    pillGiftTag: "+ Voucher 1 An offert",
+    checkoutBonusStrip: "Inclus : 1 code voucher Licence 1 An offert · Pass VIP activé dans la journée (aucun débit avant)",
   },
   en: {
     contactRequired:
@@ -116,19 +163,36 @@ const CART_COPY: Record<
     decreaseQtyAria: "Decrease quantity",
     increaseQtyAria: "Increase quantity",
     removeAria: "Remove from cart",
-    shippingTitle: "Your contact details for assistance",
+    shippingTitle: "VIP Activation & Setup",
     shippingSub:
-      "Once payment is confirmed, our team will contact you directly to set up your personalized assistance.",
-    namePh: "Full name",
+      "Once confirmed, our team reaches out quickly the same day (usually within minutes to a few hours, 7/7) to get everything set up smoothly with you.",
+    liveBadge: "Team available 7/7 · Same-day activation",
+    perk1: "Fast same-day contact via Messages, email or WhatsApp",
+    perk2: "Activated remotely directly on your device — zero configuration required",
+    perk3: "100% secure one-time payment — no auto-renewal",
+    perk4: "14-day money-back guarantee · Request a refund anytime from your member area",
+    vipItemSub: "Activated remotely the same day (7/7 · zero setup) · Notified by email and message",
+    optionalTag: "Optional",
+    namePh: "First name or nickname",
     emailPh: "Email address",
     phonePh: "Phone / WhatsApp",
+    contactHint: "Your details remain strictly confidential.",
     totalDue: "Total due",
-    stripeBusy: "Redirecting to Stripe…",
-    stripePay: "Pay (Card · PayPal · Apple Pay)",
+    stripeBusy: "Secure redirect…",
+    stripePay: "Pay securely (Card · Apple Pay · PayPal)",
     paypalPay: "Pay with PayPal",
-    footerMixed: "Instant license activation + personalized assistance follow-up",
-    footerBoutique: "Our team will contact you shortly after payment",
+    footerMixed: "Instant license activation + same-day VIP onboarding",
+    footerBoutique: "SSL secure checkout · Same-day onboarding, 7/7",
     footerLicense: "Instant activation · One-time payment, no subscription",
+    freeLicenseBadge: "FREE GIFT",
+    freeLicenseTitle: "Voucher Code · ApazPlayer 1-Year License",
+    freeLicenseSub: "Included free with your VIP Pass: activate it on any extra device (Windows, Android TV, Smart TV, Mac…) or gift it to a friend.",
+    freeLicenseSubWithDevice: "Included free with your VIP Pass: 1-year license activated on your device + 1 extra 1-year voucher code for another screen (Windows, Android TV, Smart TV, Mac…).",
+    freeLicenseTags: ["Windows · Android · Smart TV · Mac", "Giftable to family/friends"],
+    freeLicenseCompare: "€9.99",
+    freeLicensePrice: "€0.00",
+    pillGiftTag: "+ Free 1-Year Voucher",
+    checkoutBonusStrip: "Included: Free 1-Year License Voucher · VIP Pass activated same day (no charge before)",
   },
   es: {
     contactRequired:
@@ -147,19 +211,36 @@ const CART_COPY: Record<
     decreaseQtyAria: "Reducir cantidad",
     increaseQtyAria: "Aumentar cantidad",
     removeAria: "Quitar del carrito",
-    shippingTitle: "Tus datos de contacto para la asistencia",
+    shippingTitle: "Activación y acompañamiento VIP",
     shippingSub:
-      "Tras validar el pago, nuestro equipo te contactará directamente para iniciar tu asistencia personalizada.",
-    namePh: "Nombre completo",
+      "Tras validar el pedido, nuestro equipo te contacta rápidamente en el mismo día (normalmente entre unos minutos y unas horas, 7/7) para dejarlo todo listo contigo.",
+    liveBadge: "Equipo disponible 7/7 · Atención el mismo día",
+    perk1: "Contacto rápido en el día (mensajería, correo o WhatsApp)",
+    perk2: "Activado directamente a distancia en tu dispositivo — sin ninguna configuración",
+    perk3: "Pago único 100% seguro — sin renovación automática",
+    perk4: "Garantía de 14 días (derecho de desistimiento) · Reembolso desde tu espacio miembro",
+    vipItemSub: "Activado a distancia en el mismo día (7/7 · cero config) · Aviso por correo y mensaje",
+    optionalTag: "Opcional",
+    namePh: "Nombre o alias",
     emailPh: "Correo electrónico",
     phonePh: "Teléfono / WhatsApp",
+    contactHint: "Tus datos son estrictamente confidenciales.",
     totalDue: "Total a pagar",
-    stripeBusy: "Redirigiendo a Stripe…",
-    stripePay: "Pagar (Tarjeta · PayPal · Apple Pay)",
+    stripeBusy: "Redirección segura…",
+    stripePay: "Pagar de forma segura (Tarjeta · Apple Pay · PayPal)",
     paypalPay: "Pagar con PayPal",
-    footerMixed: "Activación inmediata de tu licencia + seguimiento de tu asistencia",
-    footerBoutique: "Nuestro equipo te contactará rápidamente tras el pago",
+    footerMixed: "Licencia activada al instante + acompañamiento VIP hoy mismo",
+    footerBoutique: "Pago seguro SSL · Activación en el mismo día, 7/7",
     footerLicense: "Activación instantánea · Pago único sin suscripción",
+    freeLicenseBadge: "REGALO GRATIS",
+    freeLicenseTitle: "Código Voucher · Licencia ApazPlayer 1 Año",
+    freeLicenseSub: "Incluido gratis con tu Pase VIP: actívalo en otro dispositivo (Windows, Android TV, Smart TV, Mac…) o regálalo a quien quieras.",
+    freeLicenseSubWithDevice: "Incluido gratis con tu Pase VIP: licencia 1 año activada en tu dispositivo + 1 código voucher 1 año para otra pantalla (Windows, Android TV, Smart TV, Mac…).",
+    freeLicenseTags: ["Windows · Android · Smart TV · Mac", "Transferible / para regalar"],
+    freeLicenseCompare: "9,99 €",
+    freeLicensePrice: "0,00 €",
+    pillGiftTag: "+ Voucher 1 Año gratis",
+    checkoutBonusStrip: "Incluido: 1 código voucher Licencia 1 Año gratis · Pase VIP activado en el día (sin cobro antes)",
   },
   pt: {
     contactRequired:
@@ -178,19 +259,36 @@ const CART_COPY: Record<
     decreaseQtyAria: "Diminuir quantidade",
     increaseQtyAria: "Aumentar quantidade",
     removeAria: "Remover do carrinho",
-    shippingTitle: "Seus dados de contato para a assistência",
+    shippingTitle: "Ativação e acompanhamento VIP",
     shippingSub:
-      "Assim que o pagamento for validado, nossa equipe entrará em contato diretamente para iniciar sua assistência personalizada.",
-    namePh: "Nome completo",
+      "Após a confirmação, nossa equipe entra em contato rapidamente no mesmo dia (geralmente entre alguns minutos e algumas horas, 7/7) para configurar tudo com você.",
+    liveBadge: "Equipe disponível 7/7 · Atendimento no mesmo dia",
+    perk1: "Retorno rápido no mesmo dia (mensagens, e-mail ou WhatsApp)",
+    perk2: "Ativado diretamente à distância no seu aparelho — nenhuma configuração necessária",
+    perk3: "Pagamento único 100% seguro — sem renovação automática",
+    perk4: "Garantia de 14 dias · Solicite reembolso facilmente na sua área de membro",
+    vipItemSub: "Ativado à distância no mesmo dia (7/7 · zero config) · Aviso por e-mail e mensagem",
+    optionalTag: "Opcional",
+    namePh: "Nome ou apelido",
     emailPh: "Endereço de e-mail",
     phonePh: "Telefone / WhatsApp",
+    contactHint: "Seus dados permanecem estritamente confidenciais.",
     totalDue: "Total a pagar",
-    stripeBusy: "Redirecionando para o Stripe…",
-    stripePay: "Pagar (Cartão · PayPal · Apple Pay)",
+    stripeBusy: "Redirecionamento seguro…",
+    stripePay: "Pagar com segurança (Cartão · Apple Pay · PayPal)",
     paypalPay: "Pagar com PayPal",
-    footerMixed: "Ativação imediata da licença + acompanhamento da assistência",
-    footerBoutique: "Nossa equipe entrará em contato rapidamente após o pagamento",
+    footerMixed: "Licença ativada na hora + acompanhamento VIP no mesmo dia",
+    footerBoutique: "Pagamento seguro SSL · Atendimento no mesmo dia, 7/7",
     footerLicense: "Ativação instantânea · Pagamento único sem assinatura",
+    freeLicenseBadge: "PRESENTE GRÁTIS",
+    freeLicenseTitle: "Código Voucher · Licença ApazPlayer 1 Ano",
+    freeLicenseSub: "Grátis com seu Passe VIP: ative em outro aparelho (Windows, Android TV, Smart TV, Mac…) ou presenteie alguém.",
+    freeLicenseSubWithDevice: "Grátis com seu Passe VIP: licença 1 ano ativada no seu aparelho + 1 código voucher 1 ano para outra tela (Windows, Android TV, Smart TV, Mac…).",
+    freeLicenseTags: ["Windows · Android · Smart TV · Mac", "Pode presentear alguém"],
+    freeLicenseCompare: "9,99 €",
+    freeLicensePrice: "0,00 €",
+    pillGiftTag: "+ Voucher 1 Ano grátis",
+    checkoutBonusStrip: "Incluso: 1 código voucher Licença 1 Ano grátis · Passe VIP ativado no dia (sem cobrança antes)",
   },
   ar: {
     contactRequired:
@@ -209,19 +307,36 @@ const CART_COPY: Record<
     decreaseQtyAria: "تقليل الكمية",
     increaseQtyAria: "زيادة الكمية",
     removeAria: "إزالة من السلة",
-    shippingTitle: "بيانات التواصل لخدمة المساعدة",
+    shippingTitle: "تفعيل ومرافقة VIP",
     shippingSub:
-      "فور تأكيد الدفع، سيتواصل معك فريقنا مباشرة لبدء خدمتك والمساعدة المخصصة لك.",
-    namePh: "الاسم الكامل",
+      "فور تأكيد الطلب، يتواصل معك فريقنا بسرعة خلال نفس اليوم (عادةً بين بضع دقائق وبضع ساعات، 7 أيام في الأسبوع) لإعداد كل شيء معك حتى يعمل بشكل مثالي.",
+    liveBadge: "فريقنا متاح 7/7 · متابعة في نفس اليوم",
+    perk1: "تواصل سريع في نفس اليوم عبر الرسائل أو البريد أو واتساب",
+    perk2: "تفعيل مباشر عن بُعد على جهازك — بدون أي إعدادات من طرفك",
+    perk3: "دفع آمن لمرة واحدة 100% — بدون تجديد تلقائي",
+    perk4: "ضمان 14 يوماً (حق الاسترداد) · يمكنك طلب استرداد المبلغ بسهولة من مساحتك الخاصة",
+    vipItemSub: "يُفعّل عن بُعد خلال نفس اليوم (7/7 · بدون إعداد) · إشعار بالبريد والرسائل",
+    optionalTag: "اختياري",
+    namePh: "الاسم أو اللقب",
     emailPh: "البريد الإلكتروني",
     phonePh: "الهاتف / واتساب",
+    contactHint: "بياناتك تبقى سرية تماماً.",
     totalDue: "المبلغ الإجمالي",
-    stripeBusy: "جاري التحويل إلى Stripe…",
-    stripePay: "الدفع (بطاقة · PayPal · Apple Pay)",
+    stripeBusy: "جاري التحويل الآمن…",
+    stripePay: "ادفع بأمان (بطاقة · Apple Pay · PayPal)",
     paypalPay: "الدفع عبر PayPal",
-    footerMixed: "تفعيل فوري لترخيصك + متابعة مباشرة لخدمة المساعدة",
-    footerBoutique: "سيتواصل معك فريقنا بسرعة بعد تأكيد الدفع",
+    footerMixed: "تفعيل فوري للترخيص + مرافقة VIP في نفس اليوم",
+    footerBoutique: "دفع آمن SSL · متابعة وتفعيل في نفس اليوم 7/7",
     footerLicense: "تفعيل فوري · دفعة واحدة بدون اشتراك",
+    freeLicenseBadge: "هدية مجانية",
+    freeLicenseTitle: "رمز قسيمة · ترخيص ApazPlayer لمدة سنة",
+    freeLicenseSub: "مجاناً مع باقة VIP: فعّله على جهاز آخر من اختيارك (Windows أو Android TV أو Smart TV أو Mac…) أو أهده لصديق.",
+    freeLicenseSubWithDevice: "مجاناً مع باقة VIP: تفعيل ترخيص سنة على جهازك + رمز قسيمة سنة إضافي لشاشة أخرى (Windows أو Android TV أو Smart TV أو Mac…).",
+    freeLicenseTags: ["Windows · Android · Smart TV · Mac", "قابل للإهداء"],
+    freeLicenseCompare: "9,99 €",
+    freeLicensePrice: "0,00 €",
+    pillGiftTag: "+ قسيمة سنة مجاناً",
+    checkoutBonusStrip: "مضمّن: رمز قسيمة ترخيص سنة مجاناً · تفعيل باقة VIP في نفس اليوم (لا خصم قبل التفعيل)",
   },
   ja: {
     contactRequired:
@@ -240,19 +355,36 @@ const CART_COPY: Record<
     decreaseQtyAria: "数量を減らす",
     increaseQtyAria: "数量を増やす",
     removeAria: "カートから削除",
-    shippingTitle: "サポート用の連絡先",
+    shippingTitle: "VIPアクティベーション＆サポート",
     shippingSub:
-      "お支払い確認後、専任サポート開始のためチームより直接ご連絡いたします。",
-    namePh: "お名前",
+      "ご注文確認後、当日中に専任チームより迅速にご連絡いたします（通常数分〜数時間以内・年中無休）。設定完了まで丁寧にご案内します。",
+    liveBadge: "年中無休対応 · 当日中にご案内",
+    perk1: "当日中に迅速対応（メッセージ・メール・WhatsApp）",
+    perk2: "お使いの端末へリモートで直接有効化 — 設定は一切不要",
+    perk3: "安全な1回払い（自動更新なし）",
+    perk4: "14日間返金保証付き · メンバーエリアからいつでも返金申請可能",
+    vipItemSub: "当日中にリモート有効化（年中無休・設定不要） · メールとメッセージでお知らせ",
+    optionalTag: "任意",
+    namePh: "お名前またはニックネーム",
     emailPh: "メールアドレス",
     phonePh: "電話番号 / WhatsApp",
+    contactHint: "個人情報は厳重に保護されます。",
     totalDue: "お支払い合計",
-    stripeBusy: "Stripeへ移動中…",
-    stripePay: "お支払い (カード · PayPal · Apple Pay)",
+    stripeBusy: "安全な決済画面へ移動中…",
+    stripePay: "安全に支払う (カード · Apple Pay · PayPal)",
     paypalPay: "PayPalで支払う",
-    footerMixed: "ライセンス即時有効化 + 専任サポートをご案内",
-    footerBoutique: "お支払い確認後、チームより速やかにご連絡いたします",
+    footerMixed: "ライセンス即時有効化 + 当日VIPサポート開始",
+    footerBoutique: "SSL暗号化決済 · 年中無休・当日中に対応",
     footerLicense: "即時有効化 · サブスクなしの買い切り決済",
+    freeLicenseBadge: "無料ギフト",
+    freeLicenseTitle: "バウチャーコード · ApazPlayer 1年間ライセンス",
+    freeLicenseSub: "VIPパスに無料付属：別の端末（Windows / Android TV / Smart TV / Mac など）で有効化、またはご家族・ご友人へプレゼントできます。",
+    freeLicenseSubWithDevice: "VIPパスに無料付属：現在の端末へ1年ライセンス有効化＋別端末用1年バウチャーコード1点（Windows / Android TV / Smart TV / Mac…）。",
+    freeLicenseTags: ["Windows · Android · Smart TV · Mac", "譲渡・プレゼント可"],
+    freeLicenseCompare: "€9.99",
+    freeLicensePrice: "€0.00",
+    pillGiftTag: "+ 1年バウチャー無料",
+    checkoutBonusStrip: "特典付き：1年ライセンスバウチャー無料 · VIPパスは当日中に有効化（有効化まで請求なし）",
   },
   zh: {
     contactRequired:
@@ -271,19 +403,36 @@ const CART_COPY: Record<
     decreaseQtyAria: "减少数量",
     increaseQtyAria: "增加数量",
     removeAria: "从购物车移除",
-    shippingTitle: "您的协助服务联系方式",
+    shippingTitle: "VIP 激活与专属配置",
     shippingSub:
-      "付款确认后，我们的团队将直接联系您，为您安排专属技术协助。",
-    namePh: "姓名",
+      "订单确认后，我们的团队将在当天尽快联系您（通常为几分钟至几小时内，全年无休），全程协助您完成配置直至完美运行。",
+    liveBadge: "7天在线 · 当天快速对接",
+    perk1: "当天快速响应（站内消息、邮箱或 WhatsApp）",
+    perk2: "直接远程激活至您的设备 — 无需任何手动配置",
+    perk3: "100% 安全一次性付款 — 无自动续费",
+    perk4: "14 天退款保障 · 随时可在会员专区一键申请退款",
+    vipItemSub: "当天远程激活（7天在线 · 免配置） · 激活后邮件和消息通知",
+    optionalTag: "选填",
+    namePh: "称呼或昵称",
     emailPh: "电子邮箱",
     phonePh: "电话 / WhatsApp",
+    contactHint: "您的联系信息严格保密。",
     totalDue: "应付总额",
-    stripeBusy: "正在跳转至 Stripe…",
-    stripePay: "立即支付（银行卡 · PayPal · Apple Pay）",
+    stripeBusy: "正在安全跳转…",
+    stripePay: "安全支付（银行卡 · Apple Pay · PayPal）",
     paypalPay: "使用 PayPal 支付",
-    footerMixed: "许可证即时激活 + 专属技术协助跟进",
-    footerBoutique: "确认付款后，我们的团队将尽快与您联系",
+    footerMixed: "许可证即时激活 + 当天 VIP 专属对接",
+    footerBoutique: "SSL 安全加密支付 · 当天快速跟进，7天在线",
     footerLicense: "即时激活 · 一次性买断，无订阅",
+    freeLicenseBadge: "免费好礼",
+    freeLicenseTitle: "兑换码 · ApazPlayer 1 年期许可证",
+    freeLicenseSub: "随 VIP 通行证免费赠送：可在另一台设备（Windows、Android TV、智能电视、Mac 等）激活，或赠送亲友。",
+    freeLicenseSubWithDevice: "随 VIP 通行证免费赠送：当前设备自动激活 1 年许可证 + 额外 1 枚 1 年期兑换码用于其他屏幕（Windows、Android TV、智能电视、Mac…）。",
+    freeLicenseTags: ["Windows · Android · 智能电视 · Mac", "可转赠亲友"],
+    freeLicenseCompare: "€9.99",
+    freeLicensePrice: "€0.00",
+    pillGiftTag: "+ 赠 1 年兑换码",
+    checkoutBonusStrip: "附赠：1 枚 1 年期许可证兑换码 · VIP 通行证当天激活（激活前不扣款）",
   },
   ru: {
     contactRequired:
@@ -302,19 +451,180 @@ const CART_COPY: Record<
     decreaseQtyAria: "Уменьшить количество",
     increaseQtyAria: "Увеличить количество",
     removeAria: "Удалить из корзины",
-    shippingTitle: "Контактные данные для поддержки",
+    shippingTitle: "VIP-активация и сопровождение",
     shippingSub:
-      "После подтверждения оплаты наша команда свяжется с вами напрямую для настройки персональной поддержки.",
-    namePh: "Имя и фамилия",
+      "После оплаты наша команда оперативно свяжется с вами в течение дня (обычно от нескольких минут до нескольких часов, 7/7) и поможет настроить всё под ключ.",
+    liveBadge: "Команда на связи 7/7 · Подключение в тот же день",
+    perk1: "Быстрая связь в течение дня (сообщения, e-mail или WhatsApp)",
+    perk2: "Удалённая активация прямо на вашем устройстве — никакой настройки не требуется",
+    perk3: "100% безопасный разовый платёж — без автопродления",
+    perk4: "Гарантия 14 дней (право на возврат) · Запрос возврата в 1 клик из личного кабинета",
+    vipItemSub: "Удалённая активация в течение дня (7/7 · без настройки) · Уведомление на почту и в чат",
+    optionalTag: "Необязательно",
+    namePh: "Имя или псевдоним",
     emailPh: "Адрес эл. почты",
     phonePh: "Телефон / WhatsApp",
+    contactHint: "Ваши данные строго конфиденциальны.",
     totalDue: "Итого к оплате",
-    stripeBusy: "Переход к Stripe…",
-    stripePay: "Оплатить (Карта · PayPal · Apple Pay)",
+    stripeBusy: "Безопасный переход…",
+    stripePay: "Безопасная оплата (Карта · Apple Pay · PayPal)",
     paypalPay: "Оплатить через PayPal",
-    footerMixed: "Мгновенная активация лицензии + сопровождение поддержки",
-    footerBoutique: "Наша команда свяжется с вами вскоре после оплаты",
+    footerMixed: "Мгновенная активация лицензии + VIP-подключение в тот же день",
+    footerBoutique: "Защищённая оплата SSL · Подключение в течение дня, 7/7",
     footerLicense: "Мгновенная активация · Разовый платёж без подписки",
+    freeLicenseBadge: "В ПОДАРОК",
+    freeLicenseTitle: "Промокод · Лицензия ApazPlayer на 1 год",
+    freeLicenseSub: "В подарок к VIP-пропуску: активируйте на любом другом устройстве (Windows, Android TV, Smart TV, Mac…) или подарите близким.",
+    freeLicenseSubWithDevice: "В подарок к VIP-пропуску: лицензия на 1 год на вашем устройстве + промокод на 1 год для второго экрана (Windows, Android TV, Smart TV, Mac…).",
+    freeLicenseTags: ["Windows · Android · Smart TV · Mac", "Можно подарить"],
+    freeLicenseCompare: "9,99 €",
+    freeLicensePrice: "0,00 €",
+    pillGiftTag: "+ Промокод 1 год в подарок",
+    checkoutBonusStrip: "В подарок: промокод лицензии на 1 год · VIP-пропуск активируется в течение дня (без списания до активации)",
+  },
+  de: {
+    contactRequired:
+      "Bitte gib mindestens eine E-Mail-Adresse oder eine Telefonnummer ein, damit unser Team dich kontaktieren kann.",
+    pillTitle: (n) => `Dein Warenkorb (${n} Artikel${n > 1 ? "e" : ""})`,
+    totalPrefix: "Gesamt:",
+    licensePlusBoutique: " · Lizenz + Unterstützung",
+    checkoutShort: "Zur Kasse →",
+    drawerTitle: (n) => `Dein Warenkorb (${n})`,
+    drawerSub: "Sichere Einmalzahlung",
+    clearBtn: "Leeren",
+    closeAria: "Warenkorb schließen",
+    emptyTitle: "Dein Warenkorb ist leer",
+    emptySub: "Füge eine Lizenz oder einen ApazPlayer Unterstützungsplan hinzu.",
+    oneDevice: "1 Gerät",
+    decreaseQtyAria: "Menge verringern",
+    increaseQtyAria: "Menge erhöhen",
+    removeAria: "Aus dem Warenkorb entfernen",
+    shippingTitle: "VIP-Aktivierung & Einrichtung",
+    shippingSub:
+      "Sobald bestätigt, kontaktiert unser Team dich schnell am selben Tag (in der Regel innerhalb von Minuten bis zu einigen Stunden, 7/7), um alles reibungslos mit dir einzurichten.",
+    liveBadge: "Team verfügbar 7/7 · Aktivierung am selben Tag",
+    perk1: "Schneller Kontakt am selben Tag über Nachrichten, E-Mail oder WhatsApp",
+    perk2: "Direkt remote auf deinem Gerät aktiviert — keine Konfiguration erforderlich",
+    perk3: "100% sichere Einmalzahlung — keine automatische Verlängerung",
+    perk4: "14-tägige Geld-zurück-Garantie · Fordere jederzeit eine Rückerstattung aus deinem Mitgliederbereich an",
+    vipItemSub: "Am selben Tag remote aktiviert (7/7 · keine Einrichtung) · Benachrichtigt per E-Mail und Nachricht",
+    optionalTag: "Optional",
+    namePh: "Vorname oder Spitzname",
+    emailPh: "E-Mail-Adresse",
+    phonePh: "Telefon / WhatsApp",
+    contactHint: "Deine Daten bleiben streng vertraulich.",
+    totalDue: "Gesamtbetrag",
+    stripeBusy: "Sichere Weiterleitung…",
+    stripePay: "Sicher bezahlen (Karte · Apple Pay · PayPal)",
+    paypalPay: "Mit PayPal bezahlen",
+    footerMixed: "Sofortige Lizenzaktivierung + VIP-Onboarding am selben Tag",
+    footerBoutique: "SSL-sichere Kasse · Onboarding am selben Tag, 7/7",
+    footerLicense: "Sofortige Aktivierung · Einmalzahlung, kein Abonnement",
+    freeLicenseBadge: "KOSTENLOSER GESCHENK",
+    freeLicenseTitle: "Gutschein-Code · ApazPlayer 1-Jahres-Lizenz",
+    freeLicenseSub: "Kostenlos enthalten mit deinem VIP-Pass: aktiviere es auf jedem zusätzlichen Gerät (Windows, Android TV, Smart TV, Mac…) oder verschenke es an einen Freund.",
+    freeLicenseSubWithDevice: "Kostenlos enthalten mit deinem VIP-Pass: 1-Jahres-Lizenz auf deinem Gerät aktiviert + 1 zusätzliches 1-Jahres-Gutschein-Code für einen weiteren Bildschirm (Windows, Android TV, Smart TV, Mac…).",
+    freeLicenseTags: ["Windows · Android · Smart TV · Mac", "Verschenkbar an Familie/Freunde"],
+    freeLicenseCompare: "€9.99",
+    freeLicensePrice: "€0.00",
+    pillGiftTag: "+ Kostenloser 1-Jahres-Gutschein",
+    checkoutBonusStrip: "Enthalten: Kostenloser 1-Jahres-Lizenz-Gutschein · VIP-Pass am selben Tag aktiviert (keine Gebühren vorher)",
+  },
+  it: {
+    contactRequired:
+      "Inserisci almeno un indirizzo email o un numero di telefono affinché il nostro team possa contattarti.",
+    pillTitle: (n) => `Il tuo carrello (${n} articolo${n > 1 ? "i" : ""})`,
+    totalPrefix: "Totale:",
+    licensePlusBoutique: " · Licenza + Assistenza",
+    checkoutShort: "Checkout →",
+    drawerTitle: (n) => `Il tuo carrello (${n})`,
+    drawerSub: "Pagamento unico sicuro",
+    clearBtn: "Svuota",
+    closeAria: "Chiudi carrello",
+    emptyTitle: "Il tuo carrello è vuoto",
+    emptySub: "Aggiungi una licenza o un piano di assistenza ApazPlayer.",
+    oneDevice: "1 dispositivo",
+    decreaseQtyAria: "Diminuisci quantità",
+    increaseQtyAria: "Aumenta quantità",
+    removeAria: "Rimuovi dal carrello",
+    shippingTitle: "Attivazione e Configurazione VIP",
+    shippingSub:
+      "Una volta confermato, il nostro team ti contatterà rapidamente lo stesso giorno (di solito entro pochi minuti a qualche ora, 7/7) per impostare tutto senza problemi con te.",
+    liveBadge: "Team disponibile 7/7 · Attivazione lo stesso giorno",
+    perk1: "Contatto veloce lo stesso giorno tramite Messaggi, email o WhatsApp",
+    perk2: "Attivato da remoto direttamente sul tuo dispositivo — nessuna configurazione richiesta",
+    perk3: "Pagamento sicuro una tantum al 100% — nessun rinnovo automatico",
+    perk4: "Garanzia di rimborso di 14 giorni · Richiedi un rimborso in qualsiasi momento dalla tua area membri",
+    vipItemSub: "Attivato da remoto lo stesso giorno (7/7 · zero configurazione) · Notificato via email e messaggio",
+    optionalTag: "Opzionale",
+    namePh: "Nome o soprannome",
+    emailPh: "Indirizzo email",
+    phonePh: "Telefono / WhatsApp",
+    contactHint: "I tuoi dati rimangono strettamente riservati.",
+    totalDue: "Totale dovuto",
+    stripeBusy: "Reindirizzamento sicuro…",
+    stripePay: "Paga in sicurezza (Carta · Apple Pay · PayPal)",
+    paypalPay: "Paga con PayPal",
+    footerMixed: "Attivazione immediata della licenza + onboarding VIP lo stesso giorno",
+    footerBoutique: "Checkout sicuro SSL · Onboarding lo stesso giorno, 7/7",
+    footerLicense: "Attivazione immediata · Pagamento una tantum, senza abbonamento",
+    freeLicenseBadge: "REGALO GRATIS",
+    freeLicenseTitle: "Codice Voucher · Licenza ApazPlayer 1 Anno",
+    freeLicenseSub: "Incluso gratuitamente con il tuo Pass VIP: attivalo su un altro dispositivo (Windows, Android TV, Smart TV, Mac…) o regalalo a un amico.",
+    freeLicenseSubWithDevice: "Incluso gratuitamente con il tuo Pass VIP: licenza di 1 anno attivata sul tuo dispositivo + 1 codice voucher di 1 anno per un altro schermo (Windows, Android TV, Smart TV, Mac…).",
+    freeLicenseTags: ["Windows · Android · Smart TV · Mac", "Regalabile a familiari/amici"],
+    freeLicenseCompare: "€9.99",
+    freeLicensePrice: "€0.00",
+    pillGiftTag: "+ Voucher di 1 Anno gratuito",
+    checkoutBonusStrip: "Incluso: Voucher di Licenza di 1 Anno gratuito · Pass VIP attivato lo stesso giorno (senza addebiti prima)",
+  },
+  nl: {
+    contactRequired:
+      "Voer minimaal een e-mailadres of een telefoonnummer in zodat ons team contact met je kan opnemen.",
+    pillTitle: (n) => `Je winkelwagentje (${n} item${n > 1 ? "s" : ""})`,
+    totalPrefix: "Totaal:",
+    licensePlusBoutique: " · Licentie + Ondersteuning",
+    checkoutShort: "Afrekenen →",
+    drawerTitle: (n) => `Je winkelwagentje (${n})`,
+    drawerSub: "Veilige eenmalige betaling",
+    clearBtn: "Leegmaken",
+    closeAria: "Winkelwagentje sluiten",
+    emptyTitle: "Je winkelwagentje is leeg",
+    emptySub: "Voeg een licentie of een ApazPlayer ondersteuningsplan toe.",
+    oneDevice: "1 apparaat",
+    decreaseQtyAria: "Hoeveelheid verlagen",
+    increaseQtyAria: "Hoeveelheid verhogen",
+    removeAria: "Verwijderen uit winkelwagentje",
+    shippingTitle: "VIP Activatie & Instelling",
+    shippingSub:
+      "Zodra bevestigd, neemt ons team snel dezelfde dag contact met je op (meestal binnen enkele minuten tot een paar uur, 7/7) om alles soepel met je in te stellen.",
+    liveBadge: "Team beschikbaar 7/7 · Activatie op dezelfde dag",
+    perk1: "Snelle contact op dezelfde dag via Berichten, e-mail of WhatsApp",
+    perk2: "Direct op afstand geactiveerd op je apparaat — geen configuratie vereist",
+    perk3: "100% veilige eenmalige betaling — geen automatische verlenging",
+    perk4: "14 dagen geld-terug-garantie · Vraag op elk moment een terugbetaling aan vanuit je ledengebied",
+    vipItemSub: "Op dezelfde dag op afstand geactiveerd (7/7 · geen instelling) · Genaamd per e-mail en bericht",
+    optionalTag: "Optioneel",
+    namePh: "Voornaam of bijnaam",
+    emailPh: "E-mailadres",
+    phonePh: "Telefoon / WhatsApp",
+    contactHint: "Je gegevens blijven strikt vertrouwelijk.",
+    totalDue: "Totaal verschuldigd",
+    stripeBusy: "Veilige doorverwijzing…",
+    stripePay: "Veilig betalen (Kaart · Apple Pay · PayPal)",
+    paypalPay: "Betalen met PayPal",
+    footerMixed: "Directe licentieactivatie + VIP onboarding op dezelfde dag",
+    footerBoutique: "SSL veilige checkout · Onboarding op dezelfde dag, 7/7",
+    footerLicense: "Directe activatie · Eenmalige betaling, geen abonnement",
+    freeLicenseBadge: "GRATIS CADEAU",
+    freeLicenseTitle: "Voucher Code · ApazPlayer 1-Jaar Licentie",
+    freeLicenseSub: "Gratis inbegrepen bij je VIP-pas: activeer het op elk extra apparaat (Windows, Android TV, Smart TV, Mac…) of geef het cadeau aan een vriend.",
+    freeLicenseSubWithDevice: "Gratis inbegrepen bij je VIP-pas: 1-jaar licentie geactiveerd op je apparaat + 1 extra 1-jaar voucher code voor een ander scherm (Windows, Android TV, Smart TV, Mac…).",
+    freeLicenseTags: ["Windows · Android · Smart TV · Mac", "Cadeaubaar aan familie/vrienden"],
+    freeLicenseCompare: "€9.99",
+    freeLicensePrice: "€0.00",
+    pillGiftTag: "+ Gratis 1-Jaar Voucher",
+    checkoutBonusStrip: "Inbegrepen: Gratis 1-Jaar Licentie Voucher · VIP-pas dezelfde dag geactiveerd (geen kosten vooraf)",
   },
 };
 
@@ -333,6 +643,7 @@ export function PortalCartDrawer({
   onOpenChange,
   onUpdateQty,
   onRemove,
+  onUpgradeTo12m,
   onClear,
   onCheckout,
   busy,
@@ -340,6 +651,8 @@ export function PortalCartDrawer({
   stripeEnabled = true,
   paypalEnabled = false,
   initialContact,
+  eligibleForFree1yLicense = false,
+  countryCode = null,
 }: {
   lang?: PanelLang;
   items: CartEntry[];
@@ -347,6 +660,7 @@ export function PortalCartDrawer({
   onOpenChange: (next: boolean) => void;
   onUpdateQty: (code: PortalPlanCode, delta: number) => void;
   onRemove: (code: PortalPlanCode) => void;
+  onUpgradeTo12m?: (fromCode: PortalPlanCode) => void;
   onClear: () => void;
   onCheckout: (provider: "stripe" | "paypal", contact: CartContact) => Promise<void>;
   busy: boolean;
@@ -354,6 +668,8 @@ export function PortalCartDrawer({
   stripeEnabled?: boolean;
   paypalEnabled?: boolean;
   initialContact?: Partial<CartContact>;
+  eligibleForFree1yLicense?: boolean;
+  countryCode?: string | null;
 }) {
   const { lang: ctxLang } = usePanelI18n();
   const activeLang: PanelLang = langProp || ctxLang || "fr";
@@ -364,11 +680,33 @@ export function PortalCartDrawer({
   const [phone, setPhone] = useState(initialContact?.phone || "");
   const [localErr, setLocalErr] = useState<string | null>(null);
 
+  // Sync member profile contact once /api/vip/me resolves
+  useEffect(() => {
+    if (initialContact?.name && !name) setName(initialContact.name);
+    if (initialContact?.email && !email) setEmail(initialContact.email);
+    if (initialContact?.phone && !phone) setPhone(initialContact.phone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialContact?.name, initialContact?.email, initialContact?.phone]);
+
   const totalCount = items.reduce((acc, item) => acc + item.quantity, 0);
   const totalCents = items.reduce((acc, item) => acc + item.unitCents * item.quantity, 0);
   const currency = items[0]?.currency || "EUR";
+  const localCurrency = currency.toUpperCase() === "EUR" ? resolveLocalCurrency(countryCode) : null;
+  const localApprox = (cents: number, itemCurrency = currency) =>
+    itemCurrency.toUpperCase() === "EUR"
+      ? formatLocalApproxPrice(cents, countryCode, activeLang)
+      : null;
   const hasBoutique = items.some((i) => !i.isLicense);
   const hasLicense = items.some((i) => i.isLicense);
+  const has12mPass = items.some((i) => i.code === "b2c_pro_20");
+  const upgradeCandidate =
+    !has12mPass && onUpgradeTo12m
+      ? items.find(
+          (i) => (i.code === "b2c_family_5" || i.code === "b2c_home_10") && i.quantity === 1
+        ) || null
+      : null;
+  const raw12mPack = getPortalMultiPack("b2c_pro_20");
+  const localized12mPack = raw12mPack ? getLocalizedPortalMultiPack(raw12mPack, activeLang) : null;
 
   async function handlePay(provider: "stripe" | "paypal") {
     setLocalErr(null);
@@ -406,12 +744,25 @@ export function PortalCartDrawer({
                 <div className="text-xs font-extrabold text-white sm:text-sm">
                   {t.pillTitle(totalCount)}
                 </div>
-                <div className="text-[11px] text-[#9fb8d4]">
-                  {t.totalPrefix}{" "}
-                  <span className="font-extrabold text-[#7dede5]">
-                    {formatCartPrice(totalCents, currency, activeLang)}
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#9fb8d4]">
+                  <span>
+                    {t.totalPrefix}{" "}
+                    <span className="font-extrabold text-[#7dede5]">
+                      {formatCartPrice(totalCents, currency, activeLang)}
+                    </span>
+                    {localApprox(totalCents) && (
+                      <span className="ml-1 font-semibold text-amber-200/90">
+                        ({localApprox(totalCents)})
+                      </span>
+                    )}
+                    {hasLicense && hasBoutique ? t.licensePlusBoutique : ""}
                   </span>
-                  {hasLicense && hasBoutique ? t.licensePlusBoutique : ""}
+                  {hasBoutique && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-400/15 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                      <Gift className="h-2.5 w-2.5 shrink-0" />
+                      {t.pillGiftTag}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -503,15 +854,22 @@ export function PortalCartDrawer({
                           <div className="truncate text-xs font-bold text-white">
                             {displayLabel}
                           </div>
-                          {displaySubtitle && (
+                          {displaySubtitle ? (
                             <div className="truncate text-[10.5px] text-[#8e9bb5]">
                               {displaySubtitle}
                             </div>
-                          )}
+                          ) : null}
                           <div className="mt-1 flex items-center justify-between gap-2">
-                            <span className="text-xs font-extrabold text-[#7dede5]">
-                              {formatCartPrice(item.unitCents * item.quantity, item.currency, activeLang)}
-                            </span>
+                            <div className="flex flex-wrap items-baseline gap-1.5">
+                              <span className="text-xs font-extrabold text-[#7dede5]">
+                                {formatCartPrice(item.unitCents * item.quantity, item.currency, activeLang)}
+                              </span>
+                              {localApprox(item.unitCents * item.quantity, item.currency) && (
+                                <span className="text-[10.5px] font-medium text-amber-200/85">
+                                  {localApprox(item.unitCents * item.quantity, item.currency)}
+                                </span>
+                              )}
+                            </div>
                             <div className="flex items-center gap-1.5">
                               {item.isLicense ? (
                                 <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-[#9fb8d4]">
@@ -557,39 +915,152 @@ export function PortalCartDrawer({
                       </div>
                       );
                     })}
+
+                    {upgradeCandidate && localized12mPack && onUpgradeTo12m && (() => {
+                      const deltaCents = localized12mPack.priceCents - upgradeCandidate.unitCents;
+                      const deltaStr = formatCartPrice(deltaCents, localized12mPack.currency, activeLang);
+                      const deltaLocal = localApprox(deltaCents, localized12mPack.currency);
+                      const base3mPack = getPortalMultiPack("b2c_family_5");
+                      const saveVs4x3mCents = base3mPack
+                        ? Math.max(0, base3mPack.priceCents * 4 - localized12mPack.priceCents)
+                        : 0;
+                      const saveVs4x3mStr = formatCartPrice(
+                        saveVs4x3mCents,
+                        localized12mPack.currency,
+                        activeLang
+                      );
+                      const monthly12Str = formatCartPrice(
+                        Math.round(localized12mPack.priceCents / 12),
+                        localized12mPack.currency,
+                        activeLang
+                      );
+                      return (
+                        <div className="rounded-2xl border border-amber-300/35 bg-gradient-to-br from-amber-300/[0.12] via-amber-200/[0.05] to-transparent p-3.5">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="inline-flex items-center gap-1 rounded-full bg-amber-300/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                                <Sparkles className="h-3 w-3" />
+                                <span>
+                                  {activeLang === "fr"
+                                    ? `Meilleure offre · Économisez ${saveVs4x3mStr}`
+                                    : activeLang === "es"
+                                      ? `Mejor oferta · Ahorra ${saveVs4x3mStr}`
+                                      : activeLang === "pt"
+                                        ? `Melhor oferta · Economize ${saveVs4x3mStr}`
+                                        : `Best value · Save ${saveVs4x3mStr}`}
+                                </span>
+                              </div>
+                              <p className="mt-1.5 text-xs font-bold text-white">
+                                {activeLang === "fr"
+                                  ? `Passez au ${localized12mPack.shortLabel} pour ${deltaStr} de plus`
+                                  : activeLang === "es"
+                                    ? `Pasa al ${localized12mPack.shortLabel} por ${deltaStr} más`
+                                    : activeLang === "pt"
+                                      ? `Mude para ${localized12mPack.shortLabel} por +${deltaStr}`
+                                      : `Upgrade to ${localized12mPack.shortLabel} for +${deltaStr}`}
+                                {deltaLocal && (
+                                  <span className="ml-1.5 font-semibold text-amber-200/90">
+                                    ({deltaLocal})
+                                  </span>
+                                )}
+                              </p>
+                              <p className="mt-0.5 text-[10.5px] text-amber-100/80">
+                                {activeLang === "fr"
+                                  ? `Soit ${monthly12Str} / mois · 1 an complet de tranquillité.`
+                                  : activeLang === "es"
+                                    ? `Solo ${monthly12Str} / mes · 1 año completo.`
+                                    : activeLang === "pt"
+                                      ? `Apenas ${monthly12Str} / mês · 1 ano completo.`
+                                      : `Only ${monthly12Str} / mo · Full year of peace of mind.`}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => onUpgradeTo12m(upgradeCandidate.code)}
+                            className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 px-3 py-2 text-xs font-bold text-[#060911] transition hover:brightness-105 disabled:opacity-60"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                            <span>
+                              {activeLang === "fr"
+                                ? "Passer en 12 mois (1 clic)"
+                                : activeLang === "es"
+                                  ? "Cambiar a 12 meses (1 clic)"
+                                  : activeLang === "pt"
+                                    ? "Mudar para 12 meses (1 clique)"
+                                    : "Switch to 12 months (1 click)"}
+                            </span>
+                          </button>
+                        </div>
+                      );
+                    })()}
+
+                    {hasBoutique && (
+                      <div className="relative overflow-hidden rounded-2xl border border-emerald-400/45 bg-gradient-to-br from-emerald-500/[0.16] via-[#7dede5]/[0.08] to-amber-300/[0.06] p-3.5 shadow-[0_12px_30px_-14px_rgba(16,185,129,0.55)]">
+                        <div className="flex items-start gap-3">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-400/15 text-emerald-300 shadow-inner">
+                            <Gift className="h-5 w-5" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <span className="text-xs font-extrabold text-white">
+                                {t.freeLicenseTitle}
+                              </span>
+                              <span className="shrink-0 rounded-full bg-emerald-400/20 px-2 py-0.5 text-[9.5px] font-extrabold tracking-wide text-emerald-200 ring-1 ring-emerald-400/45">
+                                {t.freeLicenseBadge}
+                              </span>
+                            </div>
+                            <div className="mt-1 flex items-center gap-2 text-[11px]">
+                              <span className="font-medium text-[#8e9bb5] line-through">
+                                {t.freeLicenseCompare}
+                              </span>
+                              <span className="font-extrabold text-emerald-300">
+                                {t.freeLicensePrice}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {hasBoutique && (
-                    <div className="rounded-2xl border border-[#7dede5]/25 bg-[#40baff]/[0.06] p-4">
-                      <div className="flex items-center gap-1.5 text-xs font-extrabold text-white">
-                        <Sparkles className="h-3.5 w-3.5 text-[#7dede5]" />
-                        {t.shippingTitle}
+                    <div className="space-y-3 rounded-2xl border border-white/[0.11] bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-3.5 shadow-inner">
+                      {/* Minimal 1-line trust strip */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#c5d9e8]">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-emerald-200">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                          {t.liveBadge}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[#9fb8d4]">
+                          <ShieldCheck className="h-3.5 w-3.5 text-[#7dede5]" />
+                          {activeLang === "fr"
+                            ? "0 € avant activation · Garantie 14j"
+                            : activeLang === "es"
+                              ? "0 € antes · Garantía 14d"
+                              : activeLang === "pt"
+                                ? "0 € antes · Garantia 14d"
+                                : "€0 before setup · 14-day guarantee"}
+                        </span>
                       </div>
-                      <p className="mt-1 text-[11px] leading-relaxed text-[#9fb8d4]">
-                        {t.shippingSub}
-                      </p>
-                      <div className="mt-3 space-y-2.5">
-                        <input
-                          type="text"
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          placeholder={t.namePh}
-                          className="input-apaz w-full rounded-xl px-3 py-2 text-xs"
-                        />
+
+                      {/* Clean email-only input */}
+                      <div className="relative">
+                        <Mail className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7dede5]/80" />
                         <input
                           type="email"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder={t.emailPh}
-                          className="input-apaz w-full rounded-xl px-3 py-2 text-xs"
+                          autoComplete="email"
+                          className="input-apaz w-full rounded-xl py-2.5 pl-9 pr-3 text-xs"
                         />
-                        <input
-                          type="tel"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder={t.phonePh}
-                          className="input-apaz w-full rounded-xl px-3 py-2 text-xs"
-                        />
+                      </div>
+
+                      <div className="flex items-start gap-1.5 text-[10.5px] leading-snug text-[#8e9bb5]">
+                        <Lock className="mt-0.5 h-3 w-3 shrink-0 text-[#7dede5]/75" />
+                        <span>{t.contactHint}</span>
                       </div>
                     </div>
                   )}
@@ -606,12 +1077,34 @@ export function PortalCartDrawer({
             {/* Footer */}
             {items.length > 0 && (
               <div className="border-t border-white/10 bg-[#050c1b] px-5 py-4 space-y-3">
-                <div className="flex items-baseline justify-between">
+                <div className="flex items-baseline justify-between gap-3">
                   <span className="text-xs font-semibold text-[#9fb8d4]">{t.totalDue}</span>
-                  <span className="text-2xl font-extrabold text-white">
-                    {formatCartPrice(totalCents, currency, activeLang)}
-                  </span>
+                  <div className="flex flex-wrap items-baseline justify-end gap-2">
+                    {localApprox(totalCents) && (
+                      <span className="rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
+                        {localApprox(totalCents)}
+                      </span>
+                    )}
+                    <span className="text-2xl font-extrabold text-white">
+                      {formatCartPrice(totalCents, currency, activeLang)}
+                    </span>
+                  </div>
                 </div>
+
+                {localCurrency && (
+                  <p className="text-[10.5px] leading-snug text-[#9fb8d4]">
+                    {(LOCAL_CURRENCY_CHECKOUT_NOTE[activeLang] || LOCAL_CURRENCY_CHECKOUT_NOTE.fr)(
+                      localCurrency.currency
+                    )}
+                  </p>
+                )}
+
+                {hasBoutique && (
+                  <div className="flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-[11px] font-semibold text-emerald-200">
+                    <Gift className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                    <span>{t.checkoutBonusStrip}</span>
+                  </div>
+                )}
 
                 {stripeEnabled && (
                   <button

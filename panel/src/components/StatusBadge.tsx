@@ -33,6 +33,14 @@ export function StatusBadge({ status }: { status: string }) {
       label: "Essai gratuit",
       cls: "border-sky-400/30 bg-sky-400/10 text-sky-300",
     },
+    trial_bonus_1m: {
+      label: "Essai +1 mois",
+      cls: "border-teal-400/40 bg-teal-400/15 text-teal-200",
+    },
+    trial_bonus_7d: {
+      label: "Essai +7 jours",
+      cls: "border-cyan-400/35 bg-cyan-400/12 text-cyan-200",
+    },
     active_1y: {
       label: "Actif (1 An)",
       cls: "border-emerald-400/30 bg-emerald-400/10 text-emerald-300",

@@ -1,7 +1,12 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { hashSecret, isValidMac, normalizeMac } from "@/lib/crypto";
+import { enforceIpGuard } from "@/lib/ip-guard";
 import { getMailConfig, sendSupportEmail } from "@/lib/mail";
+import { resolveTicketEmailLocale, TICKET_CREATED_COPY } from "@/lib/support-email-i18n";
+import { normalizeMailLocale } from "@/lib/welcome-email";
+import { sendAdminTelegramAlert } from "@/lib/telegram";
+import { translateToFrenchIfNeeded } from "@/lib/telegram-translate";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -25,6 +30,9 @@ function generateTicketCode(): string {
 }
 
 export async function POST(request: Request) {
+  const guard = await enforceIpGuard(request, { source: "support_ticket" });
+  if (guard.blockedResponse) return guard.blockedResponse;
+
   const ip = getClientIp(request);
   const rl = checkRateLimit(`support:create:${ip}`, 10, 60 * 60_000);
   if (!rl.allowed) {
@@ -41,6 +49,7 @@ export async function POST(request: Request) {
     category?: string;
     subject?: string;
     message?: string;
+    lang?: string;
   };
   try {
     body = await request.json();
@@ -122,14 +131,52 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Ticket créé mais message non enregistré." }, { status: 500 });
   }
 
+  const codeStr = String(created.ticket_code);
+  const isResellerReq = subject.startsWith("[Demande Revendeur]");
+  const preview = message.length > 280 ? `${message.slice(0, 277)}...` : message;
+
+  const telegramTask = (async () => {
+    const tr = await translateToFrenchIfNeeded(message);
+    const bodyLines =
+      !tr.isFrench && tr.frenchText
+        ? [
+            `🌐 Langue : ${tr.detectedLang.toUpperCase()} (traduit auto)`,
+            `🇫🇷 ${tr.frenchText.length > 350 ? `${tr.frenchText.slice(0, 347)}...` : tr.frenchText}`,
+            `Original : ${preview}`,
+          ]
+        : [preview];
+
+    await sendAdminTelegramAlert({
+      title: isResellerReq
+        ? `🤝 NOUVELLE DEMANDE REVENDEUR · ${codeStr}`
+        : `💬 NOUVEAU TICKET SUPPORT · ${codeStr}`,
+      lines: [
+        `E-mail : ${email}`,
+        macAddress ? `MAC : ${macAddress}` : null,
+        `Plateforme : ${platform} · Catégorie : ${category}`,
+        `Objet : ${subject}`,
+        "",
+        ...bodyLines,
+      ],
+      ctaLabel: "Répondre dans le panel Admin",
+      ctaUrl: "https://panel.apazplayer.com/admin",
+      silent: false,
+    });
+  })().catch((err) => {
+    console.error("[support/tickets] telegram alert failed:", err);
+  });
+
   // 1 & 2. Envoi SMTP en parallèle (await obligatoire sur Vercel Serverless sinon la fonction se fige avant l'envoi)
   const mailCfg = getMailConfig();
   if (mailCfg) {
-    const codeStr = String(created.ticket_code);
-    const isResellerReq = subject.startsWith("[Demande Revendeur]");
+    const locale = body.lang
+      ? normalizeMailLocale(body.lang)
+      : await resolveTicketEmailLocale(admin, macAddress);
+    const createdCopy = TICKET_CREATED_COPY[locale] || TICKET_CREATED_COPY.en;
+
     const userSubject = isResellerReq
       ? `[${codeStr}] Votre demande de compte Revendeur ApazPlayer est bien reçue`
-      : `[${codeStr}] Nous avons bien reçu votre demande — Support ApazPlayer`;
+      : createdCopy.subject(codeStr);
 
     const userText = isResellerReq
       ? [
@@ -144,50 +191,26 @@ export async function POST(request: Request) {
           ``,
           `À très vite,`,
         ].join("\n")
-      : [
-          `Bonjour,`,
-          ``,
-          `Merci de nous avoir contactés !`,
-          `Votre demande de support a bien été enregistrée sous la référence ${codeStr} (« ${subject} »).`,
-          ``,
-          `Notre équipe examine votre message et vous répondra dans les plus brefs délais.`,
-          `Vous pouvez suivre la discussion directement dans la bulle Support sur https://panel.apazplayer.com ou simplement répondre à cet e-mail si vous avez un complément à ajouter.`,
-          ``,
-          `Merci pour votre confiance,`,
-        ].join("\n");
+      : createdCopy.body(codeStr, subject);
 
-    await Promise.allSettled([
-      sendSupportEmail({
-        to: mailCfg.user,
-        replyTo: email,
-        subject: `[${codeStr}] ${subject}`,
-        text: [
-          `Nouveau ticket reçu sur ApazPlayer Panel`,
-          `Code : ${codeStr}`,
-          `E-mail : ${email}`,
-          macAddress ? `MAC : ${macAddress}` : null,
-          `Plateforme : ${platform} · Catégorie : ${category}`,
-          ``,
-          message,
-          ``,
-          `Répondre dans le dashboard : https://panel.apazplayer.com/admin`,
-        ]
-          .filter(Boolean)
-          .join("\n"),
-      }),
+    // Confirmation e-mail to the user only; admin handles all support tickets directly in the panel messagerie.
+    await Promise.all([
+      telegramTask,
       sendSupportEmail({
         to: email,
         subject: userSubject,
         text: userText,
         includeSignature: true,
-        badge: isResellerReq ? `Demande Revendeur · ${codeStr}` : `Ticket Support · ${codeStr}`,
+        badge: isResellerReq ? `Demande Revendeur · ${codeStr}` : createdCopy.badge(codeStr),
         headline: isResellerReq
           ? "Votre demande de compte Revendeur est bien reçue"
-          : "Nous avons bien reçu votre demande",
-        ctaLabel: isResellerReq ? "Découvrir le Panel ApazPlayer" : "Ouvrir le Portail Client",
+          : createdCopy.headline,
+        ctaLabel: isResellerReq ? "Découvrir le Panel ApazPlayer" : createdCopy.ctaLabel,
         ctaUrl: isResellerReq ? "https://panel.apazplayer.com" : "https://panel.apazplayer.com/portal",
-      }),
+      }).catch(() => {}),
     ]);
+  } else {
+    await telegramTask;
   }
 
   return NextResponse.json(

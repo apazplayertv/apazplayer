@@ -181,7 +181,7 @@ function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-export type MailLocale = "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru";
+export type MailLocale = "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl";
 
 const MAIL_CHROME: Record<
   MailLocale,
@@ -312,6 +312,51 @@ const MAIL_CHROME: Record<
       "Команда поддержки ApazPlayer",
       "Сайт: https://apazplayer.com",
       "Портал: https://panel.apazplayer.com",
+      "E-mail: support@apazplayer.com",
+    ].join("\n"),
+  },
+  de: {
+    tagline: "Verleih deiner Unterhaltung Flügel.",
+    officialBadge: "Offizieller Support",
+    teamLabel: "Support-Team",
+    disclaimer: "ApazPlayer ist ausschließlich ein Software-Mediaplayer. Es werden keine Sender oder Inhalte bereitgestellt.",
+    dir: "ltr",
+    plainSig: [
+      "",
+      "--",
+      "ApazPlayer Support-Team",
+      "Website: https://apazplayer.com",
+      "Portal: https://panel.apazplayer.com",
+      "E-Mail: support@apazplayer.com",
+    ].join("\n"),
+  },
+  it: {
+    tagline: "Dai le ali al tuo intrattenimento.",
+    officialBadge: "Supporto Ufficiale",
+    teamLabel: "Team di supporto",
+    disclaimer: "ApazPlayer è esclusivamente un lettore multimediale software. Non viene fornito alcun canale o contenuto.",
+    dir: "ltr",
+    plainSig: [
+      "",
+      "--",
+      "Team di supporto ApazPlayer",
+      "Sito: https://apazplayer.com",
+      "Portale: https://panel.apazplayer.com",
+      "E-mail: support@apazplayer.com",
+    ].join("\n"),
+  },
+  nl: {
+    tagline: "Geef je entertainment vleugels.",
+    officialBadge: "Officiële ondersteuning",
+    teamLabel: "Supportteam",
+    disclaimer: "ApazPlayer is uitsluitend een software-mediaspeler. Er worden geen zenders of content geleverd.",
+    dir: "ltr",
+    plainSig: [
+      "",
+      "--",
+      "ApazPlayer Supportteam",
+      "Website: https://apazplayer.com",
+      "Portaal: https://panel.apazplayer.com",
       "E-mail: support@apazplayer.com",
     ].join("\n"),
   },

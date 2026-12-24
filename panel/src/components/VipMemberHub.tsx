@@ -20,8 +20,11 @@ import {
   Loader2,
   Lock,
   Mail,
+  MailPlus,
+  Maximize2,
   MessageCircle,
   MessageSquare,
+  Minimize2,
   Paperclip,
   Pencil,
   Phone,
@@ -60,6 +63,11 @@ import {
 import type { CartEntry } from "@/components/PortalCartDrawer";
 import { VipInstallAppBanner } from "@/components/VipInstallAppBanner";
 import { VipAiTriagePanel } from "@/components/VipAiTriagePanel";
+import {
+  hasPendingAiEscalation,
+  isThreadAiActive,
+  stripAiMarkers,
+} from "@/lib/vip-thread-ai";
 import type { BonusState } from "@/components/VipBonusBubble";
 import { VipFreeYearCard } from "@/components/VipFreeYearCard";
 import { VipPassPodiumCarousel } from "@/components/VipPassPodiumCarousel";
@@ -90,6 +98,7 @@ export interface MemberDeviceSummary {
   trial_ends_at: string;
   license_expires_at: string | null;
   free_year_claimable?: boolean;
+  free_offer_claimed?: boolean;
   playlists_count: number;
   local_sources_count: number;
   portal_url: string;
@@ -1029,7 +1038,7 @@ const PLAYLIST_COPY: Record<
     subtitle: "Ajoutez, modifiez ou supprimez vos playlists M3U / Xtream — synchronisé automatiquement sur votre appareil.",
     addBtn: "Ajouter une playlist",
     emptyTitle: "Aucune playlist configurée",
-    emptySub: "Ajoutez votre lien M3U ou vos identifiants Xtream Codes ici pour les retrouver automatiquement dans ApazPlayer.",
+    emptySub: "Ajoutez votre lien M3U ou Xtream pour synchroniser l'app.",
     localBadge: "Local · Appareil",
     localCardTitle: (n) =>
       `${n} playlist${n > 1 ? "s" : ""} locale${n > 1 ? "s" : ""} active${n > 1 ? "s" : ""} sur votre appareil`,
@@ -1067,7 +1076,7 @@ const PLAYLIST_COPY: Record<
     subtitle: "Add, edit, or remove your M3U / Xtream playlists — synced automatically to your device.",
     addBtn: "Add playlist",
     emptyTitle: "No playlists yet",
-    emptySub: "Add your M3U URL or Xtream Codes credentials here to sync them automatically to ApazPlayer.",
+    emptySub: "Add your M3U or Xtream link to sync the app.",
     localBadge: "Local · Device",
     localCardTitle: (n) =>
       `${n} local playlist${n > 1 ? "s" : ""} active on your device`,
@@ -1105,7 +1114,7 @@ const PLAYLIST_COPY: Record<
     subtitle: "Añade, edita o elimina tus playlists M3U / Xtream — sincronizadas automáticamente con tu dispositivo.",
     addBtn: "Añadir playlist",
     emptyTitle: "Ninguna playlist configurada",
-    emptySub: "Añade tu enlace M3U o tus datos Xtream Codes aquí para sincronizarlos automáticamente en ApazPlayer.",
+    emptySub: "Añade tu enlace M3U o Xtream para sincronizar la app.",
     localBadge: "Local · Dispositivo",
     localCardTitle: (n) =>
       `${n} playlist${n > 1 ? "s" : ""} local${n > 1 ? "es" : ""} activa${n > 1 ? "s" : ""} en tu dispositivo`,
@@ -1143,7 +1152,7 @@ const PLAYLIST_COPY: Record<
     subtitle: "Adicione, edite ou remova suas playlists M3U / Xtream — sincronizadas automaticamente no seu dispositivo.",
     addBtn: "Adicionar playlist",
     emptyTitle: "Nenhuma playlist configurada",
-    emptySub: "Adicione seu link M3U ou credenciais Xtream Codes aqui para sincronizar no ApazPlayer.",
+    emptySub: "Adicione seu link M3U ou Xtream para sincronizar o app.",
     localBadge: "Local · Dispositivo",
     localCardTitle: (n) =>
       `${n} playlist${n > 1 ? "s" : ""} loca${n > 1 ? "is" : "l"} ativa${n > 1 ? "s" : ""} no dispositivo`,
@@ -1181,7 +1190,7 @@ const PLAYLIST_COPY: Record<
     subtitle: "أضف أو عدّل أو احذف قوائم M3U / Xtream — تتم المزامنة تلقائياً مع جهازك.",
     addBtn: "إضافة قائمة",
     emptyTitle: "لا توجد قوائم تشغيل حالياً",
-    emptySub: "أضف رابط M3U أو بيانات Xtream Codes هنا لمزامنتها تلقائياً داخل ApazPlayer.",
+    emptySub: "أضف رابط M3U أو Xtream لمزامنة التطبيق.",
     localBadge: "محلية · الجهاز",
     localCardTitle: (n) => `${n} قائمة محلية نشطة على جهازك`,
     localCardSub: "مضافة مباشرة داخل تطبيق ApazPlayer (تُعدل من التطبيق). يمكنك أيضاً إضافة قوائم سحابية هنا.",
@@ -1218,7 +1227,7 @@ const PLAYLIST_COPY: Record<
     subtitle: "M3U / Xtreamプレイリストを追加・編集・削除できます（デバイスへ自動同期）。",
     addBtn: "プレイリストを追加",
     emptyTitle: "プレイリストはまだありません",
-    emptySub: "M3UリンクまたはXtream Codes情報を追加すると、ApazPlayerに自動同期されます。",
+    emptySub: "M3UまたはXtreamを追加してアプリを同期。",
     localBadge: "ローカル · 本体",
     localCardTitle: (n) => `本体に ${n} 件のローカルプレイリストがあります`,
     localCardSub: "ApazPlayerアプリ内で直接追加されたソースです。ここからクラウドプレイリストも追加できます。",
@@ -1255,7 +1264,7 @@ const PLAYLIST_COPY: Record<
     subtitle: "添加、编辑或删除您的 M3U / Xtream 播放列表 — 自动同步到您的设备。",
     addBtn: "添加播放列表",
     emptyTitle: "暂未配置播放列表",
-    emptySub: "在此添加您的 M3U 链接或 Xtream Codes 账号，即可自动同步到 ApazPlayer。",
+    emptySub: "添加 M3U 或 Xtream 链接即可同步应用。",
     localBadge: "本地 · 设备",
     localCardTitle: (n) => `您的设备上有 ${n} 个本地播放列表处于启用状态`,
     localCardSub: "直接在 ApazPlayer 应用内添加（可在应用中修改）。您也可以在此添加云端播放列表。",
@@ -1292,7 +1301,7 @@ const PLAYLIST_COPY: Record<
     subtitle: "Добавляйте, изменяйте или удаляйте плейлисты M3U / Xtream — они автоматически синхронизируются с устройством.",
     addBtn: "Добавить плейлист",
     emptyTitle: "Плейлисты не настроены",
-    emptySub: "Добавьте ссылку M3U или данные Xtream Codes здесь, чтобы они автоматически появились в ApazPlayer.",
+    emptySub: "Добавьте ссылку M3U или Xtream для синхронизации.",
     localBadge: "Локально · Устройство",
     localCardTitle: (n) => `На устройстве активно локальных плейлистов: ${n}`,
     localCardSub: "Добавлено прямо в приложении ApazPlayer (редактируется в приложении). Здесь также можно добавить облачные плейлисты.",
@@ -1329,7 +1338,7 @@ const PLAYLIST_COPY: Record<
     subtitle: "Füge deine M3U / Xtream Playlists hinzu, bearbeite oder entferne sie – automatisch mit deinem Gerät synchronisiert.",
     addBtn: "Playlist hinzufügen",
     emptyTitle: "Noch keine Playlists",
-    emptySub: "Füge hier deine M3U-URL oder Xtream-Codes-Anmeldeinformationen hinzu, um sie automatisch mit ApazPlayer zu synchronisieren.",
+    emptySub: "M3U- oder Xtream-Link hinzufügen, um die App zu synchronisieren.",
     localBadge: "Lokal · Gerät",
     localCardTitle: (n) =>
       `${n} lokale Playlist${n > 1 ? "s" : ""} aktiv auf deinem Gerät`,
@@ -1367,7 +1376,7 @@ const PLAYLIST_COPY: Record<
     subtitle: "Aggiungi, modifica o rimuovi le tue playlist M3U / Xtream — sincronizzate automaticamente con il tuo dispositivo.",
     addBtn: "Aggiungi playlist",
     emptyTitle: "Nessuna playlist ancora",
-    emptySub: "Aggiungi qui il tuo URL M3U o le credenziali Xtream Codes per sincronizzarli automaticamente con ApazPlayer.",
+    emptySub: "Aggiungi il link M3U o Xtream per sincronizzare l'app.",
     localBadge: "Locale · Dispositivo",
     localCardTitle: (n) =>
       `${n} playlist locale${n > 1 ? "e" : ""} attive sul tuo dispositivo`,
@@ -1405,7 +1414,7 @@ const PLAYLIST_COPY: Record<
     subtitle: "Voeg je M3U / Xtream afspeellijsten toe, bewerk of verwijder ze – automatisch gesynchroniseerd met je apparaat.",
     addBtn: "Voeg afspeellijst toe",
     emptyTitle: "Nog geen afspeellijsten",
-    emptySub: "Voeg hier je M3U-URL of Xtream Codes-inloggegevens toe om ze automatisch met ApazPlayer te synchroniseren.",
+    emptySub: "Voeg je M3U- of Xtream-link toe om de app te synchroniseren.",
     localBadge: "Lokaal · Apparaat",
     localCardTitle: (n) =>
       `${n} lokale afspeellijst${n > 1 ? "s" : ""} actief op je apparaat`,
@@ -1443,6 +1452,7 @@ const PLAYLIST_COPY: Record<
 function MemberPlaylistsSection({
   lang,
   platform,
+  effectiveStatus,
   localSourcesCount,
   initialTotalCount,
   onCloudCountChange,
@@ -1451,9 +1461,11 @@ function MemberPlaylistsSection({
   voucherAvailable,
   onOpenVoucher,
   onExploreVipPasses,
+  onExploreLicenses,
 }: {
   lang: PanelLang;
   platform: string;
+  effectiveStatus?: string;
   localSourcesCount: number;
   initialTotalCount: number;
   onCloudCountChange: (count: number) => void;
@@ -1462,8 +1474,11 @@ function MemberPlaylistsSection({
   voucherAvailable?: boolean;
   onOpenVoucher?: () => void;
   onExploreVipPasses?: (source: string) => void;
+  onExploreLicenses?: () => void;
 }) {
   const p = PLAYLIST_COPY[lang] || PLAYLIST_COPY.fr;
+  const isPaidLicense =
+    effectiveStatus === "active_1y" || effectiveStatus === "active_lifetime";
   const resolvePlaylistError = useCallback(
     (code: unknown, fallback?: string): string => {
       const c = typeof code === "string" ? code : "";
@@ -1476,6 +1491,8 @@ function MemberPlaylistsSection({
           playlist_not_found: "Playlist introuvable.",
           device_not_found: "Aucun appareil ApazPlayer lié à ce code membre.",
           auth_required: "Session expirée. Veuillez vous reconnecter.",
+          playlist_limit_reached:
+            "Votre essai gratuit est limité à 1 playlist. Activez une Licence 1 An ou À vie pour ajouter des playlists illimitées.",
         },
         en: {
           invalid_playlist_input:
@@ -1485,6 +1502,8 @@ function MemberPlaylistsSection({
           playlist_not_found: "Playlist not found.",
           device_not_found: "No ApazPlayer device is linked to this member code.",
           auth_required: "Session expired. Please sign in again.",
+          playlist_limit_reached:
+            "Your free trial is limited to 1 playlist. Activate a 1-Year or Lifetime License to add unlimited playlists.",
         },
         es: {
           invalid_playlist_input:
@@ -1580,79 +1599,57 @@ function MemberPlaylistsSection({
       ? {
           errorHint: "Souci de configuration ou pas encore de playlist ? Nos Passes VIP clé en main sont activés 7j/7 par notre équipe.",
           errorBtn: "Voir les Passes VIP",
-          emptyHint: "Pas encore de playlist ? Nos Passes VIP clé en main incluent l'activation 7j/7 (0 € débité avant validation · garantie 14 j).",
-          emptyBtn: "Découvrir les Passes VIP",
         }
       : lang === "es"
         ? {
             errorHint: "¿Problemas con la lista o aún no tienes una? Nuestros Pases VIP llave en mano se activan 7/7 por nuestro equipo.",
             errorBtn: "Ver Pases VIP",
-            emptyHint: "¿Sin lista todavía? Nuestros Pases VIP llave en mano incluyen activación 7/7 (0 € antes de activar · garantía 14 días).",
-            emptyBtn: "Descubrir Pases VIP",
           }
         : lang === "pt"
           ? {
               errorHint: "Dificuldade na playlist ou ainda não tem uma? Os nossos Passes VIP prontos a usar são ativados 7/7 pela nossa equipa.",
               errorBtn: "Ver Passes VIP",
-              emptyHint: "Ainda sem playlist? Os nossos Passes VIP incluem ativação 7/7 (0 € antes de ativar · garantia 14 dias).",
-              emptyBtn: "Descobrir Passes VIP",
             }
           : lang === "de"
             ? {
                 errorHint: "Probleme mit der Playlist oder noch keine vorhanden? Unsere schlüsselfertigen VIP-Pässe werden 7/7 von unserem Team eingerichtet.",
                 errorBtn: "VIP-Pässe ansehen",
-                emptyHint: "Noch keine Playlist? Unsere VIP-Pässe beinhalten 7/7-Aktivierung (0 € vor Freischaltung · 14 Tage Garantie).",
-                emptyBtn: "VIP-Pässe entdecken",
               }
             : lang === "it"
               ? {
                   errorHint: "Problemi con la playlist o non ne hai ancora una? I nostri Pass VIP chiavi in mano sono attivati 7/7 dal nostro team.",
                   errorBtn: "Vedi Pass VIP",
-                  emptyHint: "Non hai ancora una playlist? I nostri Pass VIP includono attivazione 7/7 (0 € prima dell'attivazione · garanzia 14 giorni).",
-                  emptyBtn: "Scopri i Pass VIP",
                 }
               : lang === "nl"
                 ? {
                     errorHint: "Lukt het niet of nog geen afspeellijst? Onze kant-en-klare VIP-passen worden 7/7 door ons team ingesteld.",
                     errorBtn: "Bekijk VIP-passen",
-                    emptyHint: "Nog geen afspeellijst? Onze kant-en-klare VIP-passen zijn incl. 7/7 activatie (€0 vóór activatie · 14 dagen garantie).",
-                    emptyBtn: "Ontdek VIP-passen",
                   }
                 : lang === "ar"
                   ? {
                       errorHint: "تواجه مشكلة في القائمة أو لا تملك واحدة بعد؟ باقات VIP الجاهزة يفعّلها فريقنا 7/7.",
                       errorBtn: "عرض باقات VIP",
-                      emptyHint: "ليس لديك قائمة بعد؟ باقات VIP الجاهزة تشمل التفعيل 7/7 (0 € قبل التفعيل · ضمان 14 يوماً).",
-                      emptyBtn: "اكتشف باقات VIP",
                     }
                   : lang === "ja"
                     ? {
                         errorHint: "設定でお困りですか？おまかせVIPパスなら専任チームが毎日セットアップします。",
                         errorBtn: "VIPパスを見る",
-                        emptyHint: "プレイリストをお持ちでない方へ：おまかせVIPパス（有効化まで0円・14日間保証）。",
-                        emptyBtn: "VIPパスを見る",
                       }
                     : lang === "zh"
                       ? {
                           errorHint: "配置遇到问题或还没有播放列表？选择一站式 VIP 通行证，团队 7/7 为您代配。",
                           errorBtn: "查看 VIP 通行证",
-                          emptyHint: "还没有播放列表？一站式 VIP 通行证含 7/7 代配服务（激活前不扣款 · 14 天保障）。",
-                          emptyBtn: "探索 VIP 通行证",
                         }
                       : lang === "ru"
                         ? {
                             errorHint: "Сложности с плейлистом или его ещё нет? VIP-пропуска под ключ настраиваются нашей командой 7/7.",
                             errorBtn: "Смотреть VIP-пропуска",
-                            emptyHint: "Нет плейлиста? VIP-пропуска под ключ с активацией 7/7 (0 € до активации · гарантия 14 дней).",
-                            emptyBtn: "Открыть VIP-пропуска",
                           }
                         : {
                             errorHint: "Having trouble or don't have a playlist yet? Our turnkey VIP Passes are set up 7/7 by our team.",
                             errorBtn: "View VIP Passes",
-                            emptyHint: "No playlist yet? Our turnkey VIP Passes include 7/7 setup (€0 charged before activation · 14-day guarantee).",
-                            emptyBtn: "Explore VIP Passes",
                           };
-  const [sectionOpen, setSectionOpen] = useState(initialTotalCount === 0);
+  const [sectionOpen, setSectionOpen] = useState(false);
   const [playlists, setPlaylists] = useState<VipPlaylistItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
@@ -1669,6 +1666,67 @@ function MemberPlaylistsSection({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [justAddedPlaylist, setJustAddedPlaylist] = useState(false);
+  const [showSecurityInfo, setShowSecurityInfo] = useState(false);
+
+  const securityCopy: { line: string; detail: string } = (
+    {
+      fr: {
+        line: "Identifiants chiffrés (AES-256) · Mot de passe masqué après l'envoi",
+        detail:
+          "Vos liens M3U et identifiants Xtream sont transmis en HTTPS et chiffrés (AES-256-GCM) en base de données. Le mot de passe est masqué et l'accès est strictement limité à votre appareil authentifié.",
+      },
+      en: {
+        line: "Encrypted credentials (AES-256) · Password hidden after saving",
+        detail:
+          "Your M3U links and Xtream credentials are sent over HTTPS and encrypted (AES-256-GCM) in the database. Your password is masked and access is restricted to your authenticated device.",
+      },
+      es: {
+        line: "Credenciales cifradas (AES-256) · Contraseña oculta tras el envío",
+        detail:
+          "Tus enlaces M3U y credenciales Xtream se envían por HTTPS y se cifran (AES-256-GCM) en la base de datos. La contraseña se oculta y el acceso queda limitado a tu dispositivo autenticado.",
+      },
+      pt: {
+        line: "Credenciais criptografadas (AES-256) · Senha oculta após o envio",
+        detail:
+          "Seus links M3U e credenciais Xtream são enviados via HTTPS e criptografados (AES-256-GCM) no banco de dados. A senha fica oculta e o acesso é restrito ao seu dispositivo autenticado.",
+      },
+      de: {
+        line: "Verschlüsselte Zugangsdaten (AES-256) · Passwort nach dem Senden ausgeblendet",
+        detail:
+          "Deine M3U-Links und Xtream-Zugangsdaten werden per HTTPS übertragen und verschlüsselt (AES-256-GCM) in der Datenbank gespeichert. Das Passwort ist verborgen und der Zugriff auf dein authentifiziertes Gerät beschränkt.",
+      },
+      it: {
+        line: "Credenziali crittografate (AES-256) · Password nascosta dopo l'invio",
+        detail:
+          "I tuoi link M3U e le credenziali Xtream sono trasmessi via HTTPS e crittografati (AES-256-GCM) nel database. La password è mascherata e l'accesso è limitato al tuo dispositivo autenticato.",
+      },
+      nl: {
+        line: "Versleutelde inloggegevens (AES-256) · Wachtwoord verborgen na verzenden",
+        detail:
+          "Je M3U-links en Xtream-inloggegevens worden via HTTPS verzonden en versleuteld (AES-256-GCM) opgeslagen in de database. Het wachtwoord is verborgen en toegang is beperkt tot je geverifieerde apparaat.",
+      },
+      ar: {
+        line: "بيانات مشفرة (AES-256) · كلمة المرور مخفية بعد الإرسال",
+        detail:
+          "يتم إرسال روابط M3U وبيانات Xtream عبر HTTPS وتشفيرها (AES-256-GCM) في قاعدة البيانات. يتم إخفاء كلمة المرور ويقتصر الوصول على جهازك الموثق.",
+      },
+      ja: {
+        line: "認証情報は暗号化 (AES-256) · 保存後はパスワード非表示",
+        detail:
+          "M3UリンクとXtreamの認証情報はHTTPSで送信され、データベースにAES-256-GCMで暗号化保存されます。パスワードはマスクされ、認証済みデバイスのみがアクセスできます。",
+      },
+      zh: {
+        line: "凭据已加密 (AES-256) · 保存后隐藏密码",
+        detail:
+          "您的 M3U 链接和 Xtream 凭据通过 HTTPS 传输，并以 AES-256-GCM 加密存储在数据库中。密码会被隐藏，且仅限您的已验证设备访问。",
+      },
+      ru: {
+        line: "Данные зашифрованы (AES-256) · Пароль скрыт после отправки",
+        detail:
+          "Ваши ссылки M3U и данные Xtream передаются по HTTPS и шифруются (AES-256-GCM) в базе данных. Пароль скрыт, а доступ ограничен только вашим авторизованным устройством.",
+      },
+    } as Record<PanelLang, { line: string; detail: string }>
+  )[lang];
 
   const bonusPromptCopy =
     lang === "fr"
@@ -1917,64 +1975,180 @@ function MemberPlaylistsSection({
   }
 
   const totalCount = loading ? initialTotalCount : playlists.length + localSourcesCount;
-  const manageLabel =
-    lang === "fr"
-      ? "Gérer"
-      : lang === "es"
-        ? "Gestionar"
-        : lang === "pt"
-          ? "Gerenciar"
-          : lang === "ar"
-            ? "إدارة"
-            : lang === "ja"
-              ? "管理"
-              : lang === "zh"
-                ? "管理"
-                : lang === "ru"
-                  ? "Открыть"
-                  : "Manage";
-  const collapseLabel =
-    lang === "fr"
-      ? "Réduire"
-      : lang === "es"
-        ? "Contraer"
-        : lang === "pt"
-          ? "Recolher"
-          : lang === "ar"
-            ? "طي"
-            : lang === "ja"
-              ? "閉じる"
-              : lang === "zh"
-                ? "收起"
-                : lang === "ru"
-                  ? "Свернуть"
-                  : "Collapse";
+  const trialLimitReached = !isPaidLicense && playlists.length >= 1;
+  const limitCopy: {
+    trialBadge: string;
+    unlimitedBadge: string;
+    upgradeTitle: string;
+    upgradeSub: string;
+    upgradeBtn: string;
+  } = (
+    {
+      fr: {
+        trialBadge: "1 max en essai",
+        unlimitedBadge: "Illimité",
+        upgradeTitle: "Limite de 1 playlist atteinte (essai gratuit)",
+        upgradeSub:
+          "Passez à la Licence 1 An ou À vie pour ajouter autant de playlists que vous voulez.",
+        upgradeBtn: "Débloquer les playlists illimitées",
+      },
+      en: {
+        trialBadge: "1 max in trial",
+        unlimitedBadge: "Unlimited",
+        upgradeTitle: "1 playlist limit reached (free trial)",
+        upgradeSub:
+          "Upgrade to a 1-Year or Lifetime License to add unlimited playlists.",
+        upgradeBtn: "Unlock unlimited playlists",
+      },
+      es: {
+        trialBadge: "Máx. 1 en prueba",
+        unlimitedBadge: "Ilimitado",
+        upgradeTitle: "Límite de 1 lista alcanzado (prueba gratuita)",
+        upgradeSub:
+          "Pasa a una Licencia de 1 Año o De Por Vida para añadir listas ilimitadas.",
+        upgradeBtn: "Desbloquear listas ilimitadas",
+      },
+      pt: {
+        trialBadge: "Máx. 1 no teste",
+        unlimitedBadge: "Ilimitado",
+        upgradeTitle: "Limite de 1 playlist atingido (teste grátis)",
+        upgradeSub:
+          "Mude para a Licença de 1 Ano ou Vitalícia para adicionar playlists ilimitadas.",
+        upgradeBtn: "Desbloquear playlists ilimitadas",
+      },
+      de: {
+        trialBadge: "Max. 1 im Test",
+        unlimitedBadge: "Unbegrenzt",
+        upgradeTitle: "Limit von 1 Playlist erreicht (Gratis-Test)",
+        upgradeSub:
+          "Wechsle zur 1-Jahres- oder lebenslangen Lizenz für unbegrenzte Playlists.",
+        upgradeBtn: "Unbegrenzte Playlists freischalten",
+      },
+      it: {
+        trialBadge: "Max 1 in prova",
+        unlimitedBadge: "Illimitato",
+        upgradeTitle: "Limite di 1 playlist raggiunto (prova gratuita)",
+        upgradeSub:
+          "Passa alla Licenza da 1 Anno o a Vita per aggiungere playlist illimitate.",
+        upgradeBtn: "Sblocca playlist illimitate",
+      },
+      nl: {
+        trialBadge: "Max. 1 in proef",
+        unlimitedBadge: "Onbeperkt",
+        upgradeTitle: "Limiet van 1 afspeellijst bereikt (gratis proef)",
+        upgradeSub:
+          "Upgrade naar een licentie van 1 jaar of levenslang voor onbeperkte afspeellijsten.",
+        upgradeBtn: "Onbeperkte afspeellijsten ontgrendelen",
+      },
+      ar: {
+        trialBadge: "1 كحد أقصى في التجربة",
+        unlimitedBadge: "غير محدود",
+        upgradeTitle: "تم الوصول إلى حد قائمة واحدة (التجربة المجانية)",
+        upgradeSub:
+          "قم بالترقية إلى ترخيص لمدة سنة أو مدى الحياة لإضافة قوائم غير محدودة.",
+        upgradeBtn: "فتح قوائم تشغيل غير محدودة",
+      },
+      ja: {
+        trialBadge: "トライアル最大1件",
+        unlimitedBadge: "無制限",
+        upgradeTitle: "プレイリスト1件の上限に達しました（無料トライアル）",
+        upgradeSub:
+          "1年または永久ライセンスにアップグレードして無制限に追加できます。",
+        upgradeBtn: "無制限プレイリストを解放",
+      },
+      zh: {
+        trialBadge: "试用期最多1个",
+        unlimitedBadge: "无限制",
+        upgradeTitle: "已达 1 个播放列表上限（免费试用）",
+        upgradeSub: "升级至 1 年或终身许可证即可添加无限播放列表。",
+        upgradeBtn: "解锁无限播放列表",
+      },
+      ru: {
+        trialBadge: "Макс. 1 в триале",
+        unlimitedBadge: "Безлимитно",
+        upgradeTitle: "Достигнут лимит 1 плейлиста (бесплатный тест)",
+        upgradeSub:
+          "Перейдите на годовую или пожизненную лицензию для безлимитных плейлистов.",
+        upgradeBtn: "Разблокировать безлимитные плейлисты",
+      },
+    } as Record<
+      PanelLang,
+      {
+        trialBadge: string;
+        unlimitedBadge: string;
+        upgradeTitle: string;
+        upgradeSub: string;
+        upgradeBtn: string;
+      }
+    >
+  )[lang];
+  const manageLabel: string = (
+    {
+      fr: "Gérer",
+      en: "Manage",
+      es: "Gestionar",
+      pt: "Gerenciar",
+      de: "Verwalten",
+      it: "Gestisci",
+      nl: "Beheren",
+      ar: "إدارة",
+      ja: "管理",
+      zh: "管理",
+      ru: "Открыть",
+    } as Record<PanelLang, string>
+  )[lang];
+  const collapseLabel: string = (
+    {
+      fr: "Réduire",
+      en: "Collapse",
+      es: "Contraer",
+      pt: "Recolher",
+      de: "Einklappen",
+      it: "Comprimi",
+      nl: "Inklappen",
+      ar: "طي",
+      ja: "閉じる",
+      zh: "收起",
+      ru: "Свернуть",
+    } as Record<PanelLang, string>
+  )[lang];
 
   if (!sectionOpen) {
+    const isEmptyCanAdd = totalCount === 0 && !trialLimitReached;
     return (
       <section id="member-playlists-section">
         <button
           type="button"
-          onClick={() => setSectionOpen(true)}
+          onClick={() => {
+            setSectionOpen(true);
+            if (isEmptyCanAdd) openAddForm();
+          }}
           aria-expanded={false}
-          className="group flex w-full flex-col items-center justify-center gap-3 rounded-[28px] border border-white/[0.09] bg-white/[0.03] px-5 py-5 text-center backdrop-blur-2xl transition hover:border-white/20 hover:bg-white/[0.05] sm:px-6"
+          className="group flex w-full flex-col items-center justify-center gap-3 rounded-[24px] border border-white/[0.09] bg-white/[0.03] px-5 py-4 text-center backdrop-blur-2xl transition hover:border-white/20 hover:bg-white/[0.05] sm:flex-row sm:justify-between sm:px-6"
         >
           <div className="flex items-center justify-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#7dede5]/25 bg-[#7dede5]/10 text-[#7dede5]">
-              <ListVideo className="h-4.5 w-4.5" />
+              <ListVideo className="h-4 w-4" />
             </div>
             <h2 className="bg-gradient-to-r from-white via-amber-100 to-amber-200 bg-clip-text text-base font-semibold tracking-tight text-transparent">
               {p.title}
             </h2>
-            <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-200">
+            <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] font-medium text-[#c5d9e8]">
               {totalCount}
             </span>
           </div>
 
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-4 py-1.5 text-xs font-medium text-white transition group-hover:border-white/25 group-hover:bg-white/[0.12]">
-            <span>{manageLabel}</span>
-            <ChevronDown className="h-3.5 w-3.5" />
-          </span>
+          {isEmptyCanAdd ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#060911] transition group-hover:bg-white/90">
+              <Plus className="h-3.5 w-3.5" />
+              <span>{p.addBtn}</span>
+            </span>
+          ) : (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-4 py-1.5 text-xs font-medium text-white transition group-hover:border-white/25 group-hover:bg-white/[0.12]">
+              <span>{manageLabel}</span>
+              <ChevronDown className="h-3.5 w-3.5" />
+            </span>
+          )}
         </button>
       </section>
     );
@@ -1985,7 +2159,7 @@ function MemberPlaylistsSection({
       id="member-playlists-section"
       className="rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-5 backdrop-blur-2xl sm:p-7"
     >
-      <div className="flex flex-col items-center gap-3 text-center">
+      <div className="flex flex-col items-center gap-3.5 text-center">
         <div className="flex items-center justify-center gap-2">
           <ListVideo className="h-4 w-4 shrink-0 text-[#7dede5]" />
           <h2 className="bg-gradient-to-r from-white via-amber-100 to-amber-200 bg-clip-text text-base font-semibold tracking-tight text-transparent sm:text-lg">{p.title}</h2>
@@ -1995,7 +2169,7 @@ function MemberPlaylistsSection({
         </div>
 
         <div className="flex items-center justify-center gap-2">
-          {!formOpen && (
+          {!formOpen && !trialLimitReached && (
             <button
               type="button"
               onClick={openAddForm}
@@ -2005,17 +2179,52 @@ function MemberPlaylistsSection({
               {p.addBtn}
             </button>
           )}
+          {!formOpen && trialLimitReached && onExploreLicenses && (
+            <button
+              type="button"
+              onClick={onExploreLicenses}
+              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#fef08a] via-[#facc15] to-[#eab308] px-4 py-2 text-xs font-bold text-[#0a0d14] transition hover:brightness-105"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              {limitCopy.upgradeBtn}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setSectionOpen(false)}
             aria-expanded={true}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.05] px-3.5 py-2 text-xs font-medium text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
+            aria-label={collapseLabel}
+            title={collapseLabel}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
           >
-            <span>{collapseLabel}</span>
             <ChevronDown className="h-3.5 w-3.5 rotate-180" />
           </button>
         </div>
       </div>
+
+      {trialLimitReached && !formOpen && (
+        <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-amber-300/25 bg-amber-400/[0.07] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-100">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+              <span>{limitCopy.upgradeTitle}</span>
+            </div>
+            <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#c5d9e8]">
+              {limitCopy.upgradeSub}
+            </p>
+          </div>
+          {onExploreLicenses && (
+            <button
+              type="button"
+              onClick={onExploreLicenses}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#fef08a] via-[#facc15] to-[#eab308] px-4 py-2 text-xs font-bold text-[#0a0d14] transition hover:brightness-105"
+            >
+              <span>{limitCopy.upgradeBtn}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
 
       {feedback && (
         <div
@@ -2073,9 +2282,21 @@ function MemberPlaylistsSection({
           <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-white">
             <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
             <span className="truncate">
-              {lang === "fr"
-                ? "Playlist prête ! Profitez de vos cadeaux offerts :"
-                : "Playlist ready! Claim your free gifts:"}
+              {(
+                {
+                  fr: "Playlist prête ! Profitez de vos cadeaux offerts :",
+                  en: "Playlist ready! Claim your free gifts:",
+                  es: "¡Lista lista! Disfruta de tus regalos gratis:",
+                  pt: "Playlist pronta! Aproveite seus presentes grátis:",
+                  de: "Playlist bereit! Sichere dir deine Gratis-Geschenke:",
+                  it: "Playlist pronta! Approfitta dei tuoi regali omaggio:",
+                  nl: "Afspeellijst klaar! Claim je gratis cadeaus:",
+                  ar: "قائمة التشغيل جاهزة! احصل على هداياك المجانية:",
+                  ja: "プレイリスト準備完了！無料特典を受け取りましょう：",
+                  zh: "播放列表已就绪！领取您的免费好礼：",
+                  ru: "Плейлист готов! Заберите ваши подарки:",
+                } as Record<PanelLang, string>
+              )[lang]}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -2086,7 +2307,7 @@ function MemberPlaylistsSection({
                 className="cta-sweep inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#060911] shadow-[0_8px_20px_-8px_rgba(251,191,36,0.55)] transition hover:bg-white/90"
               >
                 <Sparkles className="h-3 w-3" />
-                <span>{lang === "fr" ? "VIP Flash 24 h" : "VIP Flash 24 h"}</span>
+                <span>VIP Flash 24 h</span>
               </button>
             )}
             {voucherAvailable && onOpenVoucher && (
@@ -2096,7 +2317,23 @@ function MemberPlaylistsSection({
                 className="btn-apaz cta-sweep inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold"
               >
                 <KeyRound className="h-3 w-3" />
-                <span>{lang === "fr" ? "Voucher 2ᵉ écran" : "2nd-screen voucher"}</span>
+                <span>
+                  {(
+                    {
+                      fr: "Voucher 2ᵉ écran",
+                      en: "2nd-screen voucher",
+                      es: "Voucher 2.ª pantalla",
+                      pt: "Voucher 2.ª tela",
+                      de: "Gutschein 2. Bildschirm",
+                      it: "Voucher 2° schermo",
+                      nl: "Voucher 2e scherm",
+                      ar: "قسيمة الشاشة الثانية",
+                      ja: "2台目用バウチャー",
+                      zh: "第2块屏幕兑换券",
+                      ru: "Ваучер на 2-й экран",
+                    } as Record<PanelLang, string>
+                  )[lang]}
+                </span>
               </button>
             )}
           </div>
@@ -2166,10 +2403,10 @@ function MemberPlaylistsSection({
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  required
+                  required={!editingId}
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
-                  placeholder={p.urlPlaceholder}
+                  placeholder={editingId ? p.passKeepPlaceholder : p.urlPlaceholder}
                   className="mt-1.5 w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 font-mono text-xs text-white placeholder-[#5d6b85] outline-none transition focus:border-white/30"
                 />
               </div>
@@ -2236,7 +2473,13 @@ function MemberPlaylistsSection({
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
-            <span className="text-[11px] text-[#6e7e99]">{p.syncHint}</span>
+            <div className="space-y-1">
+              <span className="block text-[11px] text-[#6e7e99]">{p.syncHint}</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-[#7a89a6]">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400/75" />
+                <span>{securityCopy.line}</span>
+              </span>
+            </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -2264,49 +2507,16 @@ function MemberPlaylistsSection({
             <Loader2 className="h-5 w-5 animate-spin" />
           </div>
         ) : playlists.length === 0 && localSourcesCount === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/[0.1] bg-black/15 px-4 py-7 text-center">
-            <div className="text-sm font-medium text-white">{p.emptyTitle}</div>
-            <p className="mx-auto mt-1 max-w-md text-xs text-[#8e9bb5]">{p.emptySub}</p>
-            {bonusAvailable && onOpenBonus ? (
-              <div className="mt-4 flex flex-col items-center gap-2 border-t border-white/[0.07] pt-4">
-                <p className="max-w-md text-xs text-amber-100/90">{bonusPromptCopy.emptyHint}</p>
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={onOpenBonus}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/15 px-4 py-2 text-xs font-semibold text-amber-100 transition hover:bg-amber-300/25 hover:text-white"
-                  >
-                    <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                    <span>{bonusPromptCopy.emptyBtn}</span>
-                  </button>
-                  {onExploreVipPasses && (
-                    <button
-                      type="button"
-                      onClick={() => onExploreVipPasses("playlist_empty_helper")}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#fef08a] via-[#facc15] to-[#eab308] px-4 py-2 text-xs font-bold text-[#0a0d14] transition hover:brightness-105"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span>{vipFallbackCopy.emptyBtn}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : (
-              onExploreVipPasses && (
-                <div className="mt-4 flex flex-col items-center gap-2 border-t border-white/[0.07] pt-4">
-                  <p className="max-w-md text-xs text-amber-100/90">{vipFallbackCopy.emptyHint}</p>
-                  <button
-                    type="button"
-                    onClick={() => onExploreVipPasses("playlist_empty_helper")}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#fef08a] via-[#facc15] to-[#eab308] px-4 py-2 text-xs font-bold text-[#0a0d14] shadow-[0_0_20px_-6px_rgba(250,204,21,0.55)] transition hover:brightness-105"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>{vipFallbackCopy.emptyBtn}</span>
-                  </button>
-                </div>
-              )
-            )}
-          </div>
+          !formOpen && (
+            <button
+              type="button"
+              onClick={openAddForm}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-white/[0.12] bg-black/15 px-4 py-5 text-xs font-medium text-[#b8c7dc] transition hover:border-white/25 hover:bg-white/[0.03] hover:text-white"
+            >
+              <Plus className="h-3.5 w-3.5 text-[#7dede5]" />
+              <span>{p.addBtn}</span>
+            </button>
+          )
         ) : (
           <div className="space-y-2.5">
             {playlists.map((item) => (
@@ -2813,11 +3023,24 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yPromo: string;
     license1yDesc: (mac: string) => string;
     license1yBtn: string;
+    license1yFeatDevices: string;
+    license1yFeatPlaylists: string;
+    license1yFeatCatalog: string;
     licenseLifetimeTitle: string;
     licenseLifetimeBadge: string;
     licenseLifetimePromo: string;
     licenseLifetimeDesc: (mac: string) => string;
     licenseLifetimeBtn: string;
+    licenseLifetimeFeatDevices: string;
+    licenseLifetimeFeatPlaylists: string;
+    licenseLifetimeFeatCatalog: string;
+    licenseBonusNote: string;
+    vipGateBadge: string;
+    vipGateDesc: string;
+    vipGateBtn: string;
+    vipGateFreeMonthBadge: string;
+    vipGateFreeMonthDesc: string;
+    vipGateFreeMonthBtn: string;
     oneTimePayment: string;
     redirecting: string;
     boutiqueHeading: string;
@@ -2852,17 +3075,31 @@ const MEMBER_COMMERCE_COPY: Record<
     licensesSub: (mac) =>
       `Débloquez immédiatement le lecteur sur cet appareil (${mac}) en un paiement unique, sans renouvellement automatique.`,
     license1yTitle: "Licence 1 An",
-    license1yBadge: "1 appareil",
+    license1yBadge: "2 appareils",
     license1yPromo: "-40% · Jusqu'au 31 déc.",
     license1yDesc: (mac) =>
-      `Activation complète du lecteur ApazPlayer pendant 12 mois sur votre MAC (${mac}).`,
+      `Lecteur activé 12 mois · MAC : ${mac}.`,
     license1yBtn: "Activer 1 An — 5,99 €",
+    license1yFeatDevices: "2 appareils inclus (cet appareil + 1 clé offerte)",
+    license1yFeatPlaylists: "Playlists illimitées + ajout local (Mode Privé)",
+    license1yFeatCatalog: "Bonus membre & support prioritaire 7j/7",
     licenseLifetimeTitle: "Licence À Vie",
     licenseLifetimeBadge: "Recommandée",
     licenseLifetimePromo: "-38% · Jusqu'au 31 déc.",
     licenseLifetimeDesc: (mac) =>
-      `Activation permanente du lecteur ApazPlayer sur votre MAC (${mac}), sans renouvellement.`,
+      `Lecteur activé à vie · Sans renouvellement.`,
     licenseLifetimeBtn: "Activer À Vie — 9,99 €",
+    licenseLifetimeFeatDevices: "4 appareils inclus (cet appareil + 3 clés offertes)",
+    licenseLifetimeFeatPlaylists: "Playlists illimitées + ajout local (Mode Privé)",
+    licenseLifetimeFeatCatalog: "Bonus membre & support prioritaire 7j/7",
+    licenseBonusNote:
+      "Clés valables sur Windows, Android, Android TV et PS5 (bientôt LG, Samsung, Fire Stick).",
+    vipGateBadge: "ACCÈS VIP",
+    vipGateDesc: "Activez une Licence pour accéder aux Passes VIP.",
+    vipGateBtn: "Activer ma Licence",
+    vipGateFreeMonthBadge: "ACCÈS VIP",
+    vipGateFreeMonthDesc: "Activez votre mois offert pour accéder aux Passes VIP.",
+    vipGateFreeMonthBtn: "Activer mon mois offert",
     oneTimePayment: "paiement unique",
     redirecting: "Redirection…",
     boutiqueHeading: "Assistance Utilisateur",
@@ -2898,17 +3135,31 @@ const MEMBER_COMMERCE_COPY: Record<
     licensesSub: (mac) =>
       `Unlock the player immediately on this device (${mac}) with a one-time payment and no automatic renewal.`,
     license1yTitle: "1-Year License",
-    license1yBadge: "1 device",
+    license1yBadge: "2 devices",
     license1yPromo: "-40% · Until Dec 31",
     license1yDesc: (mac) =>
-      `Full ApazPlayer activation for 12 months on your MAC (${mac}).`,
+      `Player active 12 months · MAC: ${mac}.`,
     license1yBtn: "Activate 1 Year — 5.99 €",
+    license1yFeatDevices: "2 devices included (this device + 1 free key)",
+    license1yFeatPlaylists: "Unlimited playlists + local add (Private Mode)",
+    license1yFeatCatalog: "Member bonus & priority 7/7 support",
     licenseLifetimeTitle: "Lifetime License",
     licenseLifetimeBadge: "Recommended",
     licenseLifetimePromo: "-38% · Until Dec 31",
     licenseLifetimeDesc: (mac) =>
-      `Permanent ApazPlayer activation on your MAC (${mac}), with no renewal.`,
+      `Player active for life · No renewal.`,
     licenseLifetimeBtn: "Activate Lifetime — 9.99 €",
+    licenseLifetimeFeatDevices: "4 devices included (this device + 3 free keys)",
+    licenseLifetimeFeatPlaylists: "Unlimited playlists + local add (Private Mode)",
+    licenseLifetimeFeatCatalog: "Member bonus & priority 7/7 support",
+    licenseBonusNote:
+      "Keys work on Windows, Android, Android TV and PS5 (soon LG, Samsung, Fire Stick).",
+    vipGateBadge: "VIP ACCESS",
+    vipGateDesc: "Activate a License to access VIP Passes.",
+    vipGateBtn: "Activate my License",
+    vipGateFreeMonthBadge: "VIP ACCESS",
+    vipGateFreeMonthDesc: "Activate your free month to access VIP Passes.",
+    vipGateFreeMonthBtn: "Activate free month",
     oneTimePayment: "one-time payment",
     redirecting: "Redirecting…",
     boutiqueHeading: "User Assistance",
@@ -2944,17 +3195,31 @@ const MEMBER_COMMERCE_COPY: Record<
     licensesSub: (mac) =>
       `Desbloquea el reproductor al instante en este dispositivo (${mac}) con un pago único, sin renovación automática.`,
     license1yTitle: "Licencia 1 Año",
-    license1yBadge: "1 dispositivo",
+    license1yBadge: "2 dispositivos",
     license1yPromo: "-40% · Hasta 31 dic.",
     license1yDesc: (mac) =>
-      `Activación completa del reproductor ApazPlayer durante 12 meses en tu MAC (${mac}).`,
+      `Reproductor activo 12 meses · MAC: ${mac}.`,
     license1yBtn: "Activar 1 Año — 5,99 €",
+    license1yFeatDevices: "2 dispositivos incluidos (este dispositivo + 1 clave gratis)",
+    license1yFeatPlaylists: "Listas ilimitadas + añadido local (Modo Privado)",
+    license1yFeatCatalog: "Bono de miembro y soporte prioritario 7/7",
     licenseLifetimeTitle: "Licencia De Por Vida",
     licenseLifetimeBadge: "Recomendada",
     licenseLifetimePromo: "-38% · Hasta 31 dic.",
     licenseLifetimeDesc: (mac) =>
-      `Activación permanente del reproductor ApazPlayer en tu MAC (${mac}), sin renovación.`,
+      `Reproductor activo de por vida · Sin renovación.`,
     licenseLifetimeBtn: "Activar De Por Vida — 9,99 €",
+    licenseLifetimeFeatDevices: "4 dispositivos incluidos (este dispositivo + 3 claves gratis)",
+    licenseLifetimeFeatPlaylists: "Listas ilimitadas + añadido local (Modo Privado)",
+    licenseLifetimeFeatCatalog: "Bono de miembro y soporte prioritario 7/7",
+    licenseBonusNote:
+      "Claves válidas en Windows, Android, Android TV y PS5 (pronto LG, Samsung, Fire Stick).",
+    vipGateBadge: "ACCESO VIP",
+    vipGateDesc: "Activa una Licencia para ver los Pases VIP.",
+    vipGateBtn: "Activar mi Licencia",
+    vipGateFreeMonthBadge: "ACCESO VIP",
+    vipGateFreeMonthDesc: "Activa tu mes gratis para ver los Pases VIP.",
+    vipGateFreeMonthBtn: "Activar mes gratis",
     oneTimePayment: "pago único",
     redirecting: "Redirigiendo…",
     boutiqueHeading: "Asistencia Usuario",
@@ -2990,17 +3255,31 @@ const MEMBER_COMMERCE_COPY: Record<
     licensesSub: (mac) =>
       `Desbloqueie imediatamente o player neste dispositivo (${mac}) com pagamento único, sem renovação automática.`,
     license1yTitle: "Licença 1 Ano",
-    license1yBadge: "1 dispositivo",
+    license1yBadge: "2 dispositivos",
     license1yPromo: "-40% · Até 31 dez.",
     license1yDesc: (mac) =>
-      `Ativação completa do player ApazPlayer por 12 meses no seu MAC (${mac}).`,
+      `Player ativo 12 meses · MAC: ${mac}.`,
     license1yBtn: "Ativar 1 Ano — 5,99 €",
+    license1yFeatDevices: "2 dispositivos incluídos (este dispositivo + 1 chave grátis)",
+    license1yFeatPlaylists: "Playlists ilimitadas + adição local (Modo Privado)",
+    license1yFeatCatalog: "Bônus de membro e suporte prioritário 7/7",
     licenseLifetimeTitle: "Licença Vitalícia",
     licenseLifetimeBadge: "Recomendada",
     licenseLifetimePromo: "-38% · Até 31 dez.",
     licenseLifetimeDesc: (mac) =>
-      `Ativação permanente do player ApazPlayer no seu MAC (${mac}), sem renovação.`,
+      `Player ativo para sempre · Sem renovação.`,
     licenseLifetimeBtn: "Ativar Vitalícia — 9,99 €",
+    licenseLifetimeFeatDevices: "4 dispositivos incluídos (este dispositivo + 3 chaves grátis)",
+    licenseLifetimeFeatPlaylists: "Playlists ilimitadas + adição local (Modo Privado)",
+    licenseLifetimeFeatCatalog: "Bônus de membro e suporte prioritário 7/7",
+    licenseBonusNote:
+      "Chaves válidas em Windows, Android, Android TV e PS5 (em breve LG, Samsung, Fire Stick).",
+    vipGateBadge: "ACESSO VIP",
+    vipGateDesc: "Ative uma Licença para ver os Passes VIP.",
+    vipGateBtn: "Ativar minha Licença",
+    vipGateFreeMonthBadge: "ACESSO VIP",
+    vipGateFreeMonthDesc: "Ative seu mês grátis para ver os Passes VIP.",
+    vipGateFreeMonthBtn: "Ativar mês grátis",
     oneTimePayment: "pagamento único",
     redirecting: "Redirecionando…",
     boutiqueHeading: "Assistência Utilizador",
@@ -3036,17 +3315,31 @@ const MEMBER_COMMERCE_COPY: Record<
     licensesSub: (mac) =>
       `افتح المشغل فوراً على هذا الجهاز (${mac}) بدفعة واحدة فقط وبدون تجديد تلقائي.`,
     license1yTitle: "ترخيص سنة واحدة",
-    license1yBadge: "جهاز واحد",
+    license1yBadge: "جهازان",
     license1yPromo: "خصم 40% · حتى 31 ديسمبر",
     license1yDesc: (mac) =>
-      `تفعيل كامل لمشغل ApazPlayer لمدة 12 شهراً على عنوان MAC الخاص بك (${mac}).`,
+      `مشغل مفعّل 12 شهراً · MAC: ${mac}.`,
     license1yBtn: "تفعيل سنة — 5,99 €",
+    license1yFeatDevices: "جهازان مشمولان (هذا الجهاز + مفتاح مجاني واحد)",
+    license1yFeatPlaylists: "قوائم تشغيل غير محدودة + إضافة محلية (الوضع الخاص)",
+    license1yFeatCatalog: "مكافأة العضو ودعم ذو أولوية 7/7",
     licenseLifetimeTitle: "ترخيص مدى الحياة",
     licenseLifetimeBadge: "موصى به",
     licenseLifetimePromo: "خصم 38% · حتى 31 ديسمبر",
     licenseLifetimeDesc: (mac) =>
-      `تفعيل دائم لمشغل ApazPlayer على عنوان MAC الخاص بك (${mac}) بدون تجديد.`,
+      `مشغل مفعّل مدى الحياة · بدون تجديد.`,
     licenseLifetimeBtn: "تفعيل مدى الحياة — 9,99 €",
+    licenseLifetimeFeatDevices: "4 أجهزة مشمولة (هذا الجهاز + 3 مفاتيح مجانية)",
+    licenseLifetimeFeatPlaylists: "قوائم تشغيل غير محدودة + إضافة محلية (الوضع الخاص)",
+    licenseLifetimeFeatCatalog: "مكافأة العضو ودعم ذو أولوية 7/7",
+    licenseBonusNote:
+      "المفاتيح صالحة على Windows وAndroid وAndroid TV وPS5 (وقريباً LG وSamsung وFire Stick).",
+    vipGateBadge: "وصول VIP",
+    vipGateDesc: "فعّل ترخيصاً للوصول إلى باقات VIP.",
+    vipGateBtn: "تفعيل الترخيص",
+    vipGateFreeMonthBadge: "وصول VIP",
+    vipGateFreeMonthDesc: "فعّل شهرك المجاني للوصول إلى باقات VIP.",
+    vipGateFreeMonthBtn: "تفعيل الشهر المجاني",
     oneTimePayment: "دفعة واحدة",
     redirecting: "جاري التحويل…",
     boutiqueHeading: "مساعدة المستخدم",
@@ -3082,17 +3375,31 @@ const MEMBER_COMMERCE_COPY: Record<
     licensesSub: (mac) =>
       `このデバイス (${mac}) のプレーヤーを買い切り決済で即座にロック解除（自動更新なし）。`,
     license1yTitle: "1年ライセンス",
-    license1yBadge: "1台",
+    license1yBadge: "2台",
     license1yPromo: "40%オフ · 12月31日まで",
     license1yDesc: (mac) =>
-      `お使いのMAC (${mac}) でApazPlayerを12ヶ月間フル有効化します。`,
+      `12ヶ月有効 · MAC: ${mac}`,
     license1yBtn: "1年を有効化 — 5.99 €",
+    license1yFeatDevices: "2台対応（このデバイス + 無料キー1本）",
+    license1yFeatPlaylists: "無制限プレイリスト + ローカル追加（プライベートモード）",
+    license1yFeatCatalog: "メンバー特典・7/7 優先サポート",
     licenseLifetimeTitle: "永久ライセンス",
     licenseLifetimeBadge: "おすすめ",
     licenseLifetimePromo: "38%オフ · 12月31日まで",
     licenseLifetimeDesc: (mac) =>
-      `お使いのMAC (${mac}) でApazPlayerを永久に有効化します（更新不要）。`,
+      `永久有効 · 更新不要`,
     licenseLifetimeBtn: "永久を有効化 — 9.99 €",
+    licenseLifetimeFeatDevices: "4台対応（このデバイス + 無料キー3本）",
+    licenseLifetimeFeatPlaylists: "無制限プレイリスト + ローカル追加（プライベートモード）",
+    licenseLifetimeFeatCatalog: "メンバー特典・7/7 優先サポート",
+    licenseBonusNote:
+      "キーはWindows・Android・Android TV・PS5対応（LG・Samsung・Fire Stick近日対応）。",
+    vipGateBadge: "VIPアクセス",
+    vipGateDesc: "ライセンスを有効化してVIPパスを表示。",
+    vipGateBtn: "ライセンスを有効化",
+    vipGateFreeMonthBadge: "VIPアクセス",
+    vipGateFreeMonthDesc: "+1ヶ月無料を有効化してVIPパスを表示。",
+    vipGateFreeMonthBtn: "+1ヶ月無料を有効化",
     oneTimePayment: "買い切り決済",
     redirecting: "移動中…",
     boutiqueHeading: "ユーザーサポート",
@@ -3128,17 +3435,31 @@ const MEMBER_COMMERCE_COPY: Record<
     licensesSub: (mac) =>
       `一次性买断，立即解锁此设备 (${mac}) 的播放器，无自动续费。`,
     license1yTitle: "1 年许可证",
-    license1yBadge: "1 台设备",
+    license1yBadge: "2 台设备",
     license1yPromo: "立省 40% · 截止至 12 月 31 日",
     license1yDesc: (mac) =>
-      `在您的 MAC (${mac}) 上完整激活 ApazPlayer 播放器 12 个月。`,
+      `12 个月有效 · MAC: ${mac}`,
     license1yBtn: "激活 1 年 — 5.99 €",
+    license1yFeatDevices: "包含 2 台设备（当前设备 + 1 个免费密钥）",
+    license1yFeatPlaylists: "无限播放列表 + 本地添加（隐私模式）",
+    license1yFeatCatalog: "会员福利与 7/7 优先支持",
     licenseLifetimeTitle: "终身许可证",
     licenseLifetimeBadge: "推荐",
     licenseLifetimePromo: "立省 38% · 截止至 12 月 31 日",
     licenseLifetimeDesc: (mac) =>
-      `在您的 MAC (${mac}) 上永久激活 ApazPlayer 播放器，无需续费。`,
+      `永久有效 · 无需续费`,
     licenseLifetimeBtn: "激活终身 — 9.99 €",
+    licenseLifetimeFeatDevices: "包含 4 台设备（当前设备 + 3 个免费密钥）",
+    licenseLifetimeFeatPlaylists: "无限播放列表 + 本地添加（隐私模式）",
+    licenseLifetimeFeatCatalog: "会员福利与 7/7 优先支持",
+    licenseBonusNote:
+      "密钥支持 Windows、Android、Android TV、PS5（即将支持 LG、Samsung、Fire Stick）。",
+    vipGateBadge: "VIP 访问",
+    vipGateDesc: "激活许可证即可查看 VIP 通行证。",
+    vipGateBtn: "激活许可证",
+    vipGateFreeMonthBadge: "VIP 访问",
+    vipGateFreeMonthDesc: "激活免费月份即可查看 VIP 通行证。",
+    vipGateFreeMonthBtn: "激活免费月份",
     oneTimePayment: "一次性付款",
     redirecting: "正在跳转…",
     boutiqueHeading: "用户技术协助",
@@ -3172,17 +3493,31 @@ const MEMBER_COMMERCE_COPY: Record<
     licensesSub: (mac) =>
       `Мгновенно разблокируйте плеер на этом устройстве (${mac}) разовым платежом без автопродления.`,
     license1yTitle: "Лицензия на 1 год",
-    license1yBadge: "1 устройство",
+    license1yBadge: "2 устройства",
     license1yPromo: "-40% · До 31 дек.",
     license1yDesc: (mac) =>
-      `Полная активация плеера ApazPlayer на 12 месяцев для вашего MAC (${mac}).`,
+      `Активен 12 месяцев · MAC: ${mac}.`,
     license1yBtn: "Активировать на 1 год — 5,99 €",
+    license1yFeatDevices: "2 устройства включено (это устройство + 1 бесплатный ключ)",
+    license1yFeatPlaylists: "Безлимитные плейлисты + локальное добавление (приватный режим)",
+    license1yFeatCatalog: "Бонус участника и приоритетная поддержка 7/7",
     licenseLifetimeTitle: "Пожизненная лицензия",
     licenseLifetimeBadge: "Рекомендуем",
     licenseLifetimePromo: "-38% · До 31 дек.",
     licenseLifetimeDesc: (mac) =>
-      `Постоянная активация плеера ApazPlayer для вашего MAC (${mac}) без продлений.`,
+      `Активен навсегда · Без продлений.`,
     licenseLifetimeBtn: "Активировать навсегда — 9,99 €",
+    licenseLifetimeFeatDevices: "4 устройства включено (это устройство + 3 бесплатных ключа)",
+    licenseLifetimeFeatPlaylists: "Безлимитные плейлисты + локальное добавление (приватный режим)",
+    licenseLifetimeFeatCatalog: "Бонус участника и приоритетная поддержка 7/7",
+    licenseBonusNote:
+      "Ключи для Windows, Android, Android TV и PS5 (скоро LG, Samsung, Fire Stick).",
+    vipGateBadge: "ДОСТУП VIP",
+    vipGateDesc: "Активируйте лицензию, чтобы открыть VIP-пропуска.",
+    vipGateBtn: "Активировать лицензию",
+    vipGateFreeMonthBadge: "ДОСТУП VIP",
+    vipGateFreeMonthDesc: "Активируйте бесплатный месяц для доступа к VIP-пропускам.",
+    vipGateFreeMonthBtn: "Активировать месяц",
     oneTimePayment: "разовый платёж",
     redirecting: "Переход…",
     boutiqueHeading: "Помощь пользователям",
@@ -3216,17 +3551,31 @@ const MEMBER_COMMERCE_COPY: Record<
     licensesSub: (mac) =>
       `Entsperre den Player sofort auf diesem Gerät (${mac}) mit einer einmaligen Zahlung und ohne automatische Verlängerung.`,
     license1yTitle: "1-Jahres-Lizenz",
-    license1yBadge: "1 Gerät",
+    license1yBadge: "2 Geräte",
     license1yPromo: "-40% · Bis 31. Dezember",
     license1yDesc: (mac) =>
-      `Vollständige ApazPlayer-Aktivierung für 12 Monate auf deinem MAC (${mac}).`,
+      `12 Monate aktiv · MAC: ${mac}.`,
     license1yBtn: "Aktiviere 1 Jahr — 5,99 €",
+    license1yFeatDevices: "2 Geräte inklusive (dieses Gerät + 1 Gratis-Schlüssel)",
+    license1yFeatPlaylists: "Unbegrenzte Playlists + lokal hinzufügen (Privatmodus)",
+    license1yFeatCatalog: "Mitgliederbonus & Prioritäts-Support 7/7",
     licenseLifetimeTitle: "Lebenslange Lizenz",
     licenseLifetimeBadge: "Empfohlen",
     licenseLifetimePromo: "-38% · Bis 31. Dezember",
     licenseLifetimeDesc: (mac) =>
-      `Dauerhafte ApazPlayer-Aktivierung auf deinem MAC (${mac}), ohne Verlängerung.`,
+      `Lebenslang aktiv · Ohne Verlängerung.`,
     licenseLifetimeBtn: "Aktiviere lebenslang — 9,99 €",
+    licenseLifetimeFeatDevices: "4 Geräte inklusive (dieses Gerät + 3 Gratis-Schlüssel)",
+    licenseLifetimeFeatPlaylists: "Unbegrenzte Playlists + lokal hinzufügen (Privatmodus)",
+    licenseLifetimeFeatCatalog: "Mitgliederbonus & Prioritäts-Support 7/7",
+    licenseBonusNote:
+      "Schlüssel für Windows, Android, Android TV und PS5 (bald LG, Samsung, Fire Stick).",
+    vipGateBadge: "VIP-ZUGANG",
+    vipGateDesc: "Aktiviere eine Lizenz für die VIP-Pässe.",
+    vipGateBtn: "Lizenz aktivieren",
+    vipGateFreeMonthBadge: "VIP-ZUGANG",
+    vipGateFreeMonthDesc: "Aktiviere deinen Gratis-Monat für die VIP-Pässe.",
+    vipGateFreeMonthBtn: "Gratis-Monat aktivieren",
     oneTimePayment: "einmalige Zahlung",
     redirecting: "Weiterleitung…",
     boutiqueHeading: "Benutzerhilfe",
@@ -3262,17 +3611,31 @@ const MEMBER_COMMERCE_COPY: Record<
     licensesSub: (mac) =>
       `Sblocca il lettore immediatamente su questo dispositivo (${mac}) con un pagamento una tantum e senza rinnovo automatico.`,
     license1yTitle: "Licenza di 1 anno",
-    license1yBadge: "1 dispositivo",
+    license1yBadge: "2 dispositivos",
     license1yPromo: "-40% · Fino al 31 dicembre",
     license1yDesc: (mac) =>
-      `Attivazione completa di ApazPlayer per 12 mesi sul tuo MAC (${mac}).`,
+      `Attivo 12 mesi · MAC: ${mac}.`,
     license1yBtn: "Attiva 1 anno — 5,99 €",
+    license1yFeatDevices: "2 dispositivi inclusi (questo dispositivo + 1 chiave omaggio)",
+    license1yFeatPlaylists: "Playlist illimitate + aggiunta locale (Modalità Privata)",
+    license1yFeatCatalog: "Bonus membro e supporto prioritario 7/7",
     licenseLifetimeTitle: "Licenza a vita",
     licenseLifetimeBadge: "Consigliata",
     licenseLifetimePromo: "-38% · Fino al 31 dicembre",
     licenseLifetimeDesc: (mac) =>
-      `Attivazione permanente di ApazPlayer sul tuo MAC (${mac}), senza rinnovo.`,
+      `Attivo a vita · Senza rinnovo.`,
     licenseLifetimeBtn: "Attiva a vita — 9,99 €",
+    licenseLifetimeFeatDevices: "4 dispositivi inclusi (questo dispositivo + 3 chiavi omaggio)",
+    licenseLifetimeFeatPlaylists: "Playlist illimitate + aggiunta locale (Modalità Privata)",
+    licenseLifetimeFeatCatalog: "Bonus membro e supporto prioritario 7/7",
+    licenseBonusNote:
+      "Chiavi per Windows, Android, Android TV e PS5 (presto LG, Samsung, Fire Stick).",
+    vipGateBadge: "ACCESSO VIP",
+    vipGateDesc: "Attiva una Licenza per vedere i Pass VIP.",
+    vipGateBtn: "Attiva Licenza",
+    vipGateFreeMonthBadge: "ACCESSO VIP",
+    vipGateFreeMonthDesc: "Attiva il mese gratis per vedere i Pass VIP.",
+    vipGateFreeMonthBtn: "Attiva mese gratis",
     oneTimePayment: "pagamento una tantum",
     redirecting: "Reindirizzamento…",
     boutiqueHeading: "Assistenza Utente",
@@ -3308,17 +3671,31 @@ const MEMBER_COMMERCE_COPY: Record<
     licensesSub: (mac) =>
       `Ontgrendel de speler onmiddellijk op dit apparaat (${mac}) met een eenmalige betaling en zonder automatische verlenging.`,
     license1yTitle: "1-Jaar Licentie",
-    license1yBadge: "1 apparaat",
+    license1yBadge: "2 apparaten",
     license1yPromo: "-40% · Tot 31 dec.",
     license1yDesc: (mac) =>
-      `Volledige ApazPlayer-activatie voor 12 maanden op jouw MAC (${mac}).`,
+      `12 maanden actief · MAC: ${mac}.`,
     license1yBtn: "Activeer 1 Jaar — 5,99 €",
+    license1yFeatDevices: "2 apparaten inbegrepen (dit apparaat + 1 gratis sleutel)",
+    license1yFeatPlaylists: "Onbeperkte afspeellijsten + lokaal toevoegen (Privémodus)",
+    license1yFeatCatalog: "Ledenbonus & prioritaire 7/7 ondersteuning",
     licenseLifetimeTitle: "Levenslange Licentie",
     licenseLifetimeBadge: "Aanbevolen",
     licenseLifetimePromo: "-38% · Tot 31 dec.",
     licenseLifetimeDesc: (mac) =>
-      `Permanente ApazPlayer-activatie op jouw MAC (${mac}), zonder verlenging.`,
+      `Levenslang actief · Zonder verlenging.`,
     licenseLifetimeBtn: "Activeer Levenslang — 9,99 €",
+    licenseLifetimeFeatDevices: "4 apparaten inbegrepen (dit apparaat + 3 gratis sleutels)",
+    licenseLifetimeFeatPlaylists: "Onbeperkte afspeellijsten + lokaal toevoegen (Privémodus)",
+    licenseLifetimeFeatCatalog: "Ledenbonus & prioritaire 7/7 ondersteuning",
+    licenseBonusNote:
+      "Sleutels voor Windows, Android, Android TV en PS5 (binnenkort LG, Samsung, Fire Stick).",
+    vipGateBadge: "VIP-TOEGANG",
+    vipGateDesc: "Activeer een Licentie om de VIP-passen te zien.",
+    vipGateBtn: "Licentie activeren",
+    vipGateFreeMonthBadge: "VIP-TOEGANG",
+    vipGateFreeMonthDesc: "Activeer je gratis maand om de VIP-passen te zien.",
+    vipGateFreeMonthBtn: "Gratis maand activeren",
     oneTimePayment: "eenmalige betaling",
     redirecting: "Doorverwijzen…",
     boutiqueHeading: "Gebruikershulp",
@@ -3810,9 +4187,21 @@ export function MemberHomeTab({
                           : lang === "zh"
                             ? `年末特惠 · ${flashSale.daysLeft >= 1 ? `倒计时${flashSale.daysLeft}天` : "最后一天"} · 12/31止`
                             : `Holiday Sale · ${flashSale.daysLeft >= 1 ? `D-${flashSale.daysLeft}` : "Last day"} · ends Dec 31`
-        : lang === "fr"
-          ? "Activé dans la journée · 7j/7"
-          : "Activated same day · 7/7";
+        : (
+            {
+              fr: "Activé dans la journée · 7j/7",
+              en: "Activated same day · 7/7",
+              es: "Activado en el mismo día · 7/7",
+              pt: "Ativado no mesmo dia · 7/7",
+              de: "Am selben Tag aktiviert · 7/7",
+              it: "Attivato in giornata · 7/7",
+              nl: "Dezelfde dag geactiveerd · 7/7",
+              ar: "تفعيل خلال نفس اليوم · 7/7",
+              ja: "当日中に有効化 · 年中無休",
+              zh: "当天激活 · 7天在线",
+              ru: "Активация в течение дня · 7/7",
+            } as Record<PanelLang, string>
+          )[lang];
   const refundCopy = REFUND_GUARANTEE_COPY[lang] || REFUND_GUARANTEE_COPY.fr;
   const dev = me?.device || null;
   const [linkCode, setLinkCode] = useState("");
@@ -4117,9 +4506,9 @@ export function MemberHomeTab({
           previewOrTry24h: "Ou tester d'abord 24 h gratuitement ↑",
           previewLocked: "Tarif membre caché",
           upsellActive:
-            "Votre Pass 24 h est en cours — passez sur un Pass 3, 6 ou 12 mois sans coupure (1 Licence App 1 An offerte incluse).",
+            "Votre Pass VIP est en cours — passez sur un Pass 3, 6 ou 12 mois sans coupure (1 Licence App 1 An offerte incluse).",
           upsellExpired:
-            "Votre essai 24 h est terminé — continuez sans coupure avec un Pass VIP et économisez jusqu'à 30 €.",
+            "Votre Pass VIP offert est terminé — continuez sans coupure avec un Pass VIP et économisez jusqu'à 30 €.",
           perMonth: (p: string) => `soit ${p} / mois`,
           saveAmount: (a: string) => `Économisez ${a}`,
           choosePass: (p: string) => `Choisir ce Pass · ${p}`,
@@ -4138,9 +4527,9 @@ export function MemberHomeTab({
             previewOrTry24h: "O probar primero 24 h gratis ↑",
             previewLocked: "Precio miembro oculto",
             upsellActive:
-              "Tu Pase 24 h está en marcha — pasa a un Pase de 3, 6 o 12 meses sin cortes (Licencia App 1 Año gratis incluida).",
+              "Tu Pase VIP está en marcha — pasa a un Pase de 3, 6 o 12 meses sin cortes (Licencia App 1 Año gratis incluida).",
             upsellExpired:
-              "Tu prueba de 24 h terminó — continúa sin cortes con un Pase VIP y ahorra hasta 30 €.",
+              "Tu Pase VIP gratuito terminó — continúa sin cortes con un Pase VIP y ahorra hasta 30 €.",
             perMonth: (p: string) => `solo ${p} / mes`,
             saveAmount: (a: string) => `Ahorra ${a}`,
             choosePass: (p: string) => `Elegir este Pase · ${p}`,
@@ -4159,9 +4548,9 @@ export function MemberHomeTab({
               previewOrTry24h: "Ou testar primeiro 24 h grátis ↑",
               previewLocked: "Preço de membro oculto",
               upsellActive:
-                "Seu Passe 24 h está ativo — passe para 3, 6 ou 12 meses sem interrupção (Licença App 1 Ano grátis incluída).",
+                "Seu Passe VIP está ativo — passe para 3, 6 ou 12 meses sem interrupção (Licença App 1 Ano grátis incluída).",
               upsellExpired:
-                "Seu teste de 24 h terminou — continue sem interrupção com um Passe VIP e economize até 30 €.",
+                "Seu Passe VIP gratuito terminou — continue sem interrupção com um Passe VIP e economize até 30 €.",
               perMonth: (p: string) => `apenas ${p} / mês`,
               saveAmount: (a: string) => `Economize ${a}`,
               choosePass: (p: string) => `Escolher este Passe · ${p}`,
@@ -4180,9 +4569,9 @@ export function MemberHomeTab({
                 previewOrTry24h: "أو جرّب 24 ساعة مجاناً أولاً ↑",
                 previewLocked: "سعر مخفي للأعضاء",
                 upsellActive:
-                  "تجربة 24 ساعة قيد التشغيل — انتقل لباقة 3 أو 6 أو 12 شهراً دون انقطاع (مع رخصة سنة مجاناً).",
+                  "باقة VIP الخاصة بك قيد التشغيل — انتقل لباقة 3 أو 6 أو 12 شهراً دون انقطاع (مع رخصة سنة مجاناً).",
                 upsellExpired:
-                  "انتهت تجربة 24 ساعة — استمر دون انقطاع مع باقة VIP ووفّر حتى 30 €.",
+                  "انتهت باقة VIP المجانية — استمر دون انقطاع مع باقة VIP ووفّر حتى 30 €.",
                 perMonth: (p: string) => `أي ${p} / شهر`,
                 saveAmount: (a: string) => `وفّر ${a}`,
                 choosePass: (p: string) => `اختر هذه الباقة · ${p}`,
@@ -4201,9 +4590,9 @@ export function MemberHomeTab({
                   previewOrTry24h: "まずは無料24時間をお試し ↑",
                   previewLocked: "会員限定価格",
                   upsellActive:
-                    "24時間パスご利用中 — そのまま3・6・12ヶ月パスへ切替可能（1年ライセンス無料付属）。",
+                    "VIPパスご利用中 — そのまま3・6・12ヶ月パスへ切替可能（1年ライセンス無料付属）。",
                   upsellExpired:
-                    "24時間体験が終了しました — VIPパスで最大30 €お得に継続できます。",
+                    "無料VIPパスが終了しました — VIPパスで最大30 €お得に継続できます。",
                   perMonth: (p: string) => `月額換算 ${p}`,
                   saveAmount: (a: string) => `${a} お得`,
                   choosePass: (p: string) => `このパスを選ぶ · ${p}`,
@@ -4222,9 +4611,9 @@ export function MemberHomeTab({
                     previewOrTry24h: "或先免费试用24小时 ↑",
                     previewLocked: "会员专属隐藏价",
                     upsellActive:
-                      "你的24小时体验进行中 — 无缝升级3/6/12个月通行证（附赠1年许可证）。",
+                      "你的 VIP 通行证进行中 — 无缝升级3/6/12个月通行证（附赠1年许可证）。",
                     upsellExpired:
-                      "24小时体验已结束 — 选择VIP通行证无缝继续，立省高达 30 €。",
+                      "赠送的 VIP 通行证已结束 — 选择VIP通行证无缝继续，立省高达 30 €。",
                     perMonth: (p: string) => `折合 ${p} / 月`,
                     saveAmount: (a: string) => `立省 ${a}`,
                     choosePass: (p: string) => `选择此套餐 · ${p}`,
@@ -4243,9 +4632,9 @@ export function MemberHomeTab({
                       previewOrTry24h: "Или сначала тест 24 ч бесплатно ↑",
                       previewLocked: "Цена скрыта",
                       upsellActive:
-                        "Ваш тест 24 ч активен — перейдите на 3, 6 или 12 месяцев без пауз (лицензия на 1 год в подарок).",
+                        "Ваш VIP-пасс активен — перейдите на 3, 6 или 12 месяцев без пауз (лицензия на 1 год в подарок).",
                       upsellExpired:
-                        "Тест 24 ч завершён — продолжите без перерыва с VIP-пассом и сэкономьте до 30 €.",
+                        "Подарочный VIP-пасс завершён — продолжите без перерыва с VIP-пассом и сэкономьте до 30 €.",
                       perMonth: (p: string) => `всего ${p} / мес.`,
                       saveAmount: (a: string) => `Выгода ${a}`,
                       choosePass: (p: string) => `Выбрать · ${p}`,
@@ -4264,9 +4653,9 @@ export function MemberHomeTab({
                         previewOrTry24h: "Oder erst 24 h kostenlos testen ↑",
                         previewLocked: "Preis verborgen",
                         upsellActive:
-                          "Dein 24h-Pass läuft — wechsle nahtlos auf 3, 6 oder 12 Monate (1-Jahres-App-Lizenz gratis inklusive).",
+                          "Dein VIP-Pass läuft — wechsle nahtlos auf 3, 6 oder 12 Monate (1-Jahres-App-Lizenz gratis inklusive).",
                         upsellExpired:
-                          "Dein 24h-Test ist beendet — mache nahtlos weiter und spare bis zu 30 €.",
+                          "Dein kostenloser VIP-Pass ist beendet — mache nahtlos weiter und spare bis zu 30 €.",
                         perMonth: (p: string) => `nur ${p} / Monat`,
                         saveAmount: (a: string) => `${a} sparen`,
                         choosePass: (p: string) => `Pass wählen · ${p}`,
@@ -4285,9 +4674,9 @@ export function MemberHomeTab({
                           previewOrTry24h: "Oppure prova prima 24 h gratis ↑",
                           previewLocked: "Prezzo riservato",
                           upsellActive:
-                            "Il tuo Pass 24 h è attivo — passa a 3, 6 o 12 mesi senza interruzioni (Licenza App 1 Anno gratis inclusa).",
+                            "Il tuo Pass VIP è attivo — passa a 3, 6 o 12 mesi senza interruzioni (Licenza App 1 Anno gratis inclusa).",
                           upsellExpired:
-                            "La tua prova 24 h è terminata — continua senza interruzioni e risparmia fino a 30 €.",
+                            "Il tuo Pass VIP gratuito è terminato — continua senza interruzioni e risparmia fino a 30 €.",
                           perMonth: (p: string) => `solo ${p} / mese`,
                           saveAmount: (a: string) => `Risparmi ${a}`,
                           choosePass: (p: string) => `Scegli questo Pass · ${p}`,
@@ -4306,9 +4695,9 @@ export function MemberHomeTab({
                             previewOrTry24h: "Of probeer eerst 24 u gratis ↑",
                             previewLocked: "Ledenprijs verborgen",
                             upsellActive:
-                              "Je 24u-pas loopt — stap naadloos over op 3, 6 of 12 maanden (1-Jaar App-licentie gratis inbegrepen).",
+                              "Je VIP-pas loopt — stap naadloos over op 3, 6 of 12 maanden (1-Jaar App-licentie gratis inbegrepen).",
                             upsellExpired:
-                              "Je 24u-proef is afgelopen — ga zonder onderbreking verder en bespaar tot € 30.",
+                              "Je gratis VIP-pas is afgelopen — ga zonder onderbreking verder en bespaar tot € 30.",
                             perMonth: (p: string) => `slechts ${p} / maand`,
                             saveAmount: (a: string) => `Bespaar ${a}`,
                             choosePass: (p: string) => `Kies deze pas · ${p}`,
@@ -4326,9 +4715,9 @@ export function MemberHomeTab({
                             previewOrTry24h: "Or try 24 h free first ↑",
                             previewLocked: "Hidden member price",
                             upsellActive:
-                              "Your 24 h Pass is underway — upgrade seamlessly to 3, 6 or 12 months (Free 1-Year App License included).",
+                              "Your VIP Pass is active — upgrade seamlessly to 3, 6 or 12 months (Free 1-Year App License included).",
                             upsellExpired:
-                              "Your 24 h trial has ended — continue seamlessly with a VIP Pass and save up to €30.",
+                              "Your complimentary VIP Pass has ended — continue seamlessly with a VIP Pass and save up to €30.",
                             perMonth: (p: string) => `just ${p} / mo`,
                             saveAmount: (a: string) => `Save ${a}`,
                             choosePass: (p: string) => `Choose this Pass · ${p}`,
@@ -4708,10 +5097,53 @@ export function MemberHomeTab({
         </section>
       )}
 
-      {/* SECTION 2 : Assistance Utilisateur / Boutique */}
+      {/* SECTION 3 : Pass VIP / Boutique */}
       {dev && !me?.vip_region_blocked && (
-        <section id="member-boutique-section" className="order-5 space-y-4">
-          {!boutiqueOpen && boutiqueUnlocked ? (
+        <section id="member-boutique-section" className="order-7 space-y-4">
+          {!(
+            dev.effective_status === "active_1y" ||
+            dev.effective_status === "active_lifetime" ||
+            dev.free_offer_claimed ||
+            freeYearClaimedThisSession
+          ) ? (
+            <div className="relative overflow-hidden rounded-[28px] border border-amber-300/25 bg-gradient-to-br from-amber-400/[0.08] via-white/[0.025] to-black/30 p-6 text-center backdrop-blur-2xl sm:p-7 sm:text-left">
+              <div className="flex flex-col items-center justify-between gap-5 sm:flex-row">
+                <div className="flex flex-col items-center gap-2 sm:items-start">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-300/12 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-amber-200">
+                    <Lock className="h-3 w-3" />
+                    {dev.free_year_claimable
+                      ? shop.vipGateFreeMonthBadge
+                      : shop.vipGateBadge}
+                  </span>
+                  {!dev.free_year_claimable && (
+                    <p className="max-w-xl text-xs leading-relaxed text-[#b8c7dc] sm:text-sm">
+                      {shop.vipGateDesc}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    document
+                      .getElementById(
+                        dev.free_year_claimable
+                          ? "free-offer-hero-section"
+                          : "member-licenses-section"
+                      )
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#fef08a] via-[#facc15] to-[#eab308] px-5 py-3 text-xs font-bold text-[#0a0d14] shadow-[0_0_24px_-6px_rgba(250,204,21,0.55)] transition hover:brightness-105 sm:text-sm"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>
+                    {dev.free_year_claimable
+                      ? shop.vipGateFreeMonthBtn
+                      : shop.vipGateBtn}
+                  </span>
+                </button>
+              </div>
+            </div>
+          ) : !boutiqueOpen && boutiqueUnlocked ? (
             <button
               type="button"
               onClick={() => {
@@ -5197,7 +5629,25 @@ export function MemberHomeTab({
               )}
               {(me?.bonus?.claim?.status === "active" || me?.bonus?.claim?.status === "expired") && (
                 <div className="rounded-2xl border border-amber-300/30 bg-amber-300/[0.08] px-4 py-3 text-xs font-medium leading-relaxed text-amber-100 sm:text-sm">
-                  {me.bonus.claim.status === "active" ? croCopy.upsellActive : croCopy.upsellExpired}
+                  {me.bonus.claim.status === "active"
+                    ? me.device?.effective_status === "lifetime"
+                      ? (
+                          {
+                            fr: "Votre Licence À Vie et votre Pass VIP sont bien actifs — merci pour votre confiance ! Vous pouvez prolonger à tout moment avec un Pass 3, 6 ou 12 mois.",
+                            en: "Your Lifetime License and VIP Pass are both active — thank you for your trust! You can extend anytime with a 3, 6, or 12-month Pass.",
+                            es: "Tu Licencia de por Vida y tu Pase VIP están activos — ¡gracias por tu confianza! Puedes ampliar en cualquier momento con un Pase de 3, 6 o 12 meses.",
+                            pt: "Sua Licença Vitalícia e seu Passe VIP estão ativos — obrigado pela confiança! Você pode estender a qualquer momento com um Passe de 3, 6 ou 12 meses.",
+                            de: "Deine Lifetime-Lizenz und dein VIP-Pass sind aktiv — vielen Dank für dein Vertrauen! Du kannst jederzeit mit einem 3-, 6- oder 12-Monats-Pass verlängern.",
+                            it: "La tua Licenza a Vita e il tuo Pass VIP sono attivi — grazie per la fiducia! Puoi estendere in qualsiasi momento con un Pass da 3, 6 o 12 mesi.",
+                            nl: "Je Lifetime-licentie en VIP-pas zijn actief — bedankt voor je vertrouwen! Je kunt op elk moment verlengen met een 3-, 6- of 12-maandenpas.",
+                            ar: "رخصتك مدى الحياة وباقة VIP الخاصة بك مفعّلتان — شكراً لثقتك! يمكنك التمديد في أي وقت بباقة 3 أو 6 أو 12 شهراً.",
+                            ja: "ライフタイムライセンスとVIPパスはどちらも有効です — ご利用ありがとうございます！いつでも3・6・12ヶ月パスで延長できます。",
+                            zh: "您的终身许可证和 VIP 通行证均已激活 — 感谢您的信任！您随时可以选择 3、6 或 12 个月通行证续费。",
+                            ru: "Ваша пожизненная лицензия и VIP-пасс активны — спасибо за доверие! Вы можете продлить доступ в любое время на 3, 6 или 12 месяцев.",
+                          } as Record<PanelLang, string>
+                        )[lang] || croCopy.upsellActive
+                      : croCopy.upsellActive
+                    : croCopy.upsellExpired}
                 </div>
               )}
               <div className="flex flex-col items-center gap-3 px-1 text-center">
@@ -5223,21 +5673,21 @@ export function MemberHomeTab({
                     </span>
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-0.5 text-[10.5px] font-medium text-emerald-200">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                      {lang === "fr"
-                        ? "Activé dans la journée · 7j/7"
-                        : lang === "es"
-                          ? "Activado en el mismo día · 7/7"
-                          : lang === "pt"
-                            ? "Ativado no mesmo dia · 7/7"
-                            : lang === "ar"
-                              ? "تفعيل خلال نفس اليوم · 7/7"
-                              : lang === "ja"
-                                ? "当日中に有効化 · 年中無休"
-                                : lang === "zh"
-                                  ? "当天激活 · 7天在线"
-                                  : lang === "ru"
-                                    ? "Активация в течение дня · 7/7"
-                                    : "Activated same day · 7/7"}
+                      {(
+                        {
+                          fr: "Activé dans la journée · 7j/7",
+                          en: "Activated same day · 7/7",
+                          es: "Activado en el mismo día · 7/7",
+                          pt: "Ativado no mesmo dia · 7/7",
+                          de: "Am selben Tag aktiviert · 7/7",
+                          it: "Attivato in giornata · 7/7",
+                          nl: "Dezelfde dag geactiveerd · 7/7",
+                          ar: "تفعيل خلال نفس اليوم · 7/7",
+                          ja: "当日中に有効化 · 年中無休",
+                          zh: "当天激活 · 7天在线",
+                          ru: "Активация в течение дня · 7/7",
+                        } as Record<PanelLang, string>
+                      )[lang]}
                     </span>
                   </div>
                   {boutiqueToggleCopy.sub && (
@@ -5280,13 +5730,21 @@ export function MemberHomeTab({
                           : "text-[#9fb0c9] hover:text-white"
                       }`}
                     >
-                      {lang === "fr"
-                        ? "Grille"
-                        : lang === "es"
-                          ? "Cuadrícula"
-                          : lang === "pt"
-                            ? "Grade"
-                            : "Grid"}
+                      {(
+                        {
+                          fr: "Grille",
+                          en: "Grid",
+                          es: "Cuadrícula",
+                          pt: "Grade",
+                          de: "Raster",
+                          it: "Griglia",
+                          nl: "Raster",
+                          ar: "شبكة",
+                          ja: "グリッド",
+                          zh: "网格",
+                          ru: "Сетка",
+                        } as Record<PanelLang, string>
+                      )[lang]}
                     </button>
                   </div>
                   {cartItems.length > 0 && (
@@ -5601,11 +6059,13 @@ export function MemberHomeTab({
         </section>
       )}
 
+      {/* SECTION 1 : Mes Playlists */}
       {dev && (
-        <div id="member-playlists-section" className="order-6 scroll-mt-6">
+        <div id="member-playlists-section" className="order-5 scroll-mt-6">
         <MemberPlaylistsSection
           lang={lang}
           platform={dev.platform}
+          effectiveStatus={dev.effective_status}
           localSourcesCount={dev.local_sources_count}
           initialTotalCount={dev.playlists_count + dev.local_sources_count}
           onCloudCountChange={setCloudCountOverride}
@@ -5613,6 +6073,11 @@ export function MemberHomeTab({
           onOpenBonus={handleTriggerBonus}
           voucherAvailable={voucherAvailable}
           onOpenVoucher={handleTriggerExternalVoucher}
+          onExploreLicenses={() => {
+            document
+              .getElementById("member-licenses-section")
+              ?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
           onExploreVipPasses={(source) => {
             setBoutiqueOpen(true);
             trackVipEvent({
@@ -5630,9 +6095,9 @@ export function MemberHomeTab({
         </div>
       )}
 
-      {/* SECTION 1 : Licences ApazPlayer */}
+      {/* SECTION 2 : Licences ApazPlayer */}
       {dev && dev.effective_status !== "active_lifetime" && (
-        <section id="member-licenses-section" className="order-[11] space-y-4">
+        <section id="member-licenses-section" className="order-6 scroll-mt-6 space-y-4">
           <div className="flex justify-center px-1 text-center">
             <h2 className="bg-gradient-to-r from-white via-amber-100 to-amber-200 bg-clip-text text-lg font-semibold tracking-tight text-transparent">
               {shop.licensesHeading}
@@ -5650,36 +6115,47 @@ export function MemberHomeTab({
               const is1yAlreadyActive = dev.effective_status === "active_1y";
               return (
                 <div
-                  className={`group flex flex-col justify-between rounded-[28px] border p-6 backdrop-blur-2xl transition ${
+                  className={`group flex flex-col justify-between overflow-hidden rounded-[26px] border p-5 backdrop-blur-2xl transition sm:p-6 ${
                     is1yAlreadyActive
-                      ? "border-emerald-400/35 bg-emerald-500/[0.04]"
-                      : "border-white/[0.09] bg-white/[0.03] hover:bg-white/[0.045]"
+                      ? "border-emerald-400/30 bg-emerald-500/[0.04]"
+                      : "border-white/[0.09] bg-white/[0.03] hover:border-white/20 hover:bg-white/[0.045]"
                   }`}
                 >
                   <div>
-                    <div className="mb-5 aspect-[16/9] overflow-hidden rounded-2xl border border-white/[0.08] bg-black/30">
+                    <div className="mb-4 aspect-[16/9] overflow-hidden rounded-2xl border border-white/[0.07] bg-black/30">
                       <img
                         src={getLicenseImagePath("b2c_1y", lang)}
                         alt={shop.license1yTitle}
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
                       />
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-2">
                       <h3 className="text-base font-semibold tracking-tight text-white">{shop.license1yTitle}</h3>
                       {is1yAlreadyActive ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
                           <CheckCircle2 className="h-3 w-3" />
                           {c.status1y}
                         </span>
                       ) : (
-                        <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-[#c5d9e8]">
+                        <span className="shrink-0 rounded-full border border-white/[0.1] bg-white/[0.06] px-2.5 py-0.5 text-[10.5px] font-medium text-[#c5d9e8]">
                           {shop.license1yPromo}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">
-                      {shop.license1yDesc(dev.mac_address)}
-                    </p>
+                    <ul className="mt-3 space-y-1.5 text-xs text-[#a9bdd4]">
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300/85" />
+                        <span>{shop.license1yFeatDevices}</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300/85" />
+                        <span>{shop.license1yFeatPlaylists}</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-amber-300/85" />
+                        <span>{shop.license1yFeatCatalog}</span>
+                      </li>
+                    </ul>
                     <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                       <span className="text-3xl font-semibold tracking-tight text-white">
                         {lang === "en" || lang === "ja" || lang === "zh" ? "5.99 €" : "5,99 €"}
@@ -5692,17 +6168,17 @@ export function MemberHomeTab({
                           {localPrice(599)}
                         </span>
                       )}
-                      <span className="text-xs text-[#8e9bb5]">{shop.oneTimePayment}</span>
+                      <span className="text-xs text-[#7e8ea8]">{shop.oneTimePayment}</span>
                     </div>
                     {localCurrency && (
-                      <p className="mt-1.5 text-[10px] text-[#7e8ea8]">
+                      <p className="mt-1 text-[10px] text-[#6e7e99]">
                         {(LOCAL_CURRENCY_NOTE[lang] || LOCAL_CURRENCY_NOTE.fr)(localCurrency.currency)}
                       </p>
                     )}
                   </div>
-                  <div className="mt-6">
+                  <div className="mt-5">
                     {is1yAlreadyActive ? (
-                      <div className="flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/15 py-3 text-xs font-semibold text-emerald-200">
+                      <div className="flex w-full items-center justify-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/15 py-2.5 text-xs font-semibold text-emerald-200">
                         <ShieldCheck className="h-4 w-4 text-emerald-300" />
                         {c.status1y}
                         {dev.days_remaining !== null ? ` · ${shop.trialDaysLeft(dev.days_remaining)}` : ""}
@@ -5712,9 +6188,9 @@ export function MemberHomeTab({
                         type="button"
                         disabled={licenseBusy !== null}
                         onClick={() => handleMemberLicenseCheckout("b2c_1y")}
-                        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.06] py-3 text-xs font-semibold text-white transition hover:bg-white/[0.12] disabled:opacity-50"
+                        className="flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] py-2.5 text-xs font-semibold text-white transition hover:border-white/30 hover:bg-white/[0.12] active:scale-[0.99] disabled:opacity-50"
                       >
-                        <CreditCard className="h-4 w-4" />
+                        <CreditCard className="h-3.5 w-3.5 opacity-80" />
                         {licenseBusy === "b2c_1y" ? shop.redirecting : shop.license1yBtn}
                       </button>
                     )}
@@ -5723,24 +6199,45 @@ export function MemberHomeTab({
               );
             })()}
 
-            <div className="group flex flex-col justify-between rounded-[28px] border border-white/20 bg-white/[0.04] p-6 backdrop-blur-2xl transition hover:bg-white/[0.055]">
-              <div>
-                <div className="mb-5 aspect-[16/9] overflow-hidden rounded-2xl border border-white/[0.08] bg-black/30">
+            <div className="group relative flex flex-col justify-between overflow-hidden rounded-[26px] border border-[#7dede5]/30 bg-gradient-to-b from-cyan-400/[0.08] via-[#091829]/80 to-[#060c18]/90 p-5 shadow-[0_20px_50px_-28px_rgba(64,186,255,0.45),inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-2xl transition hover:border-[#7dede5]/45 sm:p-6">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#7dede5]/60 to-transparent"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-cyan-400/15 blur-3xl"
+              />
+              <div className="relative">
+                <div className="mb-4 aspect-[16/9] overflow-hidden rounded-2xl border border-white/[0.1] bg-black/30">
                   <img
                     src={getLicenseImagePath("b2c_lifetime", lang)}
                     alt={shop.licenseLifetimeTitle}
                     className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
                   />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold tracking-tight text-white">{shop.licenseLifetimeTitle}</h3>
-                  <span className="rounded-full bg-[#7dede5]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#7dede5]">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="bg-gradient-to-r from-white via-[#d6f5ff] to-[#a7f3d0] bg-clip-text text-base font-semibold tracking-tight text-transparent">
+                    {shop.licenseLifetimeTitle}
+                  </h3>
+                  <span className="shrink-0 rounded-full border border-[#7dede5]/30 bg-[#7dede5]/12 px-2.5 py-0.5 text-[10.5px] font-medium text-[#9ef2eb]">
                     {shop.licenseLifetimePromo}
                   </span>
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">
-                  {shop.licenseLifetimeDesc(dev.mac_address)}
-                </p>
+                <ul className="mt-3 space-y-1.5 text-xs text-[#c2d8ec]">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" />
+                    <span>{shop.licenseLifetimeFeatDevices}</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" />
+                    <span>{shop.licenseLifetimeFeatPlaylists}</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <span>{shop.licenseLifetimeFeatCatalog}</span>
+                  </li>
+                </ul>
                 <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <span className="text-3xl font-semibold tracking-tight text-white">
                     {lang === "en" || lang === "ja" || lang === "zh" ? "9.99 €" : "9,99 €"}
@@ -5753,22 +6250,22 @@ export function MemberHomeTab({
                       {localPrice(999)}
                     </span>
                   )}
-                  <span className="text-xs text-[#8e9bb5]">{shop.oneTimePayment}</span>
+                  <span className="text-xs text-[#8ea5bf]">{shop.oneTimePayment}</span>
                 </div>
                 {localCurrency && (
-                  <p className="mt-1.5 text-[10px] text-[#7e8ea8]">
+                  <p className="mt-1 text-[10px] text-[#7e8ea8]">
                     {(LOCAL_CURRENCY_NOTE[lang] || LOCAL_CURRENCY_NOTE.fr)(localCurrency.currency)}
                   </p>
                 )}
               </div>
-              <div className="mt-6">
+              <div className="relative mt-5">
                 <button
                   type="button"
                   disabled={licenseBusy !== null}
                   onClick={() => handleMemberLicenseCheckout("b2c_lifetime")}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3 text-xs font-semibold text-[#060911] transition hover:bg-white/90 disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#7dede5] via-[#63d2ff] to-[#6ee7b7] py-2.5 text-xs font-semibold text-[#03131d] shadow-[0_0_24px_-6px_rgba(125,237,229,0.55)] ring-1 ring-white/25 transition hover:brightness-105 hover:shadow-[0_0_30px_-4px_rgba(125,237,229,0.7)] active:scale-[0.99] disabled:opacity-50"
                 >
-                  <CreditCard className="h-4 w-4" />
+                  <CreditCard className="h-3.5 w-3.5" />
                   {licenseBusy === "b2c_lifetime" ? shop.redirecting : shop.licenseLifetimeBtn}
                 </button>
               </div>
@@ -5842,6 +6339,8 @@ export function MemberMessagesTab({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
   const [aiEscalatedToHuman, setAiEscalatedToHuman] = useState(false);
+  const [hiddenAiContext, setHiddenAiContext] = useState("");
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
 
   // New conversation form
@@ -5861,6 +6360,7 @@ export function MemberMessagesTab({
   const [replyListening, setReplyListening] = useState(false);
   const [replyInterim, setReplyInterim] = useState("");
   const [sending, setSending] = useState(false);
+  const [escalating, setEscalating] = useState(false);
   const [error, setError] = useState("");
   const [pendingAttachments, setPendingAttachments] = useState<MessageAttachment[]>([]);
   const [uploadingFile, setUploadingFile] = useState(false);
@@ -5904,13 +6404,13 @@ export function MemberMessagesTab({
     loadThreads();
   }, [loadThreads]);
 
-  // Live 15s auto-refresh while the Messages tab is visible
+  // Live 30s auto-refresh while the Messages tab is visible
   useEffect(() => {
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         loadThreads();
       }
-    }, 15_000);
+    }, 30_000);
     return () => window.clearInterval(id);
   }, [loadThreads]);
 
@@ -5932,6 +6432,20 @@ export function MemberMessagesTab({
     setError("");
     onDraftConsumed?.();
   }, [initialDraft, onDraftConsumed]);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isFullscreen]);
 
   const activeThread = threads.find((t) => t.id === selectedId) || null;
 
@@ -6196,6 +6710,7 @@ export function MemberMessagesTab({
         fd.append("lang", lang);
         fd.append("category", category);
         fd.append("message", cleanBody);
+        if (hiddenAiContext) fd.append("ai_context", hiddenAiContext);
         for (const f of newMsgFiles.slice(0, 5)) {
           fd.append("files", f);
         }
@@ -6214,6 +6729,7 @@ export function MemberMessagesTab({
             lang,
             category,
             message: cleanBody,
+            ...(hiddenAiContext ? { ai_context: hiddenAiContext } : {}),
           }),
         });
       }
@@ -6232,6 +6748,7 @@ export function MemberMessagesTab({
       setSubject("");
       setCategory("support");
       setBody("");
+      setHiddenAiContext("");
       setNewMsgFiles([]);
       setShowNew(false);
       setAiEscalatedToHuman(false);
@@ -6365,10 +6882,9 @@ export function MemberMessagesTab({
     }
   }
 
-  async function handleSendReply(e: React.FormEvent) {
-    e.preventDefault();
-    if (!activeThread || (!replyText.trim() && pendingAttachments.length === 0)) return;
-    setSending(true);
+  async function handleEscalateThread() {
+    if (!activeThread || escalating) return;
+    setEscalating(true);
     setError("");
     try {
       const res = await fetch("/api/vip/messages", {
@@ -6376,57 +6892,270 @@ export function MemberMessagesTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ticket_id: activeThread.id,
-          message: replyText.trim(),
-          attachments: pendingAttachments,
+          escalate_to_human: true,
+          lang,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(json.error || shop.errSendReply);
         return;
       }
-      setReplyText("");
-      setPendingAttachments([]);
-      await loadThreads();
+      if (json.message) {
+        setThreads((prev) =>
+          prev.map((t) =>
+            t.id === activeThread.id
+              ? {
+                  ...t,
+                  status: "open",
+                  unread_by_admin: true,
+                  unread_by_user: false,
+                  updated_at: new Date().toISOString(),
+                  messages: [...t.messages, json.message],
+                }
+              : t
+          )
+        );
+      } else {
+        await loadThreads();
+      }
+    } catch {
+      setError(shop.errNetwork);
+    } finally {
+      setEscalating(false);
+    }
+  }
+
+  async function handleSendReply(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeThread || (!replyText.trim() && pendingAttachments.length === 0)) return;
+    const threadId = activeThread.id;
+    const textToSend = replyText.trim();
+    const attsToSend = pendingAttachments;
+    const aiMode =
+      attsToSend.length === 0 && isThreadAiActive(activeThread.subject, activeThread.messages);
+    const optimisticId = `tmp-u-${Date.now()}`;
+
+    setSending(true);
+    setError("");
+    setReplyText("");
+    setPendingAttachments([]);
+
+    if (aiMode && textToSend) {
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === threadId
+            ? {
+                ...t,
+                messages: [
+                  ...t.messages,
+                  {
+                    id: optimisticId,
+                    sender: "user",
+                    body: textToSend,
+                    created_at: new Date().toISOString(),
+                  },
+                ],
+              }
+            : t
+        )
+      );
+    }
+
+    try {
+      const res = await fetch("/api/vip/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticket_id: threadId,
+          message: textToSend,
+          attachments: attsToSend,
+          lang,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (aiMode) {
+          setThreads((prev) =>
+            prev.map((t) =>
+              t.id === threadId
+                ? { ...t, messages: t.messages.filter((m) => m.id !== optimisticId) }
+                : t
+            )
+          );
+          setReplyText(textToSend);
+          setPendingAttachments(attsToSend);
+        }
+        setError(json.error || shop.errSendReply);
+        return;
+      }
+      if (json.ai_handled && json.message) {
+        setThreads((prev) =>
+          prev.map((t) => {
+            if (t.id !== threadId) return t;
+            const withoutTmp = t.messages.filter((m) => m.id !== optimisticId);
+            const nextMsgs = json.ai_message
+              ? [...withoutTmp, json.message, json.ai_message]
+              : [...withoutTmp, json.message];
+            return {
+              ...t,
+              status: "open",
+              unread_by_admin: false,
+              unread_by_user: false,
+              updated_at: new Date().toISOString(),
+              messages: nextMsgs,
+            };
+          })
+        );
+      } else {
+        await loadThreads();
+      }
+    } catch {
+      if (aiMode) {
+        setThreads((prev) =>
+          prev.map((t) =>
+            t.id === threadId
+              ? { ...t, messages: t.messages.filter((m) => m.id !== optimisticId) }
+              : t
+          )
+        );
+        setReplyText(textToSend);
+        setPendingAttachments(attsToSend);
+      }
+      setError(shop.errNetwork);
     } finally {
       setSending(false);
     }
   }
 
   const showMobileList = threads.length > 0 && !mobileDetailOpen && !showNew;
-  const backLabel =
-    lang === "fr"
-      ? "Conversations"
-      : lang === "es"
-      ? "Conversaciones"
-      : lang === "pt"
-      ? "Conversas"
-      : lang === "ar"
-      ? "المحادثات"
-      : lang === "ja"
-      ? "会話一覧"
-      : lang === "zh"
-      ? "对话列表"
-      : lang === "ru"
-      ? "Переписки"
-      : "Conversations";
+  const backLabel: string = (
+    {
+      fr: "Conversations",
+      en: "Conversations",
+      es: "Conversaciones",
+      pt: "Conversas",
+      de: "Unterhaltungen",
+      it: "Conversazioni",
+      nl: "Gesprekken",
+      ar: "المحادثات",
+      ja: "会話一覧",
+      zh: "对话列表",
+      ru: "Переписки",
+    } as Record<PanelLang, string>
+  )[lang];
 
-  const newBadgeLabel =
-    lang === "fr"
-      ? "Nouveau"
-      : lang === "es"
-        ? "Nuevo"
-        : lang === "pt"
-          ? "Novo"
-          : lang === "ar"
-            ? "جديد"
-            : lang === "ja"
-              ? "新着"
-              : lang === "zh"
-                ? "新消息"
-                : lang === "ru"
-                  ? "Новое"
-                  : "New";
+  const newBadgeLabel: string = (
+    {
+      fr: "Nouveau",
+      en: "New",
+      es: "Nuevo",
+      pt: "Novo",
+      de: "Neu",
+      it: "Nuovo",
+      nl: "Nieuw",
+      ar: "جديد",
+      ja: "新着",
+      zh: "新消息",
+      ru: "Новое",
+    } as Record<PanelLang, string>
+  )[lang];
+
+  const attachFileLabel: string = (
+    {
+      fr: "Joindre un fichier",
+      en: "Attach a file",
+      es: "Adjuntar un archivo",
+      pt: "Anexar um arquivo",
+      de: "Datei anhängen",
+      it: "Allega un file",
+      nl: "Bestand bijvoegen",
+      ar: "إرفاق ملف",
+      ja: "ファイルを添付",
+      zh: "添加附件",
+      ru: "Прикрепить файл",
+    } as Record<PanelLang, string>
+  )[lang];
+
+  const deleteLabel: string = (
+    {
+      fr: "Supprimer",
+      en: "Delete",
+      es: "Eliminar",
+      pt: "Excluir",
+      de: "Löschen",
+      it: "Elimina",
+      nl: "Verwijderen",
+      ar: "حذف",
+      ja: "削除",
+      zh: "删除",
+      ru: "Удалить",
+    } as Record<PanelLang, string>
+  )[lang];
+
+  const deleteMsgLabel: string = (
+    {
+      fr: "Supprimer ce message",
+      en: "Delete message",
+      es: "Eliminar este mensaje",
+      pt: "Excluir esta mensagem",
+      de: "Nachricht löschen",
+      it: "Elimina questo messaggio",
+      nl: "Bericht verwijderen",
+      ar: "حذف هذه الرسالة",
+      ja: "このメッセージを削除",
+      zh: "删除此消息",
+      ru: "Удалить сообщение",
+    } as Record<PanelLang, string>
+  )[lang];
+
+  const cancelLabel: string = (
+    {
+      fr: "Annuler",
+      en: "Cancel",
+      es: "Cancelar",
+      pt: "Cancelar",
+      de: "Abbrechen",
+      it: "Annulla",
+      nl: "Annuleren",
+      ar: "إلغاء",
+      ja: "キャンセル",
+      zh: "取消",
+      ru: "Отмена",
+    } as Record<PanelLang, string>
+  )[lang];
+
+  const seenByTeamLabel: string = (
+    {
+      fr: "Vu par l'équipe",
+      en: "Seen by team",
+      es: "Visto por el equipo",
+      pt: "Visto pela equipe",
+      de: "Vom Team gesehen",
+      it: "Visto dal team",
+      nl: "Gezien door het team",
+      ar: "تمت القراءة",
+      ja: "既読",
+      zh: "团队已读",
+      ru: "Просмотрено командой",
+    } as Record<PanelLang, string>
+  )[lang];
+
+  const sentLabel: string = (
+    {
+      fr: "Envoyé",
+      en: "Sent",
+      es: "Enviado",
+      pt: "Enviado",
+      de: "Gesendet",
+      it: "Inviato",
+      nl: "Verzonden",
+      ar: "تم الإرسال",
+      ja: "送信済み",
+      zh: "已发送",
+      ru: "Отправлено",
+    } as Record<PanelLang, string>
+  )[lang];
 
   const statusPillClass = (status: string) =>
     status === "resolved"
@@ -6446,26 +7175,6 @@ export function MemberMessagesTab({
 
   return (
     <div className="min-w-0 max-w-full space-y-5 overflow-x-hidden">
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => {
-            setShowNew(true);
-            setAiEscalatedToHuman(false);
-            setMobileDetailOpen(true);
-            setError("");
-          }}
-          className={
-            xmas
-              ? "inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full border border-amber-200/40 bg-gradient-to-r from-white via-amber-50 to-amber-100 px-4 py-2.5 text-xs font-semibold text-[#060911] shadow-[0_0_18px_-6px_rgba(251,191,36,0.55)] transition hover:from-white hover:to-amber-200 sm:w-auto"
-              : "inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-xs font-semibold text-[#060911] transition hover:bg-white/90 sm:w-auto"
-          }
-        >
-          <Plus className="h-4 w-4" />
-          {c.newMsgBtn}
-        </button>
-      </div>
-
       {loading ? (
         <div className="flex items-center justify-center gap-2 rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-12 text-xs text-[#8e9bb5] backdrop-blur-2xl">
           <Loader2 className="h-4 w-4 animate-spin text-[#7dede5]" />
@@ -6488,7 +7197,7 @@ export function MemberMessagesTab({
                 const lastMsg = t.messages[t.messages.length - 1];
                 const lastParsed = lastMsg ? parseMessageAttachments(lastMsg.body) : null;
                 const lastPreview = lastParsed
-                  ? lastParsed.text.replace(/\s+/g, " ").trim() ||
+                  ? stripAiMarkers(lastParsed.text).text.replace(/\s+/g, " ").trim() ||
                     (lastParsed.attachments.length > 0 ? `📎 ${lastParsed.attachments[0].name}` : "")
                   : "";
                 return (
@@ -6551,11 +7260,15 @@ export function MemberMessagesTab({
 
           {/* Right: New Message or Active Chat */}
           <div
-            className={`flex min-w-0 max-w-full flex-col rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-4 backdrop-blur-2xl sm:p-6 ${
-              showNew || !activeThread ? "" : "min-h-[420px] sm:min-h-[460px]"
-            } ${showMobileList ? "hidden lg:flex" : "flex"}`}
+            className={
+              isFullscreen
+                ? "fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-[#070b14]/98 p-4 backdrop-blur-2xl sm:p-6"
+                : `flex min-w-0 max-w-full flex-col rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-4 backdrop-blur-2xl sm:p-6 ${
+                    showNew || !activeThread ? "" : "min-h-[420px] sm:min-h-[460px]"
+                  } ${showMobileList ? "hidden lg:flex" : "flex"}`
+            }
           >
-            {threads.length > 0 && (
+            {threads.length > 0 && !isFullscreen && (
               <button
                 type="button"
                 onClick={() => {
@@ -6574,22 +7287,91 @@ export function MemberMessagesTab({
                 <VipAiTriagePanel
                   lang={lang}
                   boutiqueUnlocked={boutiqueUnlocked}
-                  onEscalate={({ subject: nextSub, category: nextCat, body: nextBody }) => {
+                  isFullscreen={isFullscreen}
+                  headerAction={
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowNew(true);
+                          setAiEscalatedToHuman(true);
+                          setHiddenAiContext("");
+                          setBody("");
+                          setMobileDetailOpen(true);
+                          setError("");
+                        }}
+                        title={c.newMsgBtn}
+                        aria-label={c.newMsgBtn}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#7dede5]/40 bg-[#7dede5]/15 text-[#c8f4ff] shadow-[0_0_14px_-4px_rgba(125,237,229,0.45)] transition hover:border-[#7dede5] hover:bg-[#7dede5] hover:text-[#02101f]"
+                      >
+                        <MailPlus className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsFullscreen((v) => !v)}
+                        title={
+                          isFullscreen
+                            ? lang === "fr" ? "Quitter le plein écran" : "Exit fullscreen"
+                            : lang === "fr" ? "Plein écran" : "Fullscreen"
+                        }
+                        aria-label={
+                          isFullscreen
+                            ? lang === "fr" ? "Quitter le plein écran" : "Exit fullscreen"
+                            : lang === "fr" ? "Plein écran" : "Fullscreen"
+                        }
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.12] hover:text-white"
+                      >
+                        {isFullscreen ? (
+                          <Minimize2 className="h-3.5 w-3.5" />
+                        ) : (
+                          <Maximize2 className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  }
+                  onEscalate={({ subject: nextSub, category: nextCat, aiContext: nextAiContext }) => {
                     setSubject(nextSub);
                     setCategory(nextCat);
-                    setBody(nextBody);
+                    setBody("");
+                    setHiddenAiContext(nextAiContext || "");
                     setAiEscalatedToHuman(true);
                   }}
                 />
               ) : (
-              <form onSubmit={handleCreateThread} className="space-y-3.5 sm:space-y-4">
+              <form
+                onSubmit={handleCreateThread}
+                className={`space-y-3.5 sm:space-y-4 ${isFullscreen ? "flex min-h-0 flex-1 flex-col" : ""}`}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-base font-semibold tracking-tight text-white">{c.newMsgBtn}</h2>
-                  {subject.trim() && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7dede5]/25 bg-[#7dede5]/10 px-3 py-1 text-[11px] font-medium text-[#c8f4ff]">
-                      {subject.trim()}
-                    </span>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-semibold tracking-tight text-white">{c.newMsgBtn}</h2>
+                    {subject.trim() && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7dede5]/25 bg-[#7dede5]/10 px-3 py-1 text-[11px] font-medium text-[#c8f4ff]">
+                        {subject.trim()}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsFullscreen((v) => !v)}
+                    title={
+                      isFullscreen
+                        ? lang === "fr" ? "Quitter le plein écran" : "Exit fullscreen"
+                        : lang === "fr" ? "Plein écran" : "Fullscreen"
+                    }
+                    aria-label={
+                      isFullscreen
+                        ? lang === "fr" ? "Quitter le plein écran" : "Exit fullscreen"
+                        : lang === "fr" ? "Plein écran" : "Fullscreen"
+                    }
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.12] hover:text-white"
+                  >
+                    {isFullscreen ? (
+                      <Minimize2 className="h-3.5 w-3.5" />
+                    ) : (
+                      <Maximize2 className="h-3.5 w-3.5" />
+                    )}
+                  </button>
                 </div>
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-medium text-[#8e9bb5]">
@@ -6665,7 +7447,7 @@ export function MemberMessagesTab({
                 <textarea
                   ref={newTextareaRef}
                   required={newMsgFiles.length === 0}
-                  rows={5}
+                  rows={isFullscreen ? 12 : 6}
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
                   onKeyDown={(e) => {
@@ -6678,7 +7460,9 @@ export function MemberMessagesTab({
                   }}
                   placeholder={c.messagePlaceholder}
                   maxLength={3000}
-                  className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3.5 text-[16px] text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 sm:text-sm"
+                  className={`w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3.5 text-[16px] text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 sm:text-sm ${
+                    isFullscreen ? "min-h-0 flex-1 resize-none" : ""
+                  }`}
                 />
                 {error && (
                   <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
@@ -6700,24 +7484,8 @@ export function MemberMessagesTab({
                       type="button"
                       disabled={sending || newMsgFiles.length >= 5}
                       onClick={() => newFileInputRef.current?.click()}
-                      title={
-                        lang === "fr"
-                          ? "Joindre un fichier"
-                          : lang === "zh"
-                            ? "添加附件"
-                            : lang === "ru"
-                              ? "Прикрепить файл"
-                              : "Attach a file"
-                      }
-                      aria-label={
-                        lang === "fr"
-                          ? "Joindre un fichier"
-                          : lang === "zh"
-                            ? "添加附件"
-                            : lang === "ru"
-                              ? "Прикрепить файл"
-                              : "Attach a file"
-                      }
+                      title={attachFileLabel}
+                      aria-label={attachFileLabel}
                       className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/12 bg-white/[0.04] text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white disabled:opacity-40"
                     >
                       <Paperclip className="h-4 w-4" />
@@ -6763,6 +7531,72 @@ export function MemberMessagesTab({
               </form>
               )
             ) : (
+              (() => {
+                const threadAiActive = isThreadAiActive(activeThread.subject, activeThread.messages);
+                const threadShowEscalate =
+                  threadAiActive && hasPendingAiEscalation(activeThread.messages);
+                const threadHasUserMsg = activeThread.messages.some((m) => m.sender === "user");
+                const aiBadgeLabel: string = (
+                  {
+                    fr: "Assistant ApazPlayer",
+                    en: "ApazPlayer Assistant",
+                    es: "Asistente ApazPlayer",
+                    pt: "Assistente ApazPlayer",
+                    de: "ApazPlayer Assistent",
+                    it: "Assistente ApazPlayer",
+                    nl: "ApazPlayer Assistent",
+                    ar: "مساعد ApazPlayer",
+                    ja: "ApazPlayer アシスタント",
+                    zh: "ApazPlayer 助手",
+                    ru: "Ассистент ApazPlayer",
+                  } as Record<PanelLang, string>
+                )[lang];
+                const escalateTitleLabel: string = (
+                  {
+                    fr: "Besoin de notre équipe ?",
+                    en: "Need our human team?",
+                    es: "¿Necesitas a nuestro equipo?",
+                    pt: "Precisa da nossa equipe?",
+                    de: "Brauchst du unser Team?",
+                    it: "Hai bisogno del nostro team?",
+                    nl: "Heb je ons team nodig?",
+                    ar: "هل تحتاج إلى فريقنا البشري؟",
+                    ja: "担当チームへのご連絡",
+                    zh: "需要人工团队协助？",
+                    ru: "Нужна помощь специалиста?",
+                  } as Record<PanelLang, string>
+                )[lang];
+                const escalateSubLabel: string = (
+                  {
+                    fr: "Transférez cette conversation à un conseiller humain avec tout l'historique.",
+                    en: "Transfer this conversation to a human advisor with the full history.",
+                    es: "Transfiere esta conversación a un asesor humano con todo el historial.",
+                    pt: "Transfira esta conversa para um atendente humano com todo o histórico.",
+                    de: "Leite dieses Gespräch mit dem gesamten Verlauf an einen Berater weiter.",
+                    it: "Trasferisci questa conversazione a un consulente umano con tutta la cronologia.",
+                    nl: "Stuur dit gesprek met de volledige geschiedenis door naar een adviseur.",
+                    ar: "حوّل هذه المحادثة إلى مستشار بشري مع كامل السجل.",
+                    ja: "これまでの履歴を含めて担当スタッフへ引き継ぎます。",
+                    zh: "将此对话及完整记录转交给人工顾问。",
+                    ru: "Передайте этот диалог специалисту вместе со всей историей.",
+                  } as Record<PanelLang, string>
+                )[lang];
+                const escalateBtnLabel: string = (
+                  {
+                    fr: "Contacter l'équipe humaine",
+                    en: "Contact human team",
+                    es: "Hablar con el equipo",
+                    pt: "Falar com a equipe",
+                    de: "Team kontaktieren",
+                    it: "Contatta il team umano",
+                    nl: "Contacteer het team",
+                    ar: "التواصل مع الفريق",
+                    ja: "担当チームに連絡する",
+                    zh: "联系人工团队",
+                    ru: "Связаться с командой",
+                  } as Record<PanelLang, string>
+                )[lang];
+                return (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
                   <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -6782,31 +7616,96 @@ export function MemberMessagesTab({
                     >
                       {statusLabel(activeThread.status)}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2.5 py-0.5 text-[10.5px] font-medium text-emerald-300/95">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                      {c.teamName}
-                    </span>
+                    {threadAiActive ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7dede5]/30 bg-[#7dede5]/10 px-2.5 py-0.5 text-[10.5px] font-medium text-[#7dede5]">
+                        <img
+                          src="/apaz-bird.svg"
+                          alt=""
+                          className="h-3.5 w-3.5 object-contain"
+                        />
+                        {aiBadgeLabel}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2.5 py-0.5 text-[10.5px] font-medium text-emerald-300/95">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                        {c.teamName}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsFullscreen((v) => !v)}
+                      title={
+                        isFullscreen
+                          ? lang === "fr" ? "Quitter le plein écran" : "Exit fullscreen"
+                          : lang === "fr" ? "Plein écran" : "Fullscreen"
+                      }
+                      aria-label={
+                        isFullscreen
+                          ? lang === "fr" ? "Quitter le plein écran" : "Exit fullscreen"
+                          : lang === "fr" ? "Plein écran" : "Fullscreen"
+                      }
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.12] hover:text-white"
+                    >
+                      {isFullscreen ? (
+                        <Minimize2 className="h-3.5 w-3.5" />
+                      ) : (
+                        <Maximize2 className="h-3.5 w-3.5" />
+                      )}
+                    </button>
                   </div>
                 </div>
 
-                <div className="my-4 max-h-[55vh] flex-1 space-y-3 overflow-y-auto pr-1 lg:max-h-[460px]">
+                <div
+                  className={`my-4 flex-1 space-y-3 overflow-y-auto pr-1 ${
+                    isFullscreen ? "min-h-0" : "max-h-[55vh] lg:max-h-[460px]"
+                  }`}
+                >
                   {activeThread.messages.map((msg, idx) => {
                     const isUser = msg.sender === "user";
                     const parsed = parseMessageAttachments(msg.body);
+                    const aiParsed = stripAiMarkers(parsed.text);
                     const isConfirming = confirmDeleteMsgId === msg.id;
                     const lastUserIdx = activeThread.messages.reduce(
-                      (acc, item, i) => (item.sender === "user" ? i : acc),
+                      (acc, item, i) =>
+                        item.sender === "user" && !stripAiMarkers(item.body).isEscalatedNote
+                          ? i
+                          : acc,
                       -1
                     );
-                    const showReceipt = isUser && idx === lastUserIdx;
+                    const showReceipt =
+                      isUser &&
+                      !aiParsed.isEscalatedNote &&
+                      !threadAiActive &&
+                      idx === lastUserIdx;
                     const seenByTeam = activeThread.unread_by_admin === false;
+
+                    if (aiParsed.isEscalatedNote) {
+                      return (
+                        <div key={msg.id} className="flex justify-center py-1">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1 text-[10.5px] font-medium text-amber-200">
+                            <User className="h-3 w-3" />
+                            {aiParsed.text}
+                          </span>
+                        </div>
+                      );
+                    }
+
                     return (
                       <div
                         key={msg.id}
                         className={`group flex min-w-0 flex-col ${isUser ? "items-end" : "items-start"}`}
                       >
                         <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium text-[#6e7e99]">
-                          <span>{isUser ? c.youLabel : c.teamName}</span>
+                          {aiParsed.isAi && (
+                            <img
+                              src="/apaz-bird.svg"
+                              alt=""
+                              className="h-3.5 w-3.5 object-contain"
+                            />
+                          )}
+                          <span className={aiParsed.isAi ? "text-[#7dede5]" : undefined}>
+                            {isUser ? c.youLabel : aiParsed.isAi ? aiBadgeLabel : c.teamName}
+                          </span>
                           <span>·</span>
                           <span>{formatTimeShort(msg.created_at)}</span>
                           {isUser &&
@@ -6818,29 +7717,13 @@ export function MemberMessagesTab({
                                   onClick={() => handleDeleteMessage(msg.id)}
                                   className="rounded-md bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-semibold text-rose-200 hover:bg-rose-500/40"
                                 >
-                                  {deletingMsgId === msg.id
-                                    ? "…"
-                                    : lang === "fr"
-                                      ? "Supprimer"
-                                      : lang === "es"
-                                        ? "Eliminar"
-                                        : lang === "pt"
-                                          ? "Excluir"
-                                          : lang === "ar"
-                                            ? "حذف"
-                                            : lang === "ja"
-                                              ? "削除"
-                                              : lang === "zh"
-                                                ? "删除"
-                                                : lang === "ru"
-                                                  ? "Удалить"
-                                                  : "Delete"}
+                                  {deletingMsgId === msg.id ? "…" : deleteLabel}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteMsgId(null)}
                                   className="rounded-md p-0.5 text-[#8e9bb5] hover:text-white"
-                                  aria-label="Cancel"
+                                  aria-label={cancelLabel}
                                 >
                                   <X className="h-3 w-3" />
                                 </button>
@@ -6849,15 +7732,7 @@ export function MemberMessagesTab({
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteMsgId(msg.id)}
-                                title={
-                                  lang === "fr"
-                                    ? "Supprimer ce message"
-                                    : lang === "zh"
-                                      ? "删除此消息"
-                                      : lang === "ru"
-                                        ? "Удалить сообщение"
-                                        : "Delete message"
-                                }
+                                title={deleteMsgLabel}
                                 className="ml-0.5 rounded-md p-0.5 text-[#6e7e99] opacity-70 transition hover:bg-rose-500/15 hover:text-rose-300 sm:opacity-0 sm:group-hover:opacity-100"
                               >
                                 <Trash2 className="h-3 w-3" />
@@ -6868,10 +7743,12 @@ export function MemberMessagesTab({
                           className={`max-w-[90%] break-words whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-[13px] leading-relaxed sm:max-w-[82%] sm:text-xs ${
                             isUser
                               ? "rounded-tr-sm bg-white text-[#060911]"
-                              : "rounded-tl-sm border border-white/[0.08] bg-white/[0.06] text-white/95"
+                              : aiParsed.isAi
+                                ? "rounded-tl-sm border border-[#7dede5]/25 bg-[#7dede5]/[0.07] text-[#e6f7f6]"
+                                : "rounded-tl-sm border border-white/[0.08] bg-white/[0.06] text-white/95"
                           }`}
                         >
-                          {parsed.text}
+                          {aiParsed.text}
                           <MessageAttachmentsView
                             attachments={parsed.attachments}
                             lightBubble={isUser}
@@ -6886,40 +7763,12 @@ export function MemberMessagesTab({
                             {seenByTeam ? (
                               <>
                                 <CheckCheck className="h-3 w-3" />
-                                {lang === "fr"
-                                  ? "Vu par l'équipe"
-                                  : lang === "es"
-                                    ? "Visto por el equipo"
-                                    : lang === "pt"
-                                      ? "Visto pela equipe"
-                                      : lang === "ar"
-                                        ? "تمت القراءة"
-                                        : lang === "ja"
-                                          ? "既読"
-                                          : lang === "zh"
-                                            ? "团队已读"
-                                            : lang === "ru"
-      ? "Просмотрено командой"
-                                              : "Seen by team"}
+                                {seenByTeamLabel}
                               </>
                             ) : (
                               <>
                                 <Check className="h-3 w-3" />
-                                {lang === "fr"
-                                  ? "Envoyé"
-                                  : lang === "es"
-                                    ? "Enviado"
-                                    : lang === "pt"
-                                      ? "Enviado"
-                                      : lang === "ar"
-                                        ? "تم الإرسال"
-                                        : lang === "ja"
-                                          ? "送信済み"
-                                          : lang === "zh"
-                                            ? "已发送"
-                                            : lang === "ru"
-                                              ? "Отправлено"
-                                              : "Sent"}
+                                {sentLabel}
                               </>
                             )}
                           </span>
@@ -6927,8 +7776,49 @@ export function MemberMessagesTab({
                       </div>
                     );
                   })}
+                  {sending && threadAiActive && (
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#7dede5]/30 bg-[#7dede5]/10">
+                        <img
+                          src="/apaz-bird.svg"
+                          alt="ApazPlayer"
+                          className="h-5 w-5 animate-pulse object-contain"
+                        />
+                      </span>
+                      <div className="flex flex-col gap-1.5 rounded-2xl border border-[#7dede5]/20 bg-[#7dede5]/[0.06] px-3.5 py-2.5">
+                        <div className="h-1.5 w-24 overflow-hidden rounded-full bg-white/10">
+                          <div className="h-full w-1/2 animate-[pulse_1.1s_ease-in-out_infinite] rounded-full bg-gradient-to-r from-[#40baff] via-[#7dede5] to-[#40baff]" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   <div ref={messagesEndRef} />
                 </div>
+
+                {threadShowEscalate && (
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/35 bg-amber-400/[0.08] px-4 py-3">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200">
+                        <User className="h-3.5 w-3.5" />
+                        <span>{escalateTitleLabel}</span>
+                      </div>
+                      <p className="text-[11px] text-[#c5d9e8]">{escalateSubLabel}</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={escalating}
+                      onClick={() => void handleEscalateThread()}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#060911] transition hover:bg-white/90 disabled:opacity-50"
+                    >
+                      {escalating ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      )}
+                      <span>{escalateBtnLabel}</span>
+                    </button>
+                  </div>
+                )}
 
                 <form onSubmit={handleSendReply} className="space-y-2 border-t border-white/[0.08] pt-3.5">
                   {error && (
@@ -6968,24 +7858,8 @@ export function MemberMessagesTab({
                           type="button"
                           disabled={uploadingFile || pendingAttachments.length >= 5}
                           onClick={() => fileInputRef.current?.click()}
-                          title={
-                            lang === "fr"
-                              ? "Joindre un fichier"
-                              : lang === "zh"
-                                ? "添加附件"
-                                : lang === "ru"
-                                  ? "Прикрепить файл"
-                                  : "Attach a file"
-                          }
-                          aria-label={
-                            lang === "fr"
-                              ? "Joindre un fichier"
-                              : lang === "zh"
-                                ? "添加附件"
-                                : lang === "ru"
-                                  ? "Прикрепить файл"
-                                  : "Attach a file"
-                          }
+                          title={attachFileLabel}
+                          aria-label={attachFileLabel}
                           className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/12 bg-white/[0.04] text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white disabled:opacity-40 sm:h-10 sm:w-10"
                         >
                           {uploadingFile ? (
@@ -7032,8 +7906,23 @@ export function MemberMessagesTab({
                       </div>
                     </div>
                   </div>
+                  {threadAiActive && threadHasUserMsg && !threadShowEscalate && (
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        disabled={escalating}
+                        onClick={() => void handleEscalateThread()}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8e9bb5] underline-offset-4 transition hover:text-[#c8f4ff] hover:underline disabled:opacity-50"
+                      >
+                        <span>{escalateBtnLabel}</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    </div>
+                  )}
                 </form>
               </>
+                );
+              })()
             )}
           </div>
         </div>

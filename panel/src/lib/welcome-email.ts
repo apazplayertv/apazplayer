@@ -4,7 +4,7 @@
   type EmailSecondaryBlock,
   type MailLocale,
 } from "./mail";
-import { deriveDeviceMemberCode, issuePersonalVipCode } from "./vip-auth";
+import { deriveDeviceMemberCode } from "./vip-auth";
 
 const FR_COUNTRIES = new Set([
   "FR", "BE", "CH", "LU", "MC", "MA", "DZ", "TN", "SN", "CI", "CM", "GA", "RE", "BF", "ML",
@@ -17,6 +17,9 @@ const AR_COUNTRIES = new Set(["SA", "AE", "EG", "SY", "LY", "QA", "KW", "BH", "O
 const JA_COUNTRIES = new Set(["JP"]);
 const ZH_COUNTRIES = new Set(["CN", "TW", "HK", "MO"]);
 const RU_COUNTRIES = new Set(["RU", "BY", "KZ", "KG"]);
+const DE_COUNTRIES = new Set(["DE", "AT"]);
+const IT_COUNTRIES = new Set(["IT", "SM", "VA"]);
+const NL_COUNTRIES = new Set(["NL"]);
 
 export function resolveWelcomeLocale(countryCode?: string | null): MailLocale {
   const cc = (countryCode || "").trim().toUpperCase();
@@ -27,6 +30,9 @@ export function resolveWelcomeLocale(countryCode?: string | null): MailLocale {
   if (JA_COUNTRIES.has(cc)) return "ja";
   if (ZH_COUNTRIES.has(cc)) return "zh";
   if (RU_COUNTRIES.has(cc)) return "ru";
+  if (DE_COUNTRIES.has(cc)) return "de";
+  if (IT_COUNTRIES.has(cc)) return "it";
+  if (NL_COUNTRIES.has(cc)) return "nl";
   return "en";
 }
 
@@ -61,12 +67,13 @@ export async function sendCustomerWelcomeEmail(params: {
   currency: string;
   provider: string;
   countryCode?: string | null;
+  lang?: string | null;
   city?: string | null;
   platform?: string | null;
   appVersion?: string | null;
 }): Promise<{ sent: boolean; locale: MailLocale }> {
   const cfg = getMailConfig();
-  const locale = resolveWelcomeLocale(params.countryCode);
+  const locale = normalizeMailLocale(params.lang, params.countryCode);
   if (!cfg || !params.to) {
     return { sent: false, locale };
   }
@@ -80,18 +87,10 @@ export async function sendCustomerWelcomeEmail(params: {
       ? `https://panel.apazplayer.com/portal?mac=${encodeURIComponent(params.macAddress)}&key=${encodeURIComponent(params.deviceKey)}`
       : "https://panel.apazplayer.com/portal";
 
-  // Use the device's permanent personal Member Code (APZ-XXXXXX) when MAC is known;
-  // fall back to a 30-day VIP code only if no MAC address is attached.
+  // Use the device's permanent personal Member Code (APZ-XXXXXX) when MAC is known.
+  // Legacy VIP-XXXXXX access codes are no longer issued.
   const hasMac = Boolean(params.macAddress && params.macAddress !== "—");
-  const vipLabel = [params.to, hasMac ? params.macAddress : "", params.countryCode || ""]
-    .filter(Boolean)
-    .join(" · ");
-  const vipCode = hasMac
-    ? deriveDeviceMemberCode(params.macAddress)
-    : await issuePersonalVipCode({
-        label: vipLabel || params.to,
-        expiresInHours: 24 * 30,
-      });
+  const vipCode = hasMac ? deriveDeviceMemberCode(params.macAddress) : null;
   const vipParams = new URLSearchParams();
   if (vipCode) vipParams.set("code", vipCode);
   if (params.macAddress && params.macAddress !== "—") vipParams.set("mac", params.macAddress);
@@ -170,6 +169,33 @@ export async function sendCustomerWelcomeEmail(params: {
           "Как участник ApazPlayer вы получаете приватный доступ к международным пакетам (1, 3, 6 или 12 месяцев без автопродления, активация прямо на ваш MAC-адрес):",
           `Прямая ссылка: ${vipMagicUrl}`,
           `Ваш личный код: ${vipCode}`,
+        ]
+      : [],
+    de: vipCode
+      ? [
+          "",
+          "--- PRIVATER MITGLIEDZUGANG (VIP-BEREICH) ---",
+          "Als Mitglied von ApazPlayer hast du privaten Zugang zu unseren internationalen Bouquets & Plänen (1, 3, 6 oder 12 Monate Pläne ohne automatische Verlängerung, direkt auf deiner MAC-Adresse aktiviert):",
+          `Direkter Link (vorab ausgefüllt): ${vipMagicUrl}`,
+          `Dein persönlicher Code: ${vipCode}`,
+        ]
+      : [],
+    it: vipCode
+      ? [
+          "",
+          "--- ACCESSO PRIVATO MEMBRO (AREA VIP) ---",
+          "Come membro di ApazPlayer, hai accesso privato ai nostri bouquet e piani internazionali (piani di 1, 3, 6 o 12 mesi senza rinnovo automatico, attivati direttamente sul tuo indirizzo MAC):",
+          `Link diretto (precompilato): ${vipMagicUrl}`,
+          `Il tuo codice personale: ${vipCode}`,
+        ]
+      : [],
+    nl: vipCode
+      ? [
+          "",
+          "--- PRIVÉ LID TOEGANG (VIP GEBIED) ---",
+          "Als lid van ApazPlayer heb je privé toegang tot onze internationale bouquets & plannen (1, 3, 6 of 12 maanden plannen zonder automatische verlenging, direct geactiveerd op je MAC-adres):",
+          `Directe link (vooraf ingevuld): ${vipMagicUrl}`,
+          `Je persoonlijke code: ${vipCode}`,
         ]
       : [],
   };
@@ -392,6 +418,84 @@ export async function sendCustomerWelcomeEmail(params: {
         "Нужна помощь? Ответьте на это письмо или напишите на support@apazplayer.com.",
       ].join("\n"),
     },
+    de: {
+      subject: isLifetime
+        ? "Willkommen bei ApazPlayer – Deine lebenslange Lizenz ist aktiv!"
+        : "Willkommen bei ApazPlayer – Deine 1-Jahres-Lizenz ist aktiv!",
+      badge: isLifetime ? "LEBENSLAUFENDE LIZENZ AKTIV" : "1-JAHRES-LIZENZ AKTIV",
+      headline: "Danke und willkommen bei ApazPlayer!",
+      ctaLabel: "Öffne mein Kundenportal",
+      text: [
+        "Hallo,",
+        "",
+        "Danke für deinen Kauf! Deine ApazPlayer-Lizenz ist jetzt auf deinem Gerät aktiv:",
+        "",
+        `Plan: ${isLifetime ? "Lebenslange Lizenz" : "1-Jahres-Lizenz"}`,
+        `MAC-Adresse: ${params.macAddress}`,
+        ...(params.deviceKey ? [`Geräteschlüssel: ${params.deviceKey}`] : []),
+        `Gerät: ${deviceLabel}`,
+        `Betrag: ${amount} (${providerLabel})`,
+        "",
+        "So fügst du deine Playlist in 20 Sekunden hinzu:",
+        "1. Klicke auf den Button unten, um dein Kundenportal zu öffnen (du wirst automatisch angemeldet).",
+        "2. Füge deine M3U-URL ein oder gib deine Xtream-Zugangsdaten ein.",
+        "3. Starte ApazPlayer auf deinem Gerät neu oder aktualisiere es, und deine Playlist wird automatisch synchronisiert.",
+        "",
+        "Brauchst du Hilfe? Antworte einfach auf diese E-Mail oder kontaktiere uns jederzeit unter support@apazplayer.com – unser Team ist hier, um zu helfen.",
+      ].join("\n"),
+    },
+    it: {
+      subject: isLifetime
+        ? "Benvenuto in ApazPlayer – La tua licenza a vita è attiva!"
+        : "Benvenuto in ApazPlayer – La tua licenza di 1 anno è attiva!",
+      badge: isLifetime ? "LICENZA A VITA ATTIVA" : "LICENZA DI 1 ANNO ATTIVA",
+      headline: "Grazie e benvenuto in ApazPlayer!",
+      ctaLabel: "Apri il mio Portale Clienti",
+      text: [
+        "Ciao,",
+        "",
+        "Grazie per il tuo acquisto! La tua licenza ApazPlayer è ora attiva sul tuo dispositivo:",
+        "",
+        `Piano: ${isLifetime ? "Licenza a vita" : "Licenza di 1 anno"}`,
+        `Indirizzo MAC: ${params.macAddress}`,
+        ...(params.deviceKey ? [`Chiave dispositivo: ${params.deviceKey}`] : []),
+        `Dispositivo: ${deviceLabel}`,
+        `Importo pagato: ${amount} (${providerLabel})`,
+        "",
+        "Come aggiungere la tua playlist in 20 secondi:",
+        "1. Clicca sul pulsante qui sotto per aprire il tuo Portale Clienti (verrai automaticamente registrato).",
+        "2. Incolla il tuo URL M3U o inserisci le tue credenziali Xtream.",
+        "3. Riavvia o aggiorna ApazPlayer sul tuo dispositivo e la tua playlist si sincronizzerà automaticamente.",
+        "",
+        "Hai bisogno di aiuto? Rispondi semplicemente a questa email o contattaci in qualsiasi momento a support@apazplayer.com – il nostro team è qui per aiutarti.",
+      ].join("\n"),
+    },
+    nl: {
+      subject: isLifetime
+        ? "Welkom bij ApazPlayer – Je levenslange licentie is actief!"
+        : "Welkom bij ApazPlayer – Je 1-jarige licentie is actief!",
+      badge: isLifetime ? "LEVENSLANG LICENTIE ACTIEF" : "1-JAAR LICENTIE ACTIEF",
+      headline: "Bedankt en welkom bij ApazPlayer!",
+      ctaLabel: "Open mijn Klantenportaal",
+      text: [
+        "Hallo,",
+        "",
+        "Bedankt voor je aankoop! Je ApazPlayer-licentie is nu actief op je apparaat:",
+        "",
+        `Plan: ${isLifetime ? "Levenslange licentie" : "1-Jarige licentie"}`,
+        `MAC-adres: ${params.macAddress}`,
+        ...(params.deviceKey ? [`Apparaatsleutel: ${params.deviceKey}`] : []),
+        `Apparaat: ${deviceLabel}`,
+        `Betaald bedrag: ${amount} (${providerLabel})`,
+        "",
+        "Hoe je je afspeellijst in 20 seconden toevoegt:",
+        "1. Klik op de knop hieronder om je Klantenportaal te openen (je wordt automatisch ingelogd).",
+        "2. Plak je M3U-URL of voer je Xtream-inloggegevens in.",
+        "3. Start ApazPlayer op je apparaat opnieuw op of vernieuw het, en je afspeellijst wordt automatisch gesynchroniseerd.",
+        "",
+        "Heb je hulp nodig? Beantwoord deze e-mail gewoon of neem op elk moment contact met ons op via support@apazplayer.com – ons team staat klaar om te helpen.",
+      ].join("\n"),
+    },
   };
 
   const vipSecondaryBlock: Record<MailLocale, EmailSecondaryBlock | undefined> = {
@@ -483,6 +587,39 @@ export async function sendCustomerWelcomeEmail(params: {
           ctaUrl: vipMagicUrl,
         }
       : undefined,
+    de: vipCode
+      ? {
+          badge: "PRIVATE MITGLIEDSZUGANG · VIP",
+          title: "Dein privater internationaler Bouquets-Bereich",
+          body: "Als Mitglied von ApazPlayer hast du privaten Zugang zu unseren internationalen Bouquets & Plänen: 1, 3, 6 Monate oder 1 Jahr Pläne, die direkt auf deiner MAC-Adresse aktiviert werden.",
+          codeLabel: "Persönlicher Code:",
+          codeValue: vipCode,
+          ctaLabel: "Öffne meinen VIP-Bereich",
+          ctaUrl: vipMagicUrl,
+        }
+      : undefined,
+    it: vipCode
+      ? {
+          badge: "ACCESSO PRIVATO AI MEMBRI · VIP",
+          title: "La tua area privata di bouquet internazionali",
+          body: "Come membro di ApazPlayer, hai accesso privato ai nostri bouquet e piani internazionali: piani di 1, 3, 6 mesi o 1 anno attivati direttamente sul tuo indirizzo MAC.",
+          codeLabel: "Codice personale:",
+          codeValue: vipCode,
+          ctaLabel: "Apri la mia area VIP",
+          ctaUrl: vipMagicUrl,
+        }
+      : undefined,
+    nl: vipCode
+      ? {
+          badge: "PRIVÉ LIDMAATSCHAP TOEGANG · VIP",
+          title: "Jouw privé internationale bouquets gebied",
+          body: "Als lid van ApazPlayer heb je privé toegang tot onze internationale bouquets & plannen: 1, 3, 6 maanden of 1 jaar plannen die direct op jouw MAC-adres worden geactiveerd.",
+          codeLabel: "Persoonlijke code:",
+          codeValue: vipCode,
+          ctaLabel: "Open mijn VIP-gebied",
+          ctaUrl: vipMagicUrl,
+        }
+      : undefined,
   };
 
   const c = copy[locale];
@@ -506,11 +643,11 @@ export async function sendCustomerWelcomeEmail(params: {
   return { sent: true, locale };
 }
 
-function localizeVipPassLabel(rawLabel: string | null | undefined, locale: MailLocale): string {
+export function localizeVipPassLabel(rawLabel: string | null | undefined, locale: MailLocale): string {
   const s = (rawLabel || "").trim();
-  const is3m = /3\s*(mois|month|mes|أشهر|ヶ月)/i.test(s) || /3m/i.test(s);
-  const is6m = /6\s*(mois|month|mes|أشهر|ヶ月)/i.test(s) || /6m/i.test(s);
-  const is12m = /12\s*(mois|month|mes|شهر|ヶ月)|1\s*(an|year|año|ano)/i.test(s) || /12m/i.test(s);
+  const is3m = /3\s*(mois|month|mes|أشهر|ヶ月|个月|мес)/i.test(s) || /\b3m\b/i.test(s);
+  const is6m = /6\s*(mois|month|mes|أشهر|ヶ月|个月|мес)/i.test(s) || /\b6m\b/i.test(s);
+  const is12m = /12\s*(mois|month|mes|شهر|ヶ月|个月|мес)|1\s*(an|year|año|ano|年|год)/i.test(s) || /\b12m\b/i.test(s);
 
   const labels: Record<MailLocale, { m3: string; m6: string; m12: string; fallback: string }> = {
     fr: { m3: "Pass VIP 3 mois", m6: "Pass VIP 6 mois", m12: "Pass VIP 12 mois", fallback: "Pass VIP ApazPlayer" },
@@ -521,6 +658,9 @@ function localizeVipPassLabel(rawLabel: string | null | undefined, locale: MailL
     ja: { m3: "VIPパス 3ヶ月", m6: "VIPパス 6ヶ月", m12: "VIPパス 12ヶ月", fallback: "ApazPlayer VIPパス" },
     zh: { m3: "VIP 通行证 3 个月", m6: "VIP 通行证 6 个月", m12: "VIP 通行证 12 个月", fallback: "ApazPlayer VIP 通行证" },
     ru: { m3: "VIP-пасс 3 месяца", m6: "VIP-пасс 6 месяцев", m12: "VIP-пасс 12 месяцев", fallback: "VIP-пасс ApazPlayer" },
+    de: { m3: "VIP-Pass 3 Monate", m6: "VIP-Pass 6 Monate", m12: "VIP-Pass 12 Monate", fallback: "ApazPlayer VIP-Pass" },
+    it: { m3: "Pass VIP 3 Mesi", m6: "Pass VIP 6 Mesi", m12: "Pass VIP 12 Mesi", fallback: "Pass VIP ApazPlayer" },
+    nl: { m3: "VIP-pas 3 Maanden", m6: "VIP-pas 6 Maanden", m12: "VIP-pas 12 Maanden", fallback: "ApazPlayer VIP-pas" },
   };
 
   const l = labels[locale];
@@ -553,10 +693,12 @@ export async function sendVipPassRequestEmail(params: {
   currency: string;
   macAddress?: string | null;
   countryCode?: string | null;
+  lang?: string | null;
   clientName?: string | null;
+  free1yLicenseIncluded?: boolean;
 }): Promise<{ sent: boolean; locale: MailLocale }> {
   const cfg = getMailConfig();
-  const locale = resolveWelcomeLocale(params.countryCode);
+  const locale = normalizeMailLocale(params.lang, params.countryCode);
   if (!cfg || !params.to) {
     return { sent: false, locale };
   }
@@ -743,6 +885,69 @@ export async function sendVipPassRequestEmail(params: {
         "Наша команда скоро свяжется с вами (по почте, телефону или в VIP-чате) для завершения активации. Списание произойдёт только после подтверждения VIP-пасса.",
       ].join("\n"),
     },
+    de: {
+      subject: `Anfrage erhalten (${params.orderCode}) — ${planLabel}`,
+      badge: "ANFRAGE ERHALTEN",
+      headline: `Deine ${planLabel} Anfrage wurde erhalten`,
+      ctaLabel: "Mein VIP-Mitgliederbereich öffnen",
+      codeLabel: "Bestellreferenz",
+      text: [
+        `Hallo${greeting},`,
+        "",
+        `Danke! Deine ${planLabel} Anfrage wurde aufgezeichnet und wird nun von unserem Team überprüft.`,
+        "",
+        `Plan: ${planLabel}`,
+        `Referenz: ${params.orderCode}`,
+        `Vorautorisierter Betrag: ${amount} (nicht berechnet, bis validiert)`,
+        ...(macLine ? [`MAC-Adresse: ${macLine}`] : []),
+        ...(memberCode ? [`Mitgliedscode: ${memberCode}`] : []),
+        "",
+        "Nächster Schritt:",
+        "Unser Team wird dich in Kürze kontaktieren (per E-Mail, Telefon oder über deine VIP-Nachrichten), um die Aktivierung abzuschließen. Deine Karte wird erst belastet, wenn dein VIP-Pass validiert ist.",
+      ].join("\n"),
+    },
+    it: {
+      subject: `Richiesta ricevuta (${params.orderCode}) — ${planLabel}`,
+      badge: "RICHIESTA RICEVUTA",
+      headline: `La tua richiesta di ${planLabel} è stata ricevuta`,
+      ctaLabel: "Apri la mia Area Membri VIP",
+      codeLabel: "Riferimento ordine",
+      text: [
+        `Ciao${greeting},`,
+        "",
+        `Grazie! La tua richiesta di ${planLabel} è stata registrata ed è ora in fase di revisione dal nostro team.`,
+        "",
+        `Piano: ${planLabel}`,
+        `Riferimento: ${params.orderCode}`,
+        `Importo preautorizzato: ${amount} (non addebitato fino alla validazione)`,
+        ...(macLine ? [`Indirizzo MAC: ${macLine}`] : []),
+        ...(memberCode ? [`Codice membro: ${memberCode}`] : []),
+        "",
+        "Prossimo passo:",
+        "Il nostro team ti contatterà a breve (via email, telefono o tramite i tuoi messaggi VIP) per completare l'attivazione. La tua carta verrà addebitata solo dopo la validazione del tuo Pass VIP.",
+      ].join("\n"),
+    },
+    nl: {
+      subject: `Verzoek ontvangen (${params.orderCode}) — ${planLabel}`,
+      badge: "VERZOEK ONTVANGEN",
+      headline: `Je ${planLabel} verzoek is ontvangen`,
+      ctaLabel: "Open mijn VIP-lidmaatschapgebied",
+      codeLabel: "Bestelreferentie",
+      text: [
+        `Hallo${greeting},`,
+        "",
+        `Bedankt! Je ${planLabel} verzoek is geregistreerd en wordt nu door ons team beoordeeld.`,
+        "",
+        `Plan: ${planLabel}`,
+        `Referentie: ${params.orderCode}`,
+        `Vooraf goedgekeurd bedrag: ${amount} (niet in rekening gebracht tot validatie)`,
+        ...(macLine ? [`MAC-adres: ${macLine}`] : []),
+        ...(memberCode ? [`Lidmaatschapscode: ${memberCode}`] : []),
+        "",
+        "Volgende stap:",
+        "Ons team zal je binnenkort contacteren (per e-mail, telefoon of via je VIP-berichten) om de activatie te voltooien. Je kaart wordt pas belast zodra je VIP-pas is gevalideerd.",
+      ].join("\n"),
+    },
   };
 
   const c = copy[locale];
@@ -777,10 +982,13 @@ export async function sendVipPassValidatedEmail(params: {
   provider: string;
   macAddress?: string | null;
   countryCode?: string | null;
+  lang?: string | null;
   clientName?: string | null;
+  free1yLicenseIncluded?: boolean;
+  giftVoucherCode?: string | null;
 }): Promise<{ sent: boolean; locale: MailLocale }> {
   const cfg = getMailConfig();
-  const locale = resolveWelcomeLocale(params.countryCode);
+  const locale = normalizeMailLocale(params.lang, params.countryCode);
   if (!cfg || !params.to) {
     return { sent: false, locale };
   }
@@ -968,9 +1176,88 @@ export async function sendVipPassValidatedEmail(params: {
         "Если нужна помощь — ответьте на это письмо или напишите нам из VIP-кабинета.",
       ].join("\n"),
     },
+    de: {
+      subject: `Bestätigt & Validiert (${params.orderCode}) — ${planLabel}`,
+      badge: "VIP PASS VALIDIERT",
+      headline: `Dein ${planLabel} ist bestätigt!`,
+      ctaLabel: "Öffne meinen VIP-Mitgliederbereich",
+      codeLabel: "Validierte Referenz",
+      text: [
+        `Hallo${greeting},`,
+        "",
+        `Tolle Neuigkeiten! Deine Zahlung für ${planLabel} wurde validiert und bestätigt.`,
+        "",
+        `Plan: ${planLabel}`,
+        `Referenz: ${params.orderCode}`,
+        `Bezahlt: ${amount} (${providerLabel})`,
+        ...(macLine ? [`MAC-Adresse: ${macLine}`] : []),
+        ...(memberCode ? [`Mitgliedscode: ${memberCode}`] : []),
+        "",
+        "Dein VIP-Pass ist jetzt aktiv / wird auf deinem Gerät aktiviert. Starte ApazPlayer neu oder aktualisiere, falls nötig.",
+        "Brauchst du Hilfe? Antworte einfach auf diese E-Mail oder schreibe uns jederzeit aus deinem VIP-Mitgliederbereich.",
+      ].join("\n"),
+    },
+    it: {
+      subject: `Confermato e Validato (${params.orderCode}) — ${planLabel}`,
+      badge: "VIP PASS VALIDATO",
+      headline: `Il tuo ${planLabel} è confermato!`,
+      ctaLabel: "Apri la mia Area Membri VIP",
+      codeLabel: "Riferimento validato",
+      text: [
+        `Ciao${greeting},`,
+        "",
+        `Ottime notizie! Il tuo pagamento per ${planLabel} è stato convalidato e confermato.`,
+        "",
+        `Piano: ${planLabel}`,
+        `Riferimento: ${params.orderCode}`,
+        `Importo pagato: ${amount} (${providerLabel})`,
+        ...(macLine ? [`Indirizzo MAC: ${macLine}`] : []),
+        ...(memberCode ? [`Codice membro: ${memberCode}`] : []),
+        "",
+        "Il tuo Pass VIP è ora attivo / in fase di attivazione sul tuo dispositivo. Riavvia o aggiorna ApazPlayer se necessario.",
+        "Hai bisogno di aiuto? Rispondi semplicemente a questa email o contattaci in qualsiasi momento dalla tua Area Membri VIP.",
+      ].join("\n"),
+    },
+    nl: {
+      subject: `Bevestigd & Gevalideerd (${params.orderCode}) — ${planLabel}`,
+      badge: "VIP PASS GEVALIDEERD",
+      headline: `Jouw ${planLabel} is bevestigd!`,
+      ctaLabel: "Open mijn VIP-lidmaatschapgebied",
+      codeLabel: "Geverifieerde referentie",
+      text: [
+        `Hallo${greeting},`,
+        "",
+        `Geweldig nieuws! Je betaling voor ${planLabel} is gevalideerd en bevestigd.`,
+        "",
+        `Plan: ${planLabel}`,
+        `Referentie: ${params.orderCode}`,
+        `Betaald bedrag: ${amount} (${providerLabel})`,
+        ...(macLine ? [`MAC-adres: ${macLine}`] : []),
+        ...(memberCode ? [`Lidcode: ${memberCode}`] : []),
+        "",
+        "Je VIP-pas is nu actief / wordt geactiveerd op je apparaat. Herstart of vernieuw ApazPlayer indien nodig.",
+        "Heb je hulp nodig? Beantwoord deze e-mail of stuur ons op elk moment een bericht vanuit jouw VIP-lidmaatschapgebied.",
+      ].join("\n"),
+    },
   };
 
   const c = copy[locale];
+  const giftCode = (params.giftVoucherCode || "").trim();
+  const giftBlockByLocale: Record<MailLocale, string> = {
+    fr: `\n\n🎁 CADEAU INCLUS — Code voucher Licence ApazPlayer 1 An offerte : ${giftCode}\nUtilisable sur un autre appareil de votre choix (Windows, Android TV, Fire Stick, Smart TV, Mac…) ou à offrir à un proche sur https://panel.apazplayer.com/portal\nPour installer ApazPlayer (Windows .exe, APK Android, code Downloader Android TV / Fire Stick…), retrouvez toujours la dernière version dans la section « Applications officielles » tout en bas de votre Espace Membre VIP.`,
+    en: `\n\n🎁 BONUS INCLUDED — Free 1-Year ApazPlayer License Voucher: ${giftCode}\nActivate it on any other device (Windows, Android TV, Fire Stick, Smart TV, Mac…) or gift it to someone at https://panel.apazplayer.com/portal\nTo install ApazPlayer (Windows .exe, Android APK, Downloader code for Android TV / Fire Stick…), always find the latest version in the “Official Apps” section at the bottom of your VIP Member Area.`,
+    es: `\n\n🎁 REGALO INCLUIDO — Código voucher Licencia ApazPlayer 1 Año GRATIS: ${giftCode}\nÚsalo en otro dispositivo (Windows, Android TV, Fire Stick, Smart TV, Mac…) o regálalo en https://panel.apazplayer.com/portal\nPara instalar ApazPlayer (Windows .exe, APK Android, código Downloader Android TV / Fire Stick…), encuentra siempre la última versión en « Aplicaciones oficiales » al final de tu Espacio VIP.`,
+    pt: `\n\n🎁 PRESENTE INCLUÍDO — Código voucher Licença ApazPlayer 1 Ano GRÁTIS: ${giftCode}\nUse em outro aparelho (Windows, Android TV, Fire Stick, Smart TV, Mac…) ou presenteie alguém em https://panel.apazplayer.com/portal\nPara instalar o ApazPlayer (Windows .exe, APK Android, código Downloader Android TV / Fire Stick…), acesse sempre a última versão na seção « Aplicativos oficiais » no final da sua Área VIP.`,
+    ar: `\n\n🎁 هدية مضمّنة — رمز قسيمة ترخيص ApazPlayer لمدة سنة مجاناً: ${giftCode}\nفعّله على أي جهاز آخر (Windows أو Android TV أو Fire Stick أو Smart TV أو Mac…) أو أهده لصديق عبر https://panel.apazplayer.com/portal\nلتثبيت ApazPlayer (Windows و APK لأندرويد ورمز Downloader لأجهزة Android TV/Fire Stick…)، ستجد دائماً أحدث إصدار في قسم « التطبيقات الرسمية » أسفل مساحة الأعضاء VIP.`,
+    ja: `\n\n🎁 特典付き — ApazPlayer 1年間無料ライセンスバウチャー：${giftCode}\n別の端末（Windows / Android TV / Fire Stick / Smart TV / Mac など）で https://panel.apazplayer.com/portal から有効化できます。\n各端末用アプリ（Windows / Android APK / Android TV・Fire Stick用Downloaderコード等）はVIPメンバーエリア最下部の「公式アプリ」からいつでも最新版をダウンロードできます。`,
+    zh: `\n\n🎁 附赠好礼 — ApazPlayer 1 年免费许可证兑换码：${giftCode}\n可在其他设备（Windows、Android TV、Fire Stick、智能电视、Mac 等）使用或赠送亲友：https://panel.apazplayer.com/portal\n如需下载 ApazPlayer（Windows、Android APK、Android TV / Fire Stick Downloader 代码等），可随时在 VIP 会员专区底部的「官方应用」区域获取最新版。`,
+    ru: `\n\n🎁 ПОДАРОК В КОМПЛЕКТЕ — Промокод на лицензию ApazPlayer 1 год БЕСПЛАТНО: ${giftCode}\nАктивируйте на другом устройстве (Windows, Android TV, Fire Stick, Smart TV, Mac…) или подарите близким на https://panel.apazplayer.com/portal\nСкачать актуальную версию ApazPlayer (Windows .exe, Android APK, код Downloader для Android TV / Fire Stick…) всегда можно в разделе «Официальные приложения» внизу вашего VIP-кабинета.`,
+    de: `\n\n🎁 BONUS INKLUSIVE — Kostenloser 1-Jahres ApazPlayer Lizenzgutschein: ${giftCode}\nAktiviere ihn auf jedem anderen Gerät (Windows, Android TV, Fire Stick, Smart TV, Mac…) oder verschenke ihn an jemanden unter https://panel.apazplayer.com/portal\nUm ApazPlayer (Windows .exe, Android APK, Downloader-Code für Android TV / Fire Stick…) zu installieren, findest du immer die neueste Version im Abschnitt „Offizielle Apps“ am Ende deines VIP-Mitgliederbereichs.`,
+    it: `\n\n🎁 BONUS INCLUSO — Voucher Licenza ApazPlayer 1 Anno GRATIS: ${giftCode}\nAttivalo su un altro dispositivo (Windows, Android TV, Fire Stick, Smart TV, Mac…) o regalalo a qualcuno su https://panel.apazplayer.com/portal\nPer installare ApazPlayer (Windows .exe, APK Android, codice Downloader per Android TV / Fire Stick…), trova sempre l'ultima versione nella sezione “App ufficiali” in fondo al tuo Area Membri VIP.`,
+    nl: `\n\n🎁 BONUS INCLUSIEF — Gratis 1-Jaar ApazPlayer Licentie Voucher: ${giftCode}\nActiveer het op elk ander apparaat (Windows, Android TV, Fire Stick, Smart TV, Mac…) of geef het cadeau aan iemand via https://panel.apazplayer.com/portal\nOm ApazPlayer (Windows .exe, Android APK, Downloader-code voor Android TV / Fire Stick…) te installeren, vind je altijd de nieuwste versie in de sectie “Officiële Apps” onderaan je VIP-lidmaatschap.`,
+  };
+  const finalText = giftCode ? `${c.text}${giftBlockByLocale[locale]}` : c.text;
+
   await sendSupportEmail({
     to: params.to,
     replyTo: cfg.user,
@@ -980,13 +1267,17 @@ export async function sendVipPassValidatedEmail(params: {
     includeSignature: true,
     hidePlayerDisclaimer: true,
     highlightCode: {
-      label: c.codeLabel,
-      value: params.orderCode,
-      hint: memberCode ? `VIP · ${memberCode}` : undefined,
+      label: giftCode ? `${c.codeLabel} · Voucher 1 An` : c.codeLabel,
+      value: giftCode || params.orderCode,
+      hint: giftCode
+        ? `Ref. ${params.orderCode}${memberCode ? ` · VIP ${memberCode}` : ""}`
+        : memberCode
+          ? `VIP · ${memberCode}`
+          : undefined,
     },
     ctaLabel: c.ctaLabel,
     ctaUrl: vipUrl,
-    text: c.text,
+    text: finalText,
     lang: locale,
   });
 
@@ -1170,6 +1461,66 @@ export async function sendVipInviteEmail(params: {
         "Нажмите кнопку ниже — код доступа и ваши данные заполнятся автоматически.",
       ].join("\n"),
     },
+    de: {
+      subject: "Dein privater ApazPlayer VIP-Zugang — Internationale Pakete & Mitgliedspläne",
+      badge: "PRIVATER VIP-ZUGANG",
+      headline: "Dein privater Mitgliederbereich ist bereit!",
+      ctaLabel: "Öffne meinen VIP-Bereich",
+      codeLabel: "Dein persönlicher Zugangscode",
+      macHintPrefix: "Vorab ausgefüllte MAC-Adresse:",
+      text: [
+        `Hallo${greetingName},`,
+        "",
+        "Hier ist dein persönlicher privater Zugang zu unserem vollständigen Katalog der Länderpakete (USA, UK, Kanada, Frankreich, Maghreb, Lateinamerika, Europa & weltweit) mit allen 4K/8K VOD-Plattformen (Netflix, Disney+, Prime Video, Apple TV+…).",
+        "",
+        "In deinem privaten Bereich kannst du:",
+        "• Alle Top-Kanäle nach Ländern durchsuchen",
+        "• Einen flexiblen Plan für 1 Monat, 3 Monate, 6 Monate oder 1 Jahr ohne automatische Verlängerung wählen",
+        "• Direkt auf deiner MAC-Adresse aktivieren",
+        "",
+        "Klicke einfach auf die Schaltfläche unten — dein Zugangscode und die Details werden automatisch vorab ausgefüllt.",
+      ].join("\n"),
+    },
+    it: {
+      subject: "Il tuo accesso VIP privato ApazPlayer — Pacchetti internazionali & Piani membri",
+      badge: "ACCESSO VIP PRIVATO",
+      headline: "Il tuo area membri privata è pronta!",
+      ctaLabel: "Apri la mia Area VIP",
+      codeLabel: "Il tuo codice di accesso personale",
+      macHintPrefix: "Indirizzo MAC precompilato:",
+      text: [
+        `Ciao${greetingName},`,
+        "",
+        "Ecco il tuo accesso personale e privato al nostro catalogo completo di pacchetti per paese (USA, UK, Canada, Francia, Maghreb, America Latina, Europa & Worldwide) con tutte le piattaforme VOD 4K/8K (Netflix, Disney+, Prime Video, Apple TV+…).",
+        "",
+        "All'interno della tua area privata, puoi:",
+        "• Sfogliare tutti i canali top inclusi per paese",
+        "• Scegliere un piano flessibile di 1 mese, 3 mesi, 6 mesi o 1 anno senza rinnovo automatico",
+        "• Attivare direttamente sul tuo indirizzo MAC",
+        "",
+        "Clicca semplicemente sul pulsante qui sotto — il tuo codice di accesso e i dettagli verranno precompilati automaticamente.",
+      ].join("\n"),
+    },
+    nl: {
+      subject: "Jouw privé ApazPlayer VIP-toegang — Internationale pakketten & Lidmaatschapsplannen",
+      badge: "PRIVÉ VIP-TOEGANG",
+      headline: "Jouw privé ledengebied is klaar!",
+      ctaLabel: "Open mijn VIP-gebied",
+      codeLabel: "Jouw persoonlijke toegangscode",
+      macHintPrefix: "Vooraf ingevuld MAC-adres:",
+      text: [
+        `Hallo${greetingName},`,
+        "",
+        "Hier is jouw persoonlijke privétoegang tot onze volledige catalogus van landpakketten (VS, VK, Canada, Frankrijk, Maghreb, Latijns-Amerika, Europa & Wereldwijd) met alle 4K/8K VOD-platforms (Netflix, Disney+, Prime Video, Apple TV+…).",
+        "",
+        "Binnen jouw privégebied kun je:",
+        "• Alle topkanalen per land doorbladeren",
+        "• Een flexibel plan van 1 maand, 3 maanden, 6 maanden of 1 jaar kiezen zonder automatische verlenging",
+        "• Direct activeren op jouw MAC-adres",
+        "",
+        "Klik eenvoudig op de knop hieronder — jouw toegangscode en details worden automatisch vooraf ingevuld.",
+      ].join("\n"),
+    },
   };
 
   const c = copy[locale];
@@ -1194,6 +1545,286 @@ export async function sendVipInviteEmail(params: {
     },
     ctaLabel: c.ctaLabel,
     ctaUrl: magicUrl,
+    hidePlayerDisclaimer: true,
+    text: c.text,
+    plainTextExtra: plainCodeExtra,
+    lang: locale,
+  });
+
+  return { sent: true, locale };
+}
+
+const VALID_LOCALES = new Set<MailLocale>(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru"]);
+
+export function normalizeMailLocale(
+  explicitLang?: string | null,
+  countryCode?: string | null
+): MailLocale {
+  const raw = String(explicitLang || "").trim().toLowerCase().slice(0, 2) as MailLocale;
+  if (VALID_LOCALES.has(raw)) return raw;
+  return resolveWelcomeLocale(countryCode);
+}
+
+/**
+ * Sends a clean welcome email with direct VIP Member Area magic link when a member
+ * registers their email address in /vip (via "My details" or their first message).
+ */
+export async function sendVipMemberWelcomeEmail(params: {
+  to: string;
+  memberCode: string;
+  macAddress?: string | null;
+  customerName?: string | null;
+  lang?: string | null;
+  countryCode?: string | null;
+}): Promise<{ sent: boolean; locale: MailLocale; reason?: string }> {
+  const cfg = getMailConfig();
+  if (!cfg) {
+    return { sent: false, locale: "fr", reason: "mail_not_configured" };
+  }
+
+  const locale = normalizeMailLocale(params.lang, params.countryCode);
+  const { memberCode: derivedCode, vipUrl } = buildVipMagicUrl({
+    macAddress: params.macAddress,
+    email: params.to,
+    locale,
+  });
+  const code = params.memberCode?.trim() || derivedCode || "";
+  const mac = params.macAddress?.trim().toUpperCase() || null;
+  const cleanName = (params.customerName || "").trim();
+  const greetingName = cleanName ? ` ${cleanName}` : "";
+
+  const qp = new URLSearchParams();
+  if (code) qp.set("code", code);
+  if (mac) qp.set("mac", mac);
+  qp.set("email", params.to.trim().toLowerCase());
+  qp.set("lang", locale);
+  const directUrl = code ? `https://panel.apazplayer.com/vip?${qp.toString()}` : vipUrl;
+
+  const copy: Record<
+    MailLocale,
+    {
+      subject: string;
+      badge: string;
+      headline: string;
+      ctaLabel: string;
+      codeLabel: string;
+      macHintPrefix: string;
+      text: string;
+    }
+  > = {
+    fr: {
+      subject: "Bienvenue dans votre Espace Membre VIP ApazPlayer",
+      badge: "ESPACE MEMBRE VIP",
+      headline: "Votre accès direct est enregistré !",
+      ctaLabel: "Ouvrir mon Espace Membre VIP",
+      codeLabel: "Votre Code Membre",
+      macHintPrefix: "Appareil associé :",
+      text: [
+        `Bonjour${greetingName},`,
+        "",
+        "Bienvenue dans votre Espace Membre VIP ApazPlayer ! Vos coordonnées ont bien été enregistrées.",
+        "",
+        "Gardez précieusement cet e-mail : le bouton ci-dessous vous permet de revenir à tout moment dans votre espace privé (messagerie directe avec le support, gestion de vos playlists, suivi de votre licence et packs VIP) sans avoir besoin de rescanner le QR code sur votre téléviseur.",
+        "",
+        "Nous restons à votre disposition si vous avez la moindre question.",
+      ].join("\n"),
+    },
+    en: {
+      subject: "Welcome to your ApazPlayer VIP Member Area",
+      badge: "VIP MEMBER AREA",
+      headline: "Your direct access link is ready!",
+      ctaLabel: "Open my VIP Member Area",
+      codeLabel: "Your Member Code",
+      macHintPrefix: "Linked device:",
+      text: [
+        `Hello${greetingName},`,
+        "",
+        "Welcome to your ApazPlayer VIP Member Area! Your contact details have been saved.",
+        "",
+        "Keep this email handy: the button below lets you return to your private area anytime (direct support messaging, playlist management, license status, and VIP passes) without needing to scan the QR code on your TV again.",
+        "",
+        "Feel free to reach out anytime if you have any questions.",
+      ].join("\n"),
+    },
+    es: {
+      subject: "Bienvenido a tu Área de Miembro VIP de ApazPlayer",
+      badge: "ÁREA MIEMBRO VIP",
+      headline: "¡Tu enlace de acceso directo está listo!",
+      ctaLabel: "Abrir mi Área Miembro VIP",
+      codeLabel: "Tu Código de Miembro",
+      macHintPrefix: "Dispositivo vinculado:",
+      text: [
+        `Hola${greetingName},`,
+        "",
+        "¡Bienvenido a tu Área de Miembro VIP de ApazPlayer! Tus datos de contacto se han guardado correctamente.",
+        "",
+        "Guarda este correo: el botón de abajo te permite volver a tu espacio privado en cualquier momento (mensajería directa con soporte, gestión de playlists, estado de tu licencia y packs VIP) sin tener que volver a escanear el código QR en tu televisor.",
+        "",
+        "Quedamos a tu disposición para cualquier consulta.",
+      ].join("\n"),
+    },
+    pt: {
+      subject: "Bem-vindo à sua Área de Membro VIP ApazPlayer",
+      badge: "ÁREA MEMBRO VIP",
+      headline: "O seu link de acesso direto está pronto!",
+      ctaLabel: "Abrir minha Área Membro VIP",
+      codeLabel: "Seu Código de Membro",
+      macHintPrefix: "Dispositivo associado:",
+      text: [
+        `Olá${greetingName},`,
+        "",
+        "Bem-vindo à sua Área de Membro VIP ApazPlayer! Os seus dados de contacto foram guardados com sucesso.",
+        "",
+        "Guarde este e-mail: o botão abaixo permite-lhe regressar à sua área privada a qualquer momento (mensagens diretas com o suporte, gestão de playlists, estado da licença e packs VIP) sem precisar de ler novamente o código QR na sua TV.",
+        "",
+        "Estamos à sua disposição para qualquer dúvida.",
+      ].join("\n"),
+    },
+    ar: {
+      subject: "مرحباً بك في مساحة الأعضاء VIP الخاصة بك على ApazPlayer",
+      badge: "مساحة الأعضاء VIP",
+      headline: "رابط الدخول المباشر جاهز الآن!",
+      ctaLabel: "فتح مساحة الأعضاء VIP",
+      codeLabel: "رمز العضو الخاص بك",
+      macHintPrefix: "الجهاز المرتبط:",
+      text: [
+        `مرحباً${greetingName}،`,
+        "",
+        "أهلاً بك في مساحة الأعضاء VIP الخاصة بك على ApazPlayer! تم حفظ بيانات التواصل الخاصة بك بنجاح.",
+        "",
+        "احتفظ بهذا البريد الإلكتروني: يتيح لك الزر أدناه العودة في أي وقت إلى مساحتك الخاصة (المراسلة المباشرة مع الدعم، إدارة قوائم التشغيل، متابعة الترخيص وباقات VIP) دون الحاجة لإعادة مسح رمز QR على التلفاز.",
+        "",
+        "نحن دائماً في خدمتك لأي استفسار.",
+      ].join("\n"),
+    },
+    de: {
+      subject: "Willkommen in deinem ApazPlayer VIP-Mitgliederbereich",
+      badge: "VIP MITGLIEDERBEREICH",
+      headline: "Dein direkter Zugangslink ist bereit!",
+      ctaLabel: "Öffne meinen VIP-Mitgliederbereich",
+      codeLabel: "Dein Mitgliedscode",
+      macHintPrefix: "Verknüpftes Gerät:",
+      text: [
+        `Hallo${greetingName},`,
+        "",
+        "Willkommen in deinem ApazPlayer VIP-Mitgliederbereich! Deine Kontaktdaten wurden gespeichert.",
+        "",
+        "Bewahre diese E-Mail auf: Der Button unten ermöglicht es dir, jederzeit in deinen privaten Bereich zurückzukehren (direkte Unterstützung, Playlist-Verwaltung, Lizenzstatus und VIP-Pässe), ohne den QR-Code auf deinem Fernseher erneut scannen zu müssen.",
+        "",
+        "Zögere nicht, dich jederzeit zu melden, wenn du Fragen hast.",
+      ].join("\n"),
+    },
+    it: {
+      subject: "Benvenuto nella tua Area Membri VIP di ApazPlayer",
+      badge: "AREA MEMBRI VIP",
+      headline: "Il tuo link di accesso diretto è pronto!",
+      ctaLabel: "Apri la mia Area Membri VIP",
+      codeLabel: "Il tuo Codice Membri",
+      macHintPrefix: "Dispositivo collegato:",
+      text: [
+        `Ciao${greetingName},`,
+        "",
+        "Benvenuto nella tua Area Membri VIP di ApazPlayer! I tuoi dati di contatto sono stati salvati.",
+        "",
+        "Tieni questa email a portata di mano: il pulsante qui sotto ti consente di tornare nella tua area privata in qualsiasi momento (messaggistica diretta con il supporto, gestione delle playlist, stato della licenza e pass VIP) senza dover scansionare nuovamente il codice QR sulla tua TV.",
+        "",
+        "Non esitare a contattarci in qualsiasi momento se hai domande.",
+      ].join("\n"),
+    },
+    nl: {
+      subject: "Welkom in jouw ApazPlayer VIP Ledengebied",
+      badge: "VIP LEDEN GEBIED",
+      headline: "Jouw directe toeganglink is klaar!",
+      ctaLabel: "Open mijn VIP Ledengebied",
+      codeLabel: "Jouw Leden Code",
+      macHintPrefix: "Gekoppeld apparaat:",
+      text: [
+        `Hallo${greetingName},`,
+        "",
+        "Welkom in jouw ApazPlayer VIP Ledengebied! Jouw contactgegevens zijn opgeslagen.",
+        "",
+        "Bewaar deze e-mail: de knop hieronder laat je op elk moment terugkeren naar jouw privégebied (directe ondersteuning, afspeellijstbeheer, licentiestatus en VIP-passen) zonder dat je de QR-code op je tv opnieuw hoeft te scannen.",
+        "",
+        "Neem gerust contact met ons op als je vragen hebt.",
+      ].join("\n"),
+    },
+    ja: {
+      subject: "ApazPlayer VIPメンバーエリアへようこそ",
+      badge: "VIPメンバーエリア",
+      headline: "専用ダイレクトリンクをお届けします",
+      ctaLabel: "VIPメンバーエリアを開く",
+      codeLabel: "メンバーコード",
+      macHintPrefix: "連携デバイス：",
+      text: [
+        `${cleanName ? `${cleanName}様` : "お客様"}`,
+        "",
+        "ApazPlayer VIPメンバーエリアへようこそ！ご連絡先を登録いたしました。",
+        "",
+        "このメールを保存しておくと、下のボタンからいつでも専用エリア（サポートへの直接メッセージ、プレイリスト管理、ライセンス確認、VIPパック）へアクセスでき、テレビのQRコードを再スキャンする必要がありません。",
+        "",
+        "ご不明な点がございましたら、いつでもお気軽にお問い合わせください。",
+      ].join("\n"),
+    },
+    zh: {
+      subject: "欢迎来到您的 ApazPlayer VIP 会员专区",
+      badge: "VIP 会员专区",
+      headline: "您的专属直达链接已准备好！",
+      ctaLabel: "打开我的 VIP 会员专区",
+      codeLabel: "您的会员代码",
+      macHintPrefix: "已关联设备：",
+      text: [
+        `您好${greetingName}，`,
+        "",
+        "欢迎来到您的 ApazPlayer VIP 会员专区！您的联系方式已成功保存。",
+        "",
+        "请保存此邮件：点击下方按钮即可随时返回您的专属专区（与客服直接沟通、管理播放列表、查看授权状态及 VIP 套餐），无需再次扫描电视上的二维码。",
+        "",
+        "如有任何疑问，欢迎随时联系我们。",
+      ].join("\n"),
+    },
+    ru: {
+      subject: "Добро пожаловать в ваш VIP-кабинет ApazPlayer",
+      badge: "VIP-КАБИНЕТ УЧАСТНИКА",
+      headline: "Ваша прямая ссылка для входа готова!",
+      ctaLabel: "Открыть мой VIP-кабинет",
+      codeLabel: "Ваш код участника",
+      macHintPrefix: "Привязанное устройство:",
+      text: [
+        `Здравствуйте${greetingName}!`,
+        "",
+        "Добро пожаловать в ваш VIP-кабинет ApazPlayer! Ваши контактные данные успешно сохранены.",
+        "",
+        "Сохраните это письмо: кнопка ниже позволяет в любой момент вернуться в ваш личный кабинет (прямой чат с поддержкой, управление плейлистами, статус лицензии и VIP-пакеты) без повторного сканирования QR-кода на телевизоре.",
+        "",
+        "Если у вас возникнут вопросы, мы всегда на связи.",
+      ].join("\n"),
+    },
+  };
+
+  const c = copy[locale];
+  const plainCodeExtra = [
+    "",
+    ...(code ? [`${c.codeLabel}: ${code}`] : []),
+    ...(mac ? [`${c.macHintPrefix} ${mac}`] : []),
+    directUrl,
+  ].join("\n");
+
+  await sendSupportEmail({
+    to: params.to,
+    replyTo: cfg.user,
+    subject: c.subject,
+    badge: c.badge,
+    headline: c.headline,
+    includeSignature: true,
+    highlightCode: code
+      ? {
+          label: c.codeLabel,
+          value: code,
+          hint: mac ? `${c.macHintPrefix} ${mac}` : undefined,
+        }
+      : undefined,
+    ctaLabel: c.ctaLabel,
+    ctaUrl: directUrl,
     hidePlayerDisclaimer: true,
     text: c.text,
     plainTextExtra: plainCodeExtra,

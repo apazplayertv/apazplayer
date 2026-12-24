@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { writeAuditLog } from "@/lib/auth";
 import { verifyPayPalWebhookSignature } from "@/lib/payments/paypal";
 import { fulfillCompletedPayment } from "@/lib/payments/fulfillment";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
+import { sendAdminTelegramAlert } from "@/lib/telegram";
 
 export async function POST(request: Request) {
   const rawBody = await request.text();
@@ -90,6 +92,29 @@ export async function POST(request: Request) {
     return NextResponse.json({ received: true });
   } catch (err) {
     console.error("[paypal webhook] error:", err);
+    const errObj = err as { message?: string; code?: string } | null;
+    const errMsg = errObj?.message || String(err);
+    await Promise.all([
+      writeAuditLog({
+        actorRole: "payment_webhook",
+        action: "payment.paypal.webhook_error",
+        targetType: "payment",
+        targetId: "paypal_webhook",
+        metadata: {
+          error_code: errObj?.code || null,
+          error_message: errMsg,
+        },
+      }).catch(() => {}),
+      sendAdminTelegramAlert({
+        title: "🚨 ERREUR WEBHOOK PAYPAL",
+        lines: [
+          "Le traitement d'un webhook PayPal a échoué (HTTP 500) :",
+          `Erreur : ${errObj?.code ? `[${errObj.code}] ` : ""}${errMsg}`,
+        ],
+        ctaLabel: "Ouvrir le panel Admin",
+        ctaUrl: "https://panel.apazplayer.com/admin",
+      }).catch(() => {}),
+    ]);
     return NextResponse.json(
       { error: "Erreur traitement webhook PayPal." },
       { status: 500 }

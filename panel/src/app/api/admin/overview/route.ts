@@ -1,11 +1,14 @@
+import { getExcludedVipTestIps, isExcludedVipTestIp } from "@/lib/vip-analytics-filters";
 import { NextResponse } from "next/server";
 import { requirePanelUser } from "@/lib/auth";
-import { computeEffectiveLicense } from "@/lib/crypto";
+import { computeEffectiveLicense, isPs5FreeOfferDevice } from "@/lib/crypto";
 import { extractDeviceContact, stripContactFromNote } from "@/lib/device-contact";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
 import { deriveDeviceMemberCode } from "@/lib/vip-auth";
+import { backfillMissingMemberCodes } from "@/lib/vip-device";
 import { detectReviewBot } from "@/lib/review-bot-detector";
+import { resolveVipPassMaps } from "@/lib/vip-pass";
 
 export async function GET(request: Request) {
   const auth = await requirePanelUser(["super_admin"]);
@@ -23,6 +26,7 @@ export async function GET(request: Request) {
     resellersRes,
     paymentsRes,
     pendingPaymentsRes,
+    pendingStripePaymentsRes,
     vouchersRes,
     plansRes,
     appsRes,
@@ -30,11 +34,15 @@ export async function GET(request: Request) {
     vipLoginsRes,
     vipTicketsRes,
     vipOrderAuditsRes,
+    vipBonusClaimsRes,
+    vipBonusActiveRes,
+    vipBonusFollowupRes,
+    vipBonusFollowupAuditsRes,
   ] = await Promise.all([
     admin
       .from("devices")
       .select(
-        "id, app_id, mac_address, platform, app_version, country_code, city, latitude, longitude, last_ip, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, contact_email, contact_name, contact_phone, contact_updated_at, transfer_count, last_seen_at, created_at"
+        "id, app_id, mac_address, member_code, platform, app_version, country_code, city, latitude, longitude, last_ip, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, contact_email, contact_name, contact_phone, contact_updated_at, transfer_count, last_seen_at, created_at"
       )
       .order("last_seen_at", { ascending: false })
       .limit(300),
@@ -62,6 +70,15 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false })
       .limit(50),
     admin
+      .from("payments")
+      .select(
+        "id, provider, provider_order_id, kind, amount_cents, currency, status, credits_amount, device_id, reseller_id, customer_email, metadata, created_at"
+      )
+      .eq("provider", "stripe")
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(30),
+    admin
       .from("vouchers")
       .select("id, code, app_id, plan, redeemed_by_device_id, redeemed_at, expires_at, note, created_at")
       .order("created_at", { ascending: false })
@@ -84,7 +101,7 @@ export async function GET(request: Request) {
       .select("id, action, target_id, metadata, ip_address, created_at")
       .in("action", ["vip.member_login", "vip.code_login"])
       .order("created_at", { ascending: false })
-      .limit(2000),
+      .limit(500),
     admin
       .from("support_tickets")
       .select(
@@ -102,9 +119,46 @@ export async function GET(request: Request) {
         "vip.stripe_paid",
         "boutique.order_authorized",
         "boutique.order_paid",
+        "admin.device.set_vip_pass",
       ])
       .order("created_at", { ascending: false })
-      .limit(150),
+      .limit(500),
+    admin
+      .from("vip_bonus_claims")
+      .select("id, device_id, mac_address, member_code, contact_name, contact_email, contact_phone, lang, status, claimed_at")
+      .eq("status", "pending")
+      .order("claimed_at", { ascending: false })
+      .limit(25),
+    admin
+      .from("vip_bonus_claims")
+      .select(
+        "id, device_id, mac_address, member_code, contact_name, contact_email, contact_phone, lang, duration_hours, activated_at, ends_at"
+      )
+      .eq("status", "active")
+      .not("ends_at", "is", null)
+      .gt("ends_at", new Date().toISOString())
+      .order("ends_at", { ascending: false })
+      .limit(100),
+    admin
+      .from("vip_bonus_claims")
+      .select(
+        "id, device_id, mac_address, member_code, contact_name, contact_email, contact_phone, lang, status, duration_hours, claimed_at, activated_at, ends_at"
+      )
+      .in("status", ["active", "expired"])
+      .not("ends_at", "is", null)
+      .lte("ends_at", new Date().toISOString())
+      .order("ends_at", { ascending: false })
+      .limit(25),
+    admin
+      .from("audit_logs")
+      .select("target_id, action, metadata, created_at")
+      .in("action", [
+        "vip.bonus_followup_sent",
+        "vip.bonus_followup_dismissed",
+        "vip.pass24h_nudge_sent",
+      ])
+      .order("created_at", { ascending: false })
+      .limit(250),
   ]);
 
   // Aggregate VIP member logins per device (by target_id and by MAC)
@@ -119,7 +173,9 @@ export async function GET(request: Request) {
     created_at: string;
   }> = [];
 
+  const excludedVipTestIps = getExcludedVipTestIps();
   for (const row of vipLoginsRes.data || []) {
+    if (isExcludedVipTestIp(row.ip_address, excludedVipTestIps)) continue;
     const meta = (row.metadata || {}) as Record<string, unknown>;
     const code = typeof meta.code === "string" ? meta.code : "";
     const mac = typeof meta.mac === "string" ? meta.mac.trim().toUpperCase() : null;
@@ -157,8 +213,12 @@ export async function GET(request: Request) {
     }
   }
 
-  let deviceRows = (devicesRes.data || []) as Array<Record<string, unknown>>;
-  if (devicesRes.error && /latitude|longitude/i.test(devicesRes.error.message || "")) {
+  let deviceRows = ((devicesRes.data || []) as unknown) as Array<Record<string, unknown>>;
+  let hasMemberCodeColumn = true;
+  if (devicesRes.error && /member_code|latitude|longitude|contact_/i.test(devicesRes.error.message || "")) {
+    if (/member_code/i.test(devicesRes.error.message || "")) {
+      hasMemberCodeColumn = false;
+    }
     const fallbackRes = await admin
       .from("devices")
       .select(
@@ -166,7 +226,10 @@ export async function GET(request: Request) {
       )
       .order("last_seen_at", { ascending: false })
       .limit(300);
-    deviceRows = (fallbackRes.data || []) as Array<Record<string, unknown>>;
+    deviceRows = ((fallbackRes.data || []) as unknown) as Array<Record<string, unknown>>;
+  } else if (hasMemberCodeColumn && deviceRows.length > 0) {
+    // Auto-backfill `member_code` on existing rows opportunistically (zero downtime)
+    void backfillMissingMemberCodes(admin, deviceRows, 50);
   }
 
   // Compter les playlists uniquement pour les appareils chargés (évite le plafond 1000 lignes de PostgREST)
@@ -193,6 +256,30 @@ export async function GET(request: Request) {
   }
 
   const now = new Date();
+  const vipPassMaps = resolveVipPassMaps({
+    audits: vipOrderAuditsRes.data || [],
+    payments: paymentsRes.data || [],
+    nowMs: now.getTime(),
+  });
+  const activeBonusByDeviceId = new Map<string, { duration_hours: number; activated_at: string; ends_at: string }>();
+  const activeBonusByMac = new Map<string, { duration_hours: number; activated_at: string; ends_at: string }>();
+  if (!vipBonusActiveRes.error) {
+    for (const c of vipBonusActiveRes.data || []) {
+      if (!c.ends_at) continue;
+      const entry = {
+        duration_hours: c.duration_hours || 24,
+        activated_at: c.activated_at || c.ends_at,
+        ends_at: c.ends_at,
+      };
+      if (c.device_id && !activeBonusByDeviceId.has(c.device_id)) {
+        activeBonusByDeviceId.set(c.device_id, entry);
+      }
+      const macNorm = c.mac_address ? String(c.mac_address).trim().toUpperCase() : "";
+      if (macNorm && !activeBonusByMac.has(macNorm)) {
+        activeBonusByMac.set(macNorm, entry);
+      }
+    }
+  }
   const allDevices = deviceRows.map((raw) => {
     const d = raw as unknown as DeviceRow;
     const eff = computeEffectiveLicense(d, now);
@@ -200,6 +287,14 @@ export async function GET(request: Request) {
     const vipInfo =
       vipByDeviceId.get(d.id) ||
       (d.mac_address ? vipByMac.get(d.mac_address.toUpperCase()) : undefined);
+    const activeBonus =
+      activeBonusByDeviceId.get(d.id) ||
+      (d.mac_address ? activeBonusByMac.get(d.mac_address.toUpperCase()) : undefined) ||
+      null;
+    const vipPass =
+      vipPassMaps.byDeviceId.get(d.id) ||
+      (d.mac_address ? vipPassMaps.byMac.get(d.mac_address.toUpperCase()) : undefined) ||
+      null;
     const playlistsCount = playlistCounts.get(d.id) || 0;
     const localSourcesCount = Number(d.local_sources_count || 0);
     const lastIp = typeof raw.last_ip === "string" ? raw.last_ip : null;
@@ -224,6 +319,10 @@ export async function GET(request: Request) {
       member_code: d.mac_address ? deriveDeviceMemberCode(d.mac_address) : null,
       vip_login_count: vipInfo?.count || 0,
       vip_last_login_at: vipInfo?.lastAt || null,
+      vip_pass_plan: vipPass?.plan || null,
+      vip_pass_label: vipPass?.label || null,
+      vip_pass_expires_at: vipPass?.expires_at || null,
+      vip_pass_source: vipPass?.source || null,
       latitude: typeof d.latitude === "number" ? d.latitude : null,
       longitude: typeof d.longitude === "number" ? d.longitude : null,
       playlists_count: playlistsCount,
@@ -231,6 +330,7 @@ export async function GET(request: Request) {
       local_xtream_count: Number(d.local_xtream_count || 0),
       local_m3u_count: Number(d.local_m3u_count || 0),
       effective_status: eff.status,
+      is_ps5_free_offer: eff.status === "active_1y" && isPs5FreeOfferDevice(d),
       days_remaining: eff.daysRemaining,
     };
   });
@@ -241,6 +341,8 @@ export async function GET(request: Request) {
           total_devices?: number;
           trial_devices?: number;
           active_1y?: number;
+          paid_1y?: number;
+          free_ps5_1y?: number;
           active_lifetime?: number;
           expired_devices?: number;
           banned_devices?: number;
@@ -254,6 +356,8 @@ export async function GET(request: Request) {
   const byPlatform: Record<string, number> = rpcKpis?.by_platform || {};
   let trialCount = rpcKpis?.trial_devices ?? 0;
   let active1yCount = rpcKpis?.active_1y ?? 0;
+  let paid1yCount = rpcKpis?.paid_1y ?? 0;
+  let freePs51yCount = rpcKpis?.free_ps5_1y ?? 0;
   let activeLifetimeCount = rpcKpis?.active_lifetime ?? 0;
   let expiredCount = rpcKpis?.expired_devices ?? 0;
   let bannedCount = rpcKpis?.banned_devices ?? 0;
@@ -264,16 +368,37 @@ export async function GET(request: Request) {
       const platKey = /vega/i.test(d.app_version || "") ? "vega_os" : d.platform;
       byPlatform[platKey] = (byPlatform[platKey] || 0) + 1;
       if (d.effective_status === "trial") trialCount++;
-      else if (d.effective_status === "active_1y") active1yCount++;
-      else if (d.effective_status === "active_lifetime") activeLifetimeCount++;
+      else if (d.effective_status === "active_1y") {
+        active1yCount++;
+        if (d.is_ps5_free_offer) freePs51yCount++;
+        else paid1yCount++;
+      } else if (d.effective_status === "active_lifetime") activeLifetimeCount++;
       else if (d.effective_status === "expired") expiredCount++;
       else if (d.effective_status === "banned") bannedCount++;
     }
+  } else if (rpcKpis.free_ps5_1y === undefined || rpcKpis.paid_1y === undefined) {
+    // Fallback exact count when migration 022 has not yet been applied in Supabase
+    const freePs5Res = await admin
+      .from("devices")
+      .select("id", { count: "exact", head: true })
+      .eq("platform", "ps5")
+      .eq("status", "active_1y")
+      .is("license_activated_at", null)
+      .gt("license_expires_at", now.toISOString());
+    if (!freePs5Res.error && typeof freePs5Res.count === "number") {
+      freePs51yCount = freePs5Res.count;
+    } else {
+      freePs51yCount = allDevices.filter((d) => d.is_ps5_free_offer).length;
+    }
+    paid1yCount = Math.max(0, active1yCount - freePs51yCount);
   }
 
-  const paidTotal = active1yCount + activeLifetimeCount;
+  const paidTotal = paid1yCount + activeLifetimeCount;
+  const conversionDenominator = Math.max(0, totalDevicesCount - freePs51yCount);
   const conversionRate =
-    totalDevicesCount > 0 ? Math.round((paidTotal / totalDevicesCount) * 1000) / 10 : 0;
+    conversionDenominator > 0
+      ? Math.round((paidTotal / conversionDenominator) * 1000) / 10
+      : 0;
 
   let b2cRevenueCents = rpcKpis?.b2c_revenue_cents ?? 0;
   let b2bRevenueCents = rpcKpis?.b2b_revenue_cents ?? 0;
@@ -304,7 +429,7 @@ export async function GET(request: Request) {
     if (d.mac_address) deviceByMac.set(d.mac_address.toUpperCase(), d);
   }
 
-  // Fetch any devices referenced by payments that fell outside the 300 most recently seen devices
+  // Fetch any devices referenced by payments, VIP orders or VIP bonus claims that fell outside the 300 most recently seen devices
   const missingPaymentDeviceIds = new Set<string>();
   const missingPaymentMacs = new Set<string>();
   for (const p of paymentsRes.data || []) {
@@ -316,6 +441,29 @@ export async function GET(request: Request) {
       missingPaymentMacs.add(metaMac.toUpperCase());
     }
   }
+  for (const t of vipTicketsRes.data || []) {
+    const macNorm = t.mac_address ? t.mac_address.trim().toUpperCase() : null;
+    if (macNorm && !deviceByMac.has(macNorm)) {
+      missingPaymentMacs.add(macNorm);
+    }
+  }
+  for (const c of [
+    ...(vipBonusClaimsRes.data || []),
+    ...(vipBonusActiveRes.data || []),
+    ...(vipBonusFollowupRes.data || []),
+  ]) {
+    const macNorm = c.mac_address ? c.mac_address.trim().toUpperCase() : null;
+    if (c.device_id && !deviceById.has(c.device_id)) {
+      missingPaymentDeviceIds.add(c.device_id);
+    } else if (macNorm && !deviceByMac.has(macNorm)) {
+      missingPaymentMacs.add(macNorm);
+    }
+  }
+  for (const v of vouchersRes.data || []) {
+    if (v.redeemed_by_device_id && !deviceById.has(v.redeemed_by_device_id)) {
+      missingPaymentDeviceIds.add(v.redeemed_by_device_id);
+    }
+  }
   if (missingPaymentDeviceIds.size > 0 || missingPaymentMacs.size > 0) {
     const extraQueries = [];
     if (missingPaymentDeviceIds.size > 0) {
@@ -323,7 +471,7 @@ export async function GET(request: Request) {
         admin
           .from("devices")
           .select(
-            "id, app_id, mac_address, platform, app_version, country_code, city, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, transfer_count, last_seen_at, created_at"
+            "id, app_id, mac_address, platform, app_version, country_code, city, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, contact_email, contact_name, contact_phone, transfer_count, last_seen_at, created_at"
           )
           .in("id", Array.from(missingPaymentDeviceIds))
       );
@@ -333,7 +481,7 @@ export async function GET(request: Request) {
         admin
           .from("devices")
           .select(
-            "id, app_id, mac_address, platform, app_version, country_code, city, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, transfer_count, last_seen_at, created_at"
+            "id, app_id, mac_address, platform, app_version, country_code, city, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, contact_email, contact_name, contact_phone, transfer_count, last_seen_at, created_at"
           )
           .in("mac_address", Array.from(missingPaymentMacs))
       );
@@ -356,6 +504,10 @@ export async function GET(request: Request) {
           member_code: d.mac_address ? deriveDeviceMemberCode(d.mac_address) : null,
           vip_login_count: vipInfo?.count || 0,
           vip_last_login_at: vipInfo?.lastAt || null,
+          vip_pass_plan: null,
+          vip_pass_label: null,
+          vip_pass_expires_at: null,
+          vip_pass_source: null,
           latitude: null,
           longitude: null,
           playlists_count: playlistCounts.get(d.id) || 0,
@@ -363,6 +515,7 @@ export async function GET(request: Request) {
           local_xtream_count: Number(d.local_xtream_count || 0),
           local_m3u_count: Number(d.local_m3u_count || 0),
           effective_status: eff.status,
+          is_ps5_free_offer: eff.status === "active_1y" && isPs5FreeOfferDevice(d),
           days_remaining: eff.daysRemaining,
           is_review_bot: false,
           review_bot_vendor: null,
@@ -389,8 +542,14 @@ export async function GET(request: Request) {
       null;
     const mac = matchedDevice?.mac_address || metaMac;
     const resellerName = p.reseller_id ? resellerNameById.get(p.reseller_id) || null : null;
+    const customerName =
+      (typeof meta.customer_name === "string" && meta.customer_name.trim() ? meta.customer_name.trim() : null) ||
+      (typeof meta.contact_name === "string" && meta.contact_name.trim() ? meta.contact_name.trim() : null) ||
+      matchedDevice?.contact_name ||
+      null;
     return {
       ...p,
+      customer_name: customerName,
       device_id: matchedDevice?.id || p.device_id || null,
       mac_address: mac,
       device_country_code: matchedDevice?.country_code || null,
@@ -405,6 +564,7 @@ export async function GET(request: Request) {
       device_handshake_count: matchedDevice ? matchedDevice.handshake_count : null,
       device_effective_status: matchedDevice?.effective_status || null,
       reseller_name: resellerName,
+      admin_seen_at: typeof meta.admin_seen_at === "string" ? meta.admin_seen_at : null,
     };
   });
 
@@ -422,6 +582,36 @@ export async function GET(request: Request) {
       reseller_name: resellerName,
       reference: typeof meta.reference === "string" ? meta.reference : null,
       payer_note: typeof meta.payer_note === "string" ? meta.payer_note : null,
+    };
+  });
+
+  const enrichedPendingStripePayments = (pendingStripePaymentsRes.data || []).map((p) => {
+    const meta = (p.metadata || {}) as Record<string, unknown>;
+    const dev = p.device_id ? deviceById.get(p.device_id) : undefined;
+    const mac =
+      dev?.mac_address ||
+      (typeof meta.mac_address === "string" ? meta.mac_address : null);
+    const resellerName =
+      (p.reseller_id ? resellerNameById.get(p.reseller_id) : null) ||
+      (typeof meta.reseller_name === "string" ? meta.reseller_name : null);
+    const email =
+      p.customer_email ||
+      (typeof meta.contact_email === "string" ? meta.contact_email : null) ||
+      dev?.contact_email ||
+      null;
+    return {
+      ...p,
+      customer_name:
+        (typeof meta.customer_name === "string" && meta.customer_name.trim() ? meta.customer_name.trim() : null) ||
+        (typeof meta.contact_name === "string" && meta.contact_name.trim() ? meta.contact_name.trim() : null) ||
+        dev?.contact_name ||
+        null,
+      customer_email: email,
+      mac_address: mac,
+      reseller_name: resellerName,
+      device_platform: dev?.platform || null,
+      device_effective_status: dev?.effective_status || null,
+      pack_label: typeof meta.pack_label === "string" ? meta.pack_label : null,
     };
   });
 
@@ -551,6 +741,8 @@ export async function GET(request: Request) {
       mac_address: t.mac_address,
       platform: matchedDev?.platform || t.platform || null,
       device_id: matchedDev?.id || null,
+      country_code: matchedDev?.country_code || null,
+      city: matchedDev?.city || null,
       panel_bouquet: meta?.panel_bouquet || null,
       plan_id: meta?.plan_id || null,
       plan_label: meta?.plan_label || null,
@@ -571,12 +763,81 @@ export async function GET(request: Request) {
     return Date.parse(b.updated_at || b.created_at) - Date.parse(a.updated_at || a.created_at);
   });
 
+  // Compute 24h post-activation bonus follow-ups not yet contacted or dismissed for the current cycle
+  const handledFollowupAtById = new Map<string, number>();
+  const lastNudgeByKey = new Map<string, { at: string; auto: boolean }>();
+  const recordNudge = (key: string | null | undefined, createdAt: string, auto: boolean) => {
+    if (!key) return;
+    const prev = lastNudgeByKey.get(key);
+    if (!prev || createdAt > prev.at) lastNudgeByKey.set(key, { at: createdAt, auto });
+  };
+  for (const row of vipBonusFollowupAuditsRes.data || []) {
+    if (row.action === "vip.pass24h_nudge_sent") {
+      const createdAt = row.created_at || "";
+      if (!createdAt) continue;
+      const meta = (row.metadata || {}) as Record<string, unknown>;
+      const isAuto = Boolean(meta.auto);
+      if (row.target_id) recordNudge(`id:${row.target_id}`, createdAt, isAuto);
+      if (typeof meta.device_id === "string" && meta.device_id) {
+        recordNudge(`dev:${meta.device_id}`, createdAt, isAuto);
+      }
+      if (typeof meta.mac === "string" && meta.mac.trim()) {
+        recordNudge(`mac:${meta.mac.trim().toUpperCase()}`, createdAt, isAuto);
+      }
+      continue;
+    }
+    if (!row.target_id) continue;
+    const ts = Date.parse(row.created_at || "");
+    if (!Number.isFinite(ts)) continue;
+    const prev = handledFollowupAtById.get(row.target_id) ?? -Infinity;
+    if (ts > prev) handledFollowupAtById.set(row.target_id, ts);
+  }
+  const enrichedBonusClaims = (vipBonusClaimsRes.error ? [] : vipBonusClaimsRes.data || []).map((c) => {
+    const macNorm = c.mac_address ? c.mac_address.trim().toUpperCase() : null;
+    const matchedDev =
+      (c.device_id ? deviceById.get(c.device_id) : undefined) ||
+      (macNorm ? deviceByMac.get(macNorm) : undefined) ||
+      null;
+    return {
+      ...c,
+      device_id: c.device_id || matchedDev?.id || null,
+      country_code: matchedDev?.country_code || null,
+      city: matchedDev?.city || null,
+    };
+  });
+
+  const vipBonusFollowups = vipBonusFollowupRes.error
+    ? []
+    : (vipBonusFollowupRes.data || [])
+        .filter((c) => {
+          const endsMs = Date.parse(c.ends_at || "");
+          if (!Number.isFinite(endsMs)) return false;
+          const handledMs = handledFollowupAtById.get(c.id);
+          return handledMs === undefined || handledMs < endsMs;
+        })
+        .map((c) => {
+          const macNorm = c.mac_address ? c.mac_address.trim().toUpperCase() : null;
+          const matchedDev =
+            (c.device_id ? deviceById.get(c.device_id) : undefined) ||
+            (macNorm ? deviceByMac.get(macNorm) : undefined) ||
+            null;
+          return {
+            ...c,
+            device_id: c.device_id || matchedDev?.id || null,
+            country_code: matchedDev?.country_code || null,
+            city: matchedDev?.city || null,
+          };
+        });
+
   return NextResponse.json({
     profile: auth.profile,
     kpis: {
       total_devices: totalDevicesCount,
       trial_devices: trialCount,
       active_1y: active1yCount,
+      paid_1y: paid1yCount,
+      free_ps5_1y: freePs51yCount,
+      paid_devices: paidTotal,
       active_lifetime: activeLifetimeCount,
       expired_devices: expiredCount,
       banned_devices: bannedCount,
@@ -592,8 +853,19 @@ export async function GET(request: Request) {
     resellers: resellersRes.data || [],
     payments: enrichedPayments,
     pending_payments: enrichedPendingPayments,
+    pending_stripe_payments: enrichedPendingStripePayments,
     vip_orders: vipOrders,
-    vouchers: vouchersRes.data || [],
+    vip_bonus_claims: enrichedBonusClaims,
+    vip_bonus_followups: vipBonusFollowups,
+    vouchers: (vouchersRes.data || []).map((v) => {
+      const dev = v.redeemed_by_device_id ? deviceById.get(v.redeemed_by_device_id) : undefined;
+      return {
+        ...v,
+        redeemed_by_member_code:
+          dev?.member_code || (dev?.mac_address ? deriveDeviceMemberCode(dev.mac_address) : null),
+        redeemed_by_mac: dev?.mac_address || null,
+      };
+    }),
     plans: plansRes.data || [],
     apps: appsRes.data || [],
     audit_logs: auditsRes.data || [],

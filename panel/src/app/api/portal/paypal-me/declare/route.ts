@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getPortalDevice } from "@/lib/auth";
-import { getMailConfig, sendSupportEmail } from "@/lib/mail";
 import { getPayPalMeHandle, isPayPalMeConfigured } from "@/lib/payments/paypal";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -10,11 +9,6 @@ const DeclareSchema = z.object({
   payer_email: z.string().trim().max(160).optional().default(""),
   payer_note: z.string().trim().max(300).optional().default(""),
 });
-
-function formatEurCents(cents: number, currency: string): string {
-  const value = (cents / 100).toFixed(2).replace(".", ",");
-  return `${value} ${currency.toUpperCase() === "EUR" ? "€" : currency.toUpperCase()}`;
-}
 
 export async function POST(request: Request) {
   const device = await getPortalDevice();
@@ -90,37 +84,6 @@ export async function POST(request: Request) {
       { error: "Impossible d'enregistrer votre déclaration de paiement." },
       { status: 500 }
     );
-  }
-
-  const mailCfg = getMailConfig();
-  if (mailCfg) {
-    const amount = formatEurCents(plan.price_cents, plan.currency);
-    try {
-      await sendSupportEmail({
-        to: mailCfg.user,
-        replyTo: body.payer_email && body.payer_email.includes("@") ? body.payer_email : undefined,
-        subject: `[À valider] Paiement PayPal.Me ${amount} — MAC ${device.mac_address}`,
-        badge: "PAYPAL.ME EN ATTENTE",
-        headline: `Paiement PayPal.Me déclaré : ${amount}`,
-        includeSignature: true,
-        ctaLabel: "Valider en 1 clic dans l'Admin",
-        ctaUrl: "https://panel.apazplayer.com/admin",
-        text: [
-          `Un client vient de déclarer un paiement via paypal.me/${getPayPalMeHandle()} :`,
-          "",
-          `Offre : ${plan.label}`,
-          `Montant attendu : ${amount}`,
-          `Adresse MAC : ${device.mac_address}`,
-          `Référence attendue : ${reference}`,
-          `E-mail / Nom PayPal : ${body.payer_email || "Non renseigné"}`,
-          ...(body.payer_note ? [`Note / ID transaction : ${body.payer_note}`] : []),
-          "",
-          "Vérifiez la réception sur votre compte PayPal puis cliquez sur « Valider & Activer » dans le panel Admin (onglet Paiements).",
-        ].join("\n"),
-      });
-    } catch (err) {
-      console.error("[portal paypal-me declare] email alert failed:", err);
-    }
   }
 
   return NextResponse.json({

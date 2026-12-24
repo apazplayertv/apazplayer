@@ -6,8 +6,24 @@ import {
   isStripeConfigured,
 } from "@/lib/payments/stripe";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
+import type { MailLocale } from "@/lib/mail";
+import { normalizeMailLocale } from "@/lib/welcome-email";
 
 export const runtime = "nodejs";
+
+const CANCEL_AUTH_MESSAGE: Record<MailLocale, string> = {
+  fr: "❌ Empreinte Stripe annulée manuellement par l'équipe. Aucun montant n'a été débité sur votre carte.",
+  en: "❌ Stripe pre-authorization cancelled by our team. No amount has been charged to your card.",
+  es: "❌ Preautorización de Stripe cancelada por nuestro equipo. No se ha realizado ningún cargo en tu tarjeta.",
+  pt: "❌ Pré-autorização do Stripe cancelada pela nossa equipe. Nenhum valor foi cobrado no seu cartão.",
+  ar: "❌ تم إلغاء الحجز المبدئي في Stripe من قِبل فريقنا. لم يتم خصم أي مبلغ من بطاقتك.",
+  ja: "❌ Stripeの仮押さえは担当チームによりキャンセルされました。カードへの請求は一切発生していません。",
+  zh: "❌ 我们的团队已取消 Stripe 预授权。您的银行卡未被扣款。",
+  ru: "❌ Предавторизация Stripe отменена нашей командой. С вашей карты ничего не списано.",
+  de: "❌ Stripe-Vorautorisierung wurde von unserem Team storniert. Ihrer Karte wurde kein Betrag belastet.",
+  it: "❌ Pre-autorizzazione Stripe annullata dal nostro team. Nessun importo è stato addebitato sulla tua carta.",
+  nl: "❌ Stripe-pre-autorisatie geannuleerd door ons team. Er is geen bedrag van je kaart afgeschreven.",
+};
 
 export async function POST(
   _request: Request,
@@ -93,10 +109,23 @@ export async function POST(
         .eq("ticket_code", orderCode)
         .maybeSingle();
       if (ticket?.id) {
+        let countryCode: string | null = null;
+        if (payment.device_id) {
+          const { data: dev } = await admin
+            .from("devices")
+            .select("country_code")
+            .eq("id", payment.device_id)
+            .maybeSingle();
+          if (dev && typeof dev.country_code === "string") countryCode = dev.country_code;
+        }
+        const locale = normalizeMailLocale(
+          typeof meta.lang === "string" ? meta.lang : null,
+          countryCode
+        );
         await admin.from("support_messages").insert({
           ticket_id: ticket.id,
           sender: "admin",
-          body: "❌ Empreinte Stripe annulée manuellement par l'équipe. Aucun montant n'a été débité sur votre carte.",
+          body: CANCEL_AUTH_MESSAGE[locale],
         });
         await admin
           .from("support_tickets")

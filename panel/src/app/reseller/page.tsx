@@ -6,11 +6,13 @@ import {
   ArrowLeftRight,
   Coins,
   CreditCard,
+  Download,
   Globe,
   History,
   Plus,
   Search,
   Send,
+  Shield,
   Trash2,
   Tv,
   UserPlus,
@@ -18,6 +20,8 @@ import {
   Zap,
 } from "lucide-react";
 import { BrandHeader } from "@/components/BrandHeader";
+import { AdminMfaModal } from "@/components/AdminMfaModal";
+import { AppDownloadsSection } from "@/components/AppDownloadsSection";
 import { PayPalMeModal, type PayPalMeSession } from "@/components/PayPalMeModal";
 import {
   formatDateFr,
@@ -60,6 +64,12 @@ interface ResellerOverview {
       is_locked_by_reseller: boolean;
     }>;
   }>;
+  pagination?: {
+    page: number;
+    limit: number;
+    total: number;
+    has_more: boolean;
+  };
   sub_resellers: Array<{
     id: string;
     email: string;
@@ -94,7 +104,7 @@ interface ResellerOverview {
   };
 }
 
-type TabKey = "activate" | "devices" | "tools" | "subs" | "credits";
+type TabKey = "activate" | "devices" | "tools" | "subs" | "credits" | "downloads";
 
 function ResellerContent() {
   const router = useRouter();
@@ -103,10 +113,22 @@ function ResellerContent() {
   const [data, setData] = useState<ResellerOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [mfaModalOpen, setMfaModalOpen] = useState(false);
+  const [mfaEnabled, setMfaEnabled] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/mfa", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.enabled === "boolean") setMfaEnabled(d.enabled);
+      })
+      .catch(() => {});
+  }, []);
 
   // Filters
   const [searchQ, setSearchQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [devicePage, setDevicePage] = useState(1);
 
   // Activate form
   const [actMac, setActMac] = useState("");
@@ -145,6 +167,7 @@ function ResellerContent() {
     const qs = new URLSearchParams();
     if (searchQ) qs.set("q", searchQ);
     if (statusFilter !== "all") qs.set("status", statusFilter);
+    if (devicePage > 1) qs.set("page", String(devicePage));
     const res = await fetch(`/api/reseller/overview?${qs.toString()}`, { cache: "no-store" });
     if (res.status === 401) {
       router.replace("/login?space=reseller");
@@ -154,7 +177,7 @@ function ResellerContent() {
       setData(await res.json());
     }
     setLoading(false);
-  }, [router, searchQ, statusFilter]);
+  }, [router, searchQ, statusFilter, devicePage]);
 
   useEffect(() => {
     const p = searchParams.get("payment");
@@ -432,6 +455,7 @@ function ResellerContent() {
       ? [{ id: "subs" as TabKey, label: `Sous-revendeurs (${data.stats.sub_resellers_count})`, icon: Users }]
       : []),
     { id: "credits", label: "Crédits & Historique", icon: Coins },
+    { id: "downloads", label: "Téléchargements", icon: Download },
   ];
 
   return (
@@ -441,6 +465,32 @@ function ResellerContent() {
         userLabel={`${data.profile.display_name} · ${data.profile.credits_balance} crédits`}
         showAdminNav={data.profile.role === "super_admin"}
         onLogout={handleLogout}
+        rightSlot={
+          <button
+            type="button"
+            onClick={() => setMfaModalOpen(true)}
+            title={
+              mfaEnabled
+                ? "Double authentification (2FA) activée"
+                : "Activer la double authentification (2FA)"
+            }
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+              mfaEnabled
+                ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
+                : "border-amber-400/35 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
+            }`}
+          >
+            <Shield className="h-3.5 w-3.5" />
+            <span>{mfaEnabled ? "2FA active" : "Activer 2FA"}</span>
+          </button>
+        }
+      />
+
+      <AdminMfaModal
+        open={mfaModalOpen}
+        onClose={() => setMfaModalOpen(false)}
+        onStatusChange={(enabled) => setMfaEnabled(enabled)}
+        accountLabel={data.profile.role === "super_admin" ? "Super-Admin" : "Revendeur"}
       />
 
       <main className="mx-auto max-w-6xl space-y-7 px-5 pb-24 pt-10 sm:px-8 sm:pt-12">
@@ -718,7 +768,10 @@ function ResellerContent() {
                 <input
                   type="search"
                   value={searchQ}
-                  onChange={(e) => setSearchQ(e.target.value)}
+                  onChange={(e) => {
+                    setSearchQ(e.target.value);
+                    setDevicePage(1);
+                  }}
                   placeholder="Rechercher MAC ou note…"
                   className="w-full rounded-2xl border border-white/12 bg-black/30 py-2.5 pl-10 pr-4 text-xs text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30"
                 />
@@ -733,7 +786,10 @@ function ResellerContent() {
                   <button
                     key={val}
                     type="button"
-                    onClick={() => setStatusFilter(val)}
+                    onClick={() => {
+                      setStatusFilter(val);
+                      setDevicePage(1);
+                    }}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                       statusFilter === val
                         ? "bg-white/[0.14] text-white"
@@ -815,6 +871,34 @@ function ResellerContent() {
                 </tbody>
               </table>
             </div>
+
+            {data.pagination && (data.pagination.page > 1 || data.pagination.has_more) && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4 text-xs text-[#8e9bb5]">
+                <span>
+                  Page <strong className="text-white">{data.pagination.page}</strong> /{" "}
+                  {Math.max(1, Math.ceil(data.pagination.total / data.pagination.limit))} •{" "}
+                  {data.pagination.total} appareil{data.pagination.total > 1 ? "s" : ""}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={data.pagination.page <= 1}
+                    onClick={() => setDevicePage((p) => Math.max(1, p - 1))}
+                    className="rounded-xl border border-white/12 bg-white/[0.04] px-3 py-1.5 font-medium text-white transition hover:bg-white/[0.1] disabled:opacity-40"
+                  >
+                    Précédent
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!data.pagination.has_more}
+                    onClick={() => setDevicePage((p) => p + 1)}
+                    className="rounded-xl border border-white/12 bg-white/[0.04] px-3 py-1.5 font-medium text-white transition hover:bg-white/[0.1] disabled:opacity-40"
+                  >
+                    Suivant
+                  </button>
+                </div>
+              </div>
+            )}
 
             {plTargetDevice && (
               <div className="mt-6 rounded-2xl border border-white/12 bg-black/30 p-5">
@@ -1266,6 +1350,11 @@ function ResellerContent() {
               </div>
             </div>
           </section>
+        )}
+
+        {/* TAB 6: DOWNLOADS */}
+        {tab === "downloads" && (
+          <AppDownloadsSection lang="fr" resellerMode />
         )}
       </main>
       <PayPalMeModal

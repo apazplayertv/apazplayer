@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { stripContactFromNote } from "@/lib/device-contact";
+import { formatVipPassShort, type VipPassInfo, type VipPassPlan } from "@/lib/vip-pass";
+import { CountryFlag } from "@/components/CountryFlag";
 import {
   AlertCircle,
   Ban,
@@ -9,19 +11,22 @@ import {
   CheckCircle2,
   Copy,
   CreditCard,
+  ExternalLink,
+  Gift,
   KeyRound,
   ListVideo,
   Loader2,
   Lock,
   Mail,
+  MapPin,
   MessageSquare,
   Phone,
   Plus,
   Save,
   Send,
+  Sparkles,
   Trash2,
   Tv,
-  User,
   X,
 } from "lucide-react";
 import { formatDateFr, StatusBadge } from "@/components/StatusBadge";
@@ -49,6 +54,10 @@ export interface DrawerDevice {
   note: string;
   last_seen_at: string;
   created_at?: string;
+  vip_pass_plan?: VipPassPlan | null;
+  vip_pass_label?: string | null;
+  vip_pass_expires_at?: string | null;
+  vip_pass_source?: "manual" | "stripe" | "boutique" | null;
 }
 
 interface PortalPlaylistItem {
@@ -83,26 +92,31 @@ interface ProfileTicketItem {
   updated_at: string;
 }
 
-interface ProfileVipCodeItem {
-  id: string;
-  code: string;
-  uses_count: number;
-  max_uses: number | null;
-  expires_at: string | null;
-  revoked: boolean;
-  last_used_at: string | null;
-  created_at: string;
-}
-
 interface ProfileComms {
   welcome_sent_at: string | null;
   vip_invite_sent_at: string | null;
   custom_email_sent_at?: string | null;
+  vip_pass_offer_sent_at?: string | null;
 }
 
 interface ProfileVipActivity {
   login_count: number;
   last_login_at: string | null;
+}
+
+interface ProfileVipBonus {
+  id: string;
+  mac_address: string;
+  member_code: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string | null;
+  lang: string;
+  status: "pending" | "active" | "expired";
+  duration_hours: number;
+  claimed_at: string;
+  activated_at: string | null;
+  ends_at: string | null;
 }
 
 interface AdminDeviceDrawerProps {
@@ -116,7 +130,16 @@ interface AdminDeviceDrawerProps {
   onSendWelcomeEmail?: (paymentId: string, email: string) => Promise<void> | void;
   onSendVipInvite?: (paymentId: string, email: string) => Promise<void> | void;
   onOpenCustomEmail?: (target: CustomerEmailTarget) => void;
+  onOpenSupportTicket?: (ticketId: string, ticketCode?: string) => void;
 }
+
+const VIP_PASS_OPTIONS: Array<{ value: VipPassPlan | "none"; label: string }> = [
+  { value: "none", label: "Off" },
+  { value: "1m", label: "1 mois" },
+  { value: "3m", label: "3 mois" },
+  { value: "6m", label: "6 mois" },
+  { value: "12m", label: "12 mois" },
+];
 
 function countryCodeToFlag(code: string | null): string {
   if (!code || !/^[A-Z]{2}$/i.test(code)) return "🌍";
@@ -140,6 +163,28 @@ function formatRelativeSeen(iso: string | null): string {
   return formatDateFr(iso);
 }
 
+function formatDateTimeFr(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "—";
+  return d.toLocaleString("fr-FR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function getSeenTone(iso: string | null): "online" | "recent" | "stale" | "none" {
+  if (!iso) return "none";
+  const diffMin = (Date.now() - Date.parse(iso)) / 60_000;
+  if (!Number.isFinite(diffMin)) return "none";
+  if (diffMin < 30) return "online";
+  if (diffMin < 60 * 24 * 3) return "recent";
+  return "stale";
+}
+
 function formatMoney(cents: number, currency: string): string {
   const val = (cents / 100).toFixed(2).replace(".", ",");
   if (currency.toUpperCase() === "EUR") return `${val} €`;
@@ -158,8 +203,11 @@ export function AdminDeviceDrawer({
   onSendWelcomeEmail,
   onSendVipInvite,
   onOpenCustomEmail,
+  onOpenSupportTicket,
 }: AdminDeviceDrawerProps) {
   const [loadedDevice, setLoadedDevice] = useState<DrawerDevice | null>(null);
+  const [vipPass, setVipPass] = useState<VipPassInfo | null>(null);
+  const [vipPassBusy, setVipPassBusy] = useState(false);
   const [customerEmail, setCustomerEmail] = useState<string | null>(null);
   const [memberContact, setMemberContact] = useState<{
     email: string | null;
@@ -169,7 +217,6 @@ export function AdminDeviceDrawer({
   const [playlists, setPlaylists] = useState<PortalPlaylistItem[]>([]);
   const [payments, setPayments] = useState<ProfilePaymentItem[]>([]);
   const [tickets, setTickets] = useState<ProfileTicketItem[]>([]);
-  const [vipCodes, setVipCodes] = useState<ProfileVipCodeItem[]>([]);
   const [comms, setComms] = useState<ProfileComms>({
     welcome_sent_at: null,
     vip_invite_sent_at: null,
@@ -178,6 +225,9 @@ export function AdminDeviceDrawer({
     login_count: 0,
     last_login_at: null,
   });
+  const [vipBonus, setVipBonus] = useState<ProfileVipBonus | null>(null);
+  const [vipMfaEnabled, setVipMfaEnabled] = useState(false);
+  const [bonusBusy, setBonusBusy] = useState<string | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [plBusy, setPlBusy] = useState(false);
@@ -190,6 +240,12 @@ export function AdminDeviceDrawer({
   const [noteInput, setNoteInput] = useState("");
   const [savingNote, setSavingNote] = useState(false);
 
+  // Direct VIP message composer
+  const [vipMsgOpen, setVipMsgOpen] = useState(false);
+  const [vipMsgText, setVipMsgText] = useState("");
+  const [sendingVipMsg, setSendingVipMsg] = useState(false);
+  const [openingVipThread, setOpeningVipThread] = useState(false);
+
   // Add playlist form
   const [plType, setPlType] = useState<"xtream" | "m3u">("xtream");
   const [plName, setPlName] = useState("");
@@ -200,6 +256,13 @@ export function AdminDeviceDrawer({
   const [plLocked, setPlLocked] = useState(false);
 
   const device = loadedDevice || initialDevice;
+
+  const activeVipPassPlan: VipPassPlan | null =
+    vipPass?.plan ?? device?.vip_pass_plan ?? null;
+  const activeVipPassExpiresAt: string | null =
+    vipPass?.expires_at ?? device?.vip_pass_expires_at ?? null;
+  const activeVipPassSource: VipPassInfo["source"] | null =
+    vipPass?.source ?? device?.vip_pass_source ?? null;
 
   const loadProfile = useCallback(async (id: string) => {
     setLoadingProfile(true);
@@ -217,6 +280,7 @@ export function AdminDeviceDrawer({
         setLoadedDevice(json.device);
         setNoteInput(stripContactFromNote(json.device.note || ""));
       }
+      setVipPass(json.vip_pass || null);
       setCustomerEmail(json.customer_email || null);
       setMemberContact(
         json.member_contact || {
@@ -228,9 +292,10 @@ export function AdminDeviceDrawer({
       setPlaylists(Array.isArray(json.playlists) ? json.playlists : []);
       setPayments(Array.isArray(json.payments) ? json.payments : []);
       setTickets(Array.isArray(json.tickets) ? json.tickets : []);
-      setVipCodes(Array.isArray(json.vip_codes) ? json.vip_codes : []);
       setComms(json.comms || { welcome_sent_at: null, vip_invite_sent_at: null });
       setVipActivity(json.vip_activity || { login_count: 0, last_login_at: null });
+      setVipBonus(json.vip_bonus || null);
+      setVipMfaEnabled(Boolean(json.vip_mfa_enabled));
     } catch {
       setProfileError("Erreur réseau lors du chargement de la fiche.");
     } finally {
@@ -241,18 +306,35 @@ export function AdminDeviceDrawer({
   useEffect(() => {
     if (!deviceId) {
       setLoadedDevice(null);
+      setVipPass(null);
       return;
     }
     setLoadedDevice(null);
+    setVipPass(
+      initialDevice?.vip_pass_plan
+        ? {
+            plan: initialDevice.vip_pass_plan,
+            label:
+              initialDevice.vip_pass_label ||
+              `Pass VIP ${formatVipPassShort(initialDevice.vip_pass_plan)}`,
+            activated_at: "",
+            expires_at: initialDevice.vip_pass_expires_at || null,
+            source: initialDevice.vip_pass_source || "manual",
+          }
+        : null
+    );
     setCustomerEmail(null);
     setMemberContact({ email: null, name: null, phone: null });
     setPlaylists([]);
     setPayments([]);
     setTickets([]);
-    setVipCodes([]);
     setComms({ welcome_sent_at: null, vip_invite_sent_at: null });
     setVipActivity({ login_count: 0, last_login_at: null });
+    setVipBonus(null);
+    setVipMfaEnabled(false);
     setNoteInput(stripContactFromNote(initialDevice?.note || ""));
+    setVipMsgOpen(false);
+    setVipMsgText("");
     setFeedback(null);
     setPlName("");
     setPlUrl("");
@@ -260,6 +342,7 @@ export function AdminDeviceDrawer({
     setPlUser("");
     setPlPass("");
     loadProfile(deviceId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deviceId, loadProfile]);
 
   useEffect(() => {
@@ -308,6 +391,167 @@ export function AdminDeviceDrawer({
       setTimeout(() => setCopiedEmail(false), 1800);
     } catch {
       // ignore
+    }
+  }
+
+  async function handleSetVipPass(plan: VipPassPlan | "none") {
+    if (!device || vipPassBusy) return;
+    const current = activeVipPassPlan ?? "none";
+    if (plan === current) return;
+
+    setVipPassBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/devices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_vip_pass",
+          device_id: device.id,
+          plan,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({ kind: "err", text: json.error || "Impossible de mettre à jour le Pass VIP." });
+        return;
+      }
+      setVipPass(json.vip_pass || null);
+      setLoadedDevice((prev) =>
+        prev
+          ? {
+              ...prev,
+              vip_pass_plan: json.vip_pass?.plan || null,
+              vip_pass_label: json.vip_pass?.label || null,
+              vip_pass_expires_at: json.vip_pass?.expires_at || null,
+              vip_pass_source: json.vip_pass?.source || null,
+            }
+          : prev
+      );
+      setFeedback({
+        kind: "ok",
+        text:
+          plan === "none"
+            ? "Pass VIP retiré de ce profil."
+            : `Pass VIP ${formatVipPassShort(plan)} activé manuellement (visible en fuchsia sur la carte).`,
+      });
+      await onDeviceUpdated();
+    } catch {
+      setFeedback({ kind: "err", text: "Erreur réseau lors de la mise à jour du Pass VIP." });
+    } finally {
+      setVipPassBusy(false);
+    }
+  }
+
+  async function handleVipBonusAction(hours = 24) {
+    if (!vipBonus || !device) return;
+    setBonusBusy(`activate_${hours}`);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/vip-bonus", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: vipBonus.id,
+          action: "activate",
+          hours,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({ kind: "err", text: json.error || "Action bonus impossible." });
+      } else {
+        const langLabel = String(json.lang || vipBonus.lang || "fr").toUpperCase();
+        const parts: string[] = [];
+        parts.push(
+          json.email_sent === false
+            ? "e-mail non envoyé"
+            : `e-mail envoyé à ${vipBonus.contact_email}`
+        );
+        parts.push(
+          json.vip_message_sent
+            ? "message posté dans sa messagerie VIP"
+            : "message VIP non posté"
+        );
+        setFeedback({
+          kind: "ok",
+          text: `Pass VIP activé (${hours} h · ${langLabel}) — ${parts.join(" + ")}.`,
+        });
+      }
+      await loadProfile(device.id);
+      await onDeviceUpdated();
+    } catch {
+      setFeedback({ kind: "err", text: "Erreur réseau." });
+    } finally {
+      setBonusBusy(null);
+    }
+  }
+
+  async function handleSendVipMessage(e: React.FormEvent) {
+    e.preventDefault();
+    if (!device) return;
+    const text = vipMsgText.trim();
+    if (text.length < 2) return;
+    setSendingVipMsg(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          device_id: device.id,
+          message: text,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({ kind: "err", text: json.error || "Impossible d'envoyer le message VIP." });
+      } else {
+        const code = json.ticket?.ticket_code ? ` (${json.ticket.ticket_code})` : "";
+        setFeedback({
+          kind: "ok",
+          text: json.created
+            ? `Discussion VIP ouverte${code} et message envoyé au client !`
+            : `Message ajouté à sa messagerie VIP${code} !`,
+        });
+        setVipMsgText("");
+        setVipMsgOpen(false);
+        await loadProfile(device.id);
+      }
+    } catch {
+      setFeedback({ kind: "err", text: "Erreur réseau." });
+    } finally {
+      setSendingVipMsg(false);
+    }
+  }
+
+  async function handleOpenVipThread(existing?: ProfileTicketItem | null) {
+    if (!device || !onOpenSupportTicket) return;
+    if (existing) {
+      onOpenSupportTicket(existing.id, existing.ticket_code);
+      return;
+    }
+    setOpeningVipThread(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          device_id: device.id,
+          open_only: true,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ticket?.id) {
+        setFeedback({ kind: "err", text: json.error || "Impossible d'ouvrir la conversation VIP." });
+        return;
+      }
+      onOpenSupportTicket(json.ticket.id, json.ticket.ticket_code);
+    } catch {
+      setFeedback({ kind: "err", text: "Erreur réseau." });
+    } finally {
+      setOpeningVipThread(false);
     }
   }
 
@@ -429,131 +673,160 @@ export function AdminDeviceDrawer({
       Boolean(p.customer_email)
   );
 
+  const sourceLabel =
+    activeVipPassSource === "manual"
+      ? "Manuel"
+      : activeVipPassSource === "stripe"
+        ? "Stripe"
+        : activeVipPassSource === "boutique"
+          ? "Boutique"
+          : null;
+
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      {/* Backdrop */}
+      {/* Frosted Backdrop */}
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-[#020814]/70 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-[#01050d]/65 backdrop-blur-md transition-opacity"
       />
 
-      {/* Slide-over panel */}
-      <aside className="relative z-10 flex h-full w-full max-w-lg flex-col border-l border-[#40baff]/25 bg-[#061226]/95 shadow-2xl backdrop-blur-xl">
+      {/* Apple-style elevated glass sheet */}
+      <aside className="relative z-10 flex h-full w-full max-w-[520px] flex-col border-l border-white/[0.12] bg-[#06101e]/92 shadow-[-24px_0_80px_rgba(0,0,0,0.65)] backdrop-blur-2xl sm:rounded-l-[28px] sm:overflow-hidden">
+        {/* Subtle top ambient accent (fuchsia glow if VIP pass active, else soft cyan) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-44 transition-all duration-500"
+          style={{
+            background: activeVipPassPlan
+              ? "radial-gradient(ellipse 80% 70% at 50% -20%, rgba(240,66,255,0.22) 0%, transparent 72%)"
+              : "radial-gradient(ellipse 80% 70% at 50% -20%, rgba(64,186,255,0.16) 0%, transparent 72%)",
+          }}
+        />
+
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-white/10 p-5">
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex items-center gap-2">
-              <span className="mac-mono truncate text-base font-extrabold text-white">
-                {device ? device.mac_address : "Chargement…"}
-              </span>
-              {device && (
-                <button
-                  type="button"
-                  onClick={handleCopyMac}
-                  title="Copier l'adresse MAC"
-                  className="rounded-lg border border-white/10 bg-white/5 p-1 text-[#8e9bb5] transition hover:bg-white/10 hover:text-white"
-                >
-                  {copiedMac ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                </button>
-              )}
-            </div>
-
-            {memberContact.name && (
-              <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-                <User className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" />
-                <span className="truncate">{memberContact.name}</span>
-              </div>
-            )}
-
-            {customerEmail && (
-              <div className="flex items-center gap-1.5 text-xs text-[#7dede5]">
-                <Mail className="h-3.5 w-3.5 shrink-0" />
-                <a
-                  href={`mailto:${encodeURIComponent(customerEmail)}`}
-                  className="truncate font-semibold hover:underline"
-                >
-                  {customerEmail}
-                </a>
-                <button
-                  type="button"
-                  onClick={handleCopyEmail}
-                  title="Copier l'e-mail client"
-                  className="rounded-md border border-white/10 bg-white/5 p-0.5 text-[#8e9bb5] transition hover:bg-white/10 hover:text-white"
-                >
-                  {copiedEmail ? (
-                    <Check className="h-3 w-3 text-emerald-400" />
-                  ) : (
-                    <Copy className="h-3 w-3" />
-                  )}
-                </button>
-              </div>
-            )}
-
-            {memberContact.phone && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-300">
-                <span className="inline-flex items-center gap-1.5 font-semibold">
-                  <Phone className="h-3.5 w-3.5 shrink-0" />
-                  {memberContact.phone}
+        <div className="relative z-10 flex items-start justify-between gap-3 border-b border-white/[0.08] px-6 pb-4 pt-5">
+          <div className="min-w-0 flex-1 space-y-2.5">
+            {/* Primary Identity */}
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="truncate text-[19px] font-semibold tracking-[-0.02em] text-white">
+                  {memberContact.name || (device ? device.mac_address : "Chargement…")}
                 </span>
-                {memberContact.phone.replace(/\D/g, "").length >= 7 && (
-                  <a
-                    href={`https://wa.me/${memberContact.phone.replace(/\D/g, "")}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-md border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-200 transition hover:bg-emerald-500/25"
-                  >
-                    WhatsApp
-                  </a>
+                {activeVipPassPlan && (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-fuchsia-400/50 bg-fuchsia-500/20 px-2 py-0.5 text-[10px] font-semibold text-fuchsia-200 shadow-[0_0_12px_rgba(240,66,255,0.25)]">
+                    <Sparkles className="h-2.5 w-2.5" />
+                    VIP {formatVipPassShort(activeVipPassPlan)}
+                  </span>
                 )}
               </div>
-            )}
 
-            {device && (
-              <>
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <StatusBadge status={device.effective_status} />
+              {/* Secondary monospace MAC + copy */}
+              {device && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleCopyMac}
+                    title="Copier l'adresse MAC"
+                    className="mac-mono inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[#c5d9e8] transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
+                  >
+                    <span>{device.mac_address}</span>
+                    {copiedMac ? (
+                      <Check className="h-3 w-3 text-emerald-400" />
+                    ) : (
+                      <Copy className="h-2.5 w-2.5 opacity-60" />
+                    )}
+                  </button>
+
                   {device.member_code && (
                     <button
                       type="button"
                       onClick={handleCopyMemberCode}
                       title="Cliquer pour copier le Code Membre"
-                      className="inline-flex items-center gap-1 rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-200 transition hover:bg-amber-400/20"
+                      className="inline-flex items-center gap-1 rounded-full border border-amber-300/25 bg-amber-400/[0.08] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-amber-200 transition hover:bg-amber-400/15"
                     >
-                      <KeyRound className="h-3 w-3" />
+                      <KeyRound className="h-2.5 w-2.5" />
                       {device.member_code}
                       {copiedCode ? (
-                        <Check className="h-3 w-3 text-emerald-400" />
+                        <Check className="h-2.5 w-2.5 text-emerald-400" />
                       ) : (
-                        <Copy className="h-2.5 w-2.5 opacity-70" />
+                        <Copy className="h-2.5 w-2.5 opacity-60" />
                       )}
                     </button>
                   )}
-                  <span className="inline-flex items-center gap-1 rounded-md bg-white/5 px-2 py-0.5 text-[11px] font-semibold text-[#c5d9e8]">
-                    <Tv className="h-3 w-3 text-[#7dede5]" />
-                    {platLabel}
-                    {device.app_version ? ` v${device.app_version}` : ""}
-                  </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#8e9bb5]">
-                  <span>
-                    {countryCodeToFlag(device.country_code)}{" "}
-                    {[device.city, device.country_code].filter(Boolean).join(", ") ||
-                      "En attente de reconnexion"}
+              )}
+            </div>
+
+            {/* Contact chips */}
+            {(customerEmail || memberContact.phone) && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                {customerEmail && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.04] py-0.5 pl-2.5 pr-1.5 text-[#7dede5]">
+                    <Mail className="h-3 w-3 shrink-0 opacity-80" />
+                    <a
+                      href={`mailto:${encodeURIComponent(customerEmail)}`}
+                      className="max-w-[200px] truncate font-medium hover:underline"
+                    >
+                      {customerEmail}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={handleCopyEmail}
+                      title="Copier l'e-mail client"
+                      className="rounded-full p-1 text-[#8e9bb5] transition hover:bg-white/10 hover:text-white"
+                    >
+                      {copiedEmail ? (
+                        <Check className="h-2.5 w-2.5 text-emerald-400" />
+                      ) : (
+                        <Copy className="h-2.5 w-2.5" />
+                      )}
+                    </button>
                   </span>
-                  <span>·</span>
-                  <span>Vu {formatRelativeSeen(device.last_seen_at)}</span>
-                  <span>·</span>
-                  <span>×{device.handshake_count || 1} ouv.</span>
-                </div>
-                {device.device_model && (
-                  <div className="text-[11px] text-[#8e9bb5]">{device.device_model}</div>
                 )}
-              </>
+
+                {memberContact.phone && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-500/[0.08] py-0.5 pl-2.5 pr-1.5 text-emerald-200">
+                    <Phone className="h-3 w-3 shrink-0 opacity-85" />
+                    <span className="font-medium">{memberContact.phone}</span>
+                    {memberContact.phone.replace(/\D/g, "").length >= 7 && (
+                      <a
+                        href={`https://wa.me/${memberContact.phone.replace(/\D/g, "")}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-100 transition hover:bg-emerald-500/35"
+                      >
+                        WhatsApp
+                      </a>
+                    )}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Status + location meta */}
+            {device && (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#8e9bb5]">
+                <StatusBadge status={device.effective_status} />
+                <span className="inline-flex items-center gap-1 font-medium text-[#c5d9e8]">
+                  <Tv className="h-3 w-3 text-[#7dede5]" />
+                  {platLabel}
+                  {device.app_version ? ` v${device.app_version}` : ""}
+                </span>
+                <span className="opacity-40">·</span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/12 px-2 py-0.5 font-semibold text-sky-100">
+                  <MapPin className="h-3 w-3 text-sky-300" />
+                  <CountryFlag code={device.country_code} width={16} />
+                  <span>
+                    {[device.city, device.country_code].filter(Boolean).join(", ") ||
+                      "Localisation en attente"}
+                  </span>
+                </span>
+                <span className="opacity-40">·</span>
+                <span>App {formatRelativeSeen(device.last_seen_at)}</span>
+                <span className="opacity-40">·</span>
+                <span>×{device.handshake_count || 1}</span>
+              </div>
             )}
           </div>
 
@@ -561,26 +834,26 @@ export function AdminDeviceDrawer({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="rounded-xl border border-white/10 bg-white/5 p-2 text-[#8e9bb5] transition hover:bg-white/10 hover:text-white"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.06] text-[#a6b6cc] transition hover:bg-white/[0.12] hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+        <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-6 py-5">
           {profileError && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+            <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
               {profileError}
             </div>
           )}
 
           {feedback && (
             <div
-              className={`rounded-xl border px-3.5 py-2.5 text-xs ${
+              className={`rounded-2xl border px-4 py-3 text-xs font-medium backdrop-blur-md ${
                 feedback.kind === "ok"
-                  ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
-                  : "border-rose-500/30 bg-rose-500/10 text-rose-200"
+                  ? "border-emerald-400/25 bg-emerald-500/[0.12] text-emerald-100"
+                  : "border-rose-500/25 bg-rose-500/[0.12] text-rose-100"
               }`}
             >
               {feedback.text}
@@ -588,19 +861,210 @@ export function AdminDeviceDrawer({
           )}
 
           {!device && loadingProfile ? (
-            <div className="flex items-center justify-center gap-2 py-12 text-xs text-[#8e9bb5]">
+            <div className="flex items-center justify-center gap-2 py-16 text-xs text-[#8e9bb5]">
               <Loader2 className="h-4 w-4 animate-spin text-[#7dede5]" />
               Chargement de la fiche client…
             </div>
           ) : (
             device && (
               <>
-                {/* Usage & Playlists Status Summary */}
+                {/* Apple-style Bento Glance Strip */}
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3.5 py-3">
+                    <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-[#8e9bb5]">
+                      Licence
+                    </div>
+                    <div className="mt-1 truncate text-[13px] font-semibold text-white">
+                      {device.effective_status === "active_lifetime"
+                        ? "À vie"
+                        : device.effective_status === "active_1y"
+                          ? "1 An"
+                          : device.effective_status === "banned"
+                            ? "Banni"
+                            : device.effective_status === "expired"
+                              ? "Expiré"
+                              : "Essai"}
+                    </div>
+                    <div className="mt-0.5 truncate text-[10px] text-[#8e9bb5]">
+                      {device.effective_status === "active_lifetime"
+                        ? "Sans expiration"
+                        : formatDateFr(device.license_expires_at || device.trial_ends_at)}
+                    </div>
+                  </div>
+
+                  <div
+                    className={`rounded-2xl border px-3.5 py-3 transition-colors ${
+                      activeVipPassPlan
+                        ? "border-fuchsia-400/35 bg-fuchsia-500/[0.09]"
+                        : "border-white/[0.08] bg-white/[0.03]"
+                    }`}
+                  >
+                    <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-[#8e9bb5]">
+                      Pass VIP
+                    </div>
+                    <div
+                      className={`mt-1 truncate text-[13px] font-semibold ${
+                        activeVipPassPlan ? "text-fuchsia-200" : "text-white/70"
+                      }`}
+                    >
+                      {activeVipPassPlan ? formatVipPassShort(activeVipPassPlan) : "Aucun"}
+                    </div>
+                    <div className="mt-0.5 truncate text-[10px] text-[#8e9bb5]">
+                      {activeVipPassPlan
+                        ? activeVipPassExpiresAt
+                          ? `Jusqu'au ${formatDateFr(activeVipPassExpiresAt)}`
+                          : sourceLabel || "Actif"
+                        : "Hors carte VIP"}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3.5 py-3">
+                    <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-[#8e9bb5]">
+                      Playlists
+                    </div>
+                    <div className="mt-1 truncate text-[13px] font-semibold text-white">
+                      {totalSources > 0 ? `${totalSources} active${totalSources > 1 ? "s" : ""}` : "Aucune"}
+                    </div>
+                    <div className="mt-0.5 truncate text-[10px] text-[#8e9bb5]">
+                      {portalCount} portail · {localCount} local
+                    </div>
+                  </div>
+                </div>
+
+                {/* Activity & Last Connections Strip (App + VIP Member Space) */}
+                {(() => {
+                  const appTone = getSeenTone(device.last_seen_at);
+                  const vipTone = getSeenTone(vipActivity.last_login_at);
+                  const dotClass = (tone: "online" | "recent" | "stale" | "none") =>
+                    tone === "online"
+                      ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]"
+                      : tone === "recent"
+                        ? "bg-amber-300"
+                        : tone === "stale"
+                          ? "bg-[#6e7e99]"
+                          : "bg-white/20";
+                  return (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3.5 py-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.06em] text-[#8e9bb5]">
+                            <Tv className="h-3 w-3 text-[#7dede5]" />
+                            Application
+                          </span>
+                          <span className={`h-2 w-2 rounded-full ${dotClass(appTone)}`} />
+                        </div>
+                        <div className="mt-1 truncate text-[13px] font-semibold text-white">
+                          {formatRelativeSeen(device.last_seen_at)}
+                        </div>
+                        <div className="mt-0.5 truncate text-[10px] text-[#8e9bb5]">
+                          {device.last_seen_at
+                            ? `${formatDateTimeFr(device.last_seen_at)} · ×${device.handshake_count || 1}`
+                            : "Jamais détecté"}
+                        </div>
+                      </div>
+
+                      <div
+                        className={`rounded-2xl border px-3.5 py-3 ${
+                          vipActivity.last_login_at
+                            ? "border-amber-300/20 bg-amber-400/[0.05]"
+                            : "border-white/[0.08] bg-white/[0.03]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.06em] text-[#8e9bb5]">
+                            <KeyRound className="h-3 w-3 text-amber-300" />
+                            Espace VIP
+                          </span>
+                          <span className={`h-2 w-2 rounded-full ${dotClass(vipTone)}`} />
+                        </div>
+                        <div
+                          className={`mt-1 truncate text-[13px] font-semibold ${
+                            vipActivity.last_login_at ? "text-amber-100" : "text-white/55"
+                          }`}
+                        >
+                          {vipActivity.last_login_at
+                            ? formatRelativeSeen(vipActivity.last_login_at)
+                            : "Jamais connecté"}
+                        </div>
+                        <div className="mt-0.5 truncate text-[10px] text-[#8e9bb5]">
+                          {vipActivity.last_login_at
+                            ? `${formatDateTimeFr(vipActivity.last_login_at)} · ×${vipActivity.login_count}`
+                            : "Aucune connexion VIP"}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Discreet Manual Pass VIP Segmented Control (Apple iOS style) */}
+                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition ${
+                          activeVipPassPlan
+                            ? "bg-fuchsia-500/20 text-fuchsia-300"
+                            : "bg-white/[0.06] text-[#8e9bb5]"
+                        }`}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                          <span>Pass VIP</span>
+                          {sourceLabel && (
+                            <span className="rounded-full bg-white/[0.08] px-1.5 py-0.2 text-[9px] font-medium uppercase tracking-wide text-[#b4c5dc]">
+                              {sourceLabel}
+                            </span>
+                          )}
+                        </div>
+                        <div className="truncate text-[10px] text-[#8e9bb5]">
+                          {activeVipPassPlan
+                            ? "Affiché en fuchsia néon sur la carte en direct"
+                            : "Activation manuelle si payé hors système"}
+                        </div>
+                      </div>
+                    </div>
+                    {vipPassBusy && (
+                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-fuchsia-300" />
+                    )}
+                  </div>
+
+                  <div
+                    role="group"
+                    aria-label="Sélection du Pass VIP"
+                    className="mt-3 grid grid-cols-5 gap-1 rounded-xl bg-black/35 p-1 ring-1 ring-white/[0.06]"
+                  >
+                    {VIP_PASS_OPTIONS.map((opt) => {
+                      const currentVal = activeVipPassPlan ?? "none";
+                      const isSelected = currentVal === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          disabled={vipPassBusy}
+                          onClick={() => void handleSetVipPass(opt.value)}
+                          className={`rounded-lg py-1.5 text-[11px] font-semibold transition-all duration-200 disabled:opacity-60 ${
+                            isSelected
+                              ? opt.value === "none"
+                                ? "bg-white/[0.14] text-white shadow-sm"
+                                : "bg-fuchsia-500/25 text-fuchsia-100 shadow-[0_0_14px_rgba(240,66,255,0.25)] ring-1 ring-fuchsia-400/55"
+                              : "text-[#8e9bb5] hover:bg-white/[0.05] hover:text-white"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Usage & Playlists Status Callout */}
                 <div
                   className={`rounded-2xl border p-3.5 ${
                     totalSources > 0
-                      ? "border-emerald-400/30 bg-emerald-500/[0.08]"
-                      : "border-amber-400/30 bg-amber-500/[0.08]"
+                      ? "border-emerald-400/20 bg-emerald-500/[0.06]"
+                      : "border-amber-400/20 bg-amber-500/[0.06]"
                   }`}
                 >
                   <div className="flex items-start gap-2.5">
@@ -610,7 +1074,7 @@ export function AdminDeviceDrawer({
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
                     )}
                     <div className="min-w-0 flex-1 space-y-1">
-                      <div className="text-xs font-bold text-white">
+                      <div className="text-xs font-semibold text-white">
                         {totalSources > 0
                           ? `${totalSources} playlist${totalSources > 1 ? "s" : ""} active${totalSources > 1 ? "s" : ""} sur cet appareil`
                           : "Aucune playlist configurée pour le moment"}
@@ -625,24 +1089,23 @@ export function AdminDeviceDrawer({
                             )}
                             {localCount > 0 && (
                               <span>
-                                {localCount} en local dans l&apos;app ({device.local_xtream_count}{" "}
-                                Xtream · {device.local_m3u_count} M3U)
+                                {localCount} en local ({device.local_xtream_count} Xtream ·{" "}
+                                {device.local_m3u_count} M3U)
                               </span>
                             )}
                           </>
                         ) : (
-                          "Le client n'a encore ajouté aucune playlist (ni via le portail, ni en local dans l'application)."
+                          "Le client n'a encore ajouté aucune playlist (portail ou local)."
                         )}
                       </div>
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 pt-0.5 text-[10px] text-[#8e9bb5]">
+                      <div className="flex flex-wrap gap-x-3 gap-y-0.5 pt-0.5 text-[10px] text-[#8e9bb5]">
                         {device.license_activated_at && (
                           <span>Activé le {formatDateFr(device.license_activated_at)}</span>
                         )}
-                        <span>Dernière ouverture : {formatRelativeSeen(device.last_seen_at)}</span>
+                        {device.device_model && <span>{device.device_model}</span>}
                         {vipActivity.login_count > 0 && (
                           <span className="font-semibold text-amber-200">
-                            ★ Espace VIP consulté (×{vipActivity.login_count} ·{" "}
-                            {formatRelativeSeen(vipActivity.last_login_at)})
+                            ★ Espace VIP ×{vipActivity.login_count} ({formatRelativeSeen(vipActivity.last_login_at)})
                           </span>
                         )}
                       </div>
@@ -650,7 +1113,7 @@ export function AdminDeviceDrawer({
                         latestB2cPayment &&
                         latestB2cPayment.customer_email &&
                         onOpenCustomEmail && (
-                          <div className="pt-2">
+                          <div className="flex flex-wrap gap-1.5 pt-2">
                             <button
                               type="button"
                               onClick={() =>
@@ -661,9 +1124,10 @@ export function AdminDeviceDrawer({
                                   countryCode: device.country_code,
                                   platform: device.platform,
                                   hasZeroPlaylists: true,
+                                  initialTemplate: "playlist_help",
                                 })
                               }
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/45 bg-amber-400/15 px-3 py-1.5 text-[11px] font-bold text-amber-100 transition hover:bg-amber-400/25"
+                              className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/15 px-3 py-1 text-[11px] font-semibold text-amber-100 transition hover:bg-amber-400/25"
                             >
                               <Send className="h-3 w-3" />
                               Proposer de l&apos;aide par e-mail
@@ -675,11 +1139,11 @@ export function AdminDeviceDrawer({
                 </div>
 
                 {/* Payments & Customer Follow-up */}
-                {(payments.length > 0 || vipCodes.length > 0 || tickets.length > 0) && (
-                  <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+                {(payments.length > 0 || tickets.length > 0) && (
+                  <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
-                        <CreditCard className="h-4 w-4 text-[#7dede5]" />
+                      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                        <CreditCard className="h-3.5 w-3.5 text-[#7dede5]" />
                         <span>Historique &amp; Suivi client</span>
                       </div>
                       {loadingProfile && (
@@ -688,14 +1152,14 @@ export function AdminDeviceDrawer({
                     </div>
 
                     {payments.length > 0 && (
-                      <div className="space-y-1.5">
+                      <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-black/25">
                         {payments.map((p) => (
                           <div
                             key={p.id}
-                            className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#040d1c]/70 px-3 py-2 text-[11px]"
+                            className="flex items-center justify-between gap-2 px-3 py-2.5 text-[11px]"
                           >
                             <div className="min-w-0">
-                              <div className="font-semibold text-white">
+                              <div className="font-medium text-white">
                                 {p.kind === "b2c_lifetime"
                                   ? "Licence À Vie"
                                   : p.kind === "b2c_1y"
@@ -710,7 +1174,7 @@ export function AdminDeviceDrawer({
                                 {p.status !== "completed" ? ` · ${p.status}` : ""}
                               </div>
                             </div>
-                            <span className="shrink-0 font-bold text-emerald-300">
+                            <span className="shrink-0 font-semibold text-emerald-300">
                               {formatMoney(p.amount_cents, p.currency)}
                             </span>
                           </div>
@@ -720,38 +1184,43 @@ export function AdminDeviceDrawer({
 
                     {/* Quick Email / VIP Actions & Status */}
                     {latestB2cPayment && latestB2cPayment.customer_email && (
-                      <div className="space-y-2 border-t border-white/10 pt-2.5">
+                      <div className="space-y-2 border-t border-white/[0.07] pt-3">
                         <div className="flex flex-wrap gap-1.5 text-[10px]">
                           <span
-                            className={`rounded-full px-2 py-0.5 font-semibold ${
+                            className={`rounded-full px-2 py-0.5 font-medium ${
                               comms.welcome_sent_at
                                 ? "bg-emerald-500/15 text-emerald-300"
-                                : "bg-white/5 text-[#8e9bb5]"
+                                : "bg-white/[0.06] text-[#8e9bb5]"
                             }`}
                           >
                             {comms.welcome_sent_at
-                              ? `Bienvenue envoyé (${formatDateFr(comms.welcome_sent_at)})`
+                              ? `Bienvenue · ${formatDateFr(comms.welcome_sent_at)}`
                               : "Bienvenue non envoyé"}
                           </span>
                           <span
-                            className={`rounded-full px-2 py-0.5 font-semibold ${
+                            className={`rounded-full px-2 py-0.5 font-medium ${
                               comms.vip_invite_sent_at
                                 ? "bg-amber-400/15 text-amber-200"
-                                : "bg-white/5 text-[#8e9bb5]"
+                                : "bg-white/[0.06] text-[#8e9bb5]"
                             }`}
                           >
                             {comms.vip_invite_sent_at
-                              ? `VIP envoyé (${formatDateFr(comms.vip_invite_sent_at)})`
+                              ? `VIP · ${formatDateFr(comms.vip_invite_sent_at)}`
                               : "Offre VIP non envoyée"}
                           </span>
+                          {comms.vip_pass_offer_sent_at && (
+                            <span className="rounded-full bg-fuchsia-500/15 px-2 py-0.5 font-medium text-fuchsia-200">
+                              Relance VIP 24 h · {formatDateFr(comms.vip_pass_offer_sent_at)}
+                            </span>
+                          )}
                           {comms.custom_email_sent_at && (
-                            <span className="rounded-full bg-[#40baff]/15 px-2 py-0.5 font-semibold text-[#9ce2ff]">
-                              Message envoyé ({formatDateFr(comms.custom_email_sent_at)})
+                            <span className="rounded-full bg-[#40baff]/15 px-2 py-0.5 font-medium text-[#9ce2ff]">
+                              Message · {formatDateFr(comms.custom_email_sent_at)}
                             </span>
                           )}
                         </div>
                         {(onSendWelcomeEmail || onSendVipInvite || onOpenCustomEmail) && (
-                          <div className="flex flex-wrap gap-2">
+                          <div className="flex flex-wrap gap-1.5">
                             {onSendWelcomeEmail && (
                               <button
                                 type="button"
@@ -763,10 +1232,10 @@ export function AdminDeviceDrawer({
                                   );
                                   await loadProfile(device.id);
                                 }}
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#7dede5]/30 bg-[#7dede5]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#7dede5] transition hover:bg-[#7dede5]/20 disabled:opacity-40"
+                                className="inline-flex items-center gap-1 rounded-full border border-[#7dede5]/25 bg-[#7dede5]/10 px-3 py-1.5 text-[11px] font-medium text-[#7dede5] transition hover:bg-[#7dede5]/20 disabled:opacity-40"
                               >
                                 <Mail className="h-3 w-3" />
-                                Envoyer Bienvenue
+                                Bienvenue
                               </button>
                             )}
                             {onSendVipInvite && (
@@ -780,10 +1249,10 @@ export function AdminDeviceDrawer({
                                   );
                                   await loadProfile(device.id);
                                 }}
-                                className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/12 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-400/22 disabled:opacity-40"
+                                className="inline-flex items-center gap-1 rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1.5 text-[11px] font-medium text-amber-200 transition hover:bg-amber-400/20 disabled:opacity-40"
                               >
                                 <KeyRound className="h-3 w-3" />
-                                Envoyer Offre VIP
+                                Offre VIP
                               </button>
                             )}
                             {onOpenCustomEmail && (
@@ -800,10 +1269,10 @@ export function AdminDeviceDrawer({
                                     hasZeroPlaylists: totalSources === 0,
                                   })
                                 }
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#40baff]/35 bg-[#40baff]/12 px-2.5 py-1.5 text-[11px] font-semibold text-[#9ce2ff] transition hover:bg-[#40baff]/22 disabled:opacity-40"
+                                className="inline-flex items-center gap-1 rounded-full border border-[#40baff]/25 bg-[#40baff]/10 px-3 py-1.5 text-[11px] font-medium text-[#9ce2ff] transition hover:bg-[#40baff]/20 disabled:opacity-40"
                               >
                                 <Send className="h-3 w-3" />
-                                Écrire un message
+                                Écrire
                               </button>
                             )}
                           </div>
@@ -811,115 +1280,313 @@ export function AdminDeviceDrawer({
                       </div>
                     )}
 
-                    {/* VIP Codes */}
-                    {vipCodes.length > 0 && (
-                      <div className="space-y-1.5 border-t border-white/10 pt-2.5">
-                        <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8e9bb5]">
-                          Codes VIP ({vipCodes.length})
-                        </div>
-                        {vipCodes.map((v) => (
-                          <div
-                            key={v.id}
-                            className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] px-3 py-1.5 text-[11px]"
-                          >
-                            <span className="mac-mono font-bold text-amber-200">{v.code}</span>
-                            <span className="text-[10px] text-[#c5d9e8]">
-                              {v.revoked
-                                ? "Révoqué"
-                                : `${v.uses_count} util.${v.last_used_at ? ` · ${formatRelativeSeen(v.last_used_at)}` : ""}`}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
                     {/* Linked Support Tickets */}
                     {tickets.length > 0 && (
-                      <div className="space-y-1.5 border-t border-white/10 pt-2.5">
-                        <div className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#8e9bb5]">
+                      <div className="space-y-1.5 border-t border-white/[0.07] pt-3">
+                        <div className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-[0.06em] text-[#8e9bb5]">
                           <MessageSquare className="h-3 w-3" />
                           Tickets support ({tickets.length})
                         </div>
-                        {tickets.map((t) => (
-                          <div
-                            key={t.id}
-                            className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#040d1c]/70 px-3 py-1.5 text-[11px]"
-                          >
-                            <div className="min-w-0">
-                              <span className="mac-mono mr-1.5 text-[10px] font-bold text-[#7dede5]">
-                                {t.ticket_code}
-                              </span>
-                              <span className="truncate text-white">{t.subject}</span>
-                            </div>
-                            <span className="shrink-0 rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-[#c5d9e8]">
-                              {t.status}
-                            </span>
-                          </div>
-                        ))}
+                        <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-black/25">
+                          {tickets.map((t) => {
+                            const stLabel =
+                              t.status === "resolved"
+                                ? "Résolu"
+                                : t.status === "in_progress"
+                                  ? "En cours"
+                                  : "Ouvert";
+                            const stCls =
+                              t.status === "resolved"
+                                ? "bg-emerald-500/15 text-emerald-300"
+                                : t.status === "in_progress"
+                                  ? "bg-[#40baff]/15 text-[#7dede5]"
+                                  : "bg-amber-400/15 text-amber-200";
+                            const rowContent = (
+                              <>
+                                <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                                  <span className="mac-mono shrink-0 text-[10px] font-semibold text-[#7dede5]">
+                                    {t.ticket_code}
+                                  </span>
+                                  <span title={t.subject} className="min-w-0 truncate text-white">
+                                    {t.subject}
+                                  </span>
+                                </div>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  <span
+                                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${stCls}`}
+                                  >
+                                    {stLabel}
+                                  </span>
+                                  {onOpenSupportTicket && (
+                                    <ExternalLink className="h-3 w-3 text-[#7dede5]/80 transition group-hover:text-[#7dede5]" />
+                                  )}
+                                </div>
+                              </>
+                            );
+                            if (onOpenSupportTicket) {
+                              return (
+                                <button
+                                  key={t.id}
+                                  type="button"
+                                  title="Ouvrir cette conversation dans la Messagerie (IA & traduction)"
+                                  onClick={() => onOpenSupportTicket(t.id, t.ticket_code)}
+                                  className="group flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[11px] transition hover:bg-white/[0.06]"
+                                >
+                                  {rowContent}
+                                </button>
+                              );
+                            }
+                            return (
+                              <div
+                                key={t.id}
+                                className="flex items-center justify-between gap-2 px-3 py-2 text-[11px]"
+                              >
+                                {rowContent}
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
                   </div>
                 )}
 
+                {/* Bonus Pass VIP Claim Card */}
+                {vipBonus && (
+                  <div className="space-y-3 rounded-2xl border border-amber-300/25 bg-amber-400/[0.06] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Gift className="h-4 w-4 shrink-0 text-amber-300" />
+                        <span className="text-xs font-semibold text-white">
+                          Bonus Pass VIP (
+                          {Number(vipBonus.duration_hours || 24) >= 720
+                            ? `${Math.round(Number(vipBonus.duration_hours) / 720)} mois · ${vipBonus.duration_hours} h`
+                            : `${vipBonus.duration_hours || 24} h`}
+                          )
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                            vipBonus.status === "pending"
+                              ? "bg-amber-400/20 text-amber-200"
+                              : vipBonus.status === "active"
+                                ? "bg-emerald-400/20 text-emerald-200"
+                                : "bg-white/10 text-[#8e9bb5]"
+                          }`}
+                        >
+                          {vipBonus.status === "pending"
+                            ? "À activer"
+                            : vipBonus.status === "active"
+                              ? "Actif"
+                              : "Terminé"}
+                        </span>
+                        <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] uppercase text-[#c5d9e8]">
+                          {vipBonus.lang}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-0.5 text-[11px] text-[#c5d9e8]">
+                      <div>
+                        Mail : <strong className="text-white">{vipBonus.contact_email}</strong>
+                      </div>
+                      {vipBonus.ends_at && (
+                        <div className="text-[#8e9bb5]">
+                          Fin prévue :{" "}
+                          {new Date(vipBonus.ends_at).toLocaleString("fr-FR", {
+                            dateStyle: "short",
+                            timeStyle: "short",
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <button
+                        type="button"
+                        disabled={bonusBusy !== null}
+                        onClick={() => handleVipBonusAction(24)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#060911] transition hover:bg-white/90 disabled:opacity-50"
+                      >
+                        {bonusBusy === "activate_24" ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Check className="h-3.5 w-3.5" />
+                        )}
+                        {vipBonus.status === "pending"
+                          ? "Activer 24 h (Mail + Message VIP)"
+                          : "Prolonger +24 h (Mail + Message VIP)"}
+                      </button>
+                      <p className="text-[10px] text-[#8e9bb5]">
+                        {vipBonus.status === "pending"
+                          ? "Démarre le compteur 24 h, envoie le mail et ouvre la discussion VIP ("
+                          : "Ajoute 24 h à l'échéance actuelle, envoie le mail et ouvre la discussion VIP ("}
+                        {(vipBonus.lang || "fr").toUpperCase()}).
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Direct VIP Message Composer */}
+                {(() => {
+                  const preferredTicket =
+                    tickets.find((t) => t.status === "open" || t.status === "in_progress") ||
+                    tickets[0] ||
+                    null;
+                  return (
+                    <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#7dede5]/15 text-[#7dede5]">
+                            <MessageSquare className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="text-xs font-semibold text-white">Messagerie VIP</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {onOpenSupportTicket && (
+                            <button
+                              type="button"
+                              disabled={openingVipThread}
+                              onClick={() => handleOpenVipThread(preferredTicket)}
+                              title={
+                                preferredTicket
+                                  ? `Ouvrir ${preferredTicket.ticket_code} dans la Messagerie complète (IA & traduction)`
+                                  : "Créer et ouvrir une conversation dans la Messagerie complète (IA & traduction)"
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-white transition hover:border-[#7dede5]/40 hover:bg-[#7dede5]/15 hover:text-[#7dede5] disabled:opacity-50"
+                            >
+                              {openingVipThread ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <ExternalLink className="h-3 w-3" />
+                              )}
+                              Ouvrir
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setVipMsgOpen((v) => !v)}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#7dede5]/25 bg-[#7dede5]/10 px-3 py-1 text-[11px] font-medium text-[#7dede5] transition hover:bg-[#7dede5]/20"
+                          >
+                            {vipMsgOpen ? <X className="h-3 w-3" /> : <Send className="h-3 w-3" />}
+                            {vipMsgOpen ? "Fermer" : "Écrire"}
+                          </button>
+                        </div>
+                      </div>
+
+                      {vipMsgOpen && (
+                        <form onSubmit={handleSendVipMessage} className="mt-3 space-y-2">
+                          <textarea
+                            value={vipMsgText}
+                            onChange={(e) => setVipMsgText(e.target.value)}
+                            rows={3}
+                            maxLength={4000}
+                            placeholder="Écrivez votre message (apparaîtra directement dans la messagerie VIP du client)…"
+                            className="input-apaz w-full resize-y rounded-xl px-3 py-2 text-xs leading-relaxed"
+                          />
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-col gap-0.5">
+                              <span className="text-[10px] text-[#8e9bb5]">
+                                {tickets.some((t) => t.status === "open" || t.status === "in_progress")
+                                  ? "Ajouté à sa conversation VIP ouverte."
+                                  : "Ouvre une nouvelle discussion VIP."}
+                              </span>
+                              {onOpenSupportTicket && (
+                                <button
+                                  type="button"
+                                  disabled={openingVipThread}
+                                  onClick={() => handleOpenVipThread(preferredTicket)}
+                                  className="inline-flex w-fit items-center gap-1 text-[10px] font-medium text-[#7dede5] hover:underline disabled:opacity-50"
+                                >
+                                  {openingVipThread ? (
+                                    <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                  ) : (
+                                    <Sparkles className="h-2.5 w-2.5" />
+                                  )}
+                                  Ouvrir dans la messagerie (IA & traduction)
+                                </button>
+                              )}
+                            </div>
+                            <button
+                              type="submit"
+                              disabled={sendingVipMsg || vipMsgText.trim().length < 2}
+                              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#7dede5] px-4 py-1.5 text-[11px] font-semibold text-[#02101f] transition hover:bg-[#9af5ee] disabled:opacity-40"
+                            >
+                              {sendingVipMsg ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Send className="h-3.5 w-3.5" />
+                              )}
+                              Envoyer
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {/* Note quick edit */}
-                <form onSubmit={handleSaveNote} className="space-y-1.5">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-[#8e9bb5]">
-                    Note client / repère
+                <form
+                  onSubmit={handleSaveNote}
+                  className="space-y-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5"
+                >
+                  <label className="text-[10px] font-medium uppercase tracking-[0.06em] text-[#8e9bb5]">
+                    Note interne
                   </label>
                   <div className="flex gap-2">
                     <input
                       type="text"
                       value={noteInput}
                       onChange={(e) => setNoteInput(e.target.value)}
-                      placeholder="Ex. Client VIP, PS5 salon, Test…"
+                      placeholder="Ex. Client fidèle, PS5 salon, payé virement…"
                       maxLength={160}
                       className="input-apaz flex-1 rounded-xl px-3 py-2 text-xs"
                     />
                     <button
                       type="submit"
                       disabled={savingNote || noteInput.trim() === (device.note || "").trim()}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[#7dede5]/30 bg-[#7dede5]/10 px-3 py-2 text-xs font-semibold text-[#7dede5] transition hover:bg-[#7dede5]/20 disabled:opacity-35"
+                      className="inline-flex items-center gap-1 rounded-xl border border-white/[0.12] bg-white/[0.06] px-3 py-2 text-xs font-medium text-white transition hover:bg-white/[0.12] disabled:opacity-35"
                     >
                       <Save className="h-3.5 w-3.5" />
-                      Enregistrer
+                      OK
                     </button>
                   </div>
                 </form>
 
                 {/* Existing Playlists */}
-                <div className="space-y-2.5">
+                <div className="space-y-2.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
                   <div className="flex items-center justify-between">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
-                      <ListVideo className="h-4 w-4 text-[#7dede5]" />
+                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                      <ListVideo className="h-3.5 w-3.5 text-[#7dede5]" />
                       <span>Playlists portail ({playlists.length})</span>
                     </div>
                     {localCount > 0 && (
-                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                        Local : {localCount} ({device.local_xtream_count} Xtream ·{" "}
-                        {device.local_m3u_count} M3U)
+                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                        Local : {localCount} ({device.local_xtream_count} X ·{" "}
+                        {device.local_m3u_count} M)
                       </span>
                     )}
                   </div>
 
                   {loadingProfile && playlists.length === 0 ? (
-                    <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-xs text-[#8e9bb5]">
+                    <div className="flex items-center gap-2 rounded-xl bg-black/20 p-3.5 text-xs text-[#8e9bb5]">
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7dede5]" />
                       Chargement des playlists…
                     </div>
                   ) : playlists.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-4 text-center text-xs text-[#8e9bb5]">
-                      Aucune playlist poussée depuis le panel sur cet appareil.
+                    <div className="rounded-xl border border-dashed border-white/[0.1] bg-black/20 p-3.5 text-center text-[11px] text-[#8e9bb5]">
+                      Aucune playlist poussée depuis le panel.
                     </div>
                   ) : (
-                    <div className="space-y-2">
+                    <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-black/25">
                       {playlists.map((pl) => (
                         <div
                           key={pl.id}
-                          className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5"
+                          className="flex items-center justify-between gap-2 px-3.5 py-2.5"
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="truncate text-xs font-bold text-white">
+                              <span className="truncate text-xs font-semibold text-white">
                                 {pl.name}
                               </span>
                               <span className="rounded bg-[#40baff]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#7dede5]">
@@ -940,7 +1607,7 @@ export function AdminDeviceDrawer({
                             disabled={plBusy}
                             onClick={() => handleDeletePlaylist(pl.id, pl.name)}
                             title="Supprimer cette playlist"
-                            className="rounded-lg bg-rose-500/10 p-1.5 text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-40"
+                            className="rounded-full p-1.5 text-rose-300/80 transition hover:bg-rose-500/15 hover:text-rose-200 disabled:opacity-40"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -953,17 +1620,17 @@ export function AdminDeviceDrawer({
                 {/* Add Playlist Form */}
                 <form
                   onSubmit={handleAddPlaylist}
-                  className="space-y-3 rounded-2xl border border-[#40baff]/25 bg-[#081933]/70 p-4"
+                  className="space-y-3 rounded-2xl border border-[#40baff]/20 bg-[#08172d]/60 p-4"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white">Ajouter une playlist</span>
-                    <div className="inline-flex rounded-xl border border-white/10 bg-[#040d1c] p-0.5 text-[11px]">
+                    <span className="text-xs font-semibold text-white">Ajouter une playlist</span>
+                    <div className="inline-flex rounded-lg bg-black/35 p-0.5 text-[11px] ring-1 ring-white/[0.06]">
                       <button
                         type="button"
                         onClick={() => setPlType("xtream")}
-                        className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                        className={`rounded-md px-2.5 py-1 font-medium transition ${
                           plType === "xtream"
-                            ? "bg-[#40baff]/25 text-white"
+                            ? "bg-white/[0.14] text-white"
                             : "text-[#8e9bb5] hover:text-white"
                         }`}
                       >
@@ -972,9 +1639,9 @@ export function AdminDeviceDrawer({
                       <button
                         type="button"
                         onClick={() => setPlType("m3u")}
-                        className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                        className={`rounded-md px-2.5 py-1 font-medium transition ${
                           plType === "m3u"
-                            ? "bg-[#40baff]/25 text-white"
+                            ? "bg-white/[0.14] text-white"
                             : "text-[#8e9bb5] hover:text-white"
                         }`}
                       >
@@ -1045,7 +1712,7 @@ export function AdminDeviceDrawer({
                   <button
                     type="submit"
                     disabled={plBusy}
-                    className="btn-apaz inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold"
+                    className="btn-apaz inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold"
                   >
                     {plBusy ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1060,18 +1727,10 @@ export function AdminDeviceDrawer({
           )}
         </div>
 
-        {/* Footer quick license actions */}
+        {/* Sticky Frosted Footer Quick Actions */}
         {device && (
-          <div className="border-t border-white/10 bg-[#040d1c]/80 p-4">
-            <div className="mb-2 flex items-center justify-between text-[11px] text-[#8e9bb5]">
-              <span>Expiration</span>
-              <strong className="text-[#c5d9e8]">
-                {device.effective_status === "active_lifetime"
-                  ? "À vie"
-                  : formatDateFr(device.license_expires_at || device.trial_ends_at)}
-              </strong>
-            </div>
-            <div className="grid grid-cols-4 gap-1.5">
+          <div className="relative z-10 border-t border-white/[0.08] bg-[#040a16]/85 px-6 py-4 backdrop-blur-xl">
+            <div className="grid grid-cols-4 gap-2">
               <button
                 type="button"
                 disabled={busy}
@@ -1085,7 +1744,7 @@ export function AdminDeviceDrawer({
                     `${device.mac_address} activé 1 An`
                   )
                 }
-                className="rounded-xl bg-emerald-500/15 py-2 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/25"
+                className="rounded-xl border border-emerald-400/20 bg-emerald-500/[0.12] py-2.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/[0.22] disabled:opacity-50"
               >
                 +1 An
               </button>
@@ -1102,7 +1761,7 @@ export function AdminDeviceDrawer({
                     `${device.mac_address} activé À vie`
                   )
                 }
-                className="rounded-xl bg-[#7dede5]/15 py-2 text-[11px] font-semibold text-[#7dede5] transition hover:bg-[#7dede5]/25"
+                className="rounded-xl border border-[#7dede5]/25 bg-[#7dede5]/[0.12] py-2.5 text-[11px] font-semibold text-[#b8fff9] transition hover:bg-[#7dede5]/[0.22] disabled:opacity-50"
               >
                 À Vie
               </button>
@@ -1115,7 +1774,7 @@ export function AdminDeviceDrawer({
                     `Essai prolongé de 30 jours`
                   )
                 }
-                className="rounded-xl bg-sky-500/15 py-2 text-[11px] font-semibold text-sky-300 transition hover:bg-sky-500/25"
+                className="rounded-xl border border-sky-400/20 bg-sky-500/[0.12] py-2.5 text-[11px] font-semibold text-sky-200 transition hover:bg-sky-500/[0.22] disabled:opacity-50"
               >
                 +30j
               </button>
@@ -1131,12 +1790,28 @@ export function AdminDeviceDrawer({
                     device.effective_status === "banned" ? "Appareil débanni" : "Appareil banni"
                   )
                 }
-                className="inline-flex items-center justify-center gap-1 rounded-xl bg-rose-500/15 py-2 text-[11px] font-semibold text-rose-300 transition hover:bg-rose-500/25"
+                className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-400/20 bg-rose-500/[0.12] py-2.5 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/[0.22] disabled:opacity-50"
               >
                 <Ban className="h-3 w-3" />
                 {device.effective_status === "banned" ? "Déban." : "Bannir"}
               </button>
             </div>
+            {vipMfaEnabled && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (!window.confirm("Réinitialiser la 2FA Google Authenticator de ce membre VIP ?")) return;
+                  void handleRunActionAndReload(
+                    { action: "reset_vip_mfa", device_id: device.id },
+                    "2FA VIP réinitialisée pour cet appareil"
+                  );
+                }}
+                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-400/25 bg-amber-400/[0.08] py-2 text-[11px] font-medium text-amber-200 transition hover:bg-amber-400/[0.16] disabled:opacity-50"
+              >
+                Réinitialiser la 2FA VIP (téléphone perdu)
+              </button>
+            )}
           </div>
         )}
       </aside>

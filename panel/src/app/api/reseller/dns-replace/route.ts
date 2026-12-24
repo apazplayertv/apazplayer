@@ -15,6 +15,17 @@ const DnsReplaceSchema = z.object({
   new_domain: z.string().trim().min(3).max(255),
 });
 
+async function runInBatches<T>(
+  items: T[],
+  batchSize: number,
+  worker: (item: T) => Promise<void>
+): Promise<void> {
+  for (let i = 0; i < items.length; i += batchSize) {
+    const batch = items.slice(i, i + batchSize);
+    await Promise.all(batch.map(worker));
+  }
+}
+
 export async function POST(request: Request) {
   const auth = await requirePanelUser(["reseller", "sub_reseller", "super_admin"]);
   if ("error" in auth) {
@@ -33,56 +44,99 @@ export async function POST(request: Request) {
   }
 
   const admin = createSupabaseAdmin();
-  const { data: devices } = await admin
-    .from("devices")
-    .select("id, playlists_version")
-    .eq("managed_by_reseller_id", profile.id);
 
-  if (!devices || devices.length === 0) {
+  // 1. Paginate all reseller devices safely (never capped at PostgREST 1,000 rows)
+  const deviceMap = new Map<string, number>();
+  const devicePageSize = 1000;
+  for (let page = 0; page < 50; page++) {
+    const from = page * devicePageSize;
+    const to = from + devicePageSize - 1;
+    const { data: batch } = await admin
+      .from("devices")
+      .select("id, playlists_version")
+      .eq("managed_by_reseller_id", profile.id)
+      .order("id", { ascending: true })
+      .range(from, to);
+
+    if (!batch || batch.length === 0) break;
+    for (const d of batch) {
+      deviceMap.set(d.id, Number(d.playlists_version || 1));
+    }
+    if (batch.length < devicePageSize) break;
+  }
+
+  if (deviceMap.size === 0) {
     return NextResponse.json({ updated_playlists: 0, affected_devices: 0 });
   }
 
-  const deviceMap = new Map(devices.map((d) => [d.id, d.playlists_version]));
-  const deviceIds = Array.from(deviceMap.keys());
+  // 2. Fetch playlists in 150-device chunks (avoids URL length & 1,000-row limits)
+  const allDeviceIds = Array.from(deviceMap.keys());
+  const deviceChunks: string[][] = [];
+  for (let i = 0; i < allDeviceIds.length; i += 150) {
+    deviceChunks.push(allDeviceIds.slice(i, i + 150));
+  }
 
-  const { data: playlists } = await admin
-    .from("device_playlists")
-    .select("*")
-    .in("device_id", deviceIds);
+  const pendingPlaylistUpdates: Array<{
+    id: string;
+    device_id: string;
+    payload_enc: string;
+    payload_iv: string;
+    payload_tag: string;
+    host_preview: string;
+  }> = [];
 
-  let updatedPlaylists = 0;
-  const affectedDevices = new Set<string>();
+  for (const chunkIds of deviceChunks) {
+    const { data: playlists } = await admin
+      .from("device_playlists")
+      .select("*")
+      .in("device_id", chunkIds);
 
-  for (const row of (playlists || []) as DevicePlaylistRow[]) {
-    const current = decryptJson<PlaylistPayload>(
-      row.payload_enc,
-      row.payload_iv,
-      row.payload_tag
-    );
-    const swapped = replacePlaylistDomain(current, body.old_domain, body.new_domain);
-    if (swapped.changed) {
-      const enc = encryptJson(swapped.next);
-      await admin
-        .from("device_playlists")
-        .update({
+    for (const row of (playlists || []) as DevicePlaylistRow[]) {
+      const current = decryptJson<PlaylistPayload>(
+        row.payload_enc,
+        row.payload_iv,
+        row.payload_tag
+      );
+      const swapped = replacePlaylistDomain(current, body.old_domain, body.new_domain);
+      if (swapped.changed) {
+        const enc = encryptJson(swapped.next);
+        pendingPlaylistUpdates.push({
+          id: row.id,
+          device_id: row.device_id,
           payload_enc: enc.enc,
           payload_iv: enc.iv,
           payload_tag: enc.tag,
           host_preview: extractHostPreview(swapped.next),
-        })
-        .eq("id", row.id);
-      updatedPlaylists += 1;
-      affectedDevices.add(row.device_id);
+        });
+      }
     }
   }
 
-  for (const deviceId of affectedDevices) {
+  // 3. Apply playlist updates in parallel batches of 20
+  const affectedDevices = new Set<string>();
+  await runInBatches(pendingPlaylistUpdates, 20, async (upd) => {
+    await admin
+      .from("device_playlists")
+      .update({
+        payload_enc: upd.payload_enc,
+        payload_iv: upd.payload_iv,
+        payload_tag: upd.payload_tag,
+        host_preview: upd.host_preview,
+      })
+      .eq("id", upd.id);
+    affectedDevices.add(upd.device_id);
+  });
+
+  // 4. Bump playlists_version on affected devices in parallel batches of 20
+  await runInBatches(Array.from(affectedDevices), 20, async (deviceId) => {
     const prev = deviceMap.get(deviceId) ?? 1;
     await admin
       .from("devices")
       .update({ playlists_version: prev + 1 })
       .eq("id", deviceId);
-  }
+  });
+
+  const updatedPlaylists = pendingPlaylistUpdates.length;
 
   await writeAuditLog({
     actorId: profile.id,

@@ -6,13 +6,28 @@ import {
 } from "@/lib/payments/fulfillment";
 import { writeAuditLog } from "@/lib/auth";
 import { getMailConfig, sendSupportEmail, type MailLocale } from "@/lib/mail";
+import { sendAdminTelegramAlert } from "@/lib/telegram";
 import { createSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
 
 async function notifyAdminStripeAlert(subject: string, lines: string[]) {
+  const telegramTask = sendAdminTelegramAlert({
+    title: subject,
+    lines,
+    ctaLabel: "Ouvrir le panel Admin",
+    ctaUrl: "https://panel.apazplayer.com/admin",
+  }).catch((err) => {
+    console.error("[stripe webhook] admin alert telegram failed:", err);
+  });
+
   const cfg = getMailConfig();
-  if (!cfg) return;
-  try {
-    await sendSupportEmail({
+  if (!cfg) {
+    await telegramTask;
+    return;
+  }
+
+  await Promise.all([
+    telegramTask,
+    sendSupportEmail({
       to: cfg.user,
       subject,
       badge: "ALERTE STRIPE",
@@ -21,10 +36,10 @@ async function notifyAdminStripeAlert(subject: string, lines: string[]) {
       ctaLabel: "Ouvrir le panel Admin",
       ctaUrl: "https://panel.apazplayer.com/admin",
       text: lines.join("\n"),
-    });
-  } catch (err) {
-    console.error("[stripe webhook] admin alert email failed:", err);
-  }
+    }).catch((err) => {
+      console.error("[stripe webhook] admin alert email failed:", err);
+    }),
+  ]);
 }
 
 export async function POST(request: Request) {
@@ -79,12 +94,14 @@ export async function POST(request: Request) {
             paymentId,
             paymentIntentId: piId,
             customerEmail: session.customer_details?.email || session.customer_email,
+            customerName: session.customer_details?.name?.trim() || null,
           });
         } else if (isPaid) {
           await fulfillCompletedPayment({
             paymentId,
             providerEventId: event.id,
             customerEmail: session.customer_details?.email || session.customer_email,
+            customerName: session.customer_details?.name?.trim() || null,
           });
         }
       } else if (session.metadata?.vip_order === "true" && isPaid) {
@@ -131,7 +148,7 @@ export async function POST(request: Request) {
         const includeAdult = session.metadata.include_adult === "true";
         const rawLang = session.metadata.lang || "fr";
         const locale: MailLocale =
-          rawLang === "en" || rawLang === "es" || rawLang === "pt" || rawLang === "ar" || rawLang === "ja" || rawLang === "zh" || rawLang === "ru"
+          rawLang === "en" || rawLang === "es" || rawLang === "pt" || rawLang === "ar" || rawLang === "ja" || rawLang === "zh" || rawLang === "ru" || rawLang === "de" || rawLang === "it" || rawLang === "nl"
             ? rawLang
             : "fr";
         const clientEmail = session.customer_details?.email || session.customer_email || "";
@@ -191,7 +208,7 @@ export async function POST(request: Request) {
             `Adresse MAC : ${mac}`,
             `E-mail client : ${clientEmail || "Non renseigné"}`,
             "",
-            "Activez la ligne sur votre panel IPTV et injectez-la sur la MAC du client.",
+            "Activez la ligne sur votre panel revendeur et injectez-la sur la MAC du client.",
           ]
         );
 
@@ -245,6 +262,24 @@ export async function POST(request: Request) {
               badge: "ОПЛАТА ПОДТВЕРЖДЕНА",
               headline: "Спасибо! Ваша подписка активируется",
               text: `Здравствуйте!\n\nВаш платёж на сумму ${amountEur} подтверждён.\n\nКод отслеживания: ${trackingCode}\nТариф: ${planLabel}\nПакет: ${bouquetName}\nMAC-адрес: ${mac}\n\nПакет активируется в приоритетном порядке на ваш MAC-адрес. Скоро вы сможете перезапустить ApazPlayer.`,
+            },
+            de: {
+              subject: `Zahlung bestätigt (${amountEur}) — Ihr Paket wird aktiviert`,
+              badge: "ZAHLUNG BESTÄTIGT",
+              headline: "Vielen Dank! Ihr Abonnement wird aktiviert",
+              text: `Hallo,\n\nIhre Zahlung in Höhe von ${amountEur} wurde bestätigt.\n\nTracking-Code: ${trackingCode}\nTarif: ${planLabel}\nPaket: ${bouquetName}\nMAC-Adresse: ${mac}\n\nIhr Paket wird mit Priorität auf Ihrer MAC-Adresse aktiviert. Sie können ApazPlayer in Kürze neu starten.`,
+            },
+            it: {
+              subject: `Pagamento confermato (${amountEur}) — attivazione del pacchetto in corso`,
+              badge: "PAGAMENTO CONFERMATO",
+              headline: "Grazie! Il tuo abbonamento è in fase di attivazione",
+              text: `Ciao,\n\nil tuo pagamento di ${amountEur} è stato confermato.\n\nCodice di tracciamento: ${trackingCode}\nPiano: ${planLabel}\nPacchetto: ${bouquetName}\nIndirizzo MAC: ${mac}\n\nIl tuo pacchetto verrà attivato con priorità sul tuo indirizzo MAC. Potrai riavviare ApazPlayer a breve.`,
+            },
+            nl: {
+              subject: `Betaling bevestigd (${amountEur}) — je pakket wordt geactiveerd`,
+              badge: "BETALING BEVESTIGD",
+              headline: "Bedankt! Je abonnement wordt geactiveerd",
+              text: `Hallo,\n\nje betaling van ${amountEur} is bevestigd.\n\nVolgcode: ${trackingCode}\nAbonnement: ${planLabel}\nPakket: ${bouquetName}\nMAC-adres: ${mac}\n\nJe pakket wordt met voorrang geactiveerd op je MAC-adres. Je kunt ApazPlayer binnenkort opnieuw opstarten.`,
             },
           };
           const cc = clientConfirm[locale];
@@ -310,6 +345,60 @@ export async function POST(request: Request) {
     return NextResponse.json({ received: true });
   } catch (err) {
     console.error("[stripe webhook] fulfillment error:", err);
+    const errObj = err as { message?: string; code?: string; details?: string; hint?: string } | null;
+    const errMsg = errObj?.message || String(err);
+    const errCode = errObj?.code || null;
+    const errDetails = errObj?.details || errObj?.hint || null;
+    const obj = (event?.data?.object || {}) as {
+      id?: string;
+      metadata?: Record<string, string>;
+      customer_details?: { email?: string | null };
+      customer_email?: string | null;
+      amount_total?: number | null;
+      currency?: string | null;
+    };
+    const meta = obj.metadata || {};
+    const customerEmail = obj.customer_details?.email || obj.customer_email || null;
+
+    await writeAuditLog({
+      actorRole: "payment_webhook",
+      action: "payment.stripe.webhook_error",
+      targetType: "payment",
+      targetId: meta.payment_id || obj.id || event.id,
+      metadata: {
+        stripe_event_id: event.id,
+        stripe_event_type: event.type,
+        payment_id: meta.payment_id || null,
+        mac_address: meta.mac_address || null,
+        customer_email: customerEmail,
+        error_code: errCode,
+        error_message: errMsg,
+        error_details: errDetails,
+      },
+    }).catch(() => {});
+
+    await notifyAdminStripeAlert(
+      `🚨 ERREUR WEBHOOK STRIPE (${event.type})`,
+      [
+        "Le traitement automatique d'un paiement Stripe a échoué (HTTP 500) :",
+        "",
+        `Event Stripe : ${event.id} (${event.type})`,
+        ...(meta.payment_id ? [`Payment ID : ${meta.payment_id}`] : []),
+        ...(meta.mac_address ? [`Adresse MAC : ${meta.mac_address}`] : []),
+        ...(customerEmail ? [`E-mail client : ${customerEmail}`] : []),
+        ...(typeof obj.amount_total === "number"
+          ? [`Montant : ${(obj.amount_total / 100).toFixed(2).replace(".", ",")} ${(obj.currency || "eur").toUpperCase()}`]
+          : []),
+        "",
+        `Erreur : ${errCode ? `[${errCode}] ` : ""}${errMsg}`,
+        ...(errDetails ? [`Détails : ${errDetails}`] : []),
+        "",
+        "Vérifiez la fiche client et le tableau de bord Stripe pour confirmer l'activation.",
+      ]
+    ).catch((alertErr) => {
+      console.error("[stripe webhook] failed to send error alert:", alertErr);
+    });
+
     return NextResponse.json(
       { error: "Erreur traitement webhook Stripe." },
       { status: 500 }

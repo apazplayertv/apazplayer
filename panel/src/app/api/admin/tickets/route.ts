@@ -1,6 +1,10 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { requirePanelUser } from "@/lib/auth";
+import { requirePanelUser, writeAuditLog } from "@/lib/auth";
+import { hashSecret, normalizeMac } from "@/lib/crypto";
+import { extractDeviceContact, type DeviceContact } from "@/lib/device-contact";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
+import { deriveDeviceMemberCode } from "@/lib/vip-auth";
 
 export async function GET(request: Request) {
   const auth = await requirePanelUser(["super_admin"]);
@@ -93,23 +97,31 @@ export async function GET(request: Request) {
     if (rawCode) recordVipHit(vipByCode, rawCode.toUpperCase(), row.created_at, isPing);
   }
 
-  // Fetch matching devices for app last_seen_at & local_sources_count
+  // Fetch matching devices for app last_seen_at, local_sources_count & member contact
   const deviceByMac = new Map<
     string,
-    { id: string; last_seen_at: string | null; status: string | null; local_sources_count: number }
+    {
+      id: string;
+      last_seen_at: string | null;
+      status: string | null;
+      local_sources_count: number;
+      contact: DeviceContact;
+    }
   >();
   if (macs.length > 0) {
     const { data: devs } = await admin
       .from("devices")
-      .select("id, mac_address, last_seen_at, status, local_sources_count")
+      .select("*")
       .in("mac_address", macs);
-    for (const d of devs || []) {
-      if (d.mac_address) {
-        deviceByMac.set(String(d.mac_address).toUpperCase(), {
-          id: d.id,
-          last_seen_at: d.last_seen_at || null,
-          status: d.status || null,
+    for (const d of (devs || []) as Array<Record<string, unknown>>) {
+      const dMac = typeof d.mac_address === "string" ? d.mac_address : "";
+      if (dMac) {
+        deviceByMac.set(dMac.toUpperCase(), {
+          id: String(d.id || ""),
+          last_seen_at: typeof d.last_seen_at === "string" ? d.last_seen_at : null,
+          status: typeof d.status === "string" ? d.status : null,
           local_sources_count: Number(d.local_sources_count || 0),
+          contact: extractDeviceContact(d),
         });
       }
     }
@@ -150,6 +162,13 @@ export async function GET(request: Request) {
 
     return {
       ...t,
+      contact: dev?.contact
+        ? {
+            email: dev.contact.email,
+            phone: dev.contact.phone,
+            name: dev.contact.name,
+          }
+        : null,
       presence:
         vipLastAt || dev
           ? {
@@ -165,4 +184,218 @@ export async function GET(request: Request) {
 
   const unreadCount = unreadRes.count ?? list.filter((t) => t.unread_by_admin).length;
   return NextResponse.json({ tickets: enriched, unread_count: unreadCount });
+}
+
+function mapPlatform(platform?: string | null): string {
+  const allowed = new Set(["windows", "macos", "android", "android_tv", "ps5", "tizen", "webos", "other"]);
+  return platform && allowed.has(platform) ? platform : "other";
+}
+
+export async function POST(request: Request) {
+  const auth = await requirePanelUser(["super_admin"]);
+  if ("error" in auth) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  let body: { device_id?: string; subject?: string; message?: string; open_only?: boolean };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Corps JSON invalide." }, { status: 400 });
+  }
+
+  const deviceId = String(body.device_id || "").trim();
+  const openOnly = Boolean(body.open_only);
+  const message = String(body.message || "").trim().slice(0, 4000);
+  const customSubject = String(body.subject || "").trim().slice(0, 100);
+
+  if (!/^[0-9a-f-]{36}$/i.test(deviceId)) {
+    return NextResponse.json({ error: "Appareil invalide." }, { status: 400 });
+  }
+  if (!openOnly && message.length < 2) {
+    return NextResponse.json({ error: "Le message est trop court." }, { status: 400 });
+  }
+
+  const admin = createSupabaseAdmin();
+  const { data: devRow, error: devErr } = await admin
+    .from("devices")
+    .select("*")
+    .eq("id", deviceId)
+    .maybeSingle();
+
+  if (devErr || !devRow) {
+    return NextResponse.json({ error: "Appareil introuvable." }, { status: 404 });
+  }
+
+  const dev = devRow as Record<string, unknown>;
+  const rawMac = typeof dev.mac_address === "string" ? dev.mac_address : "";
+  const mac = rawMac ? normalizeMac(rawMac) : null;
+  const memberCode = mac ? deriveDeviceMemberCode(mac) : "";
+  const platform = mapPlatform(typeof dev.platform === "string" ? dev.platform : null);
+  const contact = extractDeviceContact(dev);
+  const nowIso = new Date().toISOString();
+
+  // Check if an open/in_progress thread already exists for this member
+  const lookups = [];
+  if (mac) {
+    lookups.push(
+      admin
+        .from("support_tickets")
+        .select("id, ticket_code, subject, status, updated_at")
+        .ilike("mac_address", mac)
+        .in("status", ["open", "in_progress"])
+        .order("updated_at", { ascending: false })
+        .limit(1)
+    );
+  }
+  if (memberCode) {
+    lookups.push(
+      admin
+        .from("support_tickets")
+        .select("id, ticket_code, subject, status, updated_at")
+        .ilike("subject", `[Membre ${memberCode}]%`)
+        .in("status", ["open", "in_progress"])
+        .order("updated_at", { ascending: false })
+        .limit(1)
+    );
+  }
+
+  let existingTicket: { id: string; ticket_code: string; subject: string; status: string; updated_at: string } | null = null;
+  if (lookups.length > 0) {
+    const results = await Promise.all(lookups);
+    for (const r of results) {
+      const row = r.data?.[0];
+      if (row && (!existingTicket || (row.updated_at || "") > (existingTicket.updated_at || ""))) {
+        existingTicket = row;
+      }
+    }
+  }
+
+  if (existingTicket) {
+    if (openOnly) {
+      return NextResponse.json({
+        ok: true,
+        created: false,
+        ticket: {
+          id: existingTicket.id,
+          ticket_code: existingTicket.ticket_code,
+          subject: existingTicket.subject,
+          status: existingTicket.status,
+        },
+      });
+    }
+    const { error: msgErr } = await admin.from("support_messages").insert({
+      ticket_id: existingTicket.id,
+      sender: "admin",
+      body: message,
+    });
+    if (msgErr) {
+      return NextResponse.json({ error: "Impossible d'envoyer le message." }, { status: 500 });
+    }
+    await admin
+      .from("support_tickets")
+      .update({
+        unread_by_user: true,
+        unread_by_admin: false,
+        updated_at: nowIso,
+      })
+      .eq("id", existingTicket.id);
+
+    await writeAuditLog({
+      actorId: auth.profile.id,
+      actorRole: auth.profile.role,
+      action: "admin.ticket.vip_message_sent",
+      targetType: "support_ticket",
+      targetId: existingTicket.id,
+      metadata: { device_id: deviceId, mac, member_code: memberCode, created: false },
+    });
+
+    return NextResponse.json({
+      ok: true,
+      created: false,
+      ticket: {
+        id: existingTicket.id,
+        ticket_code: existingTicket.ticket_code,
+        subject: existingTicket.subject,
+        status: existingTicket.status,
+      },
+    });
+  }
+
+  // Resolve best contact email for the new ticket
+  let email = (contact.email || "").trim().toLowerCase();
+  if (!email) {
+    const [payRes, bonusRes] = await Promise.all([
+      admin
+        .from("payments")
+        .select("customer_email")
+        .eq("device_id", deviceId)
+        .not("customer_email", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(1),
+      mac
+        ? admin
+            .from("vip_bonus_claims")
+            .select("contact_email")
+            .ilike("mac_address", mac)
+            .order("claimed_at", { ascending: false })
+            .limit(1)
+        : Promise.resolve({ data: [] }),
+    ]);
+    const payEmail = payRes.data?.[0]?.customer_email;
+    const bonusEmail = bonusRes.data?.[0]?.contact_email;
+    email = String(payEmail || bonusEmail || "").trim().toLowerCase();
+  }
+  const ticketEmail = email || `${(memberCode || "vip").toLowerCase()}@member.apazplayer.local`;
+  const ticketCode = `MEM-${crypto.randomInt(10000, 99999)}`;
+  const accessTokenHash = hashSecret(crypto.randomBytes(24).toString("hex"));
+  const subjectPrefix = memberCode ? `[Membre ${memberCode}] ` : "";
+  const subject = `${subjectPrefix}${customSubject || "Message de l'équipe"}`.slice(0, 140);
+
+  const { data: ticket, error: tktErr } = await admin
+    .from("support_tickets")
+    .insert({
+      ticket_code: ticketCode,
+      access_token_hash: accessTokenHash,
+      email: ticketEmail,
+      mac_address: mac,
+      platform,
+      category: "support",
+      subject,
+      status: "open",
+      unread_by_admin: false,
+      unread_by_user: !openOnly,
+    })
+    .select("id, ticket_code, subject, status")
+    .single();
+
+  if (tktErr || !ticket) {
+    return NextResponse.json({ error: "Impossible de créer la conversation VIP." }, { status: 500 });
+  }
+
+  if (!openOnly) {
+    const { error: msgErr } = await admin.from("support_messages").insert({
+      ticket_id: ticket.id,
+      sender: "admin",
+      body: message,
+    });
+    if (msgErr) {
+      return NextResponse.json({ error: "Conversation créée mais envoi du message impossible." }, { status: 500 });
+    }
+  }
+
+  await writeAuditLog({
+    actorId: auth.profile.id,
+    actorRole: auth.profile.role,
+    action: openOnly ? "admin.ticket.vip_thread_opened" : "admin.ticket.vip_message_sent",
+    targetType: "support_ticket",
+    targetId: ticket.id,
+    metadata: { device_id: deviceId, mac, member_code: memberCode, created: true },
+  });
+
+  return NextResponse.json({
+    ok: true,
+    created: true,
+    ticket,
+  });
 }

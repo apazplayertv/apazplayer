@@ -17,9 +17,11 @@ import {
   Mail,
   MessageSquare,
   MonitorSmartphone,
+  Pencil,
   ShieldCheck,
   Sparkles,
   User,
+  X,
 } from "lucide-react";
 import type { PanelLang } from "@/lib/i18n";
 import type { MemberMePayload } from "@/components/VipMemberHub";
@@ -961,6 +963,7 @@ export function VipActivationTab({
   const c = COPY[lang] || COPY.fr;
   const ov = OVERVIEW_COPY[lang] || OVERVIEW_COPY.fr;
   const ct = CONTACT_COPY[lang] || CONTACT_COPY.fr;
+  const [contactOpen, setContactOpen] = useState(false);
   const [contactEmail, setContactEmail] = useState(
     (me?.contact?.email || me?.customer_email || "").trim()
   );
@@ -1002,7 +1005,10 @@ export function VipActivationTab({
       } else {
         setContactSavedOk(true);
         onActivated?.();
-        window.setTimeout(() => setContactSavedOk(false), 3500);
+        window.setTimeout(() => {
+          setContactSavedOk(false);
+          setContactOpen(false);
+        }, 1600);
       }
     } catch {
       setContactError(ct.errGeneric);
@@ -1222,7 +1228,7 @@ export function VipActivationTab({
           tabBuy: "Acheter une licence",
           tabVoucher: "Code Voucher",
           useMyDevice: "Mon appareil",
-          buySub: "Activez n'importe quel appareil (TV, Android, Windows, PS5…) à distance par carte bancaire.",
+          buySub: "Activez n'importe quel appareil (TV, Android, Windows, PS5…) à distance.",
           plan1yTitle: "Licence 1 An",
           plan1yDesc: "Activation immédiate · 365 jours · sans renouvellement",
           plan1yBtn: "Activer 1 An",
@@ -1245,7 +1251,7 @@ export function VipActivationTab({
             tabBuy: "Comprar licencia",
             tabVoucher: "Código Voucher",
             useMyDevice: "Mi dispositivo",
-            buySub: "Activa cualquier dispositivo (TV, Android, Windows, PS5…) a distancia con tarjeta.",
+            buySub: "Activa cualquier dispositivo (TV, Android, Windows, PS5…) a distancia.",
             plan1yTitle: "Licencia 1 Año",
             plan1yDesc: "Activación inmediata · 365 días · sin renovación",
             plan1yBtn: "Activar 1 Año",
@@ -1268,7 +1274,7 @@ export function VipActivationTab({
               tabBuy: "Comprar licença",
               tabVoucher: "Código Voucher",
               useMyDevice: "Meu aparelho",
-              buySub: "Ative qualquer aparelho (TV, Android, Windows, PS5…) à distância por cartão.",
+              buySub: "Ative qualquer aparelho (TV, Android, Windows, PS5…) à distância.",
               plan1yTitle: "Licença 1 Ano",
               plan1yDesc: "Ativação imediata · 365 dias · sem renovação",
               plan1yBtn: "Ativar 1 Ano",
@@ -1291,7 +1297,7 @@ export function VipActivationTab({
                 tabBuy: "Lizenz kaufen",
                 tabVoucher: "Gutscheincode",
                 useMyDevice: "Mein Gerät",
-                buySub: "Aktiviere jedes Gerät (TV, Android, Windows, PS5…) aus der Ferne per Karte.",
+                buySub: "Aktiviere jedes Gerät (TV, Android, Windows, PS5…) aus der Ferne.",
                 plan1yTitle: "1-Jahres-Lizenz",
                 plan1yDesc: "Sofortige Aktivierung · 365 Tage · kein Abo",
                 plan1yBtn: "1 Jahr aktivieren",
@@ -1314,7 +1320,7 @@ export function VipActivationTab({
                   tabBuy: "Acquista licenza",
                   tabVoucher: "Codice Voucher",
                   useMyDevice: "Il mio dispositivo",
-                  buySub: "Attiva qualsiasi dispositivo (TV, Android, Windows, PS5…) da remoto con carta.",
+                  buySub: "Attiva qualsiasi dispositivo (TV, Android, Windows, PS5…) da remoto.",
                   plan1yTitle: "Licenza 1 Anno",
                   plan1yDesc: "Attivazione immediata · 365 giorni · nessun rinnovo",
                   plan1yBtn: "Attiva 1 Anno",
@@ -1337,7 +1343,7 @@ export function VipActivationTab({
                     tabBuy: "Licentie kopen",
                     tabVoucher: "Vouchercode",
                     useMyDevice: "Mijn apparaat",
-                    buySub: "Activeer elk apparaat (TV, Android, Windows, PS5…) op afstand met kaart.",
+                    buySub: "Activeer elk apparaat (TV, Android, Windows, PS5…) op afstand.",
                     plan1yTitle: "1-Jaarslicentie",
                     plan1yDesc: "Directe activatie · 365 dagen · geen abonnement",
                     plan1yBtn: "1 Jaar activeren",
@@ -1360,7 +1366,7 @@ export function VipActivationTab({
                       tabBuy: "شراء ترخيص",
                       tabVoucher: "رمز قسيمة",
                       useMyDevice: "جهازي الحالي",
-                      buySub: "فعّل أي جهاز (TV، Android، Windows، PS5…) عن بُعد بالبطاقة.",
+                      buySub: "فعّل أي جهاز (TV، Android، Windows، PS5…) عن بُعد.",
                       plan1yTitle: "ترخيص سنة واحدة",
                       plan1yDesc: "تفعيل فوري · 365 يوماً · بدون تجديد تلقائي",
                       plan1yBtn: "تفعيل سنة",
@@ -1429,7 +1435,7 @@ export function VipActivationTab({
                             tabBuy: "Купить лицензию",
                             tabVoucher: "Код ваучера",
                             useMyDevice: "Моё устройство",
-                            buySub: "Активируйте любое устройство (TV, Android, Windows, PS5…) удалённо картой.",
+                            buySub: "Активируйте любое устройство (TV, Android, Windows, PS5…) удалённо.",
                             plan1yTitle: "Лицензия на 1 год",
                             plan1yDesc: "Мгновенная активация · 365 дней · без автопродления",
                             plan1yBtn: "Купить на 1 год",
@@ -1451,7 +1457,7 @@ export function VipActivationTab({
                             tabBuy: "Buy a license",
                             tabVoucher: "Voucher code",
                             useMyDevice: "My device",
-                            buySub: "Activate any device (TV, Android, Windows, PS5…) remotely by card.",
+                            buySub: "Activate any device (TV, Android, Windows, PS5…) remotely.",
                             plan1yTitle: "1-Year License",
                             plan1yDesc: "Instant activation · 365 days · no auto-renewal",
                             plan1yBtn: "Activate 1 Year",
@@ -1525,6 +1531,7 @@ export function VipActivationTab({
           : "";
 
   const isTrialPausedForFlash = getChristmasFlashSaleStatus().phase === "christmas_flash";
+  const hideVipPassTile = Boolean(me?.vip_region_blocked && !me?.vip_pass && orders.length === 0);
   const trialCardTitle = ov.vipTitle;
   const trialStatusText = me?.vip_pass
     ? me.vip_pass.label
@@ -1538,60 +1545,167 @@ export function VipActivationTab({
       {me && (
         <section className="space-y-4">
           {/* Compact profile strip */}
-          <div className="flex flex-col items-center gap-3 rounded-[24px] border border-white/[0.09] bg-white/[0.03] px-5 py-5 text-center backdrop-blur-2xl sm:flex-row sm:justify-between sm:py-4 sm:text-left">
-            <div className="flex min-w-0 flex-col items-center gap-2.5 sm:flex-row sm:gap-3.5">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-cyan-300/25 bg-cyan-400/10 text-cyan-200">
-                <User className="h-5 w-5" />
-              </span>
-              <div className="min-w-0 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                  <span className="text-sm font-semibold text-white">
-                    {me.contact?.name || ov.profileTitle}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void copyValue("member", me.code)}
-                    className="mac-mono inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-cyan-200 transition hover:bg-white/[0.12]"
-                  >
-                    {me.code}
-                    {copiedKey === "member" ? (
-                      <Check className="h-3 w-3 text-emerald-300" />
-                    ) : (
-                      <Copy className="h-3 w-3 opacity-70" />
-                    )}
-                  </button>
+          <div className="overflow-hidden rounded-[24px] border border-white/[0.09] bg-white/[0.03] backdrop-blur-2xl transition-colors">
+            <div className="flex flex-col items-center gap-3 px-5 py-5 text-center sm:flex-row sm:justify-between sm:py-4 sm:text-left">
+              <div className="flex min-w-0 flex-col items-center gap-2.5 sm:flex-row sm:gap-3.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContactError(null);
+                    setContactOpen((prev) => !prev);
+                  }}
+                  aria-expanded={contactOpen}
+                  aria-label={ct.title}
+                  title={ct.title}
+                  className={`group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition-all duration-200 ${
+                    contactOpen
+                      ? "border-cyan-300/60 bg-cyan-400/20 text-white shadow-[0_0_20px_-4px_rgba(103,232,249,0.5)]"
+                      : "border-cyan-300/25 bg-cyan-400/10 text-cyan-200 hover:border-cyan-300/50 hover:bg-cyan-400/20 hover:text-white hover:shadow-[0_0_18px_-4px_rgba(103,232,249,0.4)]"
+                  }`}
+                >
+                  <User className="h-5 w-5 transition-transform duration-200 group-hover:scale-105" />
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                      me.mfa_enabled
-                        ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-200"
-                        : "border-white/10 bg-white/[0.04] text-[#8e9bb5]"
+                    className={`absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-[#0b1020] transition-all duration-200 ${
+                      contactOpen
+                        ? "bg-cyan-300 text-[#060911]"
+                        : "bg-white/15 text-[#c5d9e8] opacity-80 group-hover:bg-cyan-300 group-hover:text-[#060911] group-hover:opacity-100"
                     }`}
                   >
-                    <ShieldCheck className="h-3 w-3" />
-                    {me.mfa_enabled ? ov.twoFaOn : ov.twoFaOff}
+                    {contactOpen ? <X className="h-2.5 w-2.5" /> : <Pencil className="h-2.5 w-2.5" />}
                   </span>
+                </button>
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                    <span className="text-sm font-semibold text-white">
+                      {me.contact?.name || ov.profileTitle}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void copyValue("member", me.code)}
+                      className="mac-mono inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-cyan-200 transition hover:bg-white/[0.12]"
+                    >
+                      {me.code}
+                      {copiedKey === "member" ? (
+                        <Check className="h-3 w-3 text-emerald-300" />
+                      ) : (
+                        <Copy className="h-3 w-3 opacity-70" />
+                      )}
+                    </button>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                        me.mfa_enabled
+                          ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-200"
+                          : "border-white/10 bg-white/[0.04] text-[#8e9bb5]"
+                      }`}
+                    >
+                      <ShieldCheck className="h-3 w-3" />
+                      {me.mfa_enabled ? ov.twoFaOn : ov.twoFaOff}
+                    </span>
+                  </div>
+                  {(me.contact?.email || me.customer_email || me.contact?.phone) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setContactError(null);
+                        setContactOpen((prev) => !prev);
+                      }}
+                      className="max-w-full truncate text-xs text-[#8e9bb5] transition hover:text-cyan-200"
+                      title={ct.title}
+                    >
+                      {[me.contact?.email || me.customer_email, me.contact?.phone]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </button>
+                  )}
                 </div>
-                {(me.contact?.email || me.customer_email || me.contact?.phone) && (
-                  <p className="truncate text-xs text-[#8e9bb5]">
-                    {[me.contact?.email || me.customer_email, me.contact?.phone]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                )}
               </div>
+              {dev && (
+                <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/25 px-3 py-1.5 text-[11px] text-[#c5d9e8]">
+                  <MonitorSmartphone className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                  <span className="font-medium">{dev.platform}</span>
+                  <span className="opacity-40">·</span>
+                  <span className="mac-mono text-[#8e9bb5]">{dev.mac_address}</span>
+                </div>
+              )}
             </div>
-            {dev && (
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/25 px-3 py-1.5 text-[11px] text-[#c5d9e8]">
-                <MonitorSmartphone className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
-                <span className="font-medium">{dev.platform}</span>
-                <span className="opacity-40">·</span>
-                <span className="mac-mono text-[#8e9bb5]">{dev.mac_address}</span>
+
+            {/* Discreet collapsible contact panel revealed from the profile avatar */}
+            {contactOpen && (
+              <div className="border-t border-white/[0.07] bg-black/20 px-5 py-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                      <Mail className="h-3.5 w-3.5 text-[#7dede5]" />
+                      {ct.title}
+                    </span>
+                    {hasSavedContact && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-200">
+                        <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                        {ct.savedBadge}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setContactOpen(false)}
+                    aria-label="Close"
+                    className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-[#8e9bb5] transition hover:bg-white/[0.1] hover:text-white"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleSaveContact} className="mt-3">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                    <label className="relative flex items-center sm:col-span-5">
+                      <Mail className="pointer-events-none absolute left-3.5 h-3.5 w-3.5 text-[#6e7e99]" />
+                      <input
+                        type="email"
+                        value={contactEmail}
+                        onChange={(e) => setContactEmail(e.target.value)}
+                        placeholder={ct.emailPh}
+                        autoComplete="email"
+                        className="w-full rounded-2xl border border-white/12 bg-black/30 py-2 pl-9 pr-3 text-xs text-white placeholder-[#5d6b85] outline-none transition focus:border-cyan-300/40"
+                      />
+                    </label>
+                    <label className="relative flex items-center sm:col-span-4">
+                      <User className="pointer-events-none absolute left-3.5 h-3.5 w-3.5 text-[#6e7e99]" />
+                      <input
+                        type="text"
+                        value={contactName}
+                        onChange={(e) => setContactName(e.target.value)}
+                        placeholder={ct.namePh}
+                        autoComplete="name"
+                        maxLength={100}
+                        className="w-full rounded-2xl border border-white/12 bg-black/30 py-2 pl-9 pr-3 text-xs text-white placeholder-[#5d6b85] outline-none transition focus:border-cyan-300/40"
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      disabled={contactBusy}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-white px-4 py-2 text-xs font-semibold text-[#060911] transition hover:bg-white/90 disabled:opacity-60 sm:col-span-3"
+                    >
+                      {contactBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      {contactBusy ? ct.saving : ct.saveBtn}
+                    </button>
+                  </div>
+                  {contactError ? (
+                    <p className="mt-2 text-xs font-medium text-rose-300">{contactError}</p>
+                  ) : contactSavedOk ? (
+                    <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {ct.savedOk}
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-[11px] text-[#6e7e99]">{ct.privacy}</p>
+                  )}
+                </form>
               </div>
             )}
           </div>
 
-          {/* 2x2 Summary Grid */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {/* Summary Grid */}
+          <div className={`grid grid-cols-2 gap-3 ${hideVipPassTile ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
             <div className="flex flex-col items-center rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-4 text-center backdrop-blur-xl">
               <p className="text-[10px] font-medium uppercase tracking-wider text-[#8e9bb5]">
                 {ov.licenseTitle}
@@ -1610,7 +1724,7 @@ export function VipActivationTab({
               </p>
             </div>
 
-            {orders.length === 0 && !me.vip_pass && !me.vip_region_blocked && onOpenCatalog ? (
+            {hideVipPassTile ? null : orders.length === 0 && !me.vip_pass && !me.vip_region_blocked && onOpenCatalog ? (
               <button
                 type="button"
                 onClick={() => {
@@ -1677,41 +1791,6 @@ export function VipActivationTab({
               </p>
             </div>
           </div>
-
-          {/* VIP Pass conversion banner when member has no active Pass yet */}
-          {orders.length === 0 && !me.vip_pass && !me.vip_region_blocked && onOpenCatalog && (
-            <div className="flex flex-col items-center justify-between gap-4 rounded-[24px] border border-amber-300/30 bg-gradient-to-r from-amber-400/[0.12] via-[#121629]/90 to-cyan-400/[0.08] px-5 py-4 text-center backdrop-blur-2xl sm:flex-row sm:text-left">
-              <div className="flex flex-col items-center gap-2 sm:flex-row sm:items-center sm:gap-3.5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-amber-300/35 bg-amber-300/15 text-amber-200">
-                  <Crown className="h-5 w-5" />
-                </span>
-                <div className="min-w-0 space-y-0.5">
-                  <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-amber-200">
-                    <Sparkles className="h-3 w-3" />
-                    <span>{remoteBuyCopy.vipBannerBadge}</span>
-                  </div>
-                  <p className="text-sm font-semibold text-white">{remoteBuyCopy.vipBannerTitle}</p>
-                  <p className="text-xs text-[#b4c4e4]">{remoteBuyCopy.vipBannerSub}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  trackVipEvent({
-                    event_name: "boutique_open",
-                    category: "commerce",
-                    label: "activation_tab_banner",
-                  });
-                  onOpenCatalog();
-                }}
-                className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#fef08a] via-[#facc15] to-[#eab308] px-5 py-2.5 text-xs font-bold text-[#0a0d14] shadow-[0_0_24px_-6px_rgba(250,204,21,0.6)] transition hover:scale-[1.02] hover:brightness-105 sm:w-auto"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>{remoteBuyCopy.vipBannerCta}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
 
           {/* Active VIP Pass / Subscription (visible on all profiles) */}
           {dev && me?.vip_pass && (
@@ -2297,67 +2376,6 @@ export function VipActivationTab({
             </div>
           )}
         </div>
-      </section>
-
-      <section className="rounded-[24px] border border-white/[0.09] bg-white/[0.03] p-5 text-center backdrop-blur-2xl sm:p-6">
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <div className="inline-flex items-center gap-2 text-sm font-semibold text-white">
-            <Mail className="h-4 w-4 text-[#7dede5]" />
-            <span>{ct.title}</span>
-          </div>
-          {hasSavedContact && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-              {ct.savedBadge}
-            </span>
-          )}
-        </div>
-
-        <form onSubmit={handleSaveContact} className="mt-4">
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
-            <label className="relative flex items-center sm:col-span-5">
-              <Mail className="pointer-events-none absolute left-3.5 h-3.5 w-3.5 text-[#6e7e99]" />
-              <input
-                type="email"
-                value={contactEmail}
-                onChange={(e) => setContactEmail(e.target.value)}
-                placeholder={ct.emailPh}
-                autoComplete="email"
-                className="w-full rounded-2xl border border-white/12 bg-black/30 py-2.5 pl-9 pr-3 text-xs text-white placeholder-[#5d6b85] outline-none transition focus:border-white/30"
-              />
-            </label>
-            <label className="relative flex items-center sm:col-span-4">
-              <User className="pointer-events-none absolute left-3.5 h-3.5 w-3.5 text-[#6e7e99]" />
-              <input
-                type="text"
-                value={contactName}
-                onChange={(e) => setContactName(e.target.value)}
-                placeholder={ct.namePh}
-                autoComplete="name"
-                maxLength={100}
-                className="w-full rounded-2xl border border-white/12 bg-black/30 py-2.5 pl-9 pr-3 text-xs text-white placeholder-[#5d6b85] outline-none transition focus:border-white/30"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={contactBusy}
-              className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-[#060911] transition hover:bg-white/90 disabled:opacity-60 sm:col-span-3"
-            >
-              {contactBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {contactBusy ? ct.saving : ct.saveBtn}
-            </button>
-          </div>
-          {contactError ? (
-            <p className="mt-2 text-xs font-medium text-rose-300">{contactError}</p>
-          ) : contactSavedOk ? (
-            <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              {ct.savedOk}
-            </p>
-          ) : (
-            <p className="mt-2 text-[11px] text-[#6e7e99]">{ct.privacy}</p>
-          )}
-        </form>
       </section>
 
       <AppDownloadsSection lang={lang} collapsible defaultOpen={true} />

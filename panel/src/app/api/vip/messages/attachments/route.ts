@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
 import { uploadSupportAttachment } from "@/lib/support-attachments";
-import { deriveDeviceMemberCode, getVipSession } from "@/lib/vip-auth";
+import { getVipSession } from "@/lib/vip-auth";
+import { findDeviceByMemberCode } from "@/lib/vip-device";
 
 export const runtime = "nodejs";
 
@@ -39,15 +40,10 @@ export async function POST(request: Request) {
 
   let resolvedMac = session.macAddress;
   if (!resolvedMac && /^APZ-[A-Z2-9]{6}$/i.test(session.code)) {
-    const { data: candidates } = await admin
-      .from("devices")
-      .select("mac_address")
-      .neq("status", "banned")
-      .order("last_seen_at", { ascending: false })
-      .limit(5000);
-    const normCode = session.code.toUpperCase();
-    const found = (candidates || []).find(
-      (c) => c.mac_address && deriveDeviceMemberCode(c.mac_address) === normCode
+    const found = await findDeviceByMemberCode<{ id: string; mac_address: string }>(
+      admin,
+      session.code,
+      "id, mac_address"
     );
     if (found?.mac_address) resolvedMac = found.mac_address;
   }

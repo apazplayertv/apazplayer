@@ -4,13 +4,14 @@ import { requirePanelUser } from "@/lib/auth";
 import { computeEffectiveLicense } from "@/lib/crypto";
 import { createSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
+import { buildVipPassFacts } from "@/lib/vip-pass-facts";
 
 export const runtime = "nodejs";
 
 const TranslateSchema = z.object({
   action: z.literal("translate"),
   text: z.string().trim().min(1).max(8000),
-  target_lang: z.enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru"]).optional().default("fr"),
+  target_lang: z.enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"]).optional().default("fr"),
 });
 
 const DraftReplySchema = z.object({
@@ -29,14 +30,14 @@ const DraftReplySchema = z.object({
   mac_address: z.string().trim().max(32).nullable().optional(),
   client_email: z.string().trim().max(160).nullable().optional(),
   instruction: z.string().trim().max(600).optional().default(""),
-  target_lang: z.enum(["auto", "fr", "en", "es", "pt", "ar", "ja", "zh", "ru"]).optional().default("auto"),
+  target_lang: z.enum(["auto", "fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"]).optional().default("auto"),
 });
 
 const RewriteSchema = z.object({
   action: z.literal("rewrite"),
   draft: z.string().trim().min(1).max(5000),
   instruction: z.string().trim().max(600).optional().default(""),
-  target_lang: z.enum(["auto", "fr", "en", "es", "pt", "ar", "ja", "zh", "ru"]).optional().default("auto"),
+  target_lang: z.enum(["auto", "fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"]).optional().default("auto"),
   context_subject: z.string().trim().max(300).optional().default(""),
 });
 
@@ -55,19 +56,20 @@ const LANG_LABEL: Record<string, string> = {
   ja: "Japanese",
   zh: "Chinese (Simplified)",
   ru: "Russian",
+  de: "German",
+  it: "Italian",
+  nl: "Dutch",
 };
 
-const APAZ_FACTS = `
-VERIFIED APAZPLAYER FACTS:
-- ApazPlayer is an IPTV media player app available on Samsung Smart TV (Tizen), LG Smart TV (webOS), Android TV / Google TV / Fire Stick, PlayStation 5, Windows, macOS, Apple TV, and iOS/Android mobile.
-- Member subscriptions (one-time payment, ZERO auto-renewal, no commitment): 1 month, 3 months, 6 months, or 1 year. No 24h free trial.
-- Country Bouquet pricing: 1m 14.99€, 3m 34.99€, 6m 54.99€, 1y 89.99€.
-- International Full (Worldwide) pricing: 1m 19.99€, 3m 44.99€, 6m 69.99€, 1y 129.99€.
-- Optional Adult (+18) add-on (PIN-protected): +3.99€ (1m), +7.99€ (3m), +11.99€ (6m), +19.99€ (1y).
-- Activation is linked to the device MAC address (Settings in ApazPlayer). After activation, the user simply closes and restarts ApazPlayer.
-- NEVER reveal internal panels, upstream providers, server names, reseller details, or admin workflows.
-- Keep replies warm, polite, clear, and concise (strict minimum needed, no fluff). Do NOT include an email signature (the system adds the ApazPlayer signature automatically).
-`.trim();
+const APAZ_FACTS = [
+  "VERIFIED APAZPLAYER FACTS:",
+  "- ApazPlayer is a media player app available on Samsung Smart TV (Tizen), LG Smart TV (webOS), Android TV / Google TV / Fire Stick, PlayStation 5, Windows, macOS, Apple TV, and iOS/Android mobile.",
+  "- Activation is linked to the device MAC address (Settings in ApazPlayer). After activation, the user simply closes and restarts ApazPlayer.",
+  buildVipPassFacts(),
+  "- Free 24-hour trial: discontinued — do NOT offer or promise a free 24h VIP Pass trial. Point interested members to our 3, 6, or 12-month VIP Passes (no charge before activation, 14-day Serenity Guarantee).",
+  "- NEVER reveal internal panels, upstream providers, server names, reseller details, or admin workflows.",
+  "- Keep replies warm, polite, clear, and concise (strict minimum needed, no fluff). Do NOT include an email signature (the system adds the ApazPlayer signature automatically).",
+].join("\n");
 
 async function callOpenAiJson(params: {
   system: string;

@@ -3,7 +3,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export const SUPPORT_ATTACHMENTS_BUCKET = "support-attachments";
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MB
 export const ALLOWED_ATTACHMENT_ACCEPT =
-  "image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain,.log,.m3u,.m3u8,.json,.zip";
+  "image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain,.log,.m3u,.m3u8,.json,.zip,audio/*,.webm,.ogg,.m4a,.mp3,.wav,.aac";
+
+const AUDIO_EXTENSIONS = new Set([
+  "webm",
+  "ogg",
+  "mp4",
+  "m4a",
+  "mp3",
+  "wav",
+  "aac",
+]);
 
 const ALLOWED_EXTENSIONS = new Set([
   "png",
@@ -18,6 +28,7 @@ const ALLOWED_EXTENSIONS = new Set([
   "m3u8",
   "json",
   "zip",
+  ...AUDIO_EXTENSIONS,
 ]);
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -33,6 +44,13 @@ const MIME_BY_EXT: Record<string, string> = {
   m3u8: "text/plain; charset=utf-8",
   json: "application/json; charset=utf-8",
   zip: "application/zip",
+  webm: "audio/webm",
+  ogg: "audio/ogg",
+  mp4: "audio/mp4",
+  m4a: "audio/mp4",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  aac: "audio/aac",
 };
 
 export interface MessageAttachment {
@@ -85,7 +103,11 @@ export function formatMessageWithAttachments(
 export function stripAttachmentsForEmail(rawBody: string): string {
   const { text, attachments } = parseMessageAttachments(rawBody);
   if (attachments.length === 0) return text;
-  const lines = attachments.map((a) => `📎 Pièce jointe : ${a.name} (${formatFileSize(a.size)})`);
+  const lines = attachments.map((a) =>
+    isAudioAttachment(a)
+      ? `🎤 Message vocal (${formatFileSize(a.size)})`
+      : `📎 Pièce jointe : ${a.name} (${formatFileSize(a.size)})`
+  );
   return [text, ...lines].filter(Boolean).join("\n\n");
 }
 
@@ -98,6 +120,13 @@ export function formatFileSize(bytes: number): string {
 
 export function isImageAttachment(att: MessageAttachment): boolean {
   return att.mime.toLowerCase().startsWith("image/");
+}
+
+export function isAudioAttachment(att: MessageAttachment): boolean {
+  const mime = (att.mime || "").toLowerCase();
+  if (mime.startsWith("audio/")) return true;
+  const ext = (att.name.split(".").pop() || att.path.split(".").pop() || "").toLowerCase();
+  return AUDIO_EXTENSIONS.has(ext);
 }
 
 export function getAttachmentUrl(att: MessageAttachment): string {
@@ -131,7 +160,8 @@ export function validateAttachmentFile(file: File): {
   if (!ALLOWED_EXTENSIONS.has(ext)) {
     return {
       ok: false,
-      error: "Format non autorisé. Acceptés : images (PNG, JPG, WEBP, GIF), PDF, TXT, LOG, M3U, JSON, ZIP.",
+      error:
+        "Format non autorisé. Acceptés : images (PNG, JPG, WEBP, GIF), audio (WEBM, OGG, MP4, M4A, MP3, WAV), PDF, TXT, LOG, M3U, JSON, ZIP.",
     };
   }
   const mime = MIME_BY_EXT[ext] || file.type || "application/octet-stream";

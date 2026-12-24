@@ -1,3 +1,5 @@
+import { createSupabaseAdmin, isSupabaseConfigured } from "./supabase/server";
+
 interface Bucket {
   count: number;
   resetAt: number;
@@ -29,6 +31,39 @@ export function checkRateLimit(
   }
   existing.count += 1;
   return { allowed: true, retryAfterSec: 0 };
+}
+
+/**
+ * Distributed rate-limit backed by Supabase Postgres (migration 027).
+ * Falls back transparently to the in-memory bucket if Supabase is unavailable
+ * or if the migration has not been applied yet, so requests are never blocked.
+ */
+export async function checkRateLimitShared(
+  key: string,
+  maxRequests = 10,
+  windowMs = 60_000
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  if (!isSupabaseConfigured()) {
+    return checkRateLimit(key, maxRequests, windowMs);
+  }
+  try {
+    const admin = createSupabaseAdmin();
+    const { data, error } = await admin.rpc("rpc_check_rate_limit", {
+      p_key: key,
+      p_max_requests: maxRequests,
+      p_window_ms: windowMs,
+    });
+    if (error || !data || typeof data !== "object") {
+      return checkRateLimit(key, maxRequests, windowMs);
+    }
+    const res = data as { allowed?: unknown; retry_after_sec?: unknown };
+    return {
+      allowed: Boolean(res.allowed),
+      retryAfterSec: Number(res.retry_after_sec || 0),
+    };
+  } catch {
+    return checkRateLimit(key, maxRequests, windowMs);
+  }
 }
 
 export function getClientIp(request: Request): string {

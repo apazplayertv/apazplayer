@@ -2,20 +2,34 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getPortalDevice, writeAuditLog } from "@/lib/auth";
 import { decryptJson, encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
+import {
+  isMaskedPlaylistUrl,
+  isValidHttpUrl,
+  normalizePlaylistUrl,
+} from "@/lib/playlist-url";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { PlaylistPayload } from "@/lib/types";
+
+const HttpUrlSchema = (maxLen: number) =>
+  z
+    .string()
+    .trim()
+    .transform((v) => normalizePlaylistUrl(v))
+    .refine((v) => v.length > 0 && v.length <= maxLen && isValidHttpUrl(v), {
+      message: "URL invalide (http:// ou https:// requis).",
+    });
 
 const PlaylistUpdateSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("m3u"),
     name: z.string().trim().min(1).max(80),
-    url: z.string().trim().url().max(4096),
+    url: z.string().trim().max(4096).optional().or(z.literal("")),
     pin: z.string().trim().regex(/^\d{4,6}$/).optional().or(z.literal("")),
   }),
   z.object({
     type: z.literal("xtream"),
     name: z.string().trim().min(1).max(80),
-    server: z.string().trim().url().max(1024),
+    server: HttpUrlSchema(1024),
     username: z.string().trim().min(1).max(256),
     password: z.string().trim().max(256).optional().or(z.literal("")),
     pin: z.string().trim().regex(/^\d{4,6}$/).optional().or(z.literal("")),
@@ -79,15 +93,42 @@ export async function PATCH(
     }
   }
 
-  const payload: PlaylistPayload =
-    body.type === "m3u"
-      ? { type: "m3u", url: body.url }
-      : {
-          type: "xtream",
-          server: body.server.replace(/\/+$/, ""),
-          username: body.username,
-          password: resolvedPassword,
-        };
+  let payload: PlaylistPayload;
+  if (body.type === "m3u") {
+    const rawUrl = (body.url || "").trim();
+    let resolvedUrl = "";
+    if (!rawUrl || isMaskedPlaylistUrl(rawUrl)) {
+      try {
+        const prev = decryptJson<PlaylistPayload>(
+          existing.payload_enc,
+          existing.payload_iv,
+          existing.payload_tag
+        );
+        if (prev.type === "m3u" && prev.url) {
+          resolvedUrl = prev.url;
+        }
+      } catch {
+        // fall through
+      }
+    } else {
+      const normalized = normalizePlaylistUrl(rawUrl);
+      if (!normalized || normalized.length > 4096 || !isValidHttpUrl(normalized)) {
+        return NextResponse.json({ error: "Champs de playlist invalides." }, { status: 400 });
+      }
+      resolvedUrl = normalized;
+    }
+    if (!resolvedUrl) {
+      return NextResponse.json({ error: "Champs de playlist invalides." }, { status: 400 });
+    }
+    payload = { type: "m3u", url: resolvedUrl };
+  } else {
+    payload = {
+      type: "xtream",
+      server: body.server.replace(/\/+$/, ""),
+      username: body.username,
+      password: resolvedPassword,
+    };
+  }
 
   const encrypted = encryptJson(payload);
   const { error } = await admin

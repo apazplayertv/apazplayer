@@ -1,0 +1,95 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  formatAiMessageBody,
+  formatEscalatedNoteBody,
+  hasPendingAiEscalation,
+  isAutoTrialThread,
+  isThreadAiActive,
+  isThreadHandedToHuman,
+  stripAiMarkers,
+} from "../vip-thread-ai.ts";
+
+test("isAutoTrialThread detects localized +7d activation subjects", () => {
+  const subjects = [
+    "[Membre APZ-123456] +7 jours offerts activés (Android TV)",
+    "[Membre APZ-123456] +7 free days activated (PS5)",
+    "[Membre APZ-123456] +7 días gratis activados (Smart TV)",
+    "[Membre APZ-123456] +7 dias grátis ativados (Windows)",
+    "[Membre APZ-123456] تم تفعيل +7 أيام مجانية (Android)",
+    "[Membre APZ-123456] +7日間無料トライアル有効化完了 (PS5)",
+    "[Membre APZ-123456] +7 天免费试用已激活 (PS5)",
+    "[Membre APZ-123456] +7 бесплатных дней активированы (PS5)",
+    "[Membre APZ-123456] +7 Gratis-Tage aktiviert (Smart TV)",
+    "[Membre APZ-123456] +7 giorni gratis attivati (LG webOS)",
+    "[Membre APZ-123456] +7 gratis dagen geactiveerd (Windows)",
+  ];
+  for (const s of subjects) {
+    assert.equal(isAutoTrialThread(s), true, `should match: ${s}`);
+  }
+  assert.equal(isAutoTrialThread("[Membre APZ-123456] Problème de lecture"), false);
+});
+
+test("stripAiMarkers extracts flags and strips markers cleanly", () => {
+  const aiMsg = formatAiMessageBody("Voici comment ajouter votre playlist.", false);
+  assert.deepEqual(stripAiMarkers(aiMsg), {
+    text: "Voici comment ajouter votre playlist.",
+    isAi: true,
+    suggestEscalate: false,
+    isEscalatedNote: false,
+  });
+
+  const aiEsc = formatAiMessageBody("Je transfère votre demande.", true);
+  assert.deepEqual(stripAiMarkers(aiEsc), {
+    text: "Je transfère votre demande.",
+    isAi: true,
+    suggestEscalate: true,
+    isEscalatedNote: false,
+  });
+
+  const note = formatEscalatedNoteBody("Conversation transmise.");
+  assert.deepEqual(stripAiMarkers(note), {
+    text: "Conversation transmise.",
+    isAi: false,
+    suggestEscalate: false,
+    isEscalatedNote: true,
+  });
+});
+
+test("isThreadAiActive stays active with AI replies and stops after human reply or escalation", () => {
+  const subject = "[Membre APZ-123456] +7 jours offerts activés (PS5)";
+  const initial = [{ sender: "admin", body: "Bonjour ! Vos +7 jours sont actifs." }];
+  assert.equal(isThreadAiActive(subject, initial), true);
+  assert.equal(hasPendingAiEscalation(initial), false);
+
+  const afterAi = [
+    ...initial,
+    { sender: "user", body: "Comment ajouter ma playlist ?" },
+    { sender: "admin", body: formatAiMessageBody("Allez sur le portail.", false) },
+  ];
+  assert.equal(isThreadAiActive(subject, afterAi), true);
+  assert.equal(hasPendingAiEscalation(afterAi), false);
+
+  const afterAiEscalate = [
+    ...afterAi,
+    { sender: "user", body: "Je veux parler à un humain" },
+    { sender: "admin", body: formatAiMessageBody("Cliquez ci-dessous.", true) },
+  ];
+  assert.equal(isThreadAiActive(subject, afterAiEscalate), true);
+  assert.equal(hasPendingAiEscalation(afterAiEscalate), true);
+
+  const afterUserEscalated = [
+    ...afterAiEscalate,
+    { sender: "user", body: formatEscalatedNoteBody("Transféré.") },
+  ];
+  assert.equal(isThreadHandedToHuman(afterUserEscalated), true);
+  assert.equal(isThreadAiActive(subject, afterUserEscalated), false);
+  assert.equal(hasPendingAiEscalation(afterUserEscalated), false);
+
+  const afterHumanAdminReply = [
+    ...afterAi,
+    { sender: "admin", body: "Bonjour, je suis un conseiller humain." },
+  ];
+  assert.equal(isThreadHandedToHuman(afterHumanAdminReply), true);
+  assert.equal(isThreadAiActive(subject, afterHumanAdminReply), false);
+});

@@ -21,10 +21,12 @@ export function AdminMfaModal({
   open,
   onClose,
   onStatusChange,
+  accountLabel = "Super-Admin",
 }: {
   open: boolean;
   onClose: () => void;
   onStatusChange?: (enabled: boolean) => void;
+  accountLabel?: string;
 }) {
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<MfaState | null>(null);
@@ -77,7 +79,7 @@ export function AdminMfaModal({
       const res = await fetch("/api/auth/mfa", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "enroll", friendly_name: "ApazPlayer Super-Admin" }),
+        body: JSON.stringify({ action: "enroll", friendly_name: `ApazPlayer ${accountLabel}` }),
       });
       const data = await res.json();
       if (!res.ok) {

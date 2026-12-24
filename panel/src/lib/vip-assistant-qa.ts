@@ -23,8 +23,8 @@ export const VIP_ASSISTANT_UI: Record<
     fallback:
       "Je n'ai pas la réponse exacte — cliquez sur « Ticket Support » juste au-dessus pour écrire directement à notre équipe, on vous répond dans la journée !",
     chips: [
-      { label: "Formules 1 à 12 mois", query: "formules 1 mois 3 mois 6 mois 1 an sans engagement" },
-      { label: "Tarifs & Pack Monde", query: "tarifs prix 1 mois 3 mois 6 mois 1 an monde" },
+      { label: "Formules 3, 6 et 12 mois", query: "formules 3 mois 6 mois 1 an sans engagement" },
+      { label: "Tarifs Passes VIP", query: "tarifs prix 3 mois 6 mois 1 an" },
       { label: "Délai d'activation", query: "delai temps activation combien" },
       { label: "Chaînes & Netflix/VOD", query: "chaines netflix disney vod inclus" },
       { label: "Appareils & Installation", query: "appareils compatibles installation mac" },
@@ -39,8 +39,8 @@ export const VIP_ASSISTANT_UI: Record<
     fallback:
       "I don't have the exact answer for that — switch to the “Support Ticket” tab above to message our team directly, we reply the same day!",
     chips: [
-      { label: "1 to 12-Month Plans", query: "1 month 3 months 6 months 1 year no commitment" },
-      { label: "Pricing & World Pack", query: "price cost 1 month 3 months 6 months 1 year world" },
+      { label: "3, 6 & 12-Month Plans", query: "3 months 6 months 1 year no commitment" },
+      { label: "VIP Pass Pricing", query: "price cost 3 months 6 months 1 year" },
       { label: "Activation Time", query: "activation time how long delay" },
       { label: "Channels & Netflix/VOD", query: "channels netflix disney vod included" },
       { label: "Devices & Setup", query: "compatible devices setup mac" },
@@ -55,8 +55,8 @@ export const VIP_ASSISTANT_UI: Record<
     fallback:
       "Abre la pestaña « Ticket Soporte » arriba para escribir directamente a nuestro equipo, ¡respondemos en el mismo día!",
     chips: [
-      { label: "Planes 1 a 12 meses", query: "planes 1 mes 3 meses 6 meses 1 año sin compromiso" },
-      { label: "Precios y Pack Mundial", query: "precio tarifas 1 mes 3 meses 6 meses 1 año mundial" },
+      { label: "Planes 3, 6 y 12 meses", query: "planes 3 meses 6 meses 1 año sin compromiso" },
+      { label: "Precios Pases VIP", query: "precio tarifas 3 meses 6 meses 1 año" },
       { label: "Tiempo de activación", query: "tiempo activacion cuanto tarda" },
       { label: "Canales y Netflix/VOD", query: "canales netflix disney vod" },
       { label: "Dispositivos e Instalación", query: "dispositivos compatibles instalacion mac" },
@@ -71,8 +71,8 @@ export const VIP_ASSISTANT_UI: Record<
     fallback:
       "Clique na aba « Ticket Suporte » acima para falar diretamente com nossa equipe — respondemos no mesmo dia!",
     chips: [
-      { label: "Planos de 1 a 12 meses", query: "planos 1 mes 3 meses 6 meses 1 ano sem compromisso" },
-      { label: "Preços e Pack Mundial", query: "preco planos 1 mes 3 meses 6 meses 1 ano mundial" },
+      { label: "Planos 3, 6 e 12 meses", query: "planos 3 meses 6 meses 1 ano sem compromisso" },
+      { label: "Preços Passes VIP", query: "preco planos 3 meses 6 meses 1 ano" },
       { label: "Prazo de ativação", query: "tempo ativacao prazo" },
       { label: "Canais e Netflix/VOD", query: "canais netflix disney vod" },
       { label: "Aparelhos e Instalação", query: "aparelhos compativeis instalacao mac" },
@@ -167,8 +167,8 @@ export const VIP_ASSISTANT_UI: Record<
     fallback:
       "Non ho la risposta esatta: apri la scheda «Ticket Supporto» qui sopra per scrivere direttamente al nostro team, rispondiamo in giornata!",
     chips: [
-      { label: "Piani da 1 a 12 mesi", query: "piani 1 mese 3 mesi 6 mesi 1 anno senza vincoli" },
-      { label: "Prezzi e Pack Mondo", query: "prezzi costi 1 mese 3 mesi 6 mesi 1 anno mondo" },
+      { label: "Piani 3, 6 e 12 mesi", query: "piani 3 mesi 6 mesi 1 anno senza vincoli" },
+      { label: "Prezzi Pass VIP", query: "prezzi costi 3 mesi 6 mesi 1 anno" },
       { label: "Tempo di attivazione", query: "tempo attivazione quanto ci vuole" },
       { label: "Canali e Netflix/VOD", query: "canali netflix disney vod inclusi" },
       { label: "Dispositivi e Installazione", query: "dispositivi compatibili installazione mac" },
@@ -293,17 +293,17 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
   {
     keywords: ["paiement", "payer", "stripe", "carte", "paypal", "renouvellement", "engagement", "payment", "card", "pago", "pagamento", "دفع", "支払い", "決済", "支付", "付款", "续费", "оплата", "карта", "продление"],
     reply: {
-      fr: "Lorsque vous validez votre demande (1 mois, 3 mois, 6 mois ou 1 an), elle est envoyée directement par message à notre équipe support. Il n'y a aucun prélèvement automatique ni engagement : notre équipe vous répond directement dans l'onglet Messages pour finaliser votre activation.",
-      en: "When you submit your request (1, 3, 6 or 12 months), it is sent directly as a message to our support team. There is zero auto-renewal or commitment: our team replies directly in your Messages tab to finalize your activation.",
-      es: "Cuando envías tu solicitud (1, 3, 6 o 12 meses), se transmite directamente por mensaje a nuestro equipo de soporte. Sin renovación automática ni compromiso: nuestro equipo te responde directamente en la pestaña Mensajes.",
-      pt: "Ao enviar seu pedido (1, 3, 6 ou 12 meses), ele é encaminhado diretamente por mensagem à nossa equipe de suporte. Sem renovação automática nem compromisso: nossa equipe responde diretamente na aba Mensagens.",
-      ar: "عند إرسال طلبك (شهر، 3 أشهر، 6 أشهر أو سنة)، يتم إرساله مباشرة كرسالة إلى فريق الدعم لدينا. لا يوجد أي تجديد تلقائي أو التزام: سيتواصل معك فريقنا مباشرة في تبويب الرسائل لإتمام التفعيل.",
-      ja: "プラン（1ヶ月・3ヶ月・6ヶ月・1年）を選択して送信すると、サポートチームへ直接メッセージとして送信されます。自動更新や継続課金はなく、メッセージタブにてスタッフがご案内いたします。",
-      zh: "提交您的申请（1、3、6 或 12 个月）后，系统会直接将其发送给我们的支持团队。无自动扣费、无合约限制，我们的团队会在「消息」标签页直接回复您以完成激活。",
-      ru: "После отправки заявки (1, 3, 6 или 12 месяцев) она напрямую передаётся нашей службе поддержки. Никаких автосписаний и обязательств: команда ответит вам прямо во вкладке «Сообщения» для завершения активации.",
-      de: "Wenn du deine Anfrage (1, 3, 6 oder 12 Monate) absendest, geht sie direkt als Nachricht an unser Support-Team. Es gibt keine automatische Abbuchung und keine Bindung: Unser Team antwortet dir direkt im Tab „Nachrichten“, um deine Aktivierung abzuschließen.",
-      it: "Quando invii la tua richiesta (1, 3, 6 o 12 mesi), viene inoltrata direttamente come messaggio al nostro team di supporto. Nessun rinnovo automatico né vincolo: il nostro team ti risponderà direttamente nella scheda Messaggi per completare l'attivazione.",
-      nl: "Wanneer je je aanvraag (1, 3, 6 of 12 maanden) verstuurt, wordt deze rechtstreeks als bericht naar ons supportteam verzonden. Geen automatische incasso of verplichtingen: ons team reageert direct in het tabblad Berichten om je activering af te ronden.",
+      fr: "Lorsque vous validez votre demande (3 mois, 6 mois ou 1 an), elle est envoyée directement par message à notre équipe support. Il n'y a aucun prélèvement automatique ni engagement : notre équipe vous répond directement dans l'onglet Messages pour finaliser votre activation.",
+      en: "When you submit your request (3, 6 or 12 months), it is sent directly as a message to our support team. There is zero auto-renewal or commitment: our team replies directly in your Messages tab to finalize your activation.",
+      es: "Cuando envías tu solicitud (3, 6 o 12 meses), se transmite directamente por mensaje a nuestro equipo de soporte. Sin renovación automática ni compromiso: nuestro equipo te responde directamente en la pestaña Mensajes.",
+      pt: "Ao enviar seu pedido (3, 6 ou 12 meses), ele é encaminhado diretamente por mensagem à nossa equipe de suporte. Sem renovação automática nem compromisso: nossa equipe responde diretamente na aba Mensagens.",
+      ar: "عند إرسال طلبك (3 أشهر، 6 أشهر أو سنة)، يتم إرساله مباشرة كرسالة إلى فريق الدعم لدينا. لا يوجد أي تجديد تلقائي أو التزام: سيتواصل معك فريقنا مباشرة في تبويب الرسائل لإتمام التفعيل.",
+      ja: "プラン（3ヶ月・6ヶ月・1年）を選択して送信すると、サポートチームへ直接メッセージとして送信されます。自動更新や継続課金はなく、メッセージタブにてスタッフがご案内いたします。",
+      zh: "提交您的申请（3、6 或 12 个月）后，系统会直接将其发送给我们的支持团队。无自动扣费、无合约限制，我们的团队会在「消息」标签页直接回复您以完成激活。",
+      ru: "После отправки заявки (3, 6 или 12 месяцев) она напрямую передаётся нашей службе поддержки. Никаких автосписаний и обязательств: команда ответит вам прямо во вкладке «Сообщения» для завершения активации.",
+      de: "Wenn du deine Anfrage (3, 6 oder 12 Monate) absendest, geht sie direkt als Nachricht an unser Support-Team. Es gibt keine automatische Abbuchung und keine Bindung: Unser Team antwortet dir direkt im Tab „Nachrichten“, um deine Aktivierung abzuschließen.",
+      it: "Quando invii la tua richiesta (3, 6 o 12 mesi), viene inoltrata direttamente come messaggio al nostro team di supporto. Nessun rinnovo automatico né vincolo: il nostro team ti risponderà direttamente nella scheda Messaggi per completare l'attivazione.",
+      nl: "Wanneer je je aanvraag (3, 6 of 12 maanden) verstuurt, wordt deze rechtstreeks als bericht naar ons supportteam verzonden. Geen automatische incasso of verplichtingen: ons team reageert direct in het tabblad Berichten om je activering af te ronden.",
     },
   },
   {

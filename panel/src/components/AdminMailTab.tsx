@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
   ExternalLink,
@@ -8,12 +8,14 @@ import {
   Languages,
   Loader2,
   Mail,
+  MessageSquare,
   PenSquare,
   RefreshCw,
   Reply,
   Send,
   Sparkles,
   Trash2,
+  Tv,
   Wand2,
 } from "lucide-react";
 import { formatDateFr } from "@/components/StatusBadge";
@@ -40,10 +42,27 @@ interface FullMail {
   text: string;
 }
 
+function extractMailRefs(subject: string, text: string): {
+  mac: string | null;
+  ticketCode: string | null;
+} {
+  const combined = `${subject}\n${text}`;
+  const macMatch = /\b([0-9A-F]{2}(?::[0-9A-F]{2}){5})\b/i.exec(combined);
+  const ticketMatch = /\b((?:MEM|SUP|TKT)-[A-Z0-9]{4,10})\b/i.exec(combined);
+  return {
+    mac: macMatch ? macMatch[1].toUpperCase() : null,
+    ticketCode: ticketMatch ? ticketMatch[1].toUpperCase() : null,
+  };
+}
+
 export function AdminMailTab({
   onUnreadChange,
+  onOpenDeviceByMac,
+  onOpenTicketByCode,
 }: {
   onUnreadChange?: (count: number) => void;
+  onOpenDeviceByMac?: (mac: string) => void;
+  onOpenTicketByCode?: (ticketCode: string) => void;
 }) {
   const [account, setAccount] = useState("support@apazplayer.com");
   const [items, setItems] = useState<InboxItem[]>([]);
@@ -73,7 +92,9 @@ export function AdminMailTab({
   const [aiDetectedLang, setAiDetectedLang] = useState<string | null>(null);
   const [aiSummaryFr, setAiSummaryFr] = useState<string | null>(null);
   const [aiReplyFr, setAiReplyFr] = useState<string | null>(null);
-  const [composeLang, setComposeLang] = useState<"fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru">("fr");
+  const [composeLang, setComposeLang] = useState<"fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl">("fr");
+  const deletedUidsRef = useRef<Set<number>>(new Set());
+  const inboxReqSeqRef = useRef(0);
 
   function resetAiState() {
     setTranslatedSubject(null);
@@ -86,22 +107,27 @@ export function AdminMailTab({
   }
 
   const loadInbox = useCallback(async () => {
+    const reqId = ++inboxReqSeqRef.current;
     setLoading(true);
     setErr("");
     try {
       const res = await fetch("/api/admin/mail", { cache: "no-store" });
       const data = await res.json();
+      if (reqId !== inboxReqSeqRef.current) return;
       if (res.ok) {
         setAccount(data.account || "support@apazplayer.com");
-        setItems(data.messages || []);
-        onUnreadChange?.(data.unreadCount ?? 0);
+        const nextItems: InboxItem[] = (data.messages || []).filter(
+          (m: InboxItem) => !deletedUidsRef.current.has(m.uid)
+        );
+        setItems(nextItems);
+        onUnreadChange?.(nextItems.filter((m) => !m.seen).length);
       } else {
         setErr(data.error || "Impossible de se connecter à la boîte mail.");
       }
     } catch {
-      setErr("Erreur réseau.");
+      if (reqId === inboxReqSeqRef.current) setErr("Erreur réseau.");
     } finally {
-      setLoading(false);
+      if (reqId === inboxReqSeqRef.current) setLoading(false);
     }
   }, [onUnreadChange]);
 
@@ -159,6 +185,8 @@ export function AdminMailTab({
       const res = await fetch(`/api/admin/mail/${uid}`, { method: "DELETE" });
       const data = await res.json();
       if (res.ok) {
+        deletedUidsRef.current.add(uid);
+        inboxReqSeqRef.current += 1;
         setItems((prev) => {
           const next = prev.filter((m) => m.uid !== uid);
           onUnreadChange?.(next.filter((m) => !m.seen).length);
@@ -290,7 +318,7 @@ export function AdminMailTab({
 
   async function handleAiRewrite(
     instructionText: string,
-    targetLang: "auto" | "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" = "auto"
+    targetLang: "auto" | "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl" = "auto"
   ) {
     if (aiBusy) return;
     if (!body.trim()) {
@@ -479,7 +507,7 @@ export function AdminMailTab({
                 <select
                   value={composeLang}
                   onChange={(e) =>
-                    setComposeLang(e.target.value as "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru")
+                    setComposeLang(e.target.value as "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl")
                   }
                   className="input-apaz rounded-xl px-2.5 py-1.5 text-[11px] text-white"
                 >
@@ -491,6 +519,9 @@ export function AdminMailTab({
                   <option value="ja" className="bg-[#081326]">Langue : 日本語</option>
                   <option value="zh" className="bg-[#081326]">Langue : 中文</option>
                   <option value="ru" className="bg-[#081326]">Langue : Русский</option>
+                  <option value="de" className="bg-[#081326]">Langue : Deutsch</option>
+                  <option value="it" className="bg-[#081326]">Langue : Italiano</option>
+                  <option value="nl" className="bg-[#081326]">Langue : Nederlands</option>
                 </select>
                 <button
                   type="button"
@@ -568,6 +599,35 @@ export function AdminMailTab({
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  {(() => {
+                    const refs = extractMailRefs(selected.subject, selected.text);
+                    return (
+                      <>
+                        {refs.mac && onOpenDeviceByMac && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenDeviceByMac(refs.mac!)}
+                            title={`Ouvrir la fiche de l'appareil ${refs.mac}`}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#40baff]/40 bg-[#40baff]/12 px-3 py-1.5 text-xs font-semibold text-[#c8f4ff] transition hover:bg-[#40baff]/22"
+                          >
+                            <Tv className="h-3.5 w-3.5 text-[#7dede5]" />
+                            Voir l&apos;appareil
+                          </button>
+                        )}
+                        {refs.ticketCode && onOpenTicketByCode && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenTicketByCode(refs.ticketCode!)}
+                            title={`Ouvrir la conversation ${refs.ticketCode} dans la Messagerie`}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-400/12 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-400/22"
+                          >
+                            <MessageSquare className="h-3.5 w-3.5 text-amber-300" />
+                            Ouvrir {refs.ticketCode}
+                          </button>
+                        )}
+                      </>
+                    );
+                  })()}
                   <button
                     type="button"
                     disabled={translating}
@@ -654,14 +714,14 @@ export function AdminMailTab({
                           Plus pro
                         </button>
                         {aiDetectedLang &&
-                          ["en", "es", "pt", "ar", "ja", "zh", "ru"].includes(aiDetectedLang) && (
+                          ["en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"].includes(aiDetectedLang) && (
                             <button
                               type="button"
                               disabled={aiBusy}
                               onClick={() =>
                                 handleAiRewrite(
                                   "Traduis fidèlement ma réponse dans la langue du client avec un ton support naturel.",
-                                  aiDetectedLang as "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru"
+                                  aiDetectedLang as "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl"
                                 )
                               }
                               className="rounded-xl border border-amber-400/35 bg-amber-400/12 px-2.5 py-1 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-400/20 disabled:opacity-50"

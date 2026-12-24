@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { setPortalSessionCookie, writeAuditLog } from "@/lib/auth";
 import { isValidMac, normalizeMac, verifySecret } from "@/lib/crypto";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { enforceIpGuard } from "@/lib/ip-guard";
+import { checkRateLimitShared, getClientIp } from "@/lib/rate-limit";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
 
@@ -13,8 +14,11 @@ const LoginSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const guard = await enforceIpGuard(request, { source: "portal_login" });
+  if (guard.blockedResponse) return guard.blockedResponse;
+
   const ip = getClientIp(request);
-  const rate = checkRateLimit(`portal_login:${ip}`, 8, 60_000);
+  const rate = await checkRateLimitShared(`portal_login:${ip}`, 8, 60_000);
   if (!rate.allowed) {
     return NextResponse.json(
       { error: "Trop de tentatives. Réessayez dans une minute." },

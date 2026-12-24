@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { writeAuditLog } from "@/lib/auth";
 import { decryptJson, encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
-import { isValidHttpUrl, normalizePlaylistUrl } from "@/lib/playlist-url";
+import {
+  isMaskedPlaylistUrl,
+  isValidHttpUrl,
+  normalizePlaylistUrl,
+} from "@/lib/playlist-url";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DevicePlaylistRow, PlaylistPayload } from "@/lib/types";
 import { resolveVipSessionAndDevice } from "@/lib/vip-device";
@@ -22,7 +26,7 @@ const PlaylistUpdateSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("m3u"),
     name: z.string().trim().min(1).max(80),
-    url: HttpUrlSchema(4096),
+    url: z.string().trim().max(4096).optional().or(z.literal("")),
     pin: z.string().trim().regex(/^\d{4,6}$/).optional().or(z.literal("")),
   }),
   z.object({
@@ -96,7 +100,44 @@ export async function PATCH(
 
   let payload: PlaylistPayload;
   if (body.type === "m3u") {
-    payload = { type: "m3u", url: body.url };
+    const rawUrl = (body.url || "").trim();
+    let resolvedUrl = "";
+    if (!rawUrl || isMaskedPlaylistUrl(rawUrl)) {
+      try {
+        const prev = decryptJson<PlaylistPayload>(
+          existing.payload_enc,
+          existing.payload_iv,
+          existing.payload_tag
+        );
+        if (prev.type === "m3u") {
+          resolvedUrl = prev.url;
+        }
+      } catch {
+        // fall through
+      }
+    } else {
+      const normalized = normalizePlaylistUrl(rawUrl);
+      if (!normalized || normalized.length > 4096 || !isValidHttpUrl(normalized)) {
+        return NextResponse.json(
+          {
+            error: "Invalid playlist details. Please check the URL (http:// or https://).",
+            error_code: "invalid_playlist_input",
+          },
+          { status: 400 }
+        );
+      }
+      resolvedUrl = normalized;
+    }
+    if (!resolvedUrl) {
+      return NextResponse.json(
+        {
+          error: "Playlist URL is required.",
+          error_code: "invalid_playlist_input",
+        },
+        { status: 400 }
+      );
+    }
+    payload = { type: "m3u", url: resolvedUrl };
   } else {
     let resolvedPassword = body.password?.trim() || "";
     if (!resolvedPassword) {

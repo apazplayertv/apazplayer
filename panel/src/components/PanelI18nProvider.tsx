@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Globe } from "lucide-react";
+import { ChevronDown, Globe } from "lucide-react";
 import {
   PANEL_LANGUAGES,
   type PanelLang,
@@ -166,18 +166,26 @@ export function PanelI18nProvider({ children }: { children: React.ReactNode }) {
 
 export function LanguageSwitcher() {
   const { lang, setLang } = usePanelI18n();
+  const current = PANEL_LANGUAGES.find((l) => l.code === lang) ?? PANEL_LANGUAGES[0];
   return (
     <div
       data-no-i18n
-      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/12 bg-white/5 px-2 py-1"
+      className="relative inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.04] px-2.5 transition hover:border-white/20 hover:bg-white/[0.07]"
       aria-label="Language"
     >
       <Globe className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" aria-hidden="true" />
+      <span className="text-xs font-semibold tracking-wide text-white sm:hidden">
+        {current.short}
+      </span>
+      <span className="hidden text-xs font-semibold text-white sm:inline">
+        {current.short} · {current.label}
+      </span>
+      <ChevronDown className="h-3 w-3 shrink-0 text-[#8e9bb5]" aria-hidden="true" />
       <select
         value={lang}
         onChange={(e) => setLang(normalizeLang(e.target.value))}
         aria-label="Choisir la langue / Choose language"
-        className="w-auto max-w-[66px] cursor-pointer whitespace-nowrap bg-transparent pr-0.5 text-xs font-semibold text-white outline-none sm:max-w-none sm:pr-1"
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
       >
         {PANEL_LANGUAGES.map((l) => (
           <option key={l.code} value={l.code} className="bg-[#081326] text-white">

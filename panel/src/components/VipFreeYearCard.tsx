@@ -25,210 +25,210 @@ interface FreeYearCopy {
 
 const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
   fr: {
-    badge: (plat) => `CADEAU ${plat.toUpperCase()}`,
-    heroTitle: (plat) => `1 An offert sur votre ${plat}`,
-    cta: "Activer mon année offerte",
+    badge: (plat) => `BONUS ${plat.toUpperCase()}`,
+    heroTitle: (plat) => `+1 mois offert sur votre ${plat}`,
+    cta: "Activer mon mois offert",
     activating: "Activation en cours…",
-    trustLine: "Sans carte bancaire · Activation immédiate",
-    successBadge: "LICENCE 1 AN ACTIVÉE",
-    successTitle: (plat) => `Votre ${plat} est activé pour 1 An !`,
+    trustLine: "Sans carte bancaire · 1 playlist incluse · Activation immédiate",
+    successBadge: "+1 MOIS ACTIVÉ",
+    successTitle: (plat) => `Votre ${plat} est prolongé d'1 mois !`,
     successSub: (dateStr) =>
-      `Valable jusqu'au ${dateStr}. Votre application se débloque automatiquement (ou appuyez sur Actualiser).`,
+      `Valable jusqu'au ${dateStr}. Ajoutez votre playlist ci-dessous.`,
     successVipHint:
-      "Pas de playlist ? Nos Passes VIP clé en main incluent l'activation 7j/7 (0 € débité avant validation · garantie 14 j).",
+      "Catalogue des Passes VIP débloqué (cumulable après votre mois offert).",
     successPlaylistCta: "Ajouter ma playlist",
     successCta: "Découvrir les Passes VIP",
-    errorGeneric: "Impossible d'activer votre licence gratuite pour le moment.",
+    errorGeneric: "Impossible d'activer votre mois offert pour le moment.",
     errorNetwork: "Erreur réseau. Veuillez réessayer.",
     hoursLeft: (h) => `${h}h restantes`,
     daysLeft: (d) => `${d}j restant${d > 1 ? "s" : ""}`,
   },
   en: {
-    badge: (plat) => `${plat.toUpperCase()} GIFT`,
-    heroTitle: (plat) => `1 Free Year on your ${plat}`,
-    cta: "Activate my free year",
+    badge: (plat) => `${plat.toUpperCase()} BONUS`,
+    heroTitle: (plat) => `+1 Free Month on your ${plat}`,
+    cta: "Activate my free month",
     activating: "Activating…",
-    trustLine: "No credit card · Instant activation",
-    successBadge: "1-YEAR LICENSE ACTIVE",
-    successTitle: (plat) => `Your ${plat} is unlocked for 1 Year!`,
+    trustLine: "No credit card · 1 playlist included · Instant activation",
+    successBadge: "+1 FREE MONTH ACTIVE",
+    successTitle: (plat) => `Your ${plat} is extended by 1 month!`,
     successSub: (dateStr) =>
-      `Valid until ${dateStr}. Your app unlocks automatically (or press Refresh).`,
+      `Valid until ${dateStr}. Add your playlist below.`,
     successVipHint:
-      "No playlist yet? Our turnkey VIP Passes include 7/7 setup (€0 charged before activation · 14-day guarantee).",
+      "VIP Pass catalog unlocked (starts after your free month).",
     successPlaylistCta: "Add my playlist",
     successCta: "Explore VIP Passes",
-    errorGeneric: "Could not activate your free license right now.",
+    errorGeneric: "Could not activate your free month right now.",
     errorNetwork: "Network error. Please try again.",
     hoursLeft: (h) => `${h}h left`,
     daysLeft: (d) => `${d}d left`,
   },
   es: {
-    badge: (plat) => `REGALO ${plat.toUpperCase()}`,
-    heroTitle: (plat) => `1 Año gratis en tu ${plat}`,
-    cta: "Activar mi año gratis",
+    badge: (plat) => `BONO ${plat.toUpperCase()}`,
+    heroTitle: (plat) => `+1 mes gratis en tu ${plat}`,
+    cta: "Activar mi mes gratis",
     activating: "Activando…",
-    trustLine: "Sin tarjeta · Activación inmediata",
-    successBadge: "LICENCIA 1 AÑO ACTIVA",
-    successTitle: (plat) => `¡Tu ${plat} está activado por 1 Año!`,
+    trustLine: "Sin tarjeta · 1 lista incluida · Activación inmediata",
+    successBadge: "+1 MES ACTIVADO",
+    successTitle: (plat) => `¡Tu ${plat} se amplió 1 mes!`,
     successSub: (dateStr) =>
-      `Válida hasta el ${dateStr}. Tu app se desbloquea automáticamente (o pulsa Actualizar).`,
+      `Válido hasta el ${dateStr}. Añade tu lista abajo.`,
     successVipHint:
-      "¿Sin lista todavía? Nuestros Pases VIP llave en mano incluyen configuración 7/7 (0 € antes de activar · garantía 14 días).",
+      "Catálogo de Pases VIP desbloqueado (acumulable tras tu mes gratis).",
     successPlaylistCta: "Añadir mi lista",
     successCta: "Descubrir Pases VIP",
-    errorGeneric: "No se pudo activar tu licencia gratuita ahora mismo.",
+    errorGeneric: "No se pudo activar tu mes gratis ahora mismo.",
     errorNetwork: "Error de red. Inténtalo de nuevo.",
     hoursLeft: (h) => `${h}h restantes`,
     daysLeft: (d) => `${d}d restantes`,
   },
   pt: {
-    badge: (plat) => `PRESENTE ${plat.toUpperCase()}`,
-    heroTitle: (plat) => `1 Ano grátis no seu ${plat}`,
-    cta: "Ativar o meu ano grátis",
+    badge: (plat) => `BÓNUS ${plat.toUpperCase()}`,
+    heroTitle: (plat) => `+1 mês grátis no seu ${plat}`,
+    cta: "Ativar o meu mês grátis",
     activating: "A ativar…",
-    trustLine: "Sem cartão · Ativação imediata",
-    successBadge: "LICENÇA 1 ANO ATIVA",
-    successTitle: (plat) => `O seu ${plat} está ativo por 1 Ano!`,
+    trustLine: "Sem cartão · 1 playlist incluída · Ativação imediata",
+    successBadge: "+1 MÊS ATIVADO",
+    successTitle: (plat) => `O seu ${plat} foi prolongado por 1 mês!`,
     successSub: (dateStr) =>
-      `Válida até ${dateStr}. A sua app desbloqueia automaticamente (ou prima Atualizar).`,
+      `Válido até ${dateStr}. Adicione a sua playlist abaixo.`,
     successVipHint:
-      "Sem playlist ainda? Os nossos Passes VIP prontos a usar incluem ativação 7/7 (0 € antes de ativar · garantia 14 dias).",
+      "Catálogo de Passes VIP desbloqueado (começa após o seu mês grátis).",
     successPlaylistCta: "Adicionar playlist",
     successCta: "Ver Passes VIP",
-    errorGeneric: "Não foi possível ativar a sua licença gratuita neste momento.",
+    errorGeneric: "Não foi possível ativar o seu mês grátis neste momento.",
     errorNetwork: "Erro de rede. Tente novamente.",
     hoursLeft: (h) => `${h}h restantes`,
     daysLeft: (d) => `${d}d restantes`,
   },
   ar: {
-    badge: (plat) => `هدية ${plat.toUpperCase()}`,
-    heroTitle: (plat) => `سنة مجانية على ${plat}`,
-    cta: "تفعيل سنتي المجانية",
+    badge: (plat) => `مكافأة ${plat.toUpperCase()}`,
+    heroTitle: (plat) => `شهر مجاني إضافي على ${plat}`,
+    cta: "تفعيل شهري المجاني",
     activating: "جارٍ التفعيل…",
-    trustLine: "بدون بطاقة بنكية · تفعيل فوري",
-    successBadge: "تم تفعيل ترخيص سنة كاملة",
-    successTitle: (plat) => `تم تفعيل ${plat} لمدة سنة كاملة!`,
+    trustLine: "بدون بطاقة بنكية · قائمة واحدة · تفعيل فوري",
+    successBadge: "تم تفعيل الشهر المجاني",
+    successTitle: (plat) => `تم تمديد ${plat} لمدة شهر إضافي!`,
     successSub: (dateStr) =>
-      `صالح حتى ${dateStr}. سيتم فتح التطبيق تلقائياً (أو اضغط على تحديث).`,
+      `صالح حتى ${dateStr}. أضف قائمتك أدناه.`,
     successVipHint:
-      "ليس لديك قائمة بعد؟ باقات VIP الجاهزة تشمل الإعداد 7/7 (0 € قبل التفعيل · ضمان 14 يوماً).",
+      "تم فتح كتالوج باقات VIP (يبدأ بعد شهرك المجاني).",
     successPlaylistCta: "إضافة قائمتي",
     successCta: "اكتشف باقات VIP",
-    errorGeneric: "تعذر تفعيل الترخيص المجاني حالياً.",
+    errorGeneric: "تعذر تفعيل الشهر المجاني حالياً.",
     errorNetwork: "خطأ في الشبكة. يرجى المحاولة مجدداً.",
     hoursLeft: (h) => `متبقي ${h} ساعة`,
     daysLeft: (d) => `متبقي ${d} يوم`,
   },
   ja: {
     badge: (plat) => `${plat.toUpperCase()} 特典`,
-    heroTitle: (plat) => `${plat} 1年間無料ライセンス`,
-    cta: "無料1年を有効化する",
+    heroTitle: (plat) => `${plat} に +1ヶ月無料延長`,
+    cta: "+1ヶ月無料を有効化する",
     activating: "有効化中…",
-    trustLine: "カード不要 · 即時アクティベーション",
-    successBadge: "1年ライセンス有効",
-    successTitle: (plat) => `${plat} が1年間有効になりました！`,
+    trustLine: "カード不要 · プレイリスト1件込み · 即時反映",
+    successBadge: "+1ヶ月延長 有効",
+    successTitle: (plat) => `${plat} が +1ヶ月延長されました！`,
     successSub: (dateStr) =>
-      `有効期限：${dateStr}。アプリは自動的に解除されます（または更新を押してください）。`,
+      `有効期限：${dateStr}。下からプレイリストを追加してください。`,
     successVipHint:
-      "プレイリストをお持ちでない方へ：おまかせVIPパス（有効化まで0円・14日間保証・毎日サポート）。",
+      "VIPパスカタログ解放済み（無料期間終了後に開始）。",
     successPlaylistCta: "プレイリストを追加",
     successCta: "VIPパスを見る",
-    errorGeneric: "現在、無料ライセンスを有効化できませんでした。",
+    errorGeneric: "現在、+1ヶ月の無料延長を有効化できませんでした。",
     errorNetwork: "ネットワークエラー。もう一度お試しください。",
     hoursLeft: (h) => `残り${h}時間`,
     daysLeft: (d) => `残り${d}日`,
   },
   zh: {
-    badge: (plat) => `${plat.toUpperCase()} 专属礼遇`,
-    heroTitle: (plat) => `${plat} 免费 1 年许可证`,
-    cta: "激活我的免费 1 年",
+    badge: (plat) => `${plat.toUpperCase()} 额外礼遇`,
+    heroTitle: (plat) => `${plat} 额外赠送 +1 个月免费试用`,
+    cta: "激活我的 +1 个月免费试用",
     activating: "正在激活…",
-    trustLine: "无需银行卡 · 立即激活",
-    successBadge: "1 年许可证已激活",
-    successTitle: (plat) => `您的 ${plat} 已成功激活 1 年！`,
+    trustLine: "无需银行卡 · 含 1 个播放列表 · 立即激活",
+    successBadge: "+1 个月试用已激活",
+    successTitle: (plat) => `您的 ${plat} 已成功延长 1 个月！`,
     successSub: (dateStr) =>
-      `有效期至 ${dateStr}。应用将自动解锁（或点击刷新）。`,
+      `有效期至 ${dateStr}，请在下方添加播放列表。`,
     successVipHint:
-      "还没有播放列表？选择一站式 VIP 通行证，全天候代配（激活前不扣款 · 14 天保障）。",
+      "VIP 通行证目录已解锁（免费月结束后生效）。",
     successPlaylistCta: "添加我的播放列表",
     successCta: "探索 VIP 通行证",
-    errorGeneric: "暂时无法激活免费许可证。",
+    errorGeneric: "暂时无法激活 +1 个月免费试用。",
     errorNetwork: "网络错误，请重试。",
     hoursLeft: (h) => `剩余 ${h} 小时`,
     daysLeft: (d) => `剩余 ${d} 天`,
   },
   ru: {
-    badge: (plat) => `ПОДАРОК ${plat.toUpperCase()}`,
-    heroTitle: (plat) => `1 год бесплатно на ${plat}`,
-    cta: "Активировать бесплатный год",
+    badge: (plat) => `БОНУС ${plat.toUpperCase()}`,
+    heroTitle: (plat) => `+1 месяц бесплатно на ${plat}`,
+    cta: "Активировать +1 бесплатный месяц",
     activating: "Активация…",
-    trustLine: "Без карты · Мгновенная активация",
-    successBadge: "ЛИЦЕНЗИЯ НА 1 ГОД АКТИВНА",
-    successTitle: (plat) => `Ваш ${plat} активирован на 1 год!`,
+    trustLine: "Без карты · 1 плейлист включён · Мгновенная активация",
+    successBadge: "+1 МЕСЯЦ АКТИВИРОВАН",
+    successTitle: (plat) => `Ваш ${plat} продлён на 1 месяц!`,
     successSub: (dateStr) =>
-      `Действует до ${dateStr}. Приложение разблокируется автоматически (или нажмите Обновить).`,
+      `Действует до ${dateStr}. Добавьте плейлист ниже.`,
     successVipHint:
-      "Нет плейлиста? VIP-пропуска под ключ с настройкой 7/7 (0 € до активации · гарантия 14 дней).",
+      "Каталог VIP-пропусков открыт (стартует после бесплатного месяца).",
     successPlaylistCta: "Добавить плейлист",
     successCta: "Смотреть VIP-пропуска",
-    errorGeneric: "Не удалось активировать бесплатную лицензию.",
+    errorGeneric: "Не удалось активировать бесплатный месяц.",
     errorNetwork: "Ошибка сети. Попробуйте ещё раз.",
     hoursLeft: (h) => `осталось ${h}ч`,
     daysLeft: (d) => `осталось ${d}д`,
   },
   de: {
-    badge: (plat) => `${plat.toUpperCase()}-GESCHENK`,
-    heroTitle: (plat) => `1 Jahr gratis auf deinem ${plat}`,
-    cta: "Mein Gratis-Jahr aktivieren",
+    badge: (plat) => `${plat.toUpperCase()}-BONUS`,
+    heroTitle: (plat) => `+1 Gratis-Monat auf deinem ${plat}`,
+    cta: "Meinen Gratis-Monat aktivieren",
     activating: "Wird aktiviert…",
-    trustLine: "Ohne Kreditkarte · Sofort freigeschaltet",
-    successBadge: "1-JAHRES-LIZENZ AKTIV",
-    successTitle: (plat) => `Dein ${plat} ist für 1 Jahr aktiviert!`,
+    trustLine: "Ohne Kreditkarte · 1 Playlist inklusive · Sofort aktiv",
+    successBadge: "+1 GRATIS-MONAT AKTIV",
+    successTitle: (plat) => `Dein ${plat} wurde um 1 Monat verlängert!`,
     successSub: (dateStr) =>
-      `Gültig bis ${dateStr}. Deine App wird automatisch entsperrt (oder drücke Aktualisieren).`,
+      `Gültig bis ${dateStr}. Füge unten deine Playlist hinzu.`,
     successVipHint:
-      "Noch keine Playlist? Unsere schlüsselfertigen VIP-Pässe bieten 7/7-Einrichtung (0 € vor Aktivierung · 14 Tage Garantie).",
+      "VIP-Pass-Katalog freigeschaltet (startet nach deinem Gratis-Monat).",
     successPlaylistCta: "Meine Playlist hinzufügen",
     successCta: "VIP-Pässe entdecken",
-    errorGeneric: "Die kostenlose Lizenz konnte gerade nicht aktiviert werden.",
+    errorGeneric: "Der Gratis-Monat konnte gerade nicht aktiviert werden.",
     errorNetwork: "Netzwerkfehler. Bitte erneut versuchen.",
     hoursLeft: (h) => `noch ${h} Std.`,
     daysLeft: (d) => `noch ${d} T.`,
   },
   it: {
-    badge: (plat) => `REGALO ${plat.toUpperCase()}`,
-    heroTitle: (plat) => `1 Anno gratis sul tuo ${plat}`,
-    cta: "Attiva il mio anno gratis",
+    badge: (plat) => `BONUS ${plat.toUpperCase()}`,
+    heroTitle: (plat) => `+1 mese gratis sul tuo ${plat}`,
+    cta: "Attiva il mio mese gratis",
     activating: "Attivazione in corso…",
-    trustLine: "Senza carta · Attivazione immediata",
-    successBadge: "LICENZA 1 ANNO ATTIVA",
-    successTitle: (plat) => `Il tuo ${plat} è attivo per 1 Anno!`,
+    trustLine: "Senza carta · 1 playlist inclusa · Attivazione immediata",
+    successBadge: "+1 MESE ATTIVO",
+    successTitle: (plat) => `Il tuo ${plat} è stato esteso di 1 mese!`,
     successSub: (dateStr) =>
-      `Valida fino al ${dateStr}. L'app si sblocca automaticamente (o premi Aggiorna).`,
+      `Valido fino al ${dateStr}. Aggiungi la tua playlist qui sotto.`,
     successVipHint:
-      "Non hai ancora una playlist? I nostri Pass VIP chiavi in mano includono attivazione 7/7 (0 € prima dell'attivazione · garanzia 14 giorni).",
+      "Catalogo Pass VIP sbloccato (parte dopo il mese gratis).",
     successPlaylistCta: "Aggiungi la mia playlist",
     successCta: "Scopri i Pass VIP",
-    errorGeneric: "Impossibile attivare la licenza gratuita al momento.",
+    errorGeneric: "Impossibile attivare il mese gratis al momento.",
     errorNetwork: "Errore di rete. Riprova.",
     hoursLeft: (h) => `${h}h rimaste`,
     daysLeft: (d) => `${d}g rimasti`,
   },
   nl: {
-    badge: (plat) => `${plat.toUpperCase()}-CADEAU`,
-    heroTitle: (plat) => `1 Jaar gratis op je ${plat}`,
-    cta: "Activeer mijn gratis jaar",
+    badge: (plat) => `${plat.toUpperCase()}-BONUS`,
+    heroTitle: (plat) => `+1 gratis maand op je ${plat}`,
+    cta: "Activeer mijn gratis maand",
     activating: "Activeren…",
-    trustLine: "Zonder creditcard · Direct geactiveerd",
-    successBadge: "1-JAARSLICENTIE ACTIEF",
-    successTitle: (plat) => `Je ${plat} is 1 jaar actief!`,
+    trustLine: "Zonder creditcard · 1 afspeellijst inbegrepen · Direct actief",
+    successBadge: "+1 GRATIS MAAND ACTIEF",
+    successTitle: (plat) => `Je ${plat} is met 1 maand verlengd!`,
     successSub: (dateStr) =>
-      `Geldig tot ${dateStr}. Je app ontgrendelt automatisch (of druk op Vernieuwen).`,
+      `Geldig tot ${dateStr}. Voeg hieronder je afspeellijst toe.`,
     successVipHint:
-      "Nog geen afspeellijst? Onze kant-en-klare VIP-passen zijn incl. 7/7 activatie (€0 vóór activatie · 14 dagen garantie).",
+      "VIP-passencatalogus ontgrendeld (start na je gratis maand).",
     successPlaylistCta: "Mijn afspeellijst toevoegen",
     successCta: "Ontdek VIP-passen",
-    errorGeneric: "Kan de gratis licentie nu niet activeren.",
+    errorGeneric: "Kan de gratis maand nu niet activeren.",
     errorNetwork: "Netwerkfout. Probeer opnieuw.",
     hoursLeft: (h) => `nog ${h}u`,
     daysLeft: (d) => `nog ${d}d`,
@@ -295,9 +295,11 @@ export function VipFreeYearCard({
         return;
       }
       const exp =
-        typeof json.license_expires_at === "string"
-          ? json.license_expires_at
-          : new Date(Date.now() + 365 * 86_400_000).toISOString();
+        typeof json.trial_ends_at === "string"
+          ? json.trial_ends_at
+          : typeof json.license_expires_at === "string"
+            ? json.license_expires_at
+            : new Date(Date.now() + 7 * 86_400_000).toISOString();
       setClaimedExpiresAt(exp);
       onClaimed(exp);
     } catch {
@@ -309,7 +311,10 @@ export function VipFreeYearCard({
 
   if (claimedExpiresAt) {
     return (
-      <section className="order-0 relative overflow-hidden rounded-[28px] border border-emerald-400/40 bg-gradient-to-br from-emerald-500/20 via-[#07201a]/90 to-[#050d16]/95 p-6 shadow-[0_24px_60px_-24px_rgba(16,185,129,0.55)] backdrop-blur-2xl sm:p-7">
+      <section
+        id="free-offer-hero-section"
+        className="order-0 relative overflow-hidden rounded-[28px] border border-emerald-400/40 bg-gradient-to-br from-emerald-500/20 via-[#07201a]/90 to-[#050d16]/95 p-6 shadow-[0_24px_60px_-24px_rgba(16,185,129,0.55)] backdrop-blur-2xl sm:p-7"
+      >
         <div className="pointer-events-none absolute left-1/2 top-0 h-44 w-44 -translate-x-1/2 rounded-full bg-emerald-400/20 blur-3xl sm:left-auto sm:right-0 sm:translate-x-0" />
         <div className="relative flex flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
           <div className="flex flex-col items-center gap-3.5 sm:flex-row sm:items-center sm:gap-4">
@@ -372,35 +377,37 @@ export function VipFreeYearCard({
   }
 
   return (
-    <section className="order-0 relative overflow-hidden rounded-[26px] border border-emerald-400/25 bg-gradient-to-b from-emerald-500/[0.11] via-[#07151a]/92 to-[#060b14]/96 p-6 text-center shadow-[0_24px_60px_-28px_rgba(16,185,129,0.45)] backdrop-blur-2xl sm:p-7 sm:text-left">
-      <div className="pointer-events-none absolute left-1/2 -top-16 h-44 w-64 -translate-x-1/2 rounded-full bg-emerald-400/15 blur-3xl sm:left-0 sm:translate-x-0" />
-      <div className="relative flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col items-center space-y-2.5 sm:items-start">
-          <div className="inline-flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-400/12 px-3 py-1 text-[10px] font-bold tracking-[0.14em] text-emerald-200">
-              <Gift className="h-3 w-3" />
-              <span>{c.badge(platLabel)}</span>
-              {!isExpired && (
-                <>
-                  <span className="opacity-40">·</span>
-                  <Clock className="h-3 w-3 text-emerald-300" />
-                  <span className="font-semibold tracking-normal">{remainingLabel}</span>
-                </>
-              )}
-            </span>
-          </div>
+    <section
+      id="free-offer-hero-section"
+      className="order-0 relative overflow-hidden rounded-[26px] border border-cyan-300/25 bg-gradient-to-r from-cyan-400/[0.09] via-[#081526]/85 to-emerald-400/[0.08] px-6 py-5 text-center shadow-[0_20px_55px_-28px_rgba(64,186,255,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl sm:px-7 sm:py-5 sm:text-left"
+    >
+      {/* Subtle luminous aurora glows */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-10 -top-12 h-36 w-52 animate-[pulse_5s_ease-in-out_infinite] rounded-full bg-cyan-400/20 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-14 -right-8 h-36 w-52 animate-[pulse_6s_ease-in-out_1.2s_infinite] rounded-full bg-emerald-400/18 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#7dede5]/55 to-transparent"
+      />
 
-          <h2 className="text-[22px] font-bold leading-tight tracking-tight text-white sm:text-2xl">
+      <div className="relative flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col items-center gap-1.5 sm:items-start">
+          <h2 className="bg-gradient-to-r from-white via-[#d6f5ff] to-[#a7f3d0] bg-clip-text text-lg font-semibold leading-snug tracking-tight text-transparent sm:text-xl">
             {c.heroTitle(platLabel)}
           </h2>
-
-          <p className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#9fb5c9] sm:justify-start">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-300/90" />
-            <span>{c.trustLine}</span>
-          </p>
-
+          {!isExpired && (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#9ed8e8]">
+              <Clock className="h-3 w-3 text-[#7dede5]" />
+              <span>{remainingLabel}</span>
+            </span>
+          )}
           {error && (
-            <p className="w-full rounded-xl border border-rose-400/30 bg-rose-500/15 px-3 py-2 text-xs font-medium text-rose-100">
+            <p className="mt-1 w-full rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-100">
               {error}
             </p>
           )}
@@ -410,9 +417,9 @@ export function VipFreeYearCard({
           type="button"
           onClick={handleClaim}
           disabled={busy}
-          className="inline-flex w-full max-w-xs shrink-0 items-center justify-center gap-2 rounded-2xl bg-emerald-400 px-6 py-3.5 text-sm font-bold text-[#03140e] shadow-[0_12px_30px_-10px_rgba(52,211,153,0.55)] transition hover:scale-[1.01] hover:bg-emerald-300 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-65 sm:w-auto"
+          className="inline-flex w-full max-w-xs shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#7dede5] via-[#63d2ff] to-[#6ee7b7] px-6 py-2.5 text-xs font-semibold text-[#03131d] shadow-[0_0_26px_-6px_rgba(125,237,229,0.58)] ring-1 ring-white/30 transition hover:scale-[1.015] hover:shadow-[0_0_32px_-4px_rgba(125,237,229,0.75)] hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:text-sm"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
           <span>{busy ? c.activating : c.cta}</span>
         </button>
       </div>

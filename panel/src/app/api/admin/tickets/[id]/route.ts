@@ -3,7 +3,14 @@ import { requirePanelUser } from "@/lib/auth";
 import { getMailConfig, isDeliverableEmail, sendSupportEmail } from "@/lib/mail";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import {
+  getTicketStatusEmailCopy,
+  resolveTicketEmailLocale,
+  TICKET_REPLY_COPY,
+} from "@/lib/support-email-i18n";
+import {
+  deleteSupportAttachments,
   formatMessageWithAttachments,
+  parseMessageAttachments,
   stripAttachmentsForEmail,
   type MessageAttachment,
 } from "@/lib/support-attachments";
@@ -11,30 +18,6 @@ import {
 export const runtime = "nodejs";
 
 const ALLOWED_STATUS = new Set(["open", "in_progress", "resolved"]);
-
-const STATUS_EMAIL_COPY: Record<
-  string,
-  { label: string; subjectPrefix: string; bodyLine: string }
-> = {
-  open: {
-    label: "Ouvert",
-    subjectPrefix: "Ticket rouvert",
-    bodyLine:
-      "Votre demande a été remise au statut « Ouvert » et reste suivie par notre équipe.",
-  },
-  in_progress: {
-    label: "En cours de traitement",
-    subjectPrefix: "Prise en charge en cours",
-    bodyLine:
-      "Bonne nouvelle : votre demande est actuellement « En cours de traitement » par notre équipe support. Nous revenons vers vous très rapidement.",
-  },
-  resolved: {
-    label: "Résolu",
-    subjectPrefix: "Demande résolue",
-    bodyLine:
-      "Votre demande a été marquée comme « Résolue ». Si vous avez encore la moindre question, il vous suffit de répondre à cet e-mail ou de rouvrir votre ticket sur https://panel.apazplayer.com.",
-  },
-};
 
 export async function GET(
   _request: Request,
@@ -89,7 +72,12 @@ export async function POST(
   }
 
   const { id } = await context.params;
-  let payload: { body?: string; status?: string; attachments?: MessageAttachment[] };
+  let payload: {
+    body?: string;
+    status?: string;
+    attachments?: MessageAttachment[];
+    notifyEmail?: boolean;
+  };
   try {
     payload = await request.json();
   } catch {
@@ -118,7 +106,7 @@ export async function POST(
   const admin = createSupabaseAdmin();
   const { data: ticket } = await admin
     .from("support_tickets")
-    .select("ticket_code, email, subject")
+    .select("ticket_code, email, subject, mac_address")
     .eq("id", id)
     .maybeSingle();
 
@@ -146,28 +134,36 @@ export async function POST(
     })
     .eq("id", id);
 
-  if (ticket && isDeliverableEmail(ticket.email) && getMailConfig()) {
-    await sendSupportEmail({
-      to: ticket.email,
-      subject: `[${ticket.ticket_code}] Nouvelle réponse — ${ticket.subject}`,
-      text: [
-        `Bonjour,`,
-        ``,
-        `Notre équipe Support ApazPlayer vient de répondre à votre ticket ${ticket.ticket_code} :`,
-        ``,
-        stripAttachmentsForEmail(body),
-        ``,
-        `Vous pouvez répondre directement à cet e-mail ou continuer la discussion sur https://panel.apazplayer.com.`,
-      ].join("\n"),
-      includeSignature: true,
-      badge: `Réponse Support · ${ticket.ticket_code}`,
-      headline: ticket.subject,
-      ctaLabel: "Ouvrir ApazPlayer Panel",
-      ctaUrl: "https://panel.apazplayer.com",
-    }).catch(() => {});
+  let emailSent = false;
+  if (payload.notifyEmail === true && ticket && isDeliverableEmail(ticket.email) && getMailConfig()) {
+    try {
+      const locale = await resolveTicketEmailLocale(admin, ticket.mac_address);
+      const copy = TICKET_REPLY_COPY[locale] || TICKET_REPLY_COPY.en;
+      await sendSupportEmail({
+        to: ticket.email,
+        subject: `[${ticket.ticket_code}] ${copy.subjectPrefix} — ${ticket.subject}`,
+        text: [
+          copy.greeting,
+          ``,
+          copy.intro(ticket.ticket_code),
+          ``,
+          stripAttachmentsForEmail(body),
+          ``,
+          copy.outro,
+        ].join("\n"),
+        includeSignature: true,
+        badge: `${copy.badgePrefix} · ${ticket.ticket_code}`,
+        headline: ticket.subject,
+        ctaLabel: copy.ctaLabel,
+        ctaUrl: "https://panel.apazplayer.com",
+      });
+      emailSent = true;
+    } catch {
+      emailSent = false;
+    }
   }
 
-  return NextResponse.json({ message: msg, status: nextStatus }, { status: 201 });
+  return NextResponse.json({ message: msg, status: nextStatus, emailSent }, { status: 201 });
 }
 
 export async function PATCH(
@@ -180,7 +176,7 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  let payload: { status?: string };
+  let payload: { status?: string; notifyEmail?: boolean };
   try {
     payload = await request.json();
   } catch {
@@ -195,7 +191,7 @@ export async function PATCH(
   const admin = createSupabaseAdmin();
   const { data: prevTicket } = await admin
     .from("support_tickets")
-    .select("ticket_code, email, subject, status")
+    .select("ticket_code, email, subject, status, mac_address")
     .eq("id", id)
     .maybeSingle();
 
@@ -218,24 +214,31 @@ export async function PATCH(
     return NextResponse.json({ error: "Impossible de mettre à jour le statut." }, { status: 500 });
   }
 
-  if (prevTicket && isDeliverableEmail(prevTicket.email) && prevTicket.status !== status && getMailConfig()) {
-    const meta = STATUS_EMAIL_COPY[status];
+  if (
+    payload.notifyEmail === true &&
+    prevTicket &&
+    isDeliverableEmail(prevTicket.email) &&
+    prevTicket.status !== status &&
+    getMailConfig()
+  ) {
+    const locale = await resolveTicketEmailLocale(admin, prevTicket.mac_address);
+    const meta = getTicketStatusEmailCopy(locale, status);
     if (meta) {
       await sendSupportEmail({
         to: prevTicket.email,
         subject: `[${prevTicket.ticket_code}] ${meta.subjectPrefix} — ${prevTicket.subject}`,
         text: [
-          `Bonjour,`,
+          meta.greeting,
           ``,
-          `Mise à jour de votre ticket ${prevTicket.ticket_code} (« ${prevTicket.subject} ») :`,
-          `Nouveau statut : ${meta.label}`,
+          meta.updatedLine(prevTicket.ticket_code, prevTicket.subject),
+          meta.statusLine(meta.label),
           ``,
           meta.bodyLine,
         ].join("\n"),
         includeSignature: true,
         badge: `${prevTicket.ticket_code} · ${meta.label}`,
-        headline: meta.subjectPrefix,
-        ctaLabel: "Accéder au Panel ApazPlayer",
+        headline: meta.headline,
+        ctaLabel: meta.ctaLabel,
         ctaUrl: "https://panel.apazplayer.com",
       }).catch(() => {});
     }
@@ -255,10 +258,23 @@ export async function DELETE(
 
   const { id } = await context.params;
   const admin = createSupabaseAdmin();
+
+  const { data: ticketMsgs } = await admin
+    .from("support_messages")
+    .select("body")
+    .eq("ticket_id", id);
+
   const { error } = await admin.from("support_tickets").delete().eq("id", id);
 
   if (error) {
     return NextResponse.json({ error: "Impossible de supprimer ce ticket." }, { status: 500 });
+  }
+
+  const allAttachments = (ticketMsgs || []).flatMap(
+    (m) => parseMessageAttachments(m.body || "").attachments
+  );
+  if (allAttachments.length > 0) {
+    await deleteSupportAttachments(admin, allAttachments);
   }
 
   return NextResponse.json({ ok: true, deletedId: id });

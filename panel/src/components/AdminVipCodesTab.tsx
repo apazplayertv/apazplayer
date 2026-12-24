@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { CountryFlag } from "@/components/CountryFlag";
 import {
   Activity,
   Ban,
@@ -47,6 +48,10 @@ interface MemberAggRow {
   city: string | null;
   effective_status: string | null;
   days_remaining: number | null;
+  playlists_count?: number;
+  local_sources_count?: number;
+  local_xtream_count?: number;
+  local_m3u_count?: number;
   note: string;
   login_count: number;
   first_login_at: string;
@@ -182,6 +187,40 @@ function formatDateTime(iso: string | null): string {
   }
 }
 
+function getMemberPlaylistInfo(m: MemberAggRow): {
+  active: boolean;
+  label: string;
+  title: string;
+  known: boolean;
+} {
+  const portal = m.playlists_count || 0;
+  const local = m.local_sources_count || 0;
+  const xtream = m.local_xtream_count || 0;
+  const m3u = m.local_m3u_count || 0;
+  const total = Math.max(portal, local);
+  const title = `Sources locales : ${local} (${xtream} Xtream, ${m3u} M3U) · Portail : ${portal}`;
+
+  if (!m.effective_status && total === 0) {
+    return { active: false, label: "—", title: "Appareil non trouvé", known: false };
+  }
+  if (total === 0) {
+    return { active: false, label: "Aucune", title, known: true };
+  }
+  if (xtream > 0 && m3u > 0) {
+    return { active: true, label: `${total} (${xtream} Xtream, ${m3u} M3U)`, title, known: true };
+  }
+  if (xtream > 0 && m3u === 0 && xtream === total) {
+    return { active: true, label: `${xtream} Xtream`, title, known: true };
+  }
+  if (m3u > 0 && xtream === 0 && m3u === total) {
+    return { active: true, label: `${m3u} M3U`, title, known: true };
+  }
+  if (local > 0) {
+    return { active: true, label: `${total} source${total > 1 ? "s" : ""}`, title, known: true };
+  }
+  return { active: true, label: `${portal} playlist${portal > 1 ? "s" : ""}`, title, known: true };
+}
+
 function getCodeStatus(row: VipCodeRow): { label: string; cls: string } {
   if (row.revoked) {
     return { label: "Révoqué", cls: "border-red-500/35 bg-red-500/12 text-red-300" };
@@ -203,6 +242,7 @@ export function AdminVipCodesTab({ onSelectDevice }: AdminVipCodesTabProps) {
   const [error, setError] = useState("");
   const [memberView, setMemberView] = useState<"members" | "feed">("members");
   const [memberSearch, setMemberSearch] = useState("");
+  const [playlistFilter, setPlaylistFilter] = useState<"all" | "with" | "without">("all");
   const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
 
   const [label, setLabel] = useState("");
@@ -328,16 +368,33 @@ export function AdminVipCodesTab({ onSelectDevice }: AdminVipCodesTabProps) {
     }
   }
 
+  const playlistCountsSummary = useMemo(() => {
+    let withPlaylist = 0;
+    let withoutPlaylist = 0;
+    for (const m of memberStats?.members || []) {
+      const info = getMemberPlaylistInfo(m);
+      if (!info.known) continue;
+      if (info.active) withPlaylist++;
+      else withoutPlaylist++;
+    }
+    return { withPlaylist, withoutPlaylist };
+  }, [memberStats]);
+
   const filteredMembers = useMemo(() => {
     const list = memberStats?.members || [];
     const q = memberSearch.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((m) =>
-      `${m.code} ${m.mac_address || ""} ${m.note || ""} ${m.country_code || ""} ${m.city || ""} ${m.platform || ""} ${m.last_ip || ""}`
+    return list.filter((m) => {
+      if (playlistFilter !== "all") {
+        const info = getMemberPlaylistInfo(m);
+        if (playlistFilter === "with" && !info.active) return false;
+        if (playlistFilter === "without" && (!info.known || info.active)) return false;
+      }
+      if (!q) return true;
+      return `${m.code} ${m.mac_address || ""} ${m.note || ""} ${m.country_code || ""} ${m.city || ""} ${m.platform || ""} ${m.last_ip || ""}`
         .toLowerCase()
-        .includes(q)
-    );
-  }, [memberStats, memberSearch]);
+        .includes(q);
+    });
+  }, [memberStats, memberSearch, playlistFilter]);
 
   const maxDayLogins = useMemo(() => {
     const days = memberStats?.daily_14d || [];
@@ -545,15 +602,52 @@ export function AdminVipCodesTab({ onSelectDevice }: AdminVipCodesTabProps) {
             </div>
 
             {memberView === "members" && (
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8e9bb5]" />
-                <input
-                  type="text"
-                  value={memberSearch}
-                  onChange={(e) => setMemberSearch(e.target.value)}
-                  placeholder="Filtrer code, MAC, pays, IP…"
-                  className="input-apaz rounded-xl py-1.5 pl-8 pr-3 text-xs text-white placeholder:text-[#8e9bb5]/70"
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-xl border border-white/10 bg-white/[0.03] p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setPlaylistFilter("all")}
+                    className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                      playlistFilter === "all"
+                        ? "bg-white/15 text-white"
+                        : "text-[#8e9bb5] hover:text-white"
+                    }`}
+                  >
+                    Tous
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPlaylistFilter("with")}
+                    className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                      playlistFilter === "with"
+                        ? "bg-emerald-400/20 text-emerald-300"
+                        : "text-[#8e9bb5] hover:text-emerald-300"
+                    }`}
+                  >
+                    Avec playlist ({playlistCountsSummary.withPlaylist})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPlaylistFilter("without")}
+                    className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                      playlistFilter === "without"
+                        ? "bg-amber-400/20 text-amber-300"
+                        : "text-[#8e9bb5] hover:text-amber-300"
+                    }`}
+                  >
+                    Sans ({playlistCountsSummary.withoutPlaylist})
+                  </button>
+                </div>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8e9bb5]" />
+                  <input
+                    type="text"
+                    value={memberSearch}
+                    onChange={(e) => setMemberSearch(e.target.value)}
+                    placeholder="Filtrer code, MAC, pays, IP…"
+                    className="input-apaz rounded-xl py-1.5 pl-8 pr-3 text-xs text-white placeholder:text-[#8e9bb5]/70"
+                  />
+                </div>
               </div>
             )}
           </div>
@@ -567,6 +661,7 @@ export function AdminVipCodesTab({ onSelectDevice }: AdminVipCodesTabProps) {
                     <th className="px-4 py-2.5">Appareil / MAC</th>
                     <th className="px-4 py-2.5">Pays & Plateforme</th>
                     <th className="px-4 py-2.5">Licence</th>
+                    <th className="px-4 py-2.5">Playlist</th>
                     <th className="px-4 py-2.5">Connexions</th>
                     <th className="px-4 py-2.5">Dernière connexion</th>
                     <th className="px-4 py-2.5">IP</th>
@@ -575,16 +670,18 @@ export function AdminVipCodesTab({ onSelectDevice }: AdminVipCodesTabProps) {
                 <tbody className="divide-y divide-white/8">
                   {filteredMembers.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-[#8e9bb5]">
+                      <td colSpan={8} className="px-4 py-8 text-center text-[#8e9bb5]">
                         {loading
                           ? "Chargement des statistiques membres…"
-                          : memberSearch
-                            ? "Aucun membre ne correspond à cette recherche."
+                          : memberSearch || playlistFilter !== "all"
+                            ? "Aucun membre ne correspond à ce filtre."
                             : "Aucune connexion par code membre enregistrée pour le moment."}
                       </td>
                     </tr>
                   ) : (
-                    filteredMembers.map((m) => (
+                    filteredMembers.map((m) => {
+                      const pl = getMemberPlaylistInfo(m);
+                      return (
                       <tr
                         key={m.key}
                         onClick={() => {
@@ -609,7 +706,7 @@ export function AdminVipCodesTab({ onSelectDevice }: AdminVipCodesTabProps) {
                         </td>
                         <td className="px-4 py-2.5 text-[#c5d9e8]">
                           <div className="flex items-center gap-1.5">
-                            <span>{countryCodeToFlag(m.country_code)}</span>
+                            <CountryFlag code={m.country_code} width={16} />
                             <span>{m.city || m.country_code || "—"}</span>
                           </div>
                           <div className="mt-0.5 text-[10px] text-[#8e9bb5]">
@@ -622,6 +719,27 @@ export function AdminVipCodesTab({ onSelectDevice }: AdminVipCodesTabProps) {
                             <StatusBadge status={m.effective_status} />
                           ) : (
                             <span className="text-[#8e9bb5]">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          {!pl.known ? (
+                            <span className="text-[#8e9bb5]" title={pl.title}>—</span>
+                          ) : pl.active ? (
+                            <span
+                              title={pl.title}
+                              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-400/35 bg-emerald-400/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300"
+                            >
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                              {pl.label}
+                            </span>
+                          ) : (
+                            <span
+                              title={pl.title}
+                              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300"
+                            >
+                              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                              Aucune
+                            </span>
                           )}
                         </td>
                         <td className="px-4 py-2.5">
@@ -642,7 +760,8 @@ export function AdminVipCodesTab({ onSelectDevice }: AdminVipCodesTabProps) {
                           {m.last_ip || "—"}
                         </td>
                       </tr>
-                    ))
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -710,7 +829,7 @@ export function AdminVipCodesTab({ onSelectDevice }: AdminVipCodesTabProps) {
                         </td>
                         <td className="px-4 py-2.5 text-[#c5d9e8]">
                           <div className="flex items-center gap-1.5">
-                            <span>{countryCodeToFlag(ev.country)}</span>
+                            <CountryFlag code={ev.country} width={16} />
                             <span>{ev.city || ev.country || "—"}</span>
                             <DeviceTypeIcon type={ev.device_type} />
                           </div>

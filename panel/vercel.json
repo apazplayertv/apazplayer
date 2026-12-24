@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/schedules/vip-bonus-followup/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "src/app/api/schedules/daily-morning-report/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "vip-bonus-followup": {
+      "schedule": "*/15 * * * *",
+      "function": "api/schedules/vip-bonus-followup"
+    },
+    "daily-morning-report": {
+      "schedule": "0 8,9,20,21 * * *",
+      "function": "api/schedules/daily-morning-report"
+    }
+  }
+}

@@ -1,13 +1,24 @@
 import { NextResponse } from "next/server";
-import { computeEffectiveLicense, decryptString } from "@/lib/crypto";
+import { computeEffectiveLicense } from "@/lib/crypto";
 import { extractDeviceContact } from "@/lib/device-contact";
+import { canDeviceClaimFreeYear, hasDeviceClaimedFreeOffer } from "@/lib/free-offer";
 import { createSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
-import { deriveDeviceMemberCode, getVipSession } from "@/lib/vip-auth";
+import {
+  deriveDeviceMemberCode,
+  getVipSession,
+  hasVipBoutiqueAccess,
+  setVipBoutiqueUnlockedCookie,
+} from "@/lib/vip-auth";
+import { buildBonusState, type BonusStatePayload } from "@/lib/vip-bonus";
+import { findDeviceByMemberCode } from "@/lib/vip-device";
+import { getExternalVoucherState, type ExternalVoucherState } from "@/lib/vip-external-voucher";
+import { resolveVipPassMaps, type VipPassInfo } from "@/lib/vip-pass";
+import { getRequestCountry, isVipRegionBlocked } from "@/lib/vip-region";
 
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await getVipSession();
   if (!session) {
     return NextResponse.json({ error: "Accès membre requis." }, { status: 401 });
@@ -17,6 +28,7 @@ export async function GET() {
     return NextResponse.json({
       code: session.code,
       device: null,
+      visitor_country: getRequestCountry(request),
       unread_messages: 0,
       tickets_count: 0,
     });
@@ -26,7 +38,7 @@ export async function GET() {
 
   let rawDevice: Record<string, unknown> | null = null;
   const baseSelect =
-    "id, app_id, mac_address, device_key_enc, device_key_iv, device_key_tag, platform, app_version, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, local_sources_count, local_xtream_count, local_m3u_count, last_seen_at, note";
+    "id, app_id, mac_address, device_key_enc, device_key_iv, device_key_tag, platform, app_version, country_code, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, local_sources_count, local_xtream_count, local_m3u_count, last_seen_at, note";
   const fullSelect = `${baseSelect}, contact_email, contact_name, contact_phone, contact_updated_at`;
   if (session.deviceId) {
     let { data, error } = await admin.from("devices").select(fullSelect).eq("id", session.deviceId).maybeSingle();
@@ -43,26 +55,13 @@ export async function GET() {
     }
     if (data) rawDevice = data as Record<string, unknown>;
   } else if (/^APZ-[A-Z2-9]{6}$/i.test(session.code)) {
-    let { data: candidates, error } = await admin
-      .from("devices")
-      .select(fullSelect)
-      .neq("status", "banned")
-      .order("last_seen_at", { ascending: false })
-      .limit(5000);
-    if (error && /contact_/i.test(error.message || "")) {
-      const retry = await admin
-        .from("devices")
-        .select(baseSelect)
-        .neq("status", "banned")
-        .order("last_seen_at", { ascending: false })
-        .limit(5000);
-      candidates = retry.data as typeof candidates;
-    }
-    const normCode = session.code.toUpperCase();
-    const found = (candidates || []).find(
-      (c) => c.mac_address && deriveDeviceMemberCode(c.mac_address) === normCode
+    const found = await findDeviceByMemberCode<Record<string, unknown>>(
+      admin,
+      session.code,
+      fullSelect,
+      baseSelect
     );
-    if (found) rawDevice = found as Record<string, unknown>;
+    if (found) rawDevice = found;
   }
 
   let deviceInfo: Record<string, unknown> | null = null;
@@ -73,8 +72,20 @@ export async function GET() {
     redeemed_at: string | null;
     created_at: string;
   }> = [];
+  let vipOrders: Array<{
+    id: string;
+    pack_label: string;
+    order_code: string | null;
+    status: "validating" | "validated";
+    gift_voucher_code: string | null;
+    created_at: string;
+  }> = [];
   let unreadMessages = 0;
   let ticketsCount = 0;
+  let bonusState: BonusStatePayload | null = null;
+  let externalVoucherState: ExternalVoucherState | null = null;
+  let activeVipPass: VipPassInfo | null = null;
+  let mfaEnabled = false;
 
   const { data: byCodeTickets } = await admin
     .from("support_tickets")
@@ -89,56 +100,204 @@ export async function GET() {
     const d = rawDevice as unknown as DeviceRow;
     const eff = computeEffectiveLicense(d, new Date());
 
-    const [plRes, payRes, tktRes] = await Promise.all([
+    const [plRes, payRes, tktRes, bonusRes, mfaRes, extVoucherRes, passAuditsRes] = await Promise.all([
       admin.from("device_playlists").select("id", { count: "exact", head: true }).eq("device_id", d.id),
       admin
         .from("payments")
-        .select("id, customer_email")
+        .select("id, provider, status, device_id, customer_email, metadata, created_at, completed_at")
         .eq("device_id", d.id)
-        .eq("status", "completed")
+        .in("status", ["pending", "completed"])
         .order("created_at", { ascending: false })
-        .limit(10),
+        .limit(15),
       admin
         .from("support_tickets")
         .select("id, unread_by_user")
         .ilike("mac_address", d.mac_address),
+      buildBonusState(admin, session, { id: d.id, mac_address: d.mac_address }),
+      admin.from("vip_device_mfa").select("enabled").eq("device_id", d.id).maybeSingle(),
+      getExternalVoucherState(admin, { id: d.id, mac_address: d.mac_address }).catch(() => null),
+      admin
+        .from("audit_logs")
+        .select("action, target_id, metadata, created_at")
+        .eq("target_id", d.id)
+        .in("action", ["vip.stripe_paid", "boutique.order_paid", "admin.device.set_vip_pass"])
+        .order("created_at", { ascending: false })
+        .limit(50),
+    ]);
+    bonusState = bonusRes;
+    externalVoucherState = extVoucherRes;
+    mfaEnabled = Boolean(mfaRes.data?.enabled);
+
+    const allPaysForPass = (payRes.data || []) as Array<{
+      device_id: string | null;
+      status: string | null;
+      provider: string | null;
+      metadata: Record<string, unknown> | null;
+      completed_at: string | null;
+      created_at: string | null;
+    }>;
+    const passMaps = resolveVipPassMaps({
+      audits: passAuditsRes.data || [],
+      payments: allPaysForPass,
+    });
+    const macNorm = (d.mac_address || "").trim().toUpperCase();
+    activeVipPass =
+      passMaps.byDeviceId.get(d.id) || (macNorm ? passMaps.byMac.get(macNorm) : undefined) || null;
+
+    const allPays = (payRes.data || []) as Array<{
+      id: string;
+      status: string;
+      customer_email: string | null;
+      metadata: Record<string, unknown> | null;
+      created_at: string;
+    }>;
+    const completedPays = allPays.filter((p) => p.status === "completed");
+    const savedContact = extractDeviceContact(rawDevice);
+    customerEmail =
+      savedContact.email ||
+      completedPays.find((p) => p.customer_email)?.customer_email ||
+      allPays.find((p) => p.customer_email)?.customer_email ||
+      null;
+
+    const giftByPaymentId = new Map<string, string>();
+    const voucherByCode = new Map<
+      string,
+      {
+        code: string;
+        plan: string;
+        redeemed_at: string | null;
+        created_at: string;
+      }
+    >();
+
+    const resolvedMemberCode =
+      (typeof rawDevice?.member_code === "string" && rawDevice.member_code.trim().toUpperCase()) ||
+      (d.mac_address ? deriveDeviceMemberCode(d.mac_address) : "");
+    const noteTags = completedPays.flatMap((p) => [`pack:${p.id}`, `gift_1y:${p.id}`]);
+    const [noteVouchersRes, deviceVouchersRes, memberNoteVouchersRes] = await Promise.all([
+      noteTags.length > 0
+        ? admin
+            .from("vouchers")
+            .select("code, plan, note, redeemed_at, created_at")
+            .in("note", noteTags)
+            .order("created_at", { ascending: false })
+        : Promise.resolve({ data: [] as Array<{ code: string; plan: string; note: string | null; redeemed_at: string | null; created_at: string }> }),
+      admin
+        .from("vouchers")
+        .select("code, plan, note, redeemed_at, created_at")
+        .eq("redeemed_by_device_id", d.id)
+        .order("created_at", { ascending: false })
+        .limit(25),
+      /^APZ-[A-Z2-9]{6}$/.test(resolvedMemberCode)
+        ? admin
+            .from("vouchers")
+            .select("code, plan, note, redeemed_at, created_at")
+            .ilike("note", `%${resolvedMemberCode}%`)
+            .order("created_at", { ascending: false })
+            .limit(25)
+        : Promise.resolve({ data: [] as Array<{ code: string; plan: string; note: string | null; redeemed_at: string | null; created_at: string }> }),
     ]);
 
-    const completedPays = payRes.data || [];
-    const savedContact = extractDeviceContact(rawDevice);
-    customerEmail = savedContact.email || completedPays.find((p) => p.customer_email)?.customer_email || null;
-    if (completedPays.length > 0) {
-      const noteTags = completedPays.map((p) => `pack:${p.id}`);
-      const { data: vRows } = await admin
-        .from("vouchers")
-        .select("code, plan, redeemed_at, created_at")
-        .in("note", noteTags)
-        .order("created_at", { ascending: true });
-      packVouchers = vRows || [];
+    for (const r of (noteVouchersRes.data || []) as Array<{
+      code: string;
+      plan: string;
+      note: string | null;
+      redeemed_at: string | null;
+      created_at: string;
+    }>) {
+      if (r.note && r.note.startsWith("gift_1y:")) {
+        giftByPaymentId.set(r.note.slice("gift_1y:".length), r.code);
+      }
+      voucherByCode.set(r.code, {
+        code: r.code,
+        plan: r.plan,
+        redeemed_at: r.redeemed_at,
+        created_at: r.created_at,
+      });
     }
+
+    for (const r of [
+      ...((deviceVouchersRes.data || []) as Array<{
+        code: string;
+        plan: string;
+        redeemed_at: string | null;
+        created_at: string;
+      }>),
+      ...((memberNoteVouchersRes.data || []) as Array<{
+        code: string;
+        plan: string;
+        redeemed_at: string | null;
+        created_at: string;
+      }>),
+    ]) {
+      if (!voucherByCode.has(r.code)) {
+        voucherByCode.set(r.code, {
+          code: r.code,
+          plan: r.plan,
+          redeemed_at: r.redeemed_at,
+          created_at: r.created_at,
+        });
+      }
+    }
+
+    packVouchers = Array.from(voucherByCode.values()).sort(
+      (a, b) => Date.parse(b.created_at || "") - Date.parse(a.created_at || "")
+    );
+
+    vipOrders = allPays
+      .filter((p) => {
+        const meta = (p.metadata || {}) as Record<string, unknown>;
+        if (!meta.order_voucher) return false;
+        if (p.status === "completed") return true;
+        return (
+          meta.stripe_auth_status === "requires_capture" ||
+          Boolean(meta.paypal_me_declared)
+        );
+      })
+      .slice(0, 3)
+      .map((p) => {
+        const meta = (p.metadata || {}) as Record<string, unknown>;
+        const label =
+          typeof meta.pack_label === "string" && meta.pack_label.trim()
+            ? meta.pack_label.trim()
+            : "Pass VIP";
+        const orderCode =
+          typeof meta.order_ticket_code === "string" && meta.order_ticket_code.trim()
+            ? meta.order_ticket_code.trim()
+            : null;
+        return {
+          id: p.id,
+          pack_label: label,
+          order_code: orderCode,
+          status: p.status === "completed" ? ("validated" as const) : ("validating" as const),
+          gift_voucher_code: giftByPaymentId.get(p.id) || null,
+          created_at: p.created_at,
+        };
+      });
     for (const t of tktRes.data || []) {
       ticketMap.set(t.id, Boolean(t.unread_by_user));
     }
 
-    let portalUrl = "/portal";
-    if (d.device_key_enc && d.device_key_iv && d.device_key_tag) {
-      try {
-        const plainKey = decryptString(d.device_key_enc, d.device_key_iv, d.device_key_tag);
-        portalUrl = `/portal?mac=${encodeURIComponent(d.mac_address)}&key=${encodeURIComponent(plainKey)}`;
-      } catch {
-        portalUrl = "/portal";
-      }
-    }
+    const portalUrl = "/portal";
 
     deviceInfo = {
       id: d.id,
       mac_address: d.mac_address,
       platform: d.platform,
       app_version: d.app_version,
+      country_code: (typeof d.country_code === "string" && d.country_code.trim()) || null,
       effective_status: eff.status,
       days_remaining: eff.daysRemaining,
       trial_ends_at: d.trial_ends_at,
       license_expires_at: d.license_expires_at,
+      free_year_claimable: canDeviceClaimFreeYear({
+        platform: d.platform,
+        status: d.status,
+        effective_status: eff.status,
+        license_activated_at: d.license_activated_at,
+        note: d.note,
+      }),
+      free_offer_claimed: hasDeviceClaimedFreeOffer({ note: d.note }),
       playlists_count: plRes.count || 0,
       local_sources_count: Number(d.local_sources_count || 0),
       portal_url: portalUrl,
@@ -157,13 +316,77 @@ export async function GET() {
     phone: savedContact.phone || null,
   };
 
+  const deviceCountry =
+    deviceInfo && typeof deviceInfo.country_code === "string" ? deviceInfo.country_code : null;
+  const vipRegionBlocked = isVipRegionBlocked({
+    request,
+    deviceCountry,
+    sessionCode: session.code,
+    macAddress:
+      (deviceInfo && typeof deviceInfo.mac_address === "string" ? deviceInfo.mac_address : null) ||
+      session.macAddress,
+  });
+
+  const cookieUnlocked = await hasVipBoutiqueAccess(session);
+  const hasBonusClaim = Boolean(bonusState?.claim);
+  const hasExternalVoucher = Boolean(externalVoucherState?.claimed);
+  const hasVipOrder = vipOrders.length > 0;
+  const hasVipPass = Boolean(activeVipPass);
+  const hasProfileName = Boolean(contact.name && contact.name.trim().length >= 2);
+  // Private VIP Club gate: existing buyers, members who already set a nickname, or unlocked sessions go straight through.
+  // New members first unlock their VIP Club with a quick nickname + 1-tap avatar (+ optional photo) and Turnstile anti-bot check.
+  const boutiqueUnlocked =
+    !vipRegionBlocked &&
+    (cookieUnlocked || hasVipPass || hasVipOrder || hasProfileName || session.code === "MASTER");
+  void hasBonusClaim;
+  void hasExternalVoucher;
+
+  if (boutiqueUnlocked && !cookieUnlocked && session.code !== "MASTER") {
+    const mac =
+      (deviceInfo && typeof deviceInfo.mac_address === "string" ? deviceInfo.mac_address : "") ||
+      session.macAddress ||
+      "";
+    await setVipBoutiqueUnlockedCookie(session.code, mac).catch(() => {});
+  }
+
+  let vipAvatar: string | null = null;
+  if (rawDevice) {
+    try {
+      const { data: avatarLog } = await admin
+        .from("audit_logs")
+        .select("metadata")
+        .eq("target_id", String(rawDevice.id))
+        .eq("action", "vip.boutique_unlocked")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const meta = (avatarLog?.metadata || {}) as Record<string, unknown>;
+      if (typeof meta.avatar === "string" && meta.avatar.trim()) {
+        vipAvatar = meta.avatar.trim();
+      }
+    } catch {
+      vipAvatar = null;
+    }
+  }
+
+  const visitorCountry = getRequestCountry(request) || deviceCountry;
+
   return NextResponse.json({
     code: session.code,
     customer_email: customerEmail,
     contact,
+    vip_avatar: vipAvatar,
     device: deviceInfo,
+    visitor_country: visitorCountry,
     pack_vouchers: packVouchers,
+    vip_orders: vipOrders,
+    vip_pass: activeVipPass,
     unread_messages: unreadMessages,
     tickets_count: ticketsCount,
+    bonus: bonusState,
+    external_voucher: externalVoucherState,
+    boutique_unlocked: boutiqueUnlocked,
+    vip_region_blocked: vipRegionBlocked,
+    mfa_enabled: mfaEnabled,
   });
 }

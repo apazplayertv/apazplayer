@@ -11,6 +11,7 @@ import {
 import { createStripeCheckout, type StripeCheckoutLineItem } from "@/lib/payments/stripe";
 import { getPortalMultiPack, type PortalPlanCode } from "@/lib/portal-packs";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
+import { normalizeLang } from "@/lib/i18n";
 
 // Public Client Portal (/portal) ONLY allows software licenses (1 Year / Lifetime).
 // Hardware accessories (Hubs & Docks) are strictly restricted to authenticated Members on /vip.
@@ -35,6 +36,7 @@ const CheckoutSchema = z
     items: z.array(CartItemSchema).min(1).max(10).optional(),
     provider: z.enum(["stripe", "paypal"]),
     contact: ContactSchema,
+    lang: z.string().trim().max(16).optional(),
   })
   .refine((d) => Boolean(d.plan_code) || Boolean(d.items && d.items.length > 0), {
     message: "Panier vide.",
@@ -205,6 +207,10 @@ export async function POST(request: Request) {
 
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
 
+  const clientLang = normalizeLang(
+    body.lang || request.headers.get("accept-language")?.split(",")[0] || "fr"
+  );
+
   const { data: payment, error: payErr } = await admin
     .from("payments")
     .insert({
@@ -221,6 +227,7 @@ export async function POST(request: Request) {
         plan_code: licenseCode || cartSummary[0].code,
         cart_items: cartSummary,
         skip_license_activation: skipLicenseActivation,
+        lang: clientLang,
         ...(hasBoutique
           ? {
               pack_label: packLabel,
@@ -259,6 +266,7 @@ export async function POST(request: Request) {
         metadata: {
           device_id: device.id,
           mac_address: device.mac_address,
+          lang: clientLang,
           ...(hasBoutique ? { manual_capture: "true" } : {}),
         },
         lineItems,

@@ -18,7 +18,7 @@ const CreateCodeSchema = z.object({
   max_uses: z.number().int().min(1).max(1000).nullable().optional().default(null),
   client_email: z.string().trim().max(160).optional().default(""),
   mac_address: z.string().trim().max(24).optional().default(""),
-  lang: z.enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru"]).optional().default("fr"),
+  lang: z.enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"]).optional().default("fr"),
   send_email: z.boolean().optional().default(false),
 });
 
@@ -117,6 +117,27 @@ export async function GET() {
     }
   }
 
+  // Count portal/cloud playlists for matched devices
+  const playlistCounts = new Map<string, number>();
+  const matchedDeviceIds = Array.from(deviceById.keys());
+  if (matchedDeviceIds.length > 0) {
+    const chunkSize = 200;
+    const chunks: string[][] = [];
+    for (let i = 0; i < matchedDeviceIds.length; i += chunkSize) {
+      chunks.push(matchedDeviceIds.slice(i, i + chunkSize));
+    }
+    const plChunkResults = await Promise.all(
+      chunks.map((ids) =>
+        admin.from("device_playlists").select("device_id").in("device_id", ids)
+      )
+    );
+    for (const chunkRes of plChunkResults) {
+      for (const row of chunkRes.data || []) {
+        playlistCounts.set(row.device_id, (playlistCounts.get(row.device_id) || 0) + 1);
+      }
+    }
+  }
+
   const now = new Date();
   const nowMs = now.getTime();
   const startOfTodayMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
@@ -159,6 +180,10 @@ export async function GET() {
     city: string | null;
     effective_status: string | null;
     days_remaining: number | null;
+    playlists_count: number;
+    local_sources_count: number;
+    local_xtream_count: number;
+    local_m3u_count: number;
     note: string;
     login_count: number;
     first_login_at: string;
@@ -261,6 +286,10 @@ export async function GET() {
           city: matchedDevice?.city || metaCity,
           effective_status: eff?.status || null,
           days_remaining: eff ? eff.daysRemaining : null,
+          playlists_count: matchedDevice ? playlistCounts.get(matchedDevice.id) || 0 : 0,
+          local_sources_count: matchedDevice ? Number(matchedDevice.local_sources_count || 0) : 0,
+          local_xtream_count: matchedDevice ? Number(matchedDevice.local_xtream_count || 0) : 0,
+          local_m3u_count: matchedDevice ? Number(matchedDevice.local_m3u_count || 0) : 0,
           note: matchedDevice?.note || "",
           login_count: 1,
           first_login_at: row.created_at,

@@ -229,6 +229,63 @@ export function buildUpdateAnnouncementEmail(params: {
       optOut:
         "Вы получили это письмо как владелец лицензии ApazPlayer. Чтобы отписаться от уведомлений об обновлениях, ответьте STOP.",
     },
+    de: {
+      subject: `Neues ApazPlayer-Update v${ver} verfügbar (${deviceLabel})`,
+      badge: `UPDATE v${ver}`,
+      headline: `ApazPlayer v${ver} ist jetzt verfügbar!`,
+      ctaLabel: `v${ver} aktualisieren / herunterladen`,
+      intro: `Hallo,\n\nein neues ApazPlayer-Update (v${ver}) für ${deviceLabel} wurde soeben veröffentlicht.`,
+      notesHeader: "Das ist neu in dieser Version:",
+      defaultNotes:
+        "• Verbesserte Flüssigkeit und Stabilität des Players\n• Optimierungen an Benutzeroberfläche und Navigation\n• Allgemeine Fehlerbehebungen für ein noch besseres Seherlebnis",
+      howToUpdate: isPs5
+        ? "So aktualisierst du: Aktualisiere direkt über den Prospero Store auf deiner PS5 oder lade die neueste Version von unserer offiziellen Website herunter."
+        : isStorePlatform
+          ? "So aktualisierst du: Aktualisiere direkt über deinen App-Store oder lade die neueste Version von unserer offiziellen Website herunter."
+          : "So aktualisierst du: Lade einfach die neueste Version von unserer offiziellen Website herunter und installiere sie.",
+      keepLicense:
+        "Deine aktive Lizenz und deine Playlists bleiben beim Update automatisch erhalten.\n\nBrauchst du Hilfe? Antworte einfach auf diese E-Mail oder schreibe uns an support@apazplayer.com.",
+      optOut:
+        "Du erhältst diese E-Mail als Inhaber einer ApazPlayer-Lizenz. Antworte jederzeit mit STOP, um keine Update-Benachrichtigungen mehr zu erhalten.",
+    },
+    it: {
+      subject: `Nuovo aggiornamento ApazPlayer v${ver} disponibile (${deviceLabel})`,
+      badge: `AGGIORNAMENTO v${ver}`,
+      headline: `ApazPlayer v${ver} è ora disponibile!`,
+      ctaLabel: `Aggiorna / Scarica v${ver}`,
+      intro: `Ciao,\n\nè appena stato rilasciato un nuovo aggiornamento di ApazPlayer (v${ver}) per ${deviceLabel}.`,
+      notesHeader: "Novità di questa versione:",
+      defaultNotes:
+        "• Migliorata la fluidità e la stabilità della riproduzione\n• Ottimizzazioni dell'interfaccia e della navigazione\n• Correzioni generali per un'esperienza ancora migliore",
+      howToUpdate: isPs5
+        ? "Come aggiornare: aggiorna direttamente da Prospero Store sulla tua PS5 oppure scarica l'ultima versione dal nostro sito ufficiale qui sotto."
+        : isStorePlatform
+          ? "Come aggiornare: aggiorna direttamente dal tuo app store oppure scarica l'ultima versione dal nostro sito ufficiale qui sotto."
+          : "Come aggiornare: scarica e installa semplicemente l'ultima versione dal nostro sito ufficiale qui sotto.",
+      keepLicense:
+        "La tua licenza attiva e le tue playlist vengono conservate automaticamente durante l'aggiornamento.\n\nHai bisogno di aiuto? Rispondi a questa email o scrivici a support@apazplayer.com.",
+      optOut:
+        "Ricevi questa email come titolare di una licenza ApazPlayer. Rispondi STOP in qualsiasi momento per non ricevere più avvisi di aggiornamento.",
+    },
+    nl: {
+      subject: `Nieuwe ApazPlayer-update v${ver} beschikbaar (${deviceLabel})`,
+      badge: `UPDATE v${ver}`,
+      headline: `ApazPlayer v${ver} is nu beschikbaar!`,
+      ctaLabel: `v${ver} bijwerken / downloaden`,
+      intro: `Hallo,\n\ner is zojuist een nieuwe update van ApazPlayer (v${ver}) voor ${deviceLabel} uitgebracht.`,
+      notesHeader: "Wat is er nieuw in deze versie:",
+      defaultNotes:
+        "• Verbeterde vloeiendheid en stabiliteit van de speler\n• Optimalisaties aan de interface en navigatie\n• Algemene oplossingen voor een nog betere kijkervaring",
+      howToUpdate: isPs5
+        ? "Zo werk je bij: update rechtstreeks vanuit de Prospero Store op je PS5 of download de nieuwste versie via onze officiële website hieronder."
+        : isStorePlatform
+          ? "Zo werk je bij: update rechtstreeks via je app store of download de nieuwste versie via onze officiële website hieronder."
+          : "Zo werk je bij: download en installeer eenvoudig de nieuwste versie via onze officiële website hieronder.",
+      keepLicense:
+        "Je actieve licentie en afspeellijsten blijven bij het bijwerken automatisch behouden.\n\nHulp nodig? Beantwoord deze e-mail of neem contact op via support@apazplayer.com.",
+      optOut:
+        "Je ontvangt deze e-mail als houder van een ApazPlayer-licentie. Antwoord op elk moment STOP om je af te melden voor update-meldingen.",
+    },
   };
 
   const c = copy[locale];

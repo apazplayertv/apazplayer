@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CountryFlag } from "@/components/CountryFlag";
 import {
   Bell,
   BellOff,
@@ -10,8 +11,10 @@ import {
   Clock,
   Copy,
   CreditCard,
+  Gift,
   Loader2,
   Mail,
+  MapPin,
   MessageSquare,
   Package,
   Phone,
@@ -39,6 +42,8 @@ export interface AdminVipOrder {
   mac_address: string | null;
   platform: string | null;
   device_id: string | null;
+  country_code?: string | null;
+  city?: string | null;
   panel_bouquet: string | null;
   plan_id: string | null;
   plan_label: string | null;
@@ -49,6 +54,62 @@ export interface AdminVipOrder {
   stripe_paid_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface AdminVipBonusClaim {
+  id: string;
+  device_id: string | null;
+  mac_address: string;
+  member_code: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string | null;
+  country_code?: string | null;
+  city?: string | null;
+  lang: string;
+  status: string;
+  claimed_at: string;
+}
+
+export interface AdminVipBonusFollowup {
+  id: string;
+  device_id: string | null;
+  mac_address: string;
+  member_code: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string | null;
+  country_code?: string | null;
+  city?: string | null;
+  lang: string;
+  status: string;
+  duration_hours?: number | null;
+  claimed_at: string;
+  activated_at: string | null;
+  ends_at: string | null;
+}
+
+function countryCodeToFlag(code: string | null | undefined): string {
+  if (!code || code.length !== 2) return "";
+  const upper = code.toUpperCase();
+  const base = 0x1f1e6;
+  return (
+    String.fromCodePoint(base + upper.charCodeAt(0) - 65) +
+    String.fromCodePoint(base + upper.charCodeAt(1) - 65)
+  );
+}
+
+function formatLocationLabel(
+  city?: string | null,
+  countryCode?: string | null
+): { code: string | null; text: string } | null {
+  const cleanCode = countryCode?.trim().toUpperCase() || null;
+  const parts = [city?.trim(), cleanCode].filter(Boolean);
+  if (parts.length === 0) return null;
+  return {
+    code: cleanCode && cleanCode.length === 2 ? cleanCode : null,
+    text: parts.join(", "),
+  };
 }
 
 const PLAN_SHORT: Record<string, string> = {
@@ -78,7 +139,15 @@ export function unlockOrderAudio(): void {
   }
 }
 
-export function playOrderNotificationChime(): void {
+interface ChimeNote {
+  freq: number;
+  delay: number;
+  dur: number;
+  peak: number;
+  shimmer?: number;
+}
+
+function playMelodicChime(notes: ChimeNote[]): void {
   if (typeof window === "undefined") return;
   try {
     const AudioCtx =
@@ -91,21 +160,134 @@ export function playOrderNotificationChime(): void {
     const ctx = sharedAudioCtx;
     const playNotes = () => {
       try {
-        const notes = [659.25, 880, 1174.66]; // E5 -> A5 -> D6 crisp alert triad
-        notes.forEach((freq, idx) => {
+        const now = ctx.currentTime;
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.95, now);
+        master.connect(ctx.destination);
+
+        for (const n of notes) {
+          const start = now + n.delay;
+
+          // Warm fundamental sine tone (soft bell attack, long smooth decay)
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
-          osc.type = "triangle";
-          osc.frequency.value = freq;
-          const start = ctx.currentTime + idx * 0.11;
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(n.freq, start);
           gain.gain.setValueAtTime(0.0001, start);
-          gain.gain.exponentialRampToValueAtTime(0.28, start + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.36);
+          gain.gain.linearRampToValueAtTime(n.peak, start + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + n.dur);
+          osc.connect(gain);
+          gain.connect(master);
+          osc.start(start);
+          osc.stop(start + n.dur + 0.04);
+
+          // Subtle harmonic shimmer (octave above, gentle triangle) for richness
+          const shimmerGainLevel = n.shimmer ?? n.peak * 0.16;
+          if (shimmerGainLevel > 0) {
+            const harm = ctx.createOscillator();
+            const harmGain = ctx.createGain();
+            harm.type = "triangle";
+            harm.frequency.setValueAtTime(n.freq * 2, start);
+            harmGain.gain.setValueAtTime(0.0001, start);
+            harmGain.gain.linearRampToValueAtTime(shimmerGainLevel, start + 0.025);
+            harmGain.gain.exponentialRampToValueAtTime(0.0001, start + n.dur * 0.65);
+            harm.connect(harmGain);
+            harmGain.connect(master);
+            harm.start(start);
+            harm.stop(start + n.dur * 0.7 + 0.04);
+          }
+        }
+      } catch {
+        // autoplay blocked or WebAudio unavailable
+      }
+    };
+    if (ctx.state === "suspended") {
+      void ctx.resume().then(playNotes).catch(() => {});
+    } else {
+      playNotes();
+    }
+  } catch {
+    // autoplay blocked or WebAudio unavailable
+  }
+}
+
+/**
+ * Warm, celebratory ascending bell chime (~3.6s) for new VIP pass orders.
+ * Two lush phrases in C major 9th so it's unmistakable and pleasant to hear.
+ */
+export function playOrderNotificationChime(): void {
+  playMelodicChime([
+    // Phrase 1: warm ascending invitation (C5 -> E5 -> G5 -> B5 -> C6)
+    { freq: 523.25, delay: 0.0, dur: 0.95, peak: 0.18 },
+    { freq: 659.25, delay: 0.16, dur: 0.95, peak: 0.18 },
+    { freq: 783.99, delay: 0.32, dur: 1.05, peak: 0.2 },
+    { freq: 987.77, delay: 0.48, dur: 1.05, peak: 0.17 },
+    { freq: 1046.5, delay: 0.66, dur: 1.25, peak: 0.21 },
+
+    // Phrase 2: uplifting echo & resonant bell tail (E5 -> G5 -> C6 -> E6)
+    { freq: 659.25, delay: 1.55, dur: 1.1, peak: 0.15 },
+    { freq: 783.99, delay: 1.73, dur: 1.15, peak: 0.17 },
+    { freq: 1046.5, delay: 1.92, dur: 1.35, peak: 0.2 },
+    { freq: 1318.51, delay: 2.12, dur: 1.55, peak: 0.16 },
+  ]);
+}
+
+/**
+ * Gentle, unmistakable melodic chime (~3.4s) for incoming support / VIP messages.
+ * Two calm harmonic waves in G major so it's pleasant and distinct from VIP orders.
+ */
+export function playMessageNotificationChime(): void {
+  playMelodicChime([
+    // Phrase 1: soft rising chord (G4 -> B4 -> D5 -> G5)
+    { freq: 392.0, delay: 0.0, dur: 0.95, peak: 0.16 },
+    { freq: 493.88, delay: 0.15, dur: 0.95, peak: 0.16 },
+    { freq: 587.33, delay: 0.3, dur: 1.05, peak: 0.18 },
+    { freq: 783.99, delay: 0.46, dur: 1.15, peak: 0.19 },
+
+    // Phrase 2: warm resolving melody (A4 -> D5 -> F#5 -> A5 -> G5)
+    { freq: 440.0, delay: 1.35, dur: 0.95, peak: 0.15 },
+    { freq: 587.33, delay: 1.51, dur: 1.0, peak: 0.16 },
+    { freq: 739.99, delay: 1.67, dur: 1.05, peak: 0.17 },
+    { freq: 880.0, delay: 1.84, dur: 1.15, peak: 0.17 },
+    { freq: 783.99, delay: 2.04, dur: 1.4, peak: 0.19 },
+  ]);
+}
+
+/** Soft, melodic ascending chime for new device arrivals (uses the globally unlocked AudioContext). */
+export function playDeviceArrivalChime(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+      sharedAudioCtx = new AudioCtx();
+    }
+    const ctx = sharedAudioCtx;
+    const playNotes = () => {
+      try {
+        const now = ctx.currentTime;
+        // Gentle E-major warm chime (E5 -> G#5 -> B5 -> E6)
+        const notes = [
+          { freq: 659.25, delay: 0, dur: 0.42, peak: 0.14 },
+          { freq: 830.61, delay: 0.11, dur: 0.45, peak: 0.14 },
+          { freq: 987.77, delay: 0.22, dur: 0.52, peak: 0.15 },
+          { freq: 1318.51, delay: 0.34, dur: 0.68, peak: 0.11 },
+        ];
+        for (const n of notes) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(n.freq, now + n.delay);
+          gain.gain.setValueAtTime(0.0001, now + n.delay);
+          gain.gain.linearRampToValueAtTime(n.peak, now + n.delay + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + n.delay + n.dur);
           osc.connect(gain);
           gain.connect(ctx.destination);
-          osc.start(start);
-          osc.stop(start + 0.4);
-        });
+          osc.start(now + n.delay);
+          osc.stop(now + n.delay + n.dur + 0.02);
+        }
       } catch {
         // autoplay blocked or WebAudio unavailable
       }
@@ -132,6 +314,8 @@ function formatAge(iso: string): string {
 
 export function AdminVipOrdersAlert({
   orders,
+  bonusClaims = [],
+  bonusFollowups = [],
   pendingPaypalCount,
   notifPermission,
   soundEnabled,
@@ -143,8 +327,15 @@ export function AdminVipOrdersAlert({
   onMarkActivated,
   onCaptureStripe,
   onCancelStripeAuth,
+  onActivateBonusClaim,
+  onMarkBonusActivated,
+  onCancelBonusClaim,
+  onSendBonusFollowup,
+  onDismissBonusFollowup,
 }: {
   orders: AdminVipOrder[];
+  bonusClaims?: AdminVipBonusClaim[];
+  bonusFollowups?: AdminVipBonusFollowup[];
   pendingPaypalCount: number;
   notifPermission: NotificationPermission | "unsupported";
   soundEnabled: boolean;
@@ -156,12 +347,20 @@ export function AdminVipOrdersAlert({
   onMarkActivated: (ticketId: string, ticketCode: string) => Promise<void>;
   onCaptureStripe?: (paymentId: string, ticketCode: string) => Promise<void>;
   onCancelStripeAuth?: (paymentId: string, ticketCode: string) => Promise<void>;
+  onActivateBonusClaim?: (claimId: string, name: string) => Promise<void>;
+  onMarkBonusActivated?: (claimId: string, name: string) => Promise<void>;
+  onCancelBonusClaim?: (claimId: string) => Promise<void>;
+  onSendBonusFollowup?: (claimId: string, name: string) => Promise<void>;
+  onDismissBonusFollowup?: (claimId: string) => Promise<void>;
 }) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [stripeBusyId, setStripeBusyId] = useState<string | null>(null);
+  const [bonusBusyId, setBonusBusyId] = useState<string | null>(null);
 
-  const totalPending = orders.length + pendingPaypalCount;
+  const bonusCount = bonusClaims.length;
+  const followupCount = bonusFollowups.length;
+  const totalPending = orders.length + pendingPaypalCount + bonusCount + followupCount;
   const paidCount = orders.filter((o) => o.stripe_paid).length;
   const isSupportRequest = (o: AdminVipOrder) =>
     !o.stripe_paid && o.payment_method !== "stripe" && o.payment_method !== "paypal_me";
@@ -169,7 +368,7 @@ export function AdminVipOrdersAlert({
   const isUnpaidOrder = (o: AdminVipOrder) => !o.stripe_paid && !isSupportRequest(o);
   const unpaidCount = orders.filter(isUnpaidOrder).length;
   const readyCount = paidCount + supportReqCount;
-  const hasUrgent = readyCount > 0 || pendingPaypalCount > 0;
+  const hasUrgent = readyCount > 0 || pendingPaypalCount > 0 || bonusCount > 0 || followupCount > 0;
 
   async function handleCopy(text: string, key: string) {
     try {
@@ -202,8 +401,11 @@ export function AdminVipOrdersAlert({
 
   const controls = (
     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-[10.5px] font-bold text-emerald-300">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-2.5 py-1 text-[10.5px] font-bold text-emerald-300 shadow-[0_0_16px_-6px_rgba(52,211,153,0.65)]">
+        <span className="relative flex h-2 w-2">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+        </span>
         Live 20s
       </span>
 
@@ -222,6 +424,32 @@ export function AdminVipOrdersAlert({
       >
         {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
         <span className="hidden sm:inline">{soundEnabled ? "Son actif" : "Son coupé"}</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => {
+          unlockOrderAudio();
+          playOrderNotificationChime();
+        }}
+        title="Tester la sonnerie de commande Pass VIP (~3,6 s)"
+        className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition hover:bg-amber-400/20"
+      >
+        <BellRing className="h-3 w-3" />
+        <span className="hidden sm:inline">Test VIP</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => {
+          unlockOrderAudio();
+          playMessageNotificationChime();
+        }}
+        title="Tester la sonnerie de nouveau message (~3,4 s)"
+        className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-1 text-[11px] font-bold text-sky-200 transition hover:bg-sky-400/20"
+      >
+        <MessageSquare className="h-3 w-3" />
+        <span className="hidden sm:inline">Test msg</span>
       </button>
 
       {notifPermission === "granted" ? (
@@ -254,13 +482,15 @@ export function AdminVipOrdersAlert({
   // Quiet compact bar when there are zero pending orders
   if (totalPending === 0) {
     return (
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-white/[0.08] bg-white/[0.025] px-5 py-3.5 backdrop-blur-xl">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-emerald-400/12 text-emerald-300">
+      <section className="admin-fade-up admin-glass-card group flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-emerald-400/[0.16] bg-gradient-to-r from-[#091c24]/80 via-[#081224]/75 to-[#08162a]/80 px-5 py-4 backdrop-blur-2xl hover:border-emerald-400/35">
+        <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/45 to-transparent" />
+        <div className="pointer-events-none absolute -left-8 top-1/2 h-24 w-24 -translate-y-1/2 rounded-full bg-emerald-400/12 blur-2xl" />
+        <div className="relative flex items-center gap-3.5">
+          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/25 bg-emerald-400/12 text-emerald-300 shadow-[0_0_22px_-4px_rgba(52,211,153,0.5)] transition-transform duration-300 group-hover:scale-105">
             <Bell className="h-4 w-4" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-white sm:text-sm">
+            <div className="text-xs font-semibold tracking-tight text-white sm:text-sm">
               Commandes Pass VIP en direct
             </div>
             <div className="text-[11px] text-[#8e9bb5]">
@@ -268,7 +498,7 @@ export function AdminVipOrdersAlert({
             </div>
           </div>
         </div>
-        {controls}
+        <div className="relative">{controls}</div>
       </section>
     );
   }
@@ -303,12 +533,30 @@ export function AdminVipOrdersAlert({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-extrabold text-white sm:text-lg">
-                {readyCount > 0
-                  ? `${readyCount} commande${readyCount > 1 ? "s" : ""} Boutique en direct`
-                  : pendingPaypalCount > 0
-                    ? `${pendingPaypalCount} paiement${pendingPaypalCount > 1 ? "s" : ""} PayPal.Me à valider`
-                    : `${unpaidCount} commande${unpaidCount > 1 ? "s" : ""} en attente`}
+                {readyCount > 0 && bonusCount > 0
+                  ? `${readyCount + bonusCount} demandes Pass VIP en direct`
+                  : readyCount > 0
+                    ? `${readyCount} commande${readyCount > 1 ? "s" : ""} Boutique en direct`
+                    : bonusCount > 0
+                      ? `${bonusCount} demande${bonusCount > 1 ? "s" : ""} d'essai Pass VIP 24 h`
+                      : followupCount > 0
+                        ? `${followupCount} suivi${followupCount > 1 ? "s" : ""} Pass VIP 24 h à relancer`
+                        : pendingPaypalCount > 0
+                          ? `${pendingPaypalCount} paiement${pendingPaypalCount > 1 ? "s" : ""} PayPal.Me à valider`
+                          : `${unpaidCount} commande${unpaidCount > 1 ? "s" : ""} en attente`}
               </h2>
+              {bonusCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-300 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#140e02]">
+                  <Gift className="h-3 w-3" />
+                  {bonusCount} essai{bonusCount > 1 ? "s" : ""} 24 h · Sur demande
+                </span>
+              )}
+              {followupCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#7dede5] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#02101f]">
+                  <Clock className="h-3 w-3" />
+                  {followupCount} suivi{followupCount > 1 ? "s" : ""} · +24 h écoulées
+                </span>
+              )}
               {supportReqCount > 0 && (
                 <span className="rounded-full bg-[#7dede5] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#02101f]">
                   {supportReqCount} par message · Support
@@ -326,11 +574,13 @@ export function AdminVipOrdersAlert({
               )}
             </div>
             <p className="mt-0.5 text-xs text-amber-100/80">
-              {supportReqCount > 0
-                ? "Demande reçue dans votre messagerie — contactez le client si besoin puis validez l'expédition."
-                : hasUrgent
-                  ? "Récupérez le numéro de commande et les coordonnées du client pour lancer la livraison depuis votre usine, puis cliquez sur « Marquer expédié »."
-                  : "Une commande est en attente de confirmation."}
+              {bonusCount > 0 && readyCount === 0
+                ? "Un client a demandé un essai Pass VIP 24 h depuis sa messagerie — cliquez sur « Activer 24 h » pour démarrer le compteur et lui envoyer ses confirmations."
+                : supportReqCount > 0
+                  ? "Demande reçue dans votre messagerie — contactez le client si besoin puis validez l'expédition."
+                  : hasUrgent
+                    ? "Récupérez le numéro de commande et les coordonnées du client pour lancer la livraison depuis votre usine, puis cliquez sur « Marquer expédié »."
+                    : "Une commande est en attente de confirmation."}
             </p>
           </div>
         </div>
@@ -354,6 +604,367 @@ export function AdminVipOrdersAlert({
           >
             Voir dans Paiements →
           </button>
+        </div>
+      )}
+
+      {/* Pending Pass VIP 24h Bonus Claims */}
+      {bonusClaims.length > 0 && (
+        <div className="mt-4 space-y-2.5">
+          {bonusClaims.map((c) => {
+            const macKey = `bonus-mac:${c.id}`;
+            const phoneKey = `bonus-phone:${c.id}`;
+            const emailKey = `bonus-email:${c.id}`;
+            const isBusy = bonusBusyId === c.id;
+            return (
+              <div
+                key={c.id}
+                className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-400/55 bg-gradient-to-r from-amber-500/[0.14] via-[#091428]/90 to-amber-400/[0.08] p-3.5 transition sm:p-4 lg:flex-row lg:items-center"
+              >
+                <div className="min-w-0 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-300 px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#140e02]">
+                      <Gift className="h-3 w-3" />
+                      DEMANDE PASS VIP 24 H · ESSAI
+                    </span>
+                    <span className="rounded-md border border-white/15 bg-white/8 px-2 py-0.5 text-[10.5px] font-bold uppercase text-[#c8f4ff]">
+                      {c.lang || "fr"}
+                    </span>
+                    {(() => {
+                      const loc = formatLocationLabel(c.city, c.country_code);
+                      if (!loc) return null;
+                      return (
+                        <span
+                          title="Localisation de l'appareil"
+                          className="inline-flex items-center gap-1 rounded-md border border-sky-400/35 bg-sky-500/12 px-2 py-0.5 text-[10.5px] font-bold text-sky-100"
+                        >
+                          <MapPin className="h-3 w-3 text-sky-300" />
+                          {loc.code && <CountryFlag code={loc.code} width={15} />}
+                          <span>{loc.text}</span>
+                        </span>
+                      );
+                    })()}
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[#8e9bb5]">
+                      <Clock className="h-3 w-3" />
+                      {formatAge(c.claimed_at)}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    {c.contact_name && (
+                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/6 px-2.5 py-1 text-xs font-semibold text-white">
+                        <User className="h-3 w-3 text-amber-300" />
+                        {c.contact_name}
+                      </span>
+                    )}
+
+                    {c.contact_phone && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(c.contact_phone!, phoneKey)}
+                        title="Copier le numéro de téléphone"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/20"
+                      >
+                        <Phone className="h-3 w-3" />
+                        <span>{c.contact_phone}</span>
+                        {copiedKey === phoneKey ? (
+                          <Check className="h-3 w-3 text-emerald-300" />
+                        ) : (
+                          <Copy className="h-3 w-3 opacity-75" />
+                        )}
+                      </button>
+                    )}
+
+                    {c.contact_email && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(c.contact_email, emailKey)}
+                        title="Copier l'adresse e-mail du client"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/5 px-2.5 py-1 text-xs text-[#c5d9e8] transition hover:border-white/30"
+                      >
+                        <Mail className="h-3 w-3 text-[#7dede5]" />
+                        <span className="truncate">{c.contact_email}</span>
+                        {copiedKey === emailKey ? (
+                          <Check className="h-3 w-3 text-emerald-400" />
+                        ) : (
+                          <Copy className="h-3 w-3 opacity-70" />
+                        )}
+                      </button>
+                    )}
+
+                    {c.mac_address && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(c.mac_address, macKey)}
+                        title="Copier l'adresse MAC"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#7dede5]/35 bg-[#040a18] px-2.5 py-1 font-mono text-xs font-extrabold text-[#c8f4ff] transition hover:border-[#7dede5]/70"
+                      >
+                        <span>{c.mac_address}</span>
+                        {copiedKey === macKey ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        ) : (
+                          <Copy className="h-3 w-3 opacity-75" />
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+                  {c.device_id && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDevice(c.device_id!)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#40baff]/40 bg-[#40baff]/12 px-3 py-2 text-xs font-bold text-[#c8f4ff] transition hover:bg-[#40baff]/22"
+                    >
+                      <Tv className="h-3.5 w-3.5" />
+                      Fiche client
+                    </button>
+                  )}
+
+                  {onActivateBonusClaim && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={async () => {
+                        setBonusBusyId(c.id);
+                        try {
+                          await onActivateBonusClaim(c.id, c.contact_name || c.contact_email);
+                        } finally {
+                          setBonusBusyId(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-300 px-3.5 py-2 text-xs font-extrabold text-[#140e02] shadow-[0_6px_20px_-6px_rgba(252,211,77,0.8)] transition hover:bg-amber-200 disabled:opacity-50"
+                    >
+                      {isBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      )}
+                      Activer 24 h
+                    </button>
+                  )}
+
+                  {onMarkBonusActivated && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      title="Marquer comme déjà activé sans renvoyer d'e-mail ni de message VIP"
+                      onClick={async () => {
+                        setBonusBusyId(c.id);
+                        try {
+                          await onMarkBonusActivated(c.id, c.contact_name || c.contact_email);
+                        } finally {
+                          setBonusBusyId(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/12 px-3 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/22 disabled:opacity-50"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      Déjà activé
+                    </button>
+                  )}
+
+                  {onCancelBonusClaim && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={async () => {
+                        if (!window.confirm("Annuler cette offre Pass VIP 24 h ? La place sera libérée.")) return;
+                        setBonusBusyId(c.id);
+                        try {
+                          await onCancelBonusClaim(c.id);
+                        } finally {
+                          setBonusBusyId(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-500/12 px-3 py-2 text-xs font-bold text-rose-200 transition hover:bg-rose-500/22 disabled:opacity-50"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      Annuler
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 24h Post-Activation Follow-up Alerts */}
+      {bonusFollowups.length > 0 && (
+        <div className="mt-4 space-y-2.5">
+          {bonusFollowups.map((c) => {
+            const macKey = `followup-mac:${c.id}`;
+            const phoneKey = `followup-phone:${c.id}`;
+            const emailKey = `followup-email:${c.id}`;
+            const isBusy = bonusBusyId === `followup:${c.id}`;
+            return (
+              <div
+                key={`followup-${c.id}`}
+                className="flex flex-col justify-between gap-3 rounded-2xl border border-[#7dede5]/45 bg-gradient-to-r from-[#0e3040]/55 via-[#091428]/90 to-[#0a2335]/70 p-3.5 transition sm:p-4 lg:flex-row lg:items-center"
+              >
+                <div className="min-w-0 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#7dede5] px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#02101f]">
+                      <Clock className="h-3 w-3" />
+                      PASS VIP {c.duration_hours || 24} H TERMINÉ · À RELANCER
+                    </span>
+                    <span className="rounded-md border border-white/15 bg-white/8 px-2 py-0.5 text-[10.5px] font-bold uppercase text-[#c8f4ff]">
+                      {c.lang || "fr"}
+                    </span>
+                    {(() => {
+                      const loc = formatLocationLabel(c.city, c.country_code);
+                      if (!loc) return null;
+                      return (
+                        <span
+                          title="Localisation de l'appareil"
+                          className="inline-flex items-center gap-1 rounded-md border border-sky-400/35 bg-sky-500/12 px-2 py-0.5 text-[10.5px] font-bold text-sky-100"
+                        >
+                          <MapPin className="h-3 w-3 text-sky-300" />
+                          {loc.code && <CountryFlag code={loc.code} width={15} />}
+                          <span>{loc.text}</span>
+                        </span>
+                      );
+                    })()}
+                    {c.ends_at && (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-[#9fb2cc]">
+                        Expiré {formatAge(c.ends_at)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    {c.contact_name && (
+                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/6 px-2.5 py-1 text-xs font-semibold text-white">
+                        <User className="h-3 w-3 text-[#7dede5]" />
+                        {c.contact_name}
+                      </span>
+                    )}
+                    {c.contact_phone && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(c.contact_phone!, phoneKey)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/20"
+                      >
+                        <Phone className="h-3 w-3" />
+                        <span>{c.contact_phone}</span>
+                        {copiedKey === phoneKey ? (
+                          <Check className="h-3 w-3 text-emerald-300" />
+                        ) : (
+                          <Copy className="h-3 w-3 opacity-75" />
+                        )}
+                      </button>
+                    )}
+                    {c.contact_email && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(c.contact_email, emailKey)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/5 px-2.5 py-1 text-xs text-[#c5d9e8] transition hover:border-white/30"
+                      >
+                        <Mail className="h-3 w-3 text-[#7dede5]" />
+                        <span className="truncate">{c.contact_email}</span>
+                        {copiedKey === emailKey ? (
+                          <Check className="h-3 w-3 text-emerald-400" />
+                        ) : (
+                          <Copy className="h-3 w-3 opacity-70" />
+                        )}
+                      </button>
+                    )}
+                    {c.mac_address && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(c.mac_address, macKey)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#7dede5]/35 bg-[#040a18] px-2.5 py-1 font-mono text-xs font-extrabold text-[#c8f4ff] transition hover:border-[#7dede5]/70"
+                      >
+                        <span>{c.mac_address}</span>
+                        {copiedKey === macKey ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        ) : (
+                          <Copy className="h-3 w-3 opacity-75" />
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+                  {c.device_id && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDevice(c.device_id!)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#40baff]/40 bg-[#40baff]/12 px-3 py-2 text-xs font-bold text-[#c8f4ff] transition hover:bg-[#40baff]/22"
+                    >
+                      <Tv className="h-3.5 w-3.5" />
+                      Fiche client
+                    </button>
+                  )}
+
+                  {onSendBonusFollowup && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      title="Envoie un e-mail + message VIP pour demander un retour et proposer un Pass VIP (3, 6 ou 12 mois)"
+                      onClick={async () => {
+                        setBonusBusyId(`followup:${c.id}`);
+                        try {
+                          await onSendBonusFollowup(c.id, c.contact_name || c.contact_email);
+                        } finally {
+                          setBonusBusyId(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#7dede5] px-3.5 py-2 text-xs font-extrabold text-[#02101f] transition hover:bg-[#9af5ee] disabled:opacity-50"
+                    >
+                      {isBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <MessageSquare className="h-3.5 w-3.5" />
+                      )}
+                      Relancer (Mail + VIP)
+                    </button>
+                  )}
+
+                  {onActivateBonusClaim && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      title="Prolonger de 24 h + envoyer confirmation"
+                      onClick={async () => {
+                        setBonusBusyId(`followup:${c.id}`);
+                        try {
+                          await onActivateBonusClaim(c.id, c.contact_name || c.contact_email);
+                        } finally {
+                          setBonusBusyId(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-300/15 px-3 py-2 text-xs font-bold text-amber-100 transition hover:bg-amber-300/25 disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      +24 h
+                    </button>
+                  )}
+
+                  {onDismissBonusFollowup && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={async () => {
+                        setBonusBusyId(`followup:${c.id}`);
+                        try {
+                          await onDismissBonusFollowup(c.id);
+                        } finally {
+                          setBonusBusyId(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/6 px-3 py-2 text-xs font-bold text-[#c5d9e8] transition hover:bg-white/12 disabled:opacity-50"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      Clôturer
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -452,6 +1063,21 @@ export function AdminVipOrdersAlert({
                         {formatPrice(o.price_cents)}
                       </span>
                     )}
+
+                    {(() => {
+                      const loc = formatLocationLabel(o.city, o.country_code);
+                      if (!loc) return null;
+                      return (
+                        <span
+                          title="Localisation de l'appareil"
+                          className="inline-flex items-center gap-1 rounded-md border border-sky-400/35 bg-sky-500/12 px-2 py-0.5 text-[10.5px] font-bold text-sky-100"
+                        >
+                          <MapPin className="h-3 w-3 text-sky-300" />
+                          {loc.code && <CountryFlag code={loc.code} width={15} />}
+                          <span>{loc.text}</span>
+                        </span>
+                      );
+                    })()}
 
                     <span className="inline-flex items-center gap-1 text-[11px] text-[#8e9bb5]">
                       <Clock className="h-3 w-3" />

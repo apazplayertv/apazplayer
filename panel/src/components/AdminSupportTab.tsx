@@ -7,16 +7,25 @@ import {
   CheckCheck,
   CheckCircle2,
   Clock,
+  Download,
+  Gamepad2,
   Languages,
   Loader2,
   Mail,
+  Maximize2,
   MessageSquare,
+  Minimize2,
+  Monitor,
   Paperclip,
+  Phone,
   RefreshCw,
+  Search,
   Send,
+  Smartphone,
   Sparkles,
   Trash2,
   Tv,
+  User,
   Wand2,
   X,
 } from "lucide-react";
@@ -24,13 +33,20 @@ import {
   MessageAttachmentsView,
   PendingAttachmentsStrip,
 } from "@/components/MessageAttachments";
-import { playOrderNotificationChime } from "@/components/AdminVipOrdersAlert";
+import {
+  APK_SHORT_URL,
+  DOWNLOAD_URLS,
+  DOWNLOADER_AFTV_URL,
+  DOWNLOADER_CODE,
+} from "@/components/AppDownloadsSection";
+import { VoiceDictationButton, VoiceListeningPill } from "@/components/ChatComposerTools";
 import { formatDateFr } from "@/components/StatusBadge";
 import {
   ALLOWED_ATTACHMENT_ACCEPT,
   parseMessageAttachments,
   type MessageAttachment,
 } from "@/lib/support-attachments";
+import { stripAiMarkers } from "@/lib/vip-thread-ai";
 
 interface TicketPresence {
   vip_last_login_at: string | null;
@@ -38,6 +54,12 @@ interface TicketPresence {
   app_last_seen_at: string | null;
   device_status: string | null;
   playlists_count: number;
+}
+
+interface TicketContact {
+  email: string | null;
+  phone: string | null;
+  name: string | null;
 }
 
 interface TicketSummary {
@@ -53,6 +75,7 @@ interface TicketSummary {
   unread_by_user?: boolean;
   created_at: string;
   updated_at: string;
+  contact?: TicketContact | null;
   presence?: TicketPresence | null;
 }
 
@@ -79,6 +102,33 @@ interface TicketMessage {
   created_at: string;
 }
 
+function canEmailTicket(email?: string | null): boolean {
+  const e = String(email || "").trim().toLowerCase();
+  if (!e || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return false;
+  if (e.endsWith(".local") || e.endsWith("@member.apazplayer.local")) return false;
+  return true;
+}
+
+function getTicketContactDisplay(t: TicketSummary): {
+  realEmail: string | null;
+  phone: string | null;
+  name: string | null;
+  whatsappHref: string | null;
+  senderLabel: string;
+} {
+  const realEmail = canEmailTicket(t.email)
+    ? t.email
+    : canEmailTicket(t.contact?.email)
+      ? t.contact!.email!
+      : null;
+  const phone = t.contact?.phone?.trim() || null;
+  const name = t.contact?.name?.trim() || null;
+  const digits = phone ? phone.replace(/[^\d]/g, "") : "";
+  const whatsappHref = digits.length >= 8 ? `https://wa.me/${digits}` : null;
+  const senderLabel = name || realEmail || phone || "Membre VIP";
+  return { realEmail, phone, name, whatsappHref, senderLabel };
+}
+
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   open: { label: "Ouvert", cls: "border-amber-400/40 bg-amber-400/15 text-amber-200" },
   in_progress: { label: "En cours", cls: "border-sky-400/40 bg-sky-400/15 text-sky-200" },
@@ -93,17 +143,111 @@ const CAT_LABELS: Record<string, string> = {
   support: "Question",
 };
 
+type UpdatePlatformKey = "ps5" | "windows" | "android";
+type UpdateMsgLang = "fr" | "es" | "en" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl";
+
+function buildAppUpdateMessage(
+  platform: UpdatePlatformKey,
+  lang: UpdateMsgLang,
+  version?: string
+): string {
+  const vTag = version ? ` v${version.replace(/^v/i, "")}` : "";
+  if (platform === "ps5") {
+    switch (lang) {
+      case "es":
+        return `¡Hola! Ya está disponible una nueva actualización de ApazPlayer${vTag} para PlayStation 5 🎮\n\nTambién está actualizada y disponible en Prospero Store.\n\nO puedes descargarla directamente aquí:\n${DOWNLOAD_URLS.ps5}\n\n(Formato .pkg: ${DOWNLOAD_URLS.ps5Pkg})`;
+      case "en":
+        return `Hello! A new ApazPlayer${vTag} update is now available for PlayStation 5 🎮\n\nIt is also up to date and available on Prospero Store.\n\nOr you can download it directly here:\n${DOWNLOAD_URLS.ps5}\n\n(.pkg format: ${DOWNLOAD_URLS.ps5Pkg})`;
+      case "pt":
+        return `Olá! Uma nova atualização do ApazPlayer${vTag} já está disponível para PlayStation 5 🎮\n\nTambém está atualizada e disponível na Prospero Store.\n\nOu pode transferi-la diretamente aqui:\n${DOWNLOAD_URLS.ps5}\n\n(Formato .pkg: ${DOWNLOAD_URLS.ps5Pkg})`;
+      case "ar":
+        return `مرحبًا! يتوفر الآن تحديث جديد لتطبيق ApazPlayer${vTag} لجهاز PlayStation 5 🎮\n\nالتحديث متاح أيضًا ومحدّث على Prospero Store.\n\nأو يمكنك تحميله مباشرة من هنا:\n${DOWNLOAD_URLS.ps5}\n\n(بصيغة .pkg: ${DOWNLOAD_URLS.ps5Pkg})`;
+      case "ja":
+        return `こんにちは！PlayStation 5 向けの ApazPlayer${vTag} 最新アップデートが公開されました 🎮\n\nProspero Store でも最新版が利用可能です。\n\nまたは、こちらから直接ダウンロードできます：\n${DOWNLOAD_URLS.ps5}\n\n（.pkg 形式：${DOWNLOAD_URLS.ps5Pkg}）`;
+      case "zh":
+        return `您好！PlayStation 5 版 ApazPlayer${vTag} 最新更新已发布 🎮\n\nProspero Store 上也已同步更新。\n\n或者您可以直接在此下载：\n${DOWNLOAD_URLS.ps5}\n\n（.pkg 格式：${DOWNLOAD_URLS.ps5Pkg}）`;
+      case "ru":
+        return `Здравствуйте! Вышло новое обновление ApazPlayer${vTag} для PlayStation 5 🎮\n\nОно также уже доступно в Prospero Store.\n\nИли вы можете скачать его напрямую здесь:\n${DOWNLOAD_URLS.ps5}\n\n(Формат .pkg: ${DOWNLOAD_URLS.ps5Pkg})`;
+      case "de":
+        return `Hallo! Ein neues Update für ApazPlayer${vTag} auf PlayStation 5 ist jetzt verfügbar 🎮\n\nEs ist auch im Prospero Store aktuell und verfügbar.\n\nOder Sie können es direkt hier herunterladen:\n${DOWNLOAD_URLS.ps5}\n\n(.pkg-Format: ${DOWNLOAD_URLS.ps5Pkg})`;
+      case "it":
+        return `Ciao! È disponibile un nuovo aggiornamento di ApazPlayer${vTag} per PlayStation 5 🎮\n\nÈ aggiornato e disponibile anche su Prospero Store.\n\nOppure puoi scaricarlo direttamente qui:\n${DOWNLOAD_URLS.ps5}\n\n(Formato .pkg: ${DOWNLOAD_URLS.ps5Pkg})`;
+      case "nl":
+        return `Hallo! Er is nu een nieuwe update van ApazPlayer${vTag} beschikbaar voor PlayStation 5 🎮\n\nDeze is ook up-to-date en beschikbaar in de Prospero Store.\n\nOf download hem direct hier:\n${DOWNLOAD_URLS.ps5}\n\n(.pkg-formaat: ${DOWNLOAD_URLS.ps5Pkg})`;
+      default:
+        return `Bonjour ! Une nouvelle mise à jour d'ApazPlayer${vTag} vient de sortir pour PlayStation 5 🎮\n\nElle est aussi à jour et disponible directement sur Prospero Store.\n\nOu vous pouvez la télécharger ici :\n${DOWNLOAD_URLS.ps5}\n\n(Format .pkg : ${DOWNLOAD_URLS.ps5Pkg})`;
+    }
+  }
+  if (platform === "windows") {
+    switch (lang) {
+      case "es":
+        return `¡Hola! Ya está disponible una nueva actualización de ApazPlayer${vTag} para Windows 💻\n\nPuedes descargarla directamente aquí:\n${DOWNLOAD_URLS.windows}\n\n(Versión portátil: ${DOWNLOAD_URLS.windowsPortable})`;
+      case "en":
+        return `Hello! A new ApazPlayer${vTag} update is now available for Windows 💻\n\nYou can download it directly here:\n${DOWNLOAD_URLS.windows}\n\n(Portable version: ${DOWNLOAD_URLS.windowsPortable})`;
+      case "pt":
+        return `Olá! Uma nova atualização do ApazPlayer${vTag} já está disponível para Windows 💻\n\nPode transferi-la diretamente aqui:\n${DOWNLOAD_URLS.windows}\n\n(Versão portátil: ${DOWNLOAD_URLS.windowsPortable})`;
+      case "ar":
+        return `مرحبًا! يتوفر الآن تحديث جديد لتطبيق ApazPlayer${vTag} لنظام Windows 💻\n\nيمكنك تحميله مباشرة من هنا:\n${DOWNLOAD_URLS.windows}\n\n(النسخة المحمولة: ${DOWNLOAD_URLS.windowsPortable})`;
+      case "ja":
+        return `こんにちは！Windows 向けの ApazPlayer${vTag} 最新アップデートが公開されました 💻\n\nこちらから直接ダウンロードできます：\n${DOWNLOAD_URLS.windows}\n\n（ポータブル版：${DOWNLOAD_URLS.windowsPortable}）`;
+      case "zh":
+        return `您好！Windows 版 ApazPlayer${vTag} 最新更新已发布 💻\n\n您可以直接在此下载：\n${DOWNLOAD_URLS.windows}\n\n（便携版：${DOWNLOAD_URLS.windowsPortable}）`;
+      case "ru":
+        return `Здравствуйте! Вышло новое обновление ApazPlayer${vTag} для Windows 💻\n\nСкачать можно напрямую здесь:\n${DOWNLOAD_URLS.windows}\n\n(Портативная версия: ${DOWNLOAD_URLS.windowsPortable})`;
+      case "de":
+        return `Hallo! Ein neues Update für ApazPlayer${vTag} auf Windows ist jetzt verfügbar 💻\n\nSie können es direkt hier herunterladen:\n${DOWNLOAD_URLS.windows}\n\n(Portable Version: ${DOWNLOAD_URLS.windowsPortable})`;
+      case "it":
+        return `Ciao! È disponibile un nuovo aggiornamento di ApazPlayer${vTag} per Windows 💻\n\nPuoi scaricarlo direttamente qui:\n${DOWNLOAD_URLS.windows}\n\n(Versione portatile: ${DOWNLOAD_URLS.windowsPortable})`;
+      case "nl":
+        return `Hallo! Er is nu een nieuwe update van ApazPlayer${vTag} beschikbaar voor Windows 💻\n\nJe kunt hem direct hier downloaden:\n${DOWNLOAD_URLS.windows}\n\n(Portable versie: ${DOWNLOAD_URLS.windowsPortable})`;
+      default:
+        return `Bonjour ! Une nouvelle mise à jour d'ApazPlayer${vTag} vient de sortir pour Windows 💻\n\nVous pouvez la télécharger directement ici :\n${DOWNLOAD_URLS.windows}\n\n(Version portable : ${DOWNLOAD_URLS.windowsPortable})`;
+    }
+  }
+  // Android & Android TV
+  switch (lang) {
+    case "es":
+      return `¡Hola! Ya está disponible una nueva actualización de ApazPlayer${vTag} para Android / Android TV 📺\n\nDescarga directa (APK): ${APK_SHORT_URL}\n• Código Downloader (Firestick / Android TV): ${DOWNLOADER_CODE} (${DOWNLOADER_AFTV_URL})`;
+    case "en":
+      return `Hello! A new ApazPlayer${vTag} update is now available for Android / Android TV 📺\n\nDirect download (APK): ${APK_SHORT_URL}\n• Downloader code (Firestick / Android TV): ${DOWNLOADER_CODE} (${DOWNLOADER_AFTV_URL})`;
+    case "pt":
+      return `Olá! Uma nova atualização do ApazPlayer${vTag} já está disponível para Android / Android TV 📺\n\nTransferência direta (APK): ${APK_SHORT_URL}\n• Código Downloader (Firestick / Android TV): ${DOWNLOADER_CODE} (${DOWNLOADER_AFTV_URL})`;
+    case "ar":
+      return `مرحبًا! يتوفر الآن تحديث جديد لتطبيق ApazPlayer${vTag} لأجهزة Android / Android TV 📺\n\nتحميل مباشر (APK): ${APK_SHORT_URL}\n• رمز Downloader (Firestick / Android TV): ${DOWNLOADER_CODE} (${DOWNLOADER_AFTV_URL})`;
+    case "ja":
+      return `こんにちは！Android / Android TV 向けの ApazPlayer${vTag} 最新アップデートが公開されました 📺\n\n直接ダウンロード（APK）：${APK_SHORT_URL}\n• Downloader コード（Firestick / Android TV）：${DOWNLOADER_CODE}（${DOWNLOADER_AFTV_URL}）`;
+    case "zh":
+      return `您好！Android / Android TV 版 ApazPlayer${vTag} 最新更新已发布 📺\n\n直接下载（APK）：${APK_SHORT_URL}\n• Downloader 代码（Firestick / Android TV）：${DOWNLOADER_CODE}（${DOWNLOADER_AFTV_URL}）`;
+    case "ru":
+      return `Здравствуйте! Вышло новое обновление ApazPlayer${vTag} для Android / Android TV 📺\n\nПрямая загрузка (APK): ${APK_SHORT_URL}\n• Код Downloader (Firestick / Android TV): ${DOWNLOADER_CODE} (${DOWNLOADER_AFTV_URL})`;
+    case "de":
+      return `Hallo! Ein neues Update für ApazPlayer${vTag} auf Android / Android TV ist jetzt verfügbar 📺\n\nDirekt-Download (APK): ${APK_SHORT_URL}\n• Downloader-Code (Firestick / Android TV): ${DOWNLOADER_CODE} (${DOWNLOADER_AFTV_URL})`;
+    case "it":
+      return `Ciao! È disponibile un nuovo aggiornamento di ApazPlayer${vTag} per Android / Android TV 📺\n\nDownload diretto (APK): ${APK_SHORT_URL}\n• Codice Downloader (Firestick / Android TV): ${DOWNLOADER_CODE} (${DOWNLOADER_AFTV_URL})`;
+    case "nl":
+      return `Hallo! Er is nu een nieuwe update van ApazPlayer${vTag} beschikbaar voor Android / Android TV 📺\n\nDirecte download (APK): ${APK_SHORT_URL}\n• Downloader-code (Firestick / Android TV): ${DOWNLOADER_CODE} (${DOWNLOADER_AFTV_URL})`;
+    default:
+      return `Bonjour ! Une nouvelle mise à jour d'ApazPlayer${vTag} vient de sortir pour Android / Android TV 📺\n\nTéléchargement direct (APK) : ${APK_SHORT_URL}\n• Code Downloader (Firestick / Android TV) : ${DOWNLOADER_CODE} (${DOWNLOADER_AFTV_URL})`;
+  }
+}
+
 export function AdminSupportTab({
   onUnreadChange,
   initialTicketId,
+  initialTicketCode,
   onInitialTicketHandled,
+  onOpenDeviceByMac,
 }: {
   onUnreadChange?: (count: number) => void;
   initialTicketId?: string | null;
+  initialTicketCode?: string | null;
   onInitialTicketHandled?: () => void;
+  onOpenDeviceByMac?: (mac: string) => void;
 }) {
   const [tickets, setTickets] = useState<TicketSummary[]>([]);
-  const [filter, setFilter] = useState<"all" | "open" | "in_progress" | "resolved">("all");
+  const [filter, setFilter] = useState<"all" | "unread" | "open" | "in_progress" | "resolved">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [focusMode, setFocusMode] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<TicketSummary | null>(null);
   const [messages, setMessages] = useState<TicketMessage[]>([]);
@@ -115,6 +259,9 @@ export function AdminSupportTab({
   const [uploadingFile, setUploadingFile] = useState(false);
   const [confirmDeleteMsgId, setConfirmDeleteMsgId] = useState<string | null>(null);
   const [deletingMsgId, setDeletingMsgId] = useState<string | null>(null);
+  const [notifyEmailOnSend, setNotifyEmailOnSend] = useState(false);
+  const [pushingEmailMsgId, setPushingEmailMsgId] = useState<string | null>(null);
+  const [emailedMsgIds, setEmailedMsgIds] = useState<Record<string, boolean>>({});
   const [err, setErr] = useState("");
   const threadRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -129,27 +276,45 @@ export function AdminSupportTab({
   const [aiDetectedLang, setAiDetectedLang] = useState<string | null>(null);
   const [aiSummaryFr, setAiSummaryFr] = useState<string | null>(null);
   const [aiReplyFr, setAiReplyFr] = useState<string | null>(null);
+  const [replyListening, setReplyListening] = useState(false);
+  const [replyInterim, setReplyInterim] = useState("");
+  const [aiListening, setAiListening] = useState(false);
+  const [aiInterim, setAiInterim] = useState("");
   const [autoTranslateLang, setAutoTranslateLang] = useState<string>("");
   const [draftAlreadyTranslated, setDraftAlreadyTranslated] = useState(false);
+  const [updateMenuOpen, setUpdateMenuOpen] = useState(false);
+  const [latestVersions, setLatestVersions] = useState<{
+    ps5?: string;
+    windows?: string;
+    android?: string;
+  }>({});
+  const updateMenuRef = useRef<HTMLDivElement | null>(null);
   const [reconnectNotice, setReconnectNotice] = useState<string | null>(null);
   const [mobileThreadOpen, setMobileThreadOpen] = useState(false);
   const knownOnlineRef = useRef<Set<string>>(new Set());
   const selectedRef = useRef<TicketSummary | null>(null);
   selectedRef.current = selected;
+  const deletedTicketIdsRef = useRef<Set<string>>(new Set());
+  const deletedMsgIdsRef = useRef<Set<string>>(new Set());
+  const ticketsReqSeqRef = useRef(0);
+  const threadReqSeqRef = useRef(0);
 
   const loadTickets = useCallback(
     async (silent = false) => {
+      const reqId = ++ticketsReqSeqRef.current;
       if (!silent) {
         setLoading(true);
         setErr("");
       }
       try {
-        const res = await fetch(`/api/admin/tickets?status=${filter}`, { cache: "no-store" });
+        const res = await fetch("/api/admin/tickets?status=all", { cache: "no-store" });
         const data = await res.json();
+        if (reqId !== ticketsReqSeqRef.current) return;
         if (res.ok) {
-          const list: TicketSummary[] = data.tickets || [];
+          const rawList: TicketSummary[] = data.tickets || [];
+          const list = rawList.filter((t) => !deletedTicketIdsRef.current.has(t.id));
           setTickets(list);
-          onUnreadChange?.(data.unread_count ?? 0);
+          onUnreadChange?.(list.filter((t) => t.unread_by_admin).length);
 
           // Check if any previously offline client just came back online on VIP
           const curSel = selectedRef.current;
@@ -164,7 +329,6 @@ export function AdminSupportTab({
                 curSel &&
                 curSel.id === item.id
               ) {
-                playOrderNotificationChime();
                 setReconnectNotice(
                   `${item.mac_address || item.ticket_code} vient de se reconnecter sur l'espace VIP !`
                 );
@@ -175,7 +339,7 @@ export function AdminSupportTab({
           knownOnlineRef.current = nextOnline;
 
           // Keep the currently selected ticket's presence & read receipt synced live
-          if (curSel) {
+          if (curSel && !deletedTicketIdsRef.current.has(curSel.id)) {
             const fresh = list.find((x) => x.id === curSel.id);
             if (fresh) {
               setSelected((prev) =>
@@ -189,14 +353,19 @@ export function AdminSupportTab({
               );
               // Also silently sync messages if the ticket updated while open
               if (silent && (fresh.unread_by_admin || fresh.updated_at !== curSel.updated_at)) {
+                const threadReqId = ++threadReqSeqRef.current;
                 fetch(`/api/admin/tickets/${fresh.id}`, { cache: "no-store" })
                   .then((r) => (r.ok ? r.json() : null))
                   .then((threadData) => {
                     if (
+                      threadReqId === threadReqSeqRef.current &&
                       threadData?.messages &&
                       selectedRef.current?.id === fresh.id
                     ) {
-                      setMessages(threadData.messages);
+                      const filteredMsgs = (threadData.messages as TicketMessage[]).filter(
+                        (m) => !deletedMsgIdsRef.current.has(m.id)
+                      );
+                      setMessages(filteredMsgs);
                       setSelected((prev) =>
                         prev && prev.id === fresh.id
                           ? { ...prev, updated_at: fresh.updated_at, unread_by_admin: false }
@@ -212,37 +381,82 @@ export function AdminSupportTab({
           setErr(data.error || "Impossible de charger les tickets.");
         }
       } catch {
-        if (!silent) setErr("Erreur réseau.");
+        if (!silent && reqId === ticketsReqSeqRef.current) setErr("Erreur réseau.");
       } finally {
-        if (!silent) setLoading(false);
+        if (!silent && reqId === ticketsReqSeqRef.current) setLoading(false);
       }
     },
-    [filter, onUnreadChange]
+    [onUnreadChange]
   );
 
   useEffect(() => {
     void loadTickets(false);
-  }, [filter]);
+  }, [loadTickets]);
 
-  // Live 15s polling for VIP presence LEDs & read receipts
+  // Fetch latest official app versions once for the quick-update button
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/admin/latest-versions", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.versions) {
+          setLatestVersions({
+            ps5: data.versions.ps5 || "",
+            windows: data.versions.windows || "",
+            android: data.versions.android || "",
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Close update menu on outside click
+  useEffect(() => {
+    if (!updateMenuOpen) return;
+    const onDocClick = (ev: MouseEvent) => {
+      if (updateMenuRef.current && !updateMenuRef.current.contains(ev.target as Node)) {
+        setUpdateMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [updateMenuOpen]);
+
+  // Live 30s polling while tab is visible for VIP presence LEDs & read receipts
   useEffect(() => {
     const id = window.setInterval(() => {
-      void loadTickets(true);
-    }, 15_000);
-    return () => window.clearInterval(id);
+      if (!document.hidden) void loadTickets(true);
+    }, 30_000);
+    const onVis = () => {
+      if (!document.hidden) void loadTickets(true);
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, [loadTickets]);
 
   useEffect(() => {
-    if (!initialTicketId || tickets.length === 0) return;
-    const match = tickets.find((t) => t.id === initialTicketId);
+    if ((!initialTicketId && !initialTicketCode) || tickets.length === 0) return;
+    const normCode = initialTicketCode ? initialTicketCode.trim().toUpperCase() : null;
+    const match = tickets.find(
+      (t) =>
+        (initialTicketId && t.id === initialTicketId) ||
+        (normCode && t.ticket_code.toUpperCase() === normCode)
+    );
     if (match) {
       void openTicket(match);
       onInitialTicketHandled?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialTicketId, tickets]);
+  }, [initialTicketId, initialTicketCode, tickets]);
 
   async function openTicket(t: TicketSummary) {
+    const threadReqId = ++threadReqSeqRef.current;
     selectedRef.current = t;
     setSelected(t);
     setMessages([]);
@@ -250,6 +464,9 @@ export function AdminSupportTab({
     setLoadingThread(true);
     setErr("");
     setReply("");
+    setNotifyEmailOnSend(false);
+    setPushingEmailMsgId(null);
+    setEmailedMsgIds({});
     setTranslatedSubject(null);
     setTranslatedMsgs({});
     setAiInstruction("");
@@ -260,13 +477,16 @@ export function AdminSupportTab({
     try {
       const res = await fetch(`/api/admin/tickets/${t.id}`, { cache: "no-store" });
       const data = await res.json();
-      if (res.ok) {
+      if (res.ok && threadReqId === threadReqSeqRef.current) {
         if (selectedRef.current?.id === t.id) {
           setSelected((prev) => ({
             ...data.ticket,
             presence: prev?.id === t.id ? (prev.presence ?? t.presence) : t.presence,
           }));
-          setMessages(data.messages || []);
+          const filteredMsgs = ((data.messages || []) as TicketMessage[]).filter(
+            (m) => !deletedMsgIdsRef.current.has(m.id)
+          );
+          setMessages(filteredMsgs);
         }
         setTickets((prev) => {
           const next = prev.map((x) => (x.id === t.id ? { ...x, unread_by_admin: false } : x));
@@ -275,7 +495,7 @@ export function AdminSupportTab({
         });
       }
     } finally {
-      setLoadingThread(false);
+      if (threadReqId === threadReqSeqRef.current) setLoadingThread(false);
     }
   }
 
@@ -313,23 +533,63 @@ export function AdminSupportTab({
     }
   }
 
+  function appendDictatedText(prev: string, text: string): string {
+    const clean = text.trim();
+    if (!clean) return prev;
+    const base = prev.trimEnd();
+    return base ? `${base} ${clean}` : clean;
+  }
+
   async function deleteMessage(msgId: string) {
     if (!selected) return;
+    const ticketId = selected.id;
     setDeletingMsgId(msgId);
     setErr("");
     try {
-      const res = await fetch(`/api/admin/tickets/${selected.id}/messages/${msgId}`, {
+      const res = await fetch(`/api/admin/tickets/${ticketId}/messages/${msgId}`, {
         method: "DELETE",
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
+        deletedMsgIdsRef.current.add(msgId);
+        threadReqSeqRef.current += 1;
+        ticketsReqSeqRef.current += 1;
         setMessages((prev) => prev.filter((m) => m.id !== msgId));
+        if (data.updated_at) {
+          setSelected((prev) =>
+            prev && prev.id === ticketId ? { ...prev, updated_at: data.updated_at } : prev
+          );
+          setTickets((prev) =>
+            prev.map((x) => (x.id === ticketId ? { ...x, updated_at: data.updated_at } : x))
+          );
+        }
         setConfirmDeleteMsgId(null);
       } else {
-        const data = await res.json().catch(() => ({}));
         setErr(data.error || "Impossible de supprimer ce message.");
       }
     } finally {
       setDeletingMsgId(null);
+    }
+  }
+
+  async function pushMessageByEmail(msgId: string) {
+    if (!selected || pushingEmailMsgId) return;
+    setPushingEmailMsgId(msgId);
+    setErr("");
+    try {
+      const res = await fetch(`/api/admin/tickets/${selected.id}/messages/${msgId}`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        setEmailedMsgIds((prev) => ({ ...prev, [msgId]: true }));
+      } else {
+        setErr(data.error || "Impossible d'envoyer ce message par e-mail.");
+      }
+    } catch {
+      setErr("Erreur réseau pendant l'envoi de l'e-mail.");
+    } finally {
+      setPushingEmailMsgId(null);
     }
   }
 
@@ -344,7 +604,7 @@ export function AdminSupportTab({
         bodyToSend &&
         autoTranslateLang &&
         !draftAlreadyTranslated &&
-        ["en", "es", "pt", "ar", "ja", "zh", "ru"].includes(autoTranslateLang)
+        ["en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"].includes(autoTranslateLang)
       ) {
         const trRes = await fetch("/api/admin/ai", {
           method: "POST",
@@ -368,11 +628,15 @@ export function AdminSupportTab({
           body: bodyToSend,
           status: "in_progress",
           attachments: pendingAttachments,
+          notifyEmail: notifyEmailOnSend,
         }),
       });
       const data = await res.json();
       if (res.ok && data.message) {
         setMessages((prev) => [...prev, data.message]);
+        if (data.emailSent) {
+          setEmailedMsgIds((prev) => ({ ...prev, [data.message.id]: true }));
+        }
         setSelected((prev) =>
           prev ? { ...prev, status: data.status, unread_by_user: true } : prev
         );
@@ -384,6 +648,7 @@ export function AdminSupportTab({
           )
         );
         setReply("");
+        setNotifyEmailOnSend(false);
         setPendingAttachments([]);
         setAiInstruction("");
         setAiReplyFr(null);
@@ -407,6 +672,10 @@ export function AdminSupportTab({
       const res = await fetch(`/api/admin/tickets/${selected.id}`, { method: "DELETE" });
       if (res.ok) {
         const deletedId = selected.id;
+        deletedTicketIdsRef.current.add(deletedId);
+        ticketsReqSeqRef.current += 1;
+        threadReqSeqRef.current += 1;
+        selectedRef.current = null;
         setSelected(null);
         setMobileThreadOpen(false);
         setMessages([]);
@@ -487,7 +756,7 @@ export function AdminSupportTab({
       setTranslatedMsgs(map);
       if (lastLang) {
         setAiDetectedLang(lastLang);
-        if (["en", "es", "pt", "ar", "ja", "zh", "ru"].includes(lastLang)) {
+        if (["en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"].includes(lastLang)) {
           setAutoTranslateLang(lastLang);
         }
       }
@@ -538,7 +807,7 @@ export function AdminSupportTab({
 
   async function handleAiRewrite(
     instructionText: string,
-    targetLang: "auto" | "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" = "auto"
+    targetLang: "auto" | "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl" = "auto"
   ) {
     if (!selected || aiBusy) return;
     if (!reply.trim()) {
@@ -574,129 +843,218 @@ export function AdminSupportTab({
     }
   }
 
+  const filterCounts = {
+    all: tickets.length,
+    unread: tickets.filter((t) => t.unread_by_admin).length,
+    open: tickets.filter((t) => t.status === "open").length,
+    in_progress: tickets.filter((t) => t.status === "in_progress").length,
+    resolved: tickets.filter((t) => t.status === "resolved").length,
+  };
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const visibleTickets = tickets.filter((t) => {
+    if (filter === "unread" && !t.unread_by_admin) return false;
+    if (filter !== "all" && filter !== "unread" && t.status !== filter) return false;
+    if (!normalizedQuery) return true;
+    const cd = getTicketContactDisplay(t);
+    const haystack = [
+      t.ticket_code,
+      t.subject,
+      t.email,
+      t.mac_address || "",
+      cd.name || "",
+      cd.realEmail || "",
+      cd.phone || "",
+      CAT_LABELS[t.category] || t.category,
+    ]
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(normalizedQuery);
+  });
+
   return (
-    <section data-no-i18n className="grid min-w-0 max-w-full gap-4 overflow-x-hidden sm:gap-6 lg:grid-cols-12">
+    <section
+      data-no-i18n
+      className={`grid min-w-0 max-w-full gap-3 overflow-x-hidden sm:gap-4 lg:h-[calc(100dvh-108px)] lg:min-h-[580px] ${
+        focusMode && selected
+          ? "lg:grid-cols-1"
+          : "lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] 2xl:grid-cols-[430px_minmax(0,1fr)]"
+      }`}
+    >
       {/* Left list */}
       <div
-        className={`glass-card min-w-0 max-w-full flex-col overflow-hidden rounded-3xl p-4 sm:p-5 lg:col-span-5 ${
-          mobileThreadOpen && selected ? "hidden lg:flex" : "flex"
+        className={`glass-card min-h-0 min-w-0 max-w-full flex-col overflow-hidden rounded-3xl p-3 sm:p-3.5 lg:h-full ${
+          focusMode && selected
+            ? "hidden"
+            : mobileThreadOpen && selected
+              ? "hidden lg:flex"
+              : "flex"
         }`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                ["all", "Tous"],
-                ["open", "Ouverts"],
-                ["in_progress", "En cours"],
-                ["resolved", "Résolus"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setFilter(id)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                  filter === id
-                    ? "bg-[#40baff]/25 text-white"
-                    : "bg-white/5 text-[#8e9bb5] hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+        <div className="shrink-0 space-y-2.5 border-b border-white/10 pb-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap gap-1">
+              {(
+                [
+                  ["all", "Tous", filterCounts.all],
+                  ["unread", "Non lus", filterCounts.unread],
+                  ["open", "Ouverts", filterCounts.open],
+                  ["in_progress", "En cours", filterCounts.in_progress],
+                  ["resolved", "Résolus", filterCounts.resolved],
+                ] as const
+              ).map(([id, label, count]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setFilter(id)}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                    filter === id
+                      ? id === "unread"
+                        ? "bg-[#7dede5]/25 text-[#c8f4ff] ring-1 ring-[#7dede5]/40"
+                        : "bg-[#40baff]/25 text-white ring-1 ring-[#40baff]/40"
+                      : "bg-white/5 text-[#8e9bb5] hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <span>{label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-px text-[10px] font-bold leading-tight ${
+                      id === "unread" && count > 0
+                        ? "bg-[#7dede5] text-[#02101f]"
+                        : filter === id
+                          ? "bg-white/20 text-white"
+                          : "bg-white/[0.07] text-[#8e9bb5]"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => loadTickets(false)}
+              title="Actualiser"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/5 text-[#c5d9e8] transition hover:bg-white/10 hover:text-white"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => loadTickets(false)}
-            className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1 text-xs text-[#c5d9e8] hover:bg-white/10"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-          </button>
+
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7e91ad]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Rechercher un ticket, nom, e-mail, MAC…"
+              className="input-apaz w-full rounded-xl py-1.5 pl-8 pr-8 text-xs text-white placeholder:text-[#7e91ad]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Effacer la recherche"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-[#8e9bb5] transition hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
         {err && (
-          <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+          <div className="mt-2.5 shrink-0 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
             {err}
           </div>
         )}
 
-        <div className="mt-3 max-h-[540px] space-y-2 overflow-y-auto pr-1">
+        <div className="admin-scrollbar mt-2.5 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1.5">
           {loading ? (
             <div className="py-12 text-center text-xs text-[#8e9bb5]">Chargement des tickets…</div>
-          ) : tickets.length === 0 ? (
+          ) : visibleTickets.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-white/10 py-12 text-center text-xs text-[#8e9bb5]">
-              Aucun ticket dans cette catégorie.
+              {searchQuery
+                ? "Aucun ticket ne correspond à votre recherche."
+                : "Aucun ticket dans cette catégorie."}
             </div>
           ) : (
-            tickets.map((t) => {
+            visibleTickets.map((t) => {
               const sm = STATUS_META[t.status] || STATUS_META.open;
               const isSel = selected?.id === t.id;
+              const cd = getTicketContactDisplay(t);
+              const primaryContact = cd.name || cd.realEmail || cd.phone || t.mac_address || "Sans coordonnées";
+              const vipP = t.presence ? getPresenceInfo(t.presence.vip_last_login_at) : null;
               return (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => openTicket(t)}
-                  className={`w-full min-w-0 max-w-full overflow-hidden rounded-2xl border p-3.5 text-left transition ${
+                  className={`relative w-full min-w-0 max-w-full overflow-hidden rounded-2xl border px-3 py-2.5 text-left transition ${
                     isSel
-                      ? "border-[#7dede5]/50 bg-[#7dede5]/10"
-                      : "border-white/8 bg-white/[0.03] hover:border-white/20 hover:bg-white/[0.06]"
+                      ? "border-[#7dede5]/55 bg-[#7dede5]/[0.11] shadow-[0_0_24px_rgba(125,237,229,0.08)]"
+                      : t.unread_by_admin
+                        ? "border-[#7dede5]/30 bg-[#7dede5]/[0.05] hover:border-[#7dede5]/45 hover:bg-[#7dede5]/[0.08]"
+                        : "border-white/[0.07] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.055]"
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+                  {t.unread_by_admin && (
+                    <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-r-full bg-[#7dede5] shadow-[0_0_8px_#7dede5]" />
+                  )}
+                  {/* Row 1: Code + Category | Status */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
                       {t.unread_by_admin && (
-                        <span className="h-2 w-2 shrink-0 rounded-full bg-[#7dede5]" title="Non lu" />
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-[#7dede5] shadow-[0_0_6px_#7dede5]" title="Non lu" />
                       )}
-                      <span className="mac-mono text-xs font-bold text-[#7dede5]">
+                      <span className="mac-mono shrink-0 text-[11px] font-bold text-[#7dede5]">
                         {t.ticket_code}
                       </span>
-                      <span className="rounded-md bg-white/8 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#c5d9e8]">
+                      <span className="truncate rounded-md bg-white/[0.07] px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-[#a8bdd4]">
                         {CAT_LABELS[t.category] || t.category}
                       </span>
                     </div>
-                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${sm.cls}`}>
+                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${sm.cls}`}>
                       {sm.label}
                     </span>
                   </div>
-                  <div className="mt-1.5 truncate text-sm font-bold text-white">{t.subject}</div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#8e9bb5]">
-                    <span className="break-all">{t.email}</span>
-                    {t.mac_address && <span className="mac-mono text-[#c8f4ff]">{t.mac_address}</span>}
-                    <span className="uppercase">{t.platform}</span>
+
+                  {/* Row 2: Subject (up to 2 lines for better readability) */}
+                  <div
+                    className={`mt-1.5 line-clamp-2 text-[13px] leading-snug ${
+                      t.unread_by_admin ? "font-bold text-white" : "font-semibold text-[#eaf2ff]"
+                    }`}
+                  >
+                    {t.subject}
                   </div>
-                  {t.presence && (() => {
-                    const vipP = getPresenceInfo(t.presence.vip_last_login_at);
-                    return (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px]">
+
+                  {/* Row 3: Contact + Presence inline */}
+                  <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[#8e9bb5]">
+                    <span className="min-w-0 truncate">
+                      {primaryContact}
+                    </span>
+                    {vipP && (
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+                          vipP.state === "online"
+                            ? "bg-emerald-500/15 text-emerald-300"
+                            : vipP.state === "recent"
+                              ? "bg-amber-400/12 text-amber-200"
+                              : "bg-white/[0.05] text-[#7e8fa8]"
+                        }`}
+                      >
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-medium ${
+                          className={`h-1.5 w-1.5 rounded-full ${
                             vipP.state === "online"
-                              ? "bg-emerald-500/15 text-emerald-300"
+                              ? "animate-pulse bg-emerald-400"
                               : vipP.state === "recent"
-                                ? "bg-amber-400/12 text-amber-200"
-                                : "bg-white/[0.05] text-[#8e9bb5]"
+                                ? "bg-amber-300"
+                                : "bg-[#6e7e99]"
                           }`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              vipP.state === "online"
-                                ? "animate-pulse bg-emerald-400"
-                                : vipP.state === "recent"
-                                  ? "bg-amber-300"
-                                  : "bg-[#6e7e99]"
-                            }`}
-                          />
-                          VIP : {vipP.label}
-                        </span>
-                        {t.presence.playlists_count > 0 && (
-                          <span className="text-[#6e7e99]">
-                            {t.presence.playlists_count} playlist{t.presence.playlists_count > 1 ? "s" : ""}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })()}
+                        />
+                        {vipP.state === "online" ? "En ligne" : vipP.label}
+                      </span>
+                    )}
+                  </div>
                 </button>
               );
             })
@@ -706,8 +1064,8 @@ export function AdminSupportTab({
 
       {/* Right conversation */}
       <div
-        className={`glass-card min-w-0 max-w-full flex-col overflow-hidden rounded-3xl p-4 sm:p-5 lg:col-span-7 lg:min-h-[640px] ${
-          mobileThreadOpen && selected ? "flex min-h-[70vh]" : "hidden lg:flex"
+        className={`glass-card min-h-0 min-w-0 max-w-full flex-col overflow-hidden rounded-3xl p-4 sm:p-5 lg:h-full ${
+          mobileThreadOpen && selected ? "flex min-h-[75dvh]" : "hidden lg:flex"
         }`}
       >
         {!selected ? (
@@ -732,45 +1090,175 @@ export function AdminSupportTab({
               </span>
             </div>
 
-            <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="mac-mono hidden rounded-lg bg-[#7dede5]/15 px-2 py-0.5 text-xs font-bold text-[#7dede5] lg:inline-block">
+            <div className="space-y-2.5 border-b border-white/10 pb-3.5">
+              {/* Row 1: Ticket Code + Subject | Segmented Status + Quick Actions */}
+              <div className="flex min-w-0 flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <span className="mac-mono hidden shrink-0 rounded-lg bg-[#7dede5]/15 px-2 py-0.5 text-[11px] font-bold text-[#7dede5] lg:inline-block">
                     {selected.ticket_code}
                   </span>
-                  <h3 className="break-words text-base font-bold text-white">{selected.subject}</h3>
+                  <h3
+                    title={selected.subject}
+                    className="min-w-0 truncate text-[15px] font-bold text-white"
+                  >
+                    {selected.subject}
+                  </h3>
                 </div>
-                {showTranslations && translatedSubject && translatedSubject !== selected.subject && (
-                  <div className="mt-1 break-words text-xs italic text-[#7dede5]">
-                    FR : {translatedSubject}
+
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setFocusMode((v) => !v)}
+                    title={focusMode ? "Afficher la liste des tickets" : "Agrandir la conversation en plein écran"}
+                    className="hidden items-center gap-1 rounded-full border border-white/12 bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white lg:inline-flex"
+                  >
+                    {focusMode ? (
+                      <>
+                        <Minimize2 className="h-3 w-3" />
+                        Liste
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="h-3 w-3" />
+                        Focus
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={translating || messages.length === 0}
+                    onClick={handleTranslateTicket}
+                    title="Traduire les messages du client en français"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#7dede5]/30 bg-[#7dede5]/10 px-2.5 py-1 text-[11px] font-semibold text-[#c8f4ff] transition hover:bg-[#7dede5]/20 disabled:opacity-50"
+                  >
+                    {translating ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Languages className="h-3 w-3" />
+                    )}
+                    {translating
+                      ? "Traduction…"
+                      : Object.keys(translatedMsgs).length > 0
+                        ? showTranslations
+                          ? "Masquer FR"
+                          : "Voir FR"
+                        : "Traduire FR"}
+                  </button>
+
+                  <div className="inline-flex items-center rounded-full border border-white/10 bg-white/[0.04] p-0.5">
+                    {(["open", "in_progress", "resolved"] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => updateStatus(st)}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                          selected.status === st
+                            ? `border ${STATUS_META[st].cls}`
+                            : "border border-transparent text-[#8e9bb5] hover:text-white"
+                        }`}
+                      >
+                        {st === "resolved" && <CheckCircle2 className="h-3 w-3" />}
+                        {STATUS_META[st].label}
+                      </button>
+                    ))}
                   </div>
-                )}
-                {aiSummaryFr && (
-                  <div className="mt-1 inline-flex max-w-full items-start gap-1.5 rounded-lg border border-[#7dede5]/25 bg-[#7dede5]/8 px-2.5 py-1 text-[11px] text-[#c8f4ff]">
-                    <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-[#7dede5]" />
-                    <span className="break-words">{aiSummaryFr}</span>
-                  </div>
-                )}
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#8e9bb5]">
-                  <span className="inline-flex min-w-0 items-center gap-1 break-all">
-                    <Mail className="h-3.5 w-3.5 shrink-0" /> {selected.email}
-                  </span>
-                  {selected.mac_address && (
-                    <span className="mac-mono inline-flex items-center gap-1 text-[#c8f4ff]">
-                      <Tv className="h-3.5 w-3.5 shrink-0" /> {selected.mac_address}
-                    </span>
-                  )}
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5 shrink-0" /> {formatDateFr(selected.created_at)}
-                  </span>
+
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={deleteTicket}
+                    title="Supprimer ce ticket"
+                    aria-label="Supprimer ce ticket"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-rose-500/25 bg-rose-500/10 text-rose-300 transition hover:border-rose-400/50 hover:bg-rose-500/20 hover:text-rose-100 disabled:opacity-50"
+                  >
+                    {deleting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-3.5 w-3.5" />
+                    )}
+                  </button>
                 </div>
+              </div>
+
+              {/* Row 2: Unified full-width metadata & presence bar */}
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2 text-[11px] text-[#9fb2c9]">
+                {(() => {
+                  const cd = getTicketContactDisplay(selected);
+                  return (
+                    <>
+                      {cd.name && (
+                        <span className="inline-flex items-center gap-1 font-semibold text-white">
+                          <User className="h-3 w-3 shrink-0 text-[#7dede5]" />
+                          {cd.name}
+                        </span>
+                      )}
+                      {cd.realEmail && (
+                        <span className="inline-flex min-w-0 items-center gap-1 truncate text-[#c8d8eb]">
+                          <Mail className="h-3 w-3 shrink-0 text-[#7e91ad]" />
+                          <span className="truncate">{cd.realEmail}</span>
+                        </span>
+                      )}
+                      {cd.phone &&
+                        (cd.whatsappHref ? (
+                          <a
+                            href={cd.whatsappHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Ouvrir sur WhatsApp"
+                            className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+                          >
+                            <Phone className="h-2.5 w-2.5 shrink-0" />
+                            {cd.phone}
+                          </a>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-emerald-300">
+                            <Phone className="h-3 w-3 shrink-0" />
+                            {cd.phone}
+                          </span>
+                        ))}
+                      {!cd.realEmail && !cd.phone && (
+                        <span className="inline-flex items-center gap-1 text-amber-200/80">
+                          <Mail className="h-3 w-3 shrink-0" /> Sans coordonnées
+                        </span>
+                      )}
+                    </>
+                  );
+                })()}
+
+                {selected.mac_address && (
+                  <>
+                    <span className="hidden h-3 w-px bg-white/10 sm:inline-block" />
+                    {onOpenDeviceByMac ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenDeviceByMac(selected.mac_address!)}
+                        title="Ouvrir la fiche complète de cet appareil"
+                        className="mac-mono inline-flex items-center gap-1 rounded-full border border-[#7dede5]/30 bg-[#7dede5]/10 px-2 py-0.5 text-[10.5px] font-semibold text-[#c8f4ff] transition hover:border-[#7dede5]/60 hover:bg-[#7dede5]/20 hover:text-white"
+                      >
+                        <Tv className="h-3 w-3 shrink-0 text-[#7dede5]" />
+                        <span>{selected.mac_address}</span>
+                        <span className="font-sans text-[10px] font-bold text-[#7dede5]">
+                          · Profil
+                        </span>
+                      </button>
+                    ) : (
+                      <span className="mac-mono inline-flex items-center gap-1 text-[#c8f4ff]">
+                        <Tv className="h-3 w-3 shrink-0" />
+                        {selected.mac_address}
+                      </span>
+                    )}
+                  </>
+                )}
+
                 {selected.presence && (() => {
                   const vipP = getPresenceInfo(selected.presence.vip_last_login_at);
                   const appP = getPresenceInfo(selected.presence.app_last_seen_at);
                   return (
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                    <>
+                      <span className="hidden h-3 w-px bg-white/10 sm:inline-block" />
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-semibold ${
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${
                           vipP.state === "online"
                             ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
                             : vipP.state === "recent"
@@ -779,7 +1267,7 @@ export function AdminSupportTab({
                         }`}
                       >
                         <span
-                          className={`h-2 w-2 rounded-full ${
+                          className={`h-1.5 w-1.5 rounded-full ${
                             vipP.state === "online"
                               ? "animate-pulse bg-emerald-400 shadow-[0_0_8px_#34d399]"
                               : vipP.state === "recent"
@@ -790,106 +1278,93 @@ export function AdminSupportTab({
                         {vipP.state === "online"
                           ? "VIP en ligne"
                           : vipP.state === "none"
-                            ? "VIP : jamais connecté"
-                            : `VIP vu ${vipP.label}`}
+                            ? "VIP : jamais co."
+                            : `VIP ${vipP.label}`}
                       </span>
                       {selected.presence.app_last_seen_at && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[#9fb2c9]">
-                          <Tv className="h-3 w-3 text-[#7dede5]" />
-                          App : {appP.label}
+                        <span className="inline-flex items-center gap-1 text-[10.5px] text-[#9fb2c9]">
+                          <Tv className="h-3 w-3 text-[#7dede5]/80" />
+                          App {appP.label}
                         </span>
                       )}
                       {selected.presence.playlists_count > 0 && (
-                        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[#c8f4ff]">
+                        <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10.5px] font-medium text-[#c8f4ff]">
                           {selected.presence.playlists_count} playlist{selected.presence.playlists_count > 1 ? "s" : ""}
                         </span>
                       )}
-                    </div>
+                    </>
                   );
                 })()}
-                {reconnectNotice && (
-                  <div className="mt-2 inline-flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200">
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                    <span>{reconnectNotice}</span>
-                  </div>
-                )}
+
+                <span className="ml-auto inline-flex items-center gap-1 text-[10.5px] text-[#6e7e99]">
+                  <Clock className="h-3 w-3 shrink-0" />
+                  {formatDateFr(selected.created_at)}
+                </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={translating || messages.length === 0}
-                  onClick={handleTranslateTicket}
-                  title="Traduire les messages du client en français"
-                  className="inline-flex items-center gap-1 rounded-full border border-[#7dede5]/35 bg-[#7dede5]/10 px-2.5 py-1 text-[11px] font-semibold text-[#c8f4ff] transition hover:bg-[#7dede5]/20 disabled:opacity-50"
-                >
-                  {translating ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  ) : (
-                    <Languages className="h-3 w-3" />
-                  )}
-                  {translating
-                    ? "Traduction…"
-                    : Object.keys(translatedMsgs).length > 0
-                      ? showTranslations
-                        ? "Masquer FR"
-                        : "Voir FR"
-                      : "Traduire FR"}
-                </button>
-                {(["open", "in_progress", "resolved"] as const).map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => updateStatus(st)}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                      selected.status === st
-                        ? STATUS_META[st].cls
-                        : "border-white/10 bg-white/5 text-[#8e9bb5] hover:text-white"
-                    }`}
-                  >
-                    {st === "resolved" && <CheckCircle2 className="mr-1 inline h-3 w-3" />}
-                    {STATUS_META[st].label}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  disabled={deleting}
-                  onClick={deleteTicket}
-                  title="Supprimer ce ticket"
-                  className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/20 disabled:opacity-50"
-                >
-                  <Trash2 className="h-3 w-3" />
-                  {deleting ? "…" : "Supprimer"}
-                </button>
-              </div>
+              {showTranslations && translatedSubject && translatedSubject !== selected.subject && (
+                <div className="break-words text-xs italic text-[#7dede5]">
+                  FR : {translatedSubject}
+                </div>
+              )}
+              {aiSummaryFr && (
+                <div className="inline-flex max-w-full items-start gap-1.5 rounded-lg border border-[#7dede5]/25 bg-[#7dede5]/8 px-2.5 py-1 text-[11px] text-[#c8f4ff]">
+                  <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-[#7dede5]" />
+                  <span className="break-words">{aiSummaryFr}</span>
+                </div>
+              )}
+              {reconnectNotice && (
+                <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                  <span>{reconnectNotice}</span>
+                </div>
+              )}
             </div>
 
             <div
               key={selected.id}
               ref={threadRef}
-              className="min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto py-4 pr-1"
+              className="admin-scrollbar min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto py-4 pr-1.5"
             >
               {loadingThread ? (
                 <div className="py-12 text-center text-xs text-[#8e9bb5]">Chargement…</div>
               ) : (
                 messages.map((m, idx) => {
                   const parsed = parseMessageAttachments(m.body);
+                  const aiParsed = stripAiMarkers(parsed.text);
                   const isAdmin = m.sender === "admin";
                   const isConfirming = confirmDeleteMsgId === m.id;
                   const lastAdminIdx = messages.reduce(
                     (acc, item, i) => (item.sender === "admin" ? i : acc),
                     -1
                   );
-                  const showReceipt = isAdmin && idx === lastAdminIdx;
+                  const showReceipt = isAdmin && !aiParsed.isAi && idx === lastAdminIdx;
                   const seenByClient = selected.unread_by_user === false;
+                  if (aiParsed.isEscalatedNote) {
+                    return (
+                      <div key={m.id} className="flex justify-center py-1">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-400/10 px-3 py-1 text-[10.5px] font-semibold text-amber-200">
+                          {aiParsed.text}
+                        </span>
+                      </div>
+                    );
+                  }
                   return (
                     <div
                       key={m.id}
                       className={`group flex min-w-0 max-w-full flex-col ${isAdmin ? "items-end" : "items-start"}`}
                     >
                       <div className="mb-1 flex min-w-0 max-w-full flex-wrap items-center gap-2">
-                        <span className="break-all text-[10px] font-semibold uppercase tracking-wider text-[#8e9bb5]">
-                          {isAdmin ? "Vous (Support ApazPlayer)" : selected.email}
+                        <span
+                          className={`break-all text-[10px] font-semibold uppercase tracking-wider ${
+                            aiParsed.isAi ? "text-[#7dede5]" : "text-[#8e9bb5]"
+                          }`}
+                        >
+                          {isAdmin
+                            ? aiParsed.isAi
+                              ? "Assistant IA (auto)"
+                              : "Vous (Support ApazPlayer)"
+                            : getTicketContactDisplay(selected).senderLabel}
                         </span>
                         {isConfirming ? (
                           <span className="inline-flex items-center gap-1">
@@ -922,34 +1397,63 @@ export function AdminSupportTab({
                         )}
                       </div>
                       <div
-                        className={`min-w-0 max-w-[92%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed [overflow-wrap:anywhere] sm:max-w-[85%] sm:px-4 ${
+                        className={`min-w-0 max-w-[92%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed [overflow-wrap:anywhere] sm:max-w-[82%] sm:px-4 ${
                           isAdmin
-                            ? "bg-gradient-to-r from-[#40baff] to-[#4870f4] font-medium text-[#02101f]"
-                            : "border border-white/10 bg-white/[0.06] text-[#e6f1fb]"
+                            ? aiParsed.isAi
+                              ? "rounded-tr-sm border border-[#7dede5]/30 bg-[#7dede5]/10 font-medium text-[#d8f8f6]"
+                              : "rounded-tr-sm bg-gradient-to-r from-[#40baff] to-[#4870f4] font-medium text-[#02101f]"
+                            : "rounded-tl-sm border border-white/10 bg-white/[0.06] text-[#e6f1fb]"
                         }`}
                       >
-                        {parsed.text}
+                        {aiParsed.text}
                         <MessageAttachmentsView
                           attachments={parsed.attachments}
-                          lightBubble={isAdmin}
+                          lightBubble={isAdmin && !aiParsed.isAi}
                         />
                       </div>
-                      {showReceipt && (
-                        <span
-                          className={`mt-1 inline-flex items-center gap-1 text-[10px] font-medium ${
-                            seenByClient ? "text-[#7dede5]" : "text-[#6e7e99]"
-                          }`}
-                        >
-                          {seenByClient ? (
-                            <>
-                              <CheckCheck className="h-3 w-3" /> Vu par le client
-                            </>
-                          ) : (
-                            <>
-                              <Check className="h-3 w-3" /> Envoyé
-                            </>
+                      {isAdmin && (
+                        <div className="mt-1 flex flex-wrap items-center justify-end gap-2">
+                          {canEmailTicket(selected.email) &&
+                            (emailedMsgIds[m.id] ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                                <Mail className="h-2.5 w-2.5" /> Envoyé par mail
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={pushingEmailMsgId === m.id}
+                                onClick={() => pushMessageByEmail(m.id)}
+                                title={`Envoyer ce message par e-mail à ${selected.email}`}
+                                className={`inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-[#9fb3cc] transition hover:border-[#7dede5]/40 hover:bg-[#7dede5]/12 hover:text-[#c8f4ff] disabled:opacity-50 ${
+                                  showReceipt ? "opacity-100" : "opacity-80 sm:opacity-0 sm:group-hover:opacity-100"
+                                }`}
+                              >
+                                {pushingEmailMsgId === m.id ? (
+                                  <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                ) : (
+                                  <Mail className="h-2.5 w-2.5" />
+                                )}
+                                {pushingEmailMsgId === m.id ? "Envoi mail…" : "Envoyer ce msg par mail"}
+                              </button>
+                            ))}
+                          {showReceipt && (
+                            <span
+                              className={`inline-flex items-center gap-1 text-[10px] font-medium ${
+                                seenByClient ? "text-[#7dede5]" : "text-[#6e7e99]"
+                              }`}
+                            >
+                              {seenByClient ? (
+                                <>
+                                  <CheckCheck className="h-3 w-3" /> Vu par le client
+                                </>
+                              ) : (
+                                <>
+                                  <Check className="h-3 w-3" /> Envoyé
+                                </>
+                              )}
+                            </span>
                           )}
-                        </span>
+                        </div>
                       )}
                       {showTranslations && translatedMsgs[m.id] && (
                         <div className="mt-1 max-w-[85%] whitespace-pre-wrap break-words rounded-xl border border-[#7dede5]/25 bg-[#7dede5]/[0.07] px-3.5 py-2 text-[11px] leading-relaxed text-[#c8f4ff]">
@@ -982,6 +1486,140 @@ export function AdminSupportTab({
                   {aiBusy ? "Rédaction IA…" : "Proposer une réponse IA"}
                 </button>
 
+                <div ref={updateMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setUpdateMenuOpen((v) => !v)}
+                    title="Insérer un message prêt à envoyer avec le lien de la dernière mise à jour"
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition ${
+                      updateMenuOpen
+                        ? "border-emerald-400/50 bg-emerald-400/20 text-emerald-100"
+                        : "border-emerald-400/30 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/20"
+                    }`}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Lien MAJ
+                  </button>
+
+                  {updateMenuOpen && (() => {
+                    const validLangs: UpdateMsgLang[] = [
+                      "fr",
+                      "en",
+                      "es",
+                      "pt",
+                      "ar",
+                      "ja",
+                      "zh",
+                      "ru",
+                      "de",
+                      "it",
+                      "nl",
+                    ];
+                    const resolvedLang: UpdateMsgLang = validLangs.includes(
+                      autoTranslateLang as UpdateMsgLang
+                    )
+                      ? (autoTranslateLang as UpdateMsgLang)
+                      : validLangs.includes(aiDetectedLang as UpdateMsgLang)
+                        ? (aiDetectedLang as UpdateMsgLang)
+                        : "fr";
+                    const clientPlatform = String(selected?.platform || "").toLowerCase();
+                    const options: Array<{
+                      key: UpdatePlatformKey;
+                      label: string;
+                      sub: string;
+                      version?: string;
+                      icon: typeof Gamepad2;
+                      match: boolean;
+                    }> = [
+                      {
+                        key: "ps5",
+                        label: "PlayStation 5",
+                        sub: "Prospero Store · .zip + .pkg",
+                        version: latestVersions.ps5,
+                        icon: Gamepad2,
+                        match: clientPlatform.includes("ps5") || clientPlatform.includes("playstation"),
+                      },
+                      {
+                        key: "windows",
+                        label: "Windows",
+                        sub: "Setup .exe + portable",
+                        version: latestVersions.windows,
+                        icon: Monitor,
+                        match: clientPlatform.includes("win"),
+                      },
+                      {
+                        key: "android",
+                        label: "Android & TV",
+                        sub: `APK + Downloader ${DOWNLOADER_CODE}`,
+                        version: latestVersions.android,
+                        icon: Smartphone,
+                        match: clientPlatform.includes("android") || clientPlatform.includes("fire"),
+                      },
+                    ];
+
+                    return (
+                      <div className="absolute bottom-full left-0 z-30 mb-2 w-64 rounded-2xl border border-white/15 bg-[#0b1324]/98 p-1.5 shadow-2xl backdrop-blur-xl">
+                        <div className="flex items-center justify-between px-2.5 py-1.5">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8e9bb5]">
+                            Dernière mise à jour
+                          </span>
+                          <span className="rounded-full bg-[#7dede5]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#7dede5]">
+                            {resolvedLang}
+                          </span>
+                        </div>
+                        <div className="space-y-0.5">
+                          {options.map((opt) => {
+                            const Icon = opt.icon;
+                            return (
+                              <button
+                                key={opt.key}
+                                type="button"
+                                onClick={() => {
+                                  const msg = buildAppUpdateMessage(
+                                    opt.key,
+                                    resolvedLang,
+                                    opt.version
+                                  );
+                                  setReply(msg);
+                                  setDraftAlreadyTranslated(
+                                    Boolean(autoTranslateLang && resolvedLang === autoTranslateLang)
+                                  );
+                                  setUpdateMenuOpen(false);
+                                }}
+                                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition hover:bg-white/10"
+                              >
+                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-400/15 text-emerald-300">
+                                  <Icon className="h-3.5 w-3.5" />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-xs font-semibold text-white">
+                                      {opt.label}
+                                    </span>
+                                    {opt.version && (
+                                      <span className="rounded bg-white/10 px-1 py-0.5 text-[9px] font-medium text-[#c5d9e8]">
+                                        v{opt.version.replace(/^v/i, "")}
+                                      </span>
+                                    )}
+                                    {opt.match && (
+                                      <span className="rounded bg-emerald-400/20 px-1 py-0.5 text-[9px] font-semibold text-emerald-300">
+                                        Client
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="truncate text-[10px] text-[#8e9bb5]">
+                                    {opt.sub}
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
                 {reply.trim() && (
                   <>
                     <button
@@ -1001,14 +1639,14 @@ export function AdminSupportTab({
                       Plus pro
                     </button>
                     {aiDetectedLang &&
-                      ["en", "es", "pt", "ar", "ja", "zh", "ru"].includes(aiDetectedLang) && (
+                      ["en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"].includes(aiDetectedLang) && (
                         <button
                           type="button"
                           disabled={aiBusy}
                           onClick={() =>
                             handleAiRewrite(
                               "Traduis fidèlement ma réponse dans la langue du client avec un ton support naturel.",
-                              aiDetectedLang as "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru"
+                              aiDetectedLang as "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl"
                             )
                           }
                           className="rounded-xl border border-amber-400/35 bg-amber-400/12 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-400/20 disabled:opacity-50"
@@ -1020,6 +1658,7 @@ export function AdminSupportTab({
                 )}
               </div>
 
+              {aiListening && <VoiceListeningPill lang="fr" interim={aiInterim} />}
               <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
                 <input
                   type="text"
@@ -1036,15 +1675,30 @@ export function AdminSupportTab({
                   placeholder="Consigne IA (ex: dis-lui que sa ligne est activée…)"
                   className="input-apaz w-full min-w-0 rounded-xl px-3 py-1.5 text-xs text-white placeholder:text-[#8e9bb5]/75 sm:flex-1 sm:text-[11px]"
                 />
-                <button
-                  type="button"
-                  disabled={aiBusy || (!aiInstruction.trim() && !reply.trim())}
-                  onClick={() => handleAiRewrite(aiInstruction)}
-                  className="inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/15 disabled:opacity-40"
-                >
-                  <Wand2 className="h-3 w-3 text-[#7dede5]" />
-                  Reformuler
-                </button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <VoiceDictationButton
+                    lang="fr"
+                    size="sm"
+                    icon="mic"
+                    disabled={aiBusy}
+                    title="Dicter la consigne IA (texte)"
+                    onTranscript={(text) =>
+                      setAiInstruction((prev) => appendDictatedText(prev, text))
+                    }
+                    onListeningChange={setAiListening}
+                    onInterimChange={setAiInterim}
+                    onError={setErr}
+                  />
+                  <button
+                    type="button"
+                    disabled={aiBusy || (!aiInstruction.trim() && !reply.trim())}
+                    onClick={() => handleAiRewrite(aiInstruction)}
+                    className="inline-flex flex-1 shrink-0 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/15 disabled:opacity-40 sm:flex-initial"
+                  >
+                    <Wand2 className="h-3 w-3 text-[#7dede5]" />
+                    Reformuler
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1073,6 +1727,11 @@ export function AdminSupportTab({
                     <option value="pt">Portugais (PT)</option>
                     <option value="ar">Arabe (AR)</option>
                     <option value="ja">Japonais (JA)</option>
+                    <option value="zh">Chinois (ZH)</option>
+                    <option value="ru">Russe (RU)</option>
+                    <option value="de">Allemand (DE)</option>
+                    <option value="it">Italien (IT)</option>
+                    <option value="nl">Néerlandais (NL)</option>
                   </select>
                 </label>
                 {autoTranslateLang && (
@@ -1080,7 +1739,25 @@ export function AdminSupportTab({
                     FR → {autoTranslateLang.toUpperCase()}
                   </span>
                 )}
+                {canEmailTicket(selected.email) && (
+                  <button
+                    type="button"
+                    onClick={() => setNotifyEmailOnSend((v) => !v)}
+                    title={`Si activé, la PROCHAINE réponse envoyée partira aussi par e-mail à ${selected.email}`}
+                    className={`ml-auto inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      notifyEmailOnSend
+                        ? "border-emerald-400/50 bg-emerald-400/18 text-emerald-200"
+                        : "border-white/12 bg-white/[0.04] text-[#8e9bb5] hover:border-white/25 hover:text-white"
+                    }`}
+                  >
+                    {notifyEmailOnSend ? <Check className="h-3 w-3" /> : <Mail className="h-3 w-3" />}
+                    {notifyEmailOnSend
+                      ? "Aussi par mail à l'envoi : OUI"
+                      : "Aussi par mail à l'envoi"}
+                  </button>
+                )}
               </div>
+              {replyListening && <VoiceListeningPill lang="fr" interim={replyInterim} />}
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                 <input
                   ref={fileInputRef}
@@ -1110,7 +1787,7 @@ export function AdminSupportTab({
                     type="button"
                     disabled={uploadingFile || pendingAttachments.length >= 5}
                     onClick={() => fileInputRef.current?.click()}
-                    title="Joindre un fichier (image, PDF, TXT, M3U, ZIP — max 10 Mo)"
+                    title="Joindre un fichier (image, audio, PDF, TXT, M3U, ZIP — max 10 Mo)"
                     aria-label="Joindre un fichier"
                     className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.05] px-3 text-xs font-medium text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white disabled:opacity-40 sm:order-1 sm:w-10 sm:px-0"
                   >
@@ -1121,10 +1798,25 @@ export function AdminSupportTab({
                     )}
                     <span className="sm:hidden">Joindre</span>
                   </button>
+                  <div className="sm:order-3">
+                    <VoiceDictationButton
+                      lang="fr"
+                      icon="mic"
+                      disabled={sending}
+                      title="Dicter le message en texte"
+                      onTranscript={(text) => {
+                        setReply((prev) => appendDictatedText(prev, text));
+                        setDraftAlreadyTranslated(false);
+                      }}
+                      onListeningChange={setReplyListening}
+                      onInterimChange={setReplyInterim}
+                      onError={setErr}
+                    />
+                  </div>
                   <button
                     type="submit"
                     disabled={sending || uploadingFile || (!reply.trim() && pendingAttachments.length === 0)}
-                    className="btn-apaz inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs disabled:opacity-40 sm:order-3"
+                    className="btn-apaz inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs disabled:opacity-40 sm:order-4"
                   >
                     <Send className="h-3.5 w-3.5" />
                     {sending ? "Envoi…" : "Répondre"}

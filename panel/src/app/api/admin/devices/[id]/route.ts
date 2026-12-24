@@ -1,3 +1,4 @@
+import { getExcludedVipTestIps, isExcludedVipTestIp } from "@/lib/vip-analytics-filters";
 import { NextResponse } from "next/server";
 import { requirePanelUser } from "@/lib/auth";
 import { computeEffectiveLicense } from "@/lib/crypto";
@@ -5,6 +6,7 @@ import { extractDeviceContact, stripContactFromNote } from "@/lib/device-contact
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
 import { deriveDeviceMemberCode } from "@/lib/vip-auth";
+import { resolveVipPassMaps } from "@/lib/vip-pass";
 
 export async function GET(
   _request: Request,
@@ -86,7 +88,14 @@ export async function GET(
     new Set([d.id, ...payments.map((p) => p.id)])
   );
 
-  const [ticketsByEmailRes, vipByEmailRes, vipByMacRes, auditsRes] = await Promise.all([
+  const [
+    ticketsByEmailRes,
+    vipByEmailRes,
+    vipByMacRes,
+    auditsRes,
+    vipPassAuditsRes,
+    vipMemberLoginsRes,
+  ] = await Promise.all([
     customerEmail
       ? admin
           .from("support_tickets")
@@ -119,6 +128,27 @@ export async function GET(
           .order("created_at", { ascending: false })
           .limit(30)
       : Promise.resolve({ data: [] }),
+    admin
+      .from("audit_logs")
+      .select("action, target_id, metadata, created_at")
+      .in("action", ["admin.device.set_vip_pass", "boutique.order_paid", "vip.stripe_paid"])
+      .in(
+        "target_id",
+        Array.from(
+          new Set(
+            [d.id, d.mac_address, d.mac_address?.toUpperCase()].filter((x): x is string => Boolean(x))
+          )
+        )
+      )
+      .order("created_at", { ascending: false })
+      .limit(20),
+    admin
+      .from("audit_logs")
+      .select("id, target_id, metadata, ip_address, created_at")
+      .eq("action", "vip.member_login")
+      .eq("target_id", d.id)
+      .order("created_at", { ascending: false })
+      .limit(100),
   ]);
 
   // Deduplicate tickets & VIP codes
@@ -175,14 +205,89 @@ export async function GET(
     auditEvents.find((a) => a.action === "admin.payment.vip_invite")?.created_at || null;
   const customEmailSentAt =
     auditEvents.find((a) => a.action === "admin.payment.custom_email")?.created_at || null;
-  const vipLogins = auditEvents.filter((a) => a.action === "vip.member_login");
-  const vipLastLoginAt = vipLogins[0]?.created_at || null;
+  const vipPassOfferSentAt =
+    auditEvents.find((a) => {
+      if (a.action !== "admin.payment.custom_email") return false;
+      const meta = (a.metadata || {}) as Record<string, unknown>;
+      return meta.template === "vip_pass_24h";
+    })?.created_at || null;
+  const excludedVipTestIps = getExcludedVipTestIps();
+  const realVipLogins = (vipMemberLoginsRes.data || []).filter(
+    (a) => !isExcludedVipTestIp(a.ip_address, excludedVipTestIps)
+  );
+  const vipLoginsFallback = auditEvents.filter(
+    (a) =>
+      a.action === "vip.member_login" &&
+      !isExcludedVipTestIp((a as { ip_address?: string | null }).ip_address, excludedVipTestIps)
+  );
+  const vipLoginCount = realVipLogins.length > 0 ? realVipLogins.length : vipLoginsFallback.length;
+  const vipLastLoginAt = realVipLogins[0]?.created_at || vipLoginsFallback[0]?.created_at || null;
+
+  // Bonus Pass VIP (if claimed on this device)
+  let vipBonus: Record<string, unknown> | null = null;
+  try {
+    const { data: bonusRow } = await admin
+      .from("vip_bonus_claims")
+      .select(
+        "id, mac_address, member_code, contact_name, contact_email, contact_phone, lang, status, duration_hours, claimed_at, activated_at, ends_at"
+      )
+      .eq("mac_address", d.mac_address)
+      .neq("status", "cancelled")
+      .order("claimed_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (bonusRow) {
+      if (bonusRow.status === "active" && bonusRow.ends_at && Date.parse(bonusRow.ends_at) < Date.now()) {
+        bonusRow.status = "expired";
+      }
+      vipBonus = bonusRow;
+    }
+  } catch {
+    // Table may not exist yet — ignore
+  }
+
+  // VIP 2FA status
+  let vipMfaEnabled = false;
+  try {
+    const { data: mfaRow } = await admin
+      .from("vip_device_mfa")
+      .select("enabled")
+      .eq("device_id", d.id)
+      .maybeSingle();
+    vipMfaEnabled = Boolean(mfaRow?.enabled);
+  } catch {
+    // ignore if table missing
+  }
+
+  const vipPassMaps = resolveVipPassMaps({
+    audits: vipPassAuditsRes.data || [],
+    payments,
+  });
+  const vipPass =
+    vipPassMaps.byDeviceId.get(d.id) ||
+    (d.mac_address ? vipPassMaps.byMac.get(d.mac_address.toUpperCase()) : undefined) ||
+    (vipBonus &&
+    vipBonus.status === "active" &&
+    typeof vipBonus.ends_at === "string" &&
+    Date.parse(vipBonus.ends_at) > Date.now()
+      ? {
+          plan: "24h" as const,
+          label: `Pass VIP ${Number(vipBonus.duration_hours || 24)} h`,
+          activated_at: typeof vipBonus.activated_at === "string" ? vipBonus.activated_at : "",
+          expires_at: vipBonus.ends_at,
+          source: "manual" as const,
+        }
+      : null);
 
   return NextResponse.json({
     device: {
       ...d,
       note: stripContactFromNote(d.note),
       member_code: d.mac_address ? deriveDeviceMemberCode(d.mac_address) : null,
+      vip_pass_plan: vipPass?.plan || null,
+      vip_pass_label: vipPass?.label || null,
+      vip_pass_expires_at: vipPass?.expires_at || null,
+      vip_pass_source: vipPass?.source || null,
       playlists_count: playlists.length,
       local_sources_count: Number(d.local_sources_count || 0),
       local_xtream_count: Number(d.local_xtream_count || 0),
@@ -190,6 +295,7 @@ export async function GET(
       effective_status: eff.status,
       days_remaining: eff.daysRemaining,
     },
+    vip_pass: vipPass,
     customer_email: customerEmail,
     member_contact: {
       email: memberContact.email || customerEmail,
@@ -200,13 +306,16 @@ export async function GET(
     payments,
     tickets,
     vip_codes: vipCodes,
+    vip_bonus: vipBonus,
+    vip_mfa_enabled: vipMfaEnabled,
     comms: {
       welcome_sent_at: welcomeSentAt,
       vip_invite_sent_at: vipInviteSentAt,
       custom_email_sent_at: customEmailSentAt,
+      vip_pass_offer_sent_at: vipPassOfferSentAt,
     },
     vip_activity: {
-      login_count: vipLogins.length,
+      login_count: vipLoginCount,
       last_login_at: vipLastLoginAt,
     },
   });

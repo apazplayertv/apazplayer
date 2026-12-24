@@ -236,7 +236,7 @@ export function verifyLicenseCertificate(
 
 export interface SignedTokenClaims {
   sub: string;
-  kind: "portal" | "device" | "vip";
+  kind: "portal" | "device" | "vip" | "vip_boutique";
   mac: string;
   app_id: string;
   exp: number;
@@ -289,6 +289,16 @@ export function generateVoucherCode(prefix = "APAZ"): string {
     return out;
   };
   return `${prefix}-${block()}-${block()}`;
+}
+
+export function isPs5FreeOfferDevice(
+  device: Pick<DeviceRow, "platform" | "status" | "license_activated_at">
+): boolean {
+  return (
+    device.platform === "ps5" &&
+    device.status === "active_1y" &&
+    !device.license_activated_at
+  );
 }
 
 export function computeEffectiveLicense(

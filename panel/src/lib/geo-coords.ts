@@ -71,6 +71,7 @@ export const COUNTRY_CENTROIDS: Record<string, [number, number]> = {
   JO: [36.2, 30.5],
   KZ: [66.9, 48.0],
   KE: [37.9, -0.0],
+  XK: [20.9, 42.6],
   KR: [127.7, 35.9],
   KW: [47.4, 29.3],
   LV: [24.6, 56.8],
@@ -210,6 +211,8 @@ const CITY_COORDS: Record<string, [number, number]> = {
   "london|CA": [-81.245, 42.985],
   "peace river|CA": [-117.29, 56.235],
   "vancouver|CA": [-123.121, 49.283],
+  "pristina|XK": [21.165, 42.662],
+  "prishtina|XK": [21.165, 42.662],
   // Amérique du Sud
   "varginha|BR": [-45.43, -21.551],
   "bauru|BR": [-49.06, -22.315],

@@ -178,6 +178,63 @@ const PAYPAL_MODAL_COPY: Record<
     success: (a, h) =>
       `Платёж PayPal (${a}) отмечен! Наша команда проверит поступление на paypal.me/${h} и вскоре активирует ваш аккаунт.`,
   },
+  de: {
+    close: "Schließen",
+    subtitle:
+      "Zahle direkt über unseren offiziellen PayPal-Link und bestätige unten, um deinen Zugang zu aktivieren.",
+    step1: "1. Kopiere deine Referenz (füge sie in die PayPal-Notiz ein)",
+    copy: "Kopieren",
+    copied: "Kopiert!",
+    step2: (a) => `2. Sende ${a} auf PayPal`,
+    openBtn: (h, a) => `Öffne paypal.me/${h} (${a})`,
+    step3: "3. Bestätige, sobald die Zahlung gesendet wurde",
+    emailPh: "Deine PayPal-E-Mail oder Kontoname (empfohlen)",
+    notePh: "PayPal-Transaktions-ID oder Notiz (optional)",
+    submit: "Ich habe die PayPal-Zahlung abgeschlossen",
+    submitting: "Wird gesendet…",
+    errGeneric: "Zahlung konnte nicht erfasst werden.",
+    errNetwork: "Netzwerkfehler. Bitte versuche es erneut.",
+    success: (a, h) =>
+      `PayPal-Zahlung (${a}) gemeldet! Unser Team überprüft den Eingang auf paypal.me/${h} und wird dein Konto in Kürze aktivieren.`,
+  },
+  it: {
+    close: "Chiudi",
+    subtitle:
+      "Paga direttamente tramite il nostro link ufficiale PayPal, poi conferma qui sotto per attivare il tuo accesso.",
+    step1: "1. Copia il tuo riferimento (incollalo nella nota di PayPal)",
+    copy: "Copia",
+    copied: "Copiato!",
+    step2: (a) => `2. Invia ${a} su PayPal`,
+    openBtn: (h, a) => `Apri paypal.me/${h} (${a})`,
+    step3: "3. Conferma una volta inviata la pagamento",
+    emailPh: "La tua email PayPal o nome account (consigliato)",
+    notePh: "ID transazione PayPal o nota (opzionale)",
+    submit: "Ho completato il pagamento PayPal",
+    submitting: "Invio in corso…",
+    errGeneric: "Impossibile registrare il tuo pagamento.",
+    errNetwork: "Errore di rete. Riprova per favore.",
+    success: (a, h) =>
+      `Pagamento PayPal (${a}) segnalato! Il nostro team sta verificando la ricezione su paypal.me/${h} e attiverà il tuo account a breve.`,
+  },
+  nl: {
+    close: "Sluiten",
+    subtitle:
+      "Betaal direct via onze officiële PayPal-link en bevestig hieronder om je toegang te activeren.",
+    step1: "1. Kopieer je referentie (plak deze in de PayPal-opmerking)",
+    copy: "Kopiëren",
+    copied: "Gekopieerd!",
+    step2: (a) => `2. Stuur ${a} via PayPal`,
+    openBtn: (h, a) => `Open paypal.me/${h} (${a})`,
+    step3: "3. Bevestig zodra de betaling is verzonden",
+    emailPh: "Je PayPal-e-mail of accountnaam (aanbevolen)",
+    notePh: "PayPal-transactie-ID of opmerking (optioneel)",
+    submit: "Ik heb de PayPal-betaling voltooid",
+    submitting: "Verzenden…",
+    errGeneric: "Kan je betaling niet registreren.",
+    errNetwork: "Netwerkfout. Probeer het opnieuw.",
+    success: (a, h) =>
+      `PayPal-betaling (${a}) gerapporteerd! Ons team controleert de ontvangst op paypal.me/${h} en zal je account binnenkort activeren.`,
+  },
 };
 
 export interface PayPalMeSession {

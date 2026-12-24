@@ -27,6 +27,7 @@ import { BrandHeader } from "@/components/BrandHeader";
 import { usePanelI18n } from "@/components/PanelI18nProvider";
 import { PayPalMeModal, type PayPalMeSession } from "@/components/PayPalMeModal";
 import { getLicenseImagePath } from "@/lib/portal-packs";
+import { normalizePlaylistUrl } from "@/lib/playlist-url";
 import {
   formatDateFr,
   formatMacInput,
@@ -107,6 +108,7 @@ function PortalContent() {
   const [plSuccessName, setPlSuccessName] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmRegenKey, setConfirmRegenKey] = useState(false);
+  const [showSecurityInfo, setShowSecurityInfo] = useState(false);
 
   // Voucher state
   const [voucherCode, setVoucherCode] = useState("");
@@ -217,10 +219,7 @@ function PortalContent() {
   }
 
   function normalizeUrlInput(raw: string): string {
-    const trimmed = raw.trim();
-    if (!trimmed) return "";
-    if (/^https?:\/\//i.test(trimmed)) return trimmed;
-    return `http://${trimmed}`;
+    return normalizePlaylistUrl(raw);
   }
 
   function startEditPlaylist(pl: PortalData["playlists"][number]) {
@@ -358,7 +357,7 @@ function PortalContent() {
       const res = await fetch("/api/portal/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan_code: planCode, provider }),
+        body: JSON.stringify({ plan_code: planCode, provider, lang }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -508,9 +507,13 @@ function PortalContent() {
   }
 
   const { device, playlists, plans, providers } = data;
+  const isPs5LongTrial =
+    device.platform === "ps5" ||
+    (device.days_remaining !== null && device.days_remaining > 30);
+  const trialTotalDays = isPs5LongTrial ? 365 : 14;
   const trialPct =
     device.status === "trial" && device.days_remaining !== null
-      ? Math.max(4, Math.min(100, Math.round((device.days_remaining / 14) * 100)))
+      ? Math.max(4, Math.min(100, Math.round((device.days_remaining / trialTotalDays) * 100)))
       : 0;
 
   return (
@@ -614,7 +617,9 @@ function PortalContent() {
             <div className="mt-6 rounded-2xl border border-white/[0.08] bg-black/20 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-medium text-[#c5d9e8]">
-                  Période d&apos;essai gratuite (14 jours)
+                  {isPs5LongTrial
+                    ? "Offre PS5 — 1 an gratuit inclus"
+                    : "Période d'essai gratuite (14 jours)"}
                 </span>
                 <span className="font-semibold text-white">
                   {device.days_remaining} jour(s) restant(s) — fin le {formatDateFr(device.trial_ends_at)}
@@ -684,6 +689,7 @@ function PortalContent() {
           <section className="grid gap-4 lg:grid-cols-3">
             {plans.map((plan) => {
               const isLifetime = plan.code === "b2c_lifetime";
+              const is1yAlreadyActive = !isLifetime && device.status === "active_1y";
               const planImage = getLicenseImagePath(
                 isLifetime ? "b2c_lifetime" : "b2c_1y",
                 lang
@@ -691,8 +697,12 @@ function PortalContent() {
               return (
                 <div
                   key={plan.id}
-                  className={`group flex flex-col justify-between rounded-[28px] border bg-white/[0.03] p-6 backdrop-blur-2xl transition hover:bg-white/[0.045] ${
-                    isLifetime ? "border-white/20" : "border-white/[0.09]"
+                  className={`group flex flex-col justify-between rounded-[28px] border p-6 backdrop-blur-2xl transition ${
+                    is1yAlreadyActive
+                      ? "border-emerald-400/35 bg-emerald-500/[0.04]"
+                      : isLifetime
+                      ? "border-white/20 bg-white/[0.03] hover:bg-white/[0.045]"
+                      : "border-white/[0.09] bg-white/[0.03] hover:bg-white/[0.045]"
                   }`}
                 >
                   <div>
@@ -705,9 +715,16 @@ function PortalContent() {
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <h2 className="text-base font-semibold tracking-tight text-white">{plan.label}</h2>
-                      <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-[#c5d9e8]">
-                        {isLifetime ? "-38%" : "-40%"}
-                      </span>
+                      {is1yAlreadyActive ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                          <ShieldCheck className="h-3 w-3" />
+                          Active
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-[#c5d9e8]">
+                          {isLifetime ? "-38%" : "-40%"}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">{plan.description}</p>
                     <div className="mt-5 flex items-baseline gap-2">
@@ -724,6 +741,13 @@ function PortalContent() {
                   </div>
 
                   <div className="mt-6 space-y-2.5">
+                    {is1yAlreadyActive ? (
+                      <div className="flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/15 py-3 text-sm font-semibold text-emerald-200">
+                        <ShieldCheck className="h-4 w-4 text-emerald-300" />
+                        Licence 1 An déjà active
+                      </div>
+                    ) : (
+                    <>
                     <button
                       type="button"
                       disabled={!providers.stripe || checkoutBusy !== null}
@@ -756,6 +780,8 @@ function PortalContent() {
                       <p className="text-center text-[11px] text-amber-300/90">
                         Configurez vos clés Stripe / PayPal dans .env.local pour activer le paiement en ligne.
                       </p>
+                    )}
+                    </>
                     )}
                   </div>
                 </div>
@@ -861,10 +887,14 @@ function PortalContent() {
                   type="text"
                   inputMode="url"
                   dir="ltr"
-                  required
+                  required={!editingPlaylistId}
                   value={plUrl}
                   onChange={(e) => setPlUrl(e.target.value)}
-                  placeholder="https://fournisseur.example/playlist.m3u"
+                  placeholder={
+                    editingPlaylistId
+                      ? "Laisser inchangé ou saisir une nouvelle URL M3U"
+                      : "https://fournisseur.example/playlist.m3u"
+                  }
                   className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 focus:bg-black/45"
                 />
               ) : (
@@ -937,6 +967,11 @@ function PortalContent() {
                   : "Envoyer sur mon appareil"}
               </button>
 
+              <p className="flex items-center justify-center gap-1.5 pt-0.5 text-center text-[11px] text-[#7a89a6]">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400/75" />
+                <span>Identifiants chiffrés (AES-256) · Mot de passe masqué après l&apos;envoi</span>
+              </p>
+
               {plSaving && (
                 <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
                   <div className="flex items-center justify-between text-[11px] font-medium text-[#c5d9e8]">
@@ -990,8 +1025,22 @@ function PortalContent() {
                 <span>Playlists synchronisées</span>
                 <span data-no-i18n className="text-[#8e9bb5]">({playlists.length})</span>
               </h2>
-              <span className="text-xs text-[#6e7e99]">AES-256-GCM</span>
+              <button
+                type="button"
+                onClick={() => setShowSecurityInfo((v) => !v)}
+                aria-expanded={showSecurityInfo}
+                className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-[#8e9bb5] transition hover:border-white/20 hover:text-white"
+              >
+                <Lock className="h-3 w-3 text-emerald-400/80" />
+                <span data-no-i18n>AES-256-GCM</span>
+              </button>
             </div>
+
+            {showSecurityInfo && (
+              <div className="mt-3 rounded-2xl border border-white/[0.08] bg-black/25 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#9fb0cc]">
+                Vos liens M3U et identifiants Xtream sont transmis en HTTPS et chiffrés (AES-256-GCM) en base de données. Le mot de passe est masqué et l&apos;accès est strictement limité à votre appareil authentifié.
+              </div>
+            )}
 
             {playlists.length === 0 ? (
               <div className="mt-6 rounded-2xl border border-dashed border-white/[0.1] p-10 text-center text-sm text-[#8e9bb5]">

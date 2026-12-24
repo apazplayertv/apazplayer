@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getPortalDevice } from "@/lib/auth";
 import { computeEffectiveLicense, decryptJson } from "@/lib/crypto";
 import { getPayPalMeHandle, getPayPalMode, isPayPalConfigured } from "@/lib/payments/paypal";
+import { maskPlaylistUrl } from "@/lib/playlist-url";
 import { isStripeConfigured } from "@/lib/payments/stripe";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DevicePlaylistRow, PlaylistPayload } from "@/lib/types";
@@ -49,7 +50,7 @@ export async function GET() {
       host_preview: row.host_preview,
       is_locked_by_reseller: row.is_locked_by_reseller,
       has_pin: Boolean(row.pin_hash),
-      url: decrypted.type === "m3u" ? (row.is_locked_by_reseller ? "••••••••" : decrypted.url) : undefined,
+      url: decrypted.type === "m3u" ? (row.is_locked_by_reseller ? "••••••••" : maskPlaylistUrl(decrypted.url)) : undefined,
       server: decrypted.type === "xtream" ? (row.is_locked_by_reseller ? "••••••••" : decrypted.server) : undefined,
       username: decrypted.type === "xtream" ? (row.is_locked_by_reseller ? "••••" : decrypted.username) : undefined,
       password: decrypted.type === "xtream" ? "••••••••" : undefined,

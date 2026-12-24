@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Activity,
@@ -12,7 +12,6 @@ import {
   BarChart3,
   Check,
   CheckCircle2,
-  ChevronDown,
   Coins,
   CreditCard,
   Download,
@@ -25,14 +24,16 @@ import {
   Mail,
   Megaphone,
   MessageSquare,
-  MoreHorizontal,
   Phone,
   Plus,
+  Radio,
+  RefreshCw,
   RotateCcw,
   Search,
   Send,
   Settings,
   Shield,
+  ShieldAlert,
   SlidersHorizontal,
   Ticket,
   TrendingUp,
@@ -42,13 +43,16 @@ import {
   X,
 } from "lucide-react";
 import { BrandHeader } from "@/components/BrandHeader";
+import { ApazBirdLoader } from "@/components/ApazBirdLoader";
 import { AdminMfaModal } from "@/components/AdminMfaModal";
 import { AdminSupportTab } from "@/components/AdminSupportTab";
 import { AdminMailTab } from "@/components/AdminMailTab";
 import { AdminVipCodesTab } from "@/components/AdminVipCodesTab";
-import { AdminVipBonusPanel } from "@/components/AdminVipBonusPanel";
 import { AdminVipReviewsPanel } from "@/components/AdminVipReviewsPanel";
+import { AdminVipAnalyticsPanel } from "@/components/AdminVipAnalyticsPanel";
+import { AdminActiveVipBubble } from "@/components/AdminActiveVipBubble";
 import { AdminWorldMap } from "@/components/AdminWorldMap";
+import { CountryFlag } from "@/components/CountryFlag";
 import { AdminInsightsPanel } from "@/components/AdminInsightsPanel";
 import { AdminDeviceDrawer } from "@/components/AdminDeviceDrawer";
 import { AdminUpdateBroadcastModal } from "@/components/AdminUpdateBroadcastModal";
@@ -57,10 +61,15 @@ import {
   type CustomerEmailTarget,
 } from "@/components/AdminCustomerEmailModal";
 import { AdminDailyBrief } from "@/components/AdminDailyBrief";
+import { AdminLivePanel } from "@/components/AdminLivePanel";
+import { AdminSecurityPanel } from "@/components/AdminSecurityPanel";
 import {
   AdminVipOrdersAlert,
+  playMessageNotificationChime,
   playOrderNotificationChime,
   unlockOrderAudio,
+  type AdminVipBonusClaim,
+  type AdminVipBonusFollowup,
   type AdminVipOrder,
 } from "@/components/AdminVipOrdersAlert";
 import {
@@ -76,6 +85,9 @@ interface AdminOverview {
     total_devices: number;
     trial_devices: number;
     active_1y: number;
+    paid_1y?: number;
+    free_ps5_1y?: number;
+    paid_devices?: number;
     active_lifetime: number;
     expired_devices: number;
     banned_devices: number;
@@ -114,6 +126,7 @@ interface AdminOverview {
     local_xtream_count: number;
     local_m3u_count: number;
     effective_status: string;
+    is_ps5_free_offer?: boolean;
     days_remaining: number | null;
     trial_ends_at: string;
     license_expires_at: string | null;
@@ -139,6 +152,7 @@ interface AdminOverview {
     status: string;
     credits_amount: number;
     customer_email: string | null;
+    customer_name?: string | null;
     device_id?: string | null;
     mac_address: string | null;
     device_country_code?: string | null;
@@ -153,6 +167,7 @@ interface AdminOverview {
     device_handshake_count?: number | null;
     device_effective_status?: string | null;
     reseller_name: string | null;
+    admin_seen_at?: string | null;
     created_at: string;
     completed_at: string | null;
   }>;
@@ -165,6 +180,7 @@ interface AdminOverview {
     status: string;
     credits_amount: number;
     customer_email: string | null;
+    customer_name?: string | null;
     device_id?: string | null;
     mac_address: string | null;
     device_country_code?: string | null;
@@ -183,10 +199,32 @@ interface AdminOverview {
     payer_note: string | null;
     created_at: string;
   }>;
+  pending_stripe_payments?: Array<{
+    id: string;
+    provider: string;
+    provider_order_id?: string | null;
+    kind: string;
+    amount_cents: number;
+    currency: string;
+    status: string;
+    credits_amount: number;
+    customer_email: string | null;
+    customer_name?: string | null;
+    device_id?: string | null;
+    mac_address: string | null;
+    device_platform?: string | null;
+    device_effective_status?: string | null;
+    reseller_name: string | null;
+    pack_label?: string | null;
+    created_at: string;
+  }>;
   vouchers: Array<{
     id: string;
     code: string;
     plan: string;
+    redeemed_by_device_id?: string | null;
+    redeemed_by_member_code?: string | null;
+    redeemed_by_mac?: string | null;
     redeemed_at: string | null;
     note: string;
     created_at: string;
@@ -228,9 +266,11 @@ interface AdminOverview {
     created_at: string;
   }>;
   vip_orders?: AdminVipOrder[];
+  vip_bonus_claims?: AdminVipBonusClaim[];
+  vip_bonus_followups?: AdminVipBonusFollowup[];
 }
 
-type AdminTab = "home" | "devices" | "payments" | "support" | "mail" | "vip" | "resellers" | "vouchers" | "pricing" | "audit";
+type AdminTab = "home" | "live" | "devices" | "payments" | "support" | "mail" | "vip" | "resellers" | "vouchers" | "pricing" | "security" | "audit";
 type SourceFilter = "all" | "with" | "without" | "xtream" | "m3u" | "portal";
 type ActivityFilter = "all" | "24h" | "7d" | "inactive_7d" | "engaged" | "vip_visited";
 type ExpiryFilter = "all" | "3d" | "7d";
@@ -317,6 +357,7 @@ function getDeviceBehaviorDiagnostic(d: {
   playlists_count: number;
   local_sources_count: number;
   effective_status: string;
+  is_ps5_free_offer?: boolean;
   created_at: string;
   last_seen_at: string;
 }): { label: string; tone: string; title: string; spanLabel: string | null } | null {
@@ -324,7 +365,9 @@ function getDeviceBehaviorDiagnostic(d: {
   const lastMs = Date.parse(d.last_seen_at || "");
   const opens = d.handshake_count || 1;
   const sources = getDeviceTotalSources(d);
-  const isPaid = d.effective_status === "active_1y" || d.effective_status === "active_lifetime";
+  const isPaid =
+    !d.is_ps5_free_offer &&
+    (d.effective_status === "active_1y" || d.effective_status === "active_lifetime");
   const spanMin =
     Number.isFinite(createdMs) && Number.isFinite(lastMs)
       ? Math.max(0, Math.round((lastMs - createdMs) / 60_000))
@@ -345,7 +388,7 @@ function getDeviceBehaviorDiagnostic(d: {
       label: "Payé · 0 playlist",
       tone: "border-amber-400/40 bg-amber-500/15 text-amber-200",
       title:
-        "Licence payante active sans playlist remontée (ajoutée sans redémarrer l'app, ou client sans abonnement IPTV).",
+        "Licence payante active sans playlist remontée (ajoutée sans redémarrer l'app, ou client sans abonnement).",
       spanLabel,
     };
   }
@@ -396,27 +439,58 @@ export default function AdminPage() {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<AdminTab>("home");
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const [reloading, setReloading] = useState(false);
+
+  // Restore the active tab after clicking the header reload button
+  useEffect(() => {
+    try {
+      const savedTab = window.sessionStorage.getItem("apaz_admin_reload_tab_v1");
+      if (savedTab) {
+        window.sessionStorage.removeItem("apaz_admin_reload_tab_v1");
+        const validTabs: AdminTab[] = [
+          "home",
+          "live",
+          "devices",
+          "payments",
+          "support",
+          "mail",
+          "vip",
+          "resellers",
+          "vouchers",
+          "pricing",
+          "security",
+          "audit",
+        ];
+        if (validTabs.includes(savedTab as AdminTab)) {
+          setTab(savedTab as AdminTab);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const handleReloadPage = useCallback(() => {
+    if (reloading) return;
+    setReloading(true);
+    try {
+      window.sessionStorage.setItem("apaz_admin_reload_tab_v1", tab);
+    } catch {
+      // Ignore storage errors
+    }
+    window.location.reload();
+  }, [reloading, tab]);
   const [supportUnread, setSupportUnread] = useState(0);
   const [mailUnread, setMailUnread] = useState(0);
+  const [liveCountOverride, setLiveCountOverride] = useState<number | null>(null);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | "unsupported">("unsupported");
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
   const knownOrderKeysRef = useRef<Set<string> | null>(null);
+  const knownDeviceIdsRef = useRef<Set<string> | null>(null);
   const prevSupportUnreadRef = useRef<number | null>(null);
   const knownTicketTimestampsRef = useRef<Map<string, string> | null>(null);
-
-  // Close "Plus" dropdown when clicking outside
-  useEffect(() => {
-    if (!moreMenuOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
-        setMoreMenuOpen(false);
-      }
-    };
-    window.addEventListener("pointerdown", onPointerDown);
-    return () => window.removeEventListener("pointerdown", onPointerDown);
-  }, [moreMenuOpen]);
 
   // Unlock Web Audio on first user interaction so alert chimes always play reliably
   useEffect(() => {
@@ -426,9 +500,13 @@ export default function AdminPage() {
     };
     window.addEventListener("pointerdown", onFirstGesture, { passive: true });
     window.addEventListener("keydown", onFirstGesture, { passive: true });
+    window.addEventListener("touchstart", onFirstGesture, { passive: true });
+    window.addEventListener("click", onFirstGesture, { passive: true });
     return () => {
       window.removeEventListener("pointerdown", onFirstGesture);
       window.removeEventListener("keydown", onFirstGesture);
+      window.removeEventListener("touchstart", onFirstGesture);
+      window.removeEventListener("click", onFirstGesture);
     };
   }, []);
 
@@ -478,8 +556,8 @@ export default function AdminPage() {
         knownTicketTimestampsRef.current = nextMap;
 
         if (newlyUpdatedUnread.length > 0) {
-          if (soundEnabled) {
-            playOrderNotificationChime();
+          if (soundEnabledRef.current) {
+            playMessageNotificationChime();
           }
           if (
             typeof window !== "undefined" &&
@@ -523,15 +601,31 @@ export default function AdminPage() {
 
     void pollTickets();
     pollMail();
-    const ticketTimer = window.setInterval(pollTickets, 15_000);
-    const mailTimer = window.setInterval(pollMail, 60_000);
+    const ticketTimer = window.setInterval(() => {
+      if (!document.hidden) void pollTickets();
+    }, 45_000);
+    const mailTimer = window.setInterval(() => {
+      if (!document.hidden) pollMail();
+    }, 120_000);
+    const onVis = () => {
+      if (!document.hidden) {
+        void pollTickets();
+        pollMail();
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
     return () => {
       active = false;
       window.clearInterval(ticketTimer);
       window.clearInterval(mailTimer);
+      document.removeEventListener("visibilitychange", onVis);
     };
-  }, [soundEnabled]);
+  }, []);
   const [q, setQ] = useState("");
+  const [extraDevices, setExtraDevices] = useState<AdminOverview["devices"]>([]);
+  const [loadingMoreDevices, setLoadingMoreDevices] = useState(false);
+  const [remoteSearchDevices, setRemoteSearchDevices] = useState<AdminOverview["devices"] | null>(null);
+  const [remoteSearchLoading, setRemoteSearchLoading] = useState(false);
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [platformFilter, setPlatformFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -557,6 +651,7 @@ export default function AdminPage() {
   const [hideReviewBots, setHideReviewBots] = useState(true);
   const [seenDeviceIds, setSeenDeviceIds] = useState<Set<string> | null>(null);
   const [seenPaymentIds, setSeenPaymentIds] = useState<Set<string> | null>(null);
+  const syncedSeenPaymentIdsRef = useRef<Set<string>>(new Set());
   const [banner, setBanner] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -585,6 +680,67 @@ export default function AdminPage() {
   const [vPlan, setVPlan] = useState<"1y" | "lifetime">("lifetime");
   const [vQty, setVQty] = useState(5);
   const [vNote, setVNote] = useState("");
+  const [vActivateNow, setVActivateNow] = useState(false);
+  const [vMemberQuery, setVMemberQuery] = useState("");
+  const [vMemberResults, setVMemberResults] = useState<
+    Array<{
+      id: string;
+      mac_address: string;
+      member_code: string | null;
+      contact_name: string | null;
+      contact_email: string | null;
+      note: string | null;
+      platform: string | null;
+      effective_status: string;
+    }>
+  >([]);
+  const [vMemberLoading, setVMemberLoading] = useState(false);
+  const [vSelectedMember, setVSelectedMember] = useState<{
+    id: string;
+    mac_address: string;
+    member_code: string | null;
+    contact_name: string | null;
+    contact_email: string | null;
+    note: string | null;
+    platform: string | null;
+    effective_status: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (tab !== "vouchers" || vSelectedMember) {
+      setVMemberResults([]);
+      setVMemberLoading(false);
+      return;
+    }
+    const q = vMemberQuery.trim();
+    if (q.length < 2) {
+      setVMemberResults([]);
+      setVMemberLoading(false);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setVMemberLoading(true);
+      try {
+        const res = await fetch(`/api/admin/devices?q=${encodeURIComponent(q)}&limit=8`, {
+          cache: "no-store",
+        });
+        if (!res.ok || cancelled) return;
+        const json = await res.json();
+        if (!cancelled && Array.isArray(json.devices)) {
+          setVMemberResults(json.devices);
+        }
+      } catch {
+        // ignore transient errors
+      } finally {
+        if (!cancelled) setVMemberLoading(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [tab, vMemberQuery, vSelectedMember]);
 
   // New App form
   const [appId, setAppId] = useState("");
@@ -627,24 +783,85 @@ export default function AdminPage() {
   useEffect(() => {
     loadOverview();
     const id = window.setInterval(() => {
-      loadOverview();
-    }, 20_000);
+      // Poll every 60s when visible, and skip background spikes (visibilitychange refreshes immediately)
+      if (!document.hidden) loadOverview();
+    }, 60_000);
+    const bgId = window.setInterval(() => {
+      // Light background heartbeat every 3 min so VIP orders still alert in the background
+      if (document.hidden) loadOverview();
+    }, 180_000);
     const onVis = () => {
       if (!document.hidden) loadOverview();
     };
     document.addEventListener("visibilitychange", onVis);
     return () => {
       window.clearInterval(id);
+      window.clearInterval(bgId);
       document.removeEventListener("visibilitychange", onVis);
     };
   }, [loadOverview]);
 
-  // Detect brand-new VIP orders or fresh Stripe confirmations -> chime + browser notification + tab title
+  // Browser notification alert for newly arriving devices (sound intentionally disabled)
+  useEffect(() => {
+    const devices = data?.devices || [];
+    if (devices.length === 0) return;
+
+    if (knownDeviceIdsRef.current === null) {
+      knownDeviceIdsRef.current = new Set(devices.map((d) => d.id));
+      return;
+    }
+
+    const known = knownDeviceIdsRef.current;
+    const newcomers: AdminOverview["devices"] = [];
+    for (const d of devices) {
+      if (!known.has(d.id)) {
+        known.add(d.id);
+        newcomers.push(d);
+      }
+    }
+
+    if (newcomers.length === 0) return;
+
+    if (
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      window.Notification.permission === "granted"
+    ) {
+      const first = newcomers[0];
+      const platLabel = formatPlatformLabel(getDevicePlatformKey(first));
+      const loc = [first.city, first.country_code].filter(Boolean).join(", ");
+      const title =
+        newcomers.length === 1
+          ? `📱 Nouvel appareil — ${platLabel}`
+          : `📱 ${newcomers.length} nouveaux appareils (${platLabel}…)`;
+      const body = [loc || null, first.mac_address || null].filter(Boolean).join(" · ") || "Nouvelle arrivée détectée.";
+      try {
+        const n = new window.Notification(title, {
+          body,
+          icon: "/apaz-bird.svg",
+          tag: newcomers.length === 1 ? `apaz-device-${first.id}` : "apaz-device-batch",
+        });
+        n.onclick = () => {
+          window.focus();
+          setTab("devices");
+          if (newcomers.length === 1) {
+            setSelectedDeviceId(first.id);
+          }
+          n.close();
+        };
+      } catch {
+        // ignore notification errors
+      }
+    }
+  }, [data?.devices]);
+
+  // Detect brand-new VIP orders, 24h trial requests, or fresh Stripe/PayPal confirmations -> chime + browser notification + tab title
   useEffect(() => {
     if (!data) return;
     const orders = data.vip_orders || [];
+    const bonusClaims = data.vip_bonus_claims || [];
     const pendingPaypal = data.pending_payments || [];
-    const totalPending = orders.length + pendingPaypal.length;
+    const totalPending = orders.length + bonusClaims.length + pendingPaypal.length;
 
     // Update browser tab title so pending orders and unread messages are impossible to miss
     if (typeof document !== "undefined") {
@@ -661,6 +878,9 @@ export default function AdminPage() {
     for (const o of orders) {
       currentKeys.add(`vip:${o.ticket_id}:${o.stripe_paid ? "paid" : "open"}`);
     }
+    for (const c of bonusClaims) {
+      currentKeys.add(`bonus:${c.id}`);
+    }
     for (const p of pendingPaypal) {
       currentKeys.add(`pp:${p.id}`);
     }
@@ -673,14 +893,23 @@ export default function AdminPage() {
     const newlyArrivedVip = orders.filter(
       (o) => !knownOrderKeysRef.current!.has(`vip:${o.ticket_id}:${o.stripe_paid ? "paid" : "open"}`)
     );
+    const newlyArrivedBonus = bonusClaims.filter(
+      (c) => !knownOrderKeysRef.current!.has(`bonus:${c.id}`)
+    );
     const newlyArrivedPaypal = pendingPaypal.filter(
       (p) => !knownOrderKeysRef.current!.has(`pp:${p.id}`)
     );
     knownOrderKeysRef.current = currentKeys;
 
-    if (newlyArrivedVip.length === 0 && newlyArrivedPaypal.length === 0) return;
+    if (
+      newlyArrivedVip.length === 0 &&
+      newlyArrivedBonus.length === 0 &&
+      newlyArrivedPaypal.length === 0
+    ) {
+      return;
+    }
 
-    if (soundEnabled) {
+    if (soundEnabledRef.current) {
       playOrderNotificationChime();
     }
 
@@ -690,11 +919,14 @@ export default function AdminPage() {
       window.Notification.permission === "granted"
     ) {
       const firstVip = newlyArrivedVip[0];
+      const firstBonus = newlyArrivedBonus[0];
       const title = firstVip
         ? firstVip.stripe_paid
           ? `📦 NOUVELLE COMMANDE PASS VIP — ${firstVip.plan_label || firstVip.ticket_code}`
           : `🔔 Nouvelle commande Pass VIP — ${firstVip.plan_label || firstVip.ticket_code}`
-        : `💳 Nouveau paiement PayPal.Me à valider`;
+        : firstBonus
+          ? `🎁 Demande d'essai Pass VIP 24 h — ${firstBonus.contact_name || firstBonus.member_code}`
+          : `💳 Nouveau paiement PayPal.Me à valider`;
       const body = firstVip
         ? [
             `N° ${firstVip.ticket_code}`,
@@ -704,12 +936,25 @@ export default function AdminPage() {
           ]
             .filter(Boolean)
             .join(" · ")
-        : `${newlyArrivedPaypal.length} déclaration(s) PayPal.Me en attente dans votre panel.`;
+        : firstBonus
+          ? [
+              firstBonus.member_code,
+              firstBonus.mac_address,
+              firstBonus.contact_email,
+              firstBonus.contact_phone || null,
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : `${newlyArrivedPaypal.length} déclaration(s) PayPal.Me en attente dans votre panel.`;
       try {
         const n = new window.Notification(title, {
           body,
           icon: "/apaz-bird.svg",
-          tag: firstVip ? `apaz-vip-${firstVip.ticket_id}` : "apaz-paypal-pending",
+          tag: firstVip
+            ? `apaz-vip-${firstVip.ticket_id}`
+            : firstBonus
+              ? `apaz-bonus-${firstBonus.id}`
+              : "apaz-paypal-pending",
         });
         n.onclick = () => {
           window.focus();
@@ -719,7 +964,7 @@ export default function AdminPage() {
         // ignore notification errors
       }
     }
-  }, [data, soundEnabled, supportUnread]);
+  }, [data, supportUnread]);
 
   // Keep prevSupportUnreadRef synced without double-chiming (ticket poller handles chimes + follow-up replies)
   useEffect(() => {
@@ -875,15 +1120,61 @@ export default function AdminPage() {
     e.preventDefault();
     setBusy(true);
     setBanner(null);
+    const hasMemberTarget = Boolean(vSelectedMember || vMemberQuery.trim());
     try {
+      const payload: {
+        plan: "1y" | "lifetime";
+        quantity: number;
+        note: string;
+        member_code?: string;
+        device_id?: string;
+        activate_immediately?: boolean;
+      } = {
+        plan: vPlan,
+        quantity: hasMemberTarget ? 1 : Number(vQty),
+        note: vNote,
+      };
+      if (vSelectedMember) {
+        payload.device_id = vSelectedMember.id;
+        payload.member_code = vSelectedMember.member_code || vSelectedMember.mac_address;
+        payload.activate_immediately = vActivateNow;
+      } else if (vMemberQuery.trim()) {
+        payload.member_code = vMemberQuery.trim();
+        payload.activate_immediately = vActivateNow;
+      }
+
       const res = await fetch("/api/admin/vouchers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: vPlan, quantity: Number(vQty), note: vNote }),
+        body: JSON.stringify(payload),
       });
       const json = await res.json();
       if (!res.ok) {
         setBanner({ kind: "err", text: json.error || "Génération impossible." });
+      } else if (json.gifted) {
+        const code = json.vouchers?.[0]?.code || "";
+        const label = json.gifted.plan === "lifetime" ? "À vie" : "1 An";
+        setBanner({
+          kind: "ok",
+          text: `Voucher ${code} (${label}) offert et affiché en disponible sur le profil ${json.gifted.member_code}.`,
+        });
+        setVMemberQuery("");
+        setVSelectedMember(null);
+        setVMemberResults([]);
+        setVNote("");
+        await loadOverview();
+      } else if (json.activated) {
+        const code = json.vouchers?.[0]?.code || "";
+        const label = json.activated.plan === "lifetime" ? "À vie" : "1 An";
+        setBanner({
+          kind: "ok",
+          text: `Voucher ${code} généré et activé directement sur ${json.activated.member_code} (${label}).`,
+        });
+        setVMemberQuery("");
+        setVSelectedMember(null);
+        setVMemberResults([]);
+        setVNote("");
+        await loadOverview();
       } else {
         setBanner({ kind: "ok", text: `${json.vouchers.length} code(s) voucher généré(s).` });
         await loadOverview();
@@ -1075,7 +1366,99 @@ export default function AdminPage() {
     }
   }
 
-  const allDevices = data?.devices ?? [];
+  const loadedBaseDevices = useMemo(() => {
+    const base = data?.devices ?? [];
+    if (extraDevices.length === 0) return base;
+    const seen = new Set(base.map((d) => d.id));
+    const merged = [...base];
+    for (const d of extraDevices) {
+      if (!seen.has(d.id)) {
+        seen.add(d.id);
+        merged.push(d);
+      }
+    }
+    return merged;
+  }, [data?.devices, extraDevices]);
+
+  const totalDevicesInDb = data?.kpis.total_devices ?? loadedBaseDevices.length;
+  const hasMoreDevicesToLoad = loadedBaseDevices.length < totalDevicesInDb;
+
+  // Server-side search across the entire database when there are more devices than loaded locally
+  useEffect(() => {
+    const trimmed = q.trim();
+    if (trimmed.length < 2 || !hasMoreDevicesToLoad) {
+      setRemoteSearchDevices(null);
+      setRemoteSearchLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setRemoteSearchLoading(true);
+      try {
+        const res = await fetch(
+          `/api/admin/devices?q=${encodeURIComponent(trimmed)}&limit=300`,
+          { cache: "no-store", signal: controller.signal }
+        );
+        if (res.ok) {
+          const json = await res.json();
+          setRemoteSearchDevices(Array.isArray(json.devices) ? json.devices : []);
+        }
+      } catch {
+        // ignore abort / transient network errors
+      } finally {
+        if (!controller.signal.aborted) setRemoteSearchLoading(false);
+      }
+    }, 300);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [q, hasMoreDevicesToLoad]);
+
+  async function handleLoadMoreDevices() {
+    if (loadingMoreDevices || !hasMoreDevicesToLoad) return;
+    setLoadingMoreDevices(true);
+    try {
+      const res = await fetch(
+        `/api/admin/devices?offset=${loadedBaseDevices.length}&limit=300`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        const batch: AdminOverview["devices"] = Array.isArray(json.devices) ? json.devices : [];
+        if (batch.length > 0) {
+          setExtraDevices((prev) => {
+            const seen = new Set(prev.map((d) => d.id));
+            const next = [...prev];
+            for (const d of batch) {
+              if (!seen.has(d.id)) {
+                seen.add(d.id);
+                next.push(d);
+              }
+            }
+            return next;
+          });
+        }
+      }
+    } catch {
+      // ignore transient network error
+    } finally {
+      setLoadingMoreDevices(false);
+    }
+  }
+
+  const allDevices = useMemo(() => {
+    if (!remoteSearchDevices || remoteSearchDevices.length === 0) return loadedBaseDevices;
+    const seen = new Set(loadedBaseDevices.map((d) => d.id));
+    const merged = [...loadedBaseDevices];
+    for (const d of remoteSearchDevices) {
+      if (!seen.has(d.id)) {
+        seen.add(d.id);
+        merged.push(d);
+      }
+    }
+    return merged;
+  }, [loadedBaseDevices, remoteSearchDevices]);
   const allPayments = data?.payments ?? [];
 
   // Initialize seen sets from localStorage once data arrives
@@ -1110,13 +1493,22 @@ export default function AdminPage() {
           const arr = JSON.parse(raw);
           setSeenPaymentIds(new Set(Array.isArray(arr) ? arr : []));
         } else {
-          setSeenPaymentIds(new Set());
+          // First visit / cleared storage: mark payments older than 24h as already seen so only recent arrivals show as new
+          const cutoff = Date.now() - 24 * 3_600_000;
+          const initial = allPayments
+            .filter((p) => {
+              const paidAt = Date.parse(p.completed_at || p.created_at || "");
+              return Number.isFinite(paidAt) && paidAt < cutoff;
+            })
+            .map((p) => p.id);
+          window.localStorage.setItem("apaz_admin_seen_payments_v1", JSON.stringify(initial));
+          setSeenPaymentIds(new Set(initial));
         }
       } catch {
         setSeenPaymentIds(new Set());
       }
     }
-  }, [data, allDevices, seenDeviceIds, seenPaymentIds]);
+  }, [data, allDevices, allPayments, seenDeviceIds, seenPaymentIds]);
 
   const reviewBotsCount = useMemo(
     () => allDevices.filter((d) => Boolean(d.is_review_bot)).length,
@@ -1142,6 +1534,7 @@ export default function AdminPage() {
     if (!seenPaymentIds) return new Set<string>();
     const s = new Set<string>();
     for (const p of allPayments) {
+      if (p.admin_seen_at) continue;
       if (!seenPaymentIds.has(p.id)) s.add(p.id);
     }
     return s;
@@ -1160,15 +1553,42 @@ export default function AdminPage() {
   }
 
   function markPaymentsSeen(ids: string[]) {
-    const next = new Set(seenPaymentIds || []);
-    for (const id of ids) next.add(id);
-    setSeenPaymentIds(next);
-    try {
-      window.localStorage.setItem("apaz_admin_seen_payments_v1", JSON.stringify(Array.from(next)));
-    } catch {
-      // ignore
-    }
+    if (ids.length === 0) return;
+    setSeenPaymentIds((prev) => {
+      const next = new Set(prev || []);
+      for (const id of ids) next.add(id);
+      try {
+        window.localStorage.setItem("apaz_admin_seen_payments_v1", JSON.stringify(Array.from(next)));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+
+    const toSync = ids.filter((id) => !syncedSeenPaymentIdsRef.current.has(id));
+    if (toSync.length === 0) return;
+    for (const id of toSync) syncedSeenPaymentIdsRef.current.add(id);
+
+    fetch("/api/admin/payments/mark-seen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: toSync }),
+    })
+      .then((res) => {
+        if (!res.ok) {
+          for (const id of toSync) syncedSeenPaymentIdsRef.current.delete(id);
+        }
+      })
+      .catch(() => {
+        for (const id of toSync) syncedSeenPaymentIdsRef.current.delete(id);
+      });
   }
+
+  // Automatically clear the completed-payment notification badge once the admin opens the Payments tab
+  useEffect(() => {
+    if (tab !== "payments" || !seenPaymentIds || unseenPaymentIds.size === 0) return;
+    markPaymentsSeen(Array.from(unseenPaymentIds));
+  }, [tab, seenPaymentIds, unseenPaymentIds]);
 
   const selectedDevice = useMemo(
     () => (selectedDeviceId ? allDevices.find((d) => d.id === selectedDeviceId) || null : null),
@@ -1283,7 +1703,12 @@ export default function AdminPage() {
       ) {
         expiringSoon++;
       }
-      if (d.effective_status === "active_1y" || d.effective_status === "active_lifetime") paid++;
+      if (
+        !d.is_ps5_free_offer &&
+        (d.effective_status === "active_1y" || d.effective_status === "active_lifetime")
+      ) {
+        paid++;
+      }
     }
 
     return { total: baseList.length, withPlaylist, hotProspects, expiringSoon, paid };
@@ -1391,7 +1816,14 @@ export default function AdminPage() {
 
       if (statusFilter !== "all") {
         if (statusFilter === "paid") {
-          if (d.effective_status !== "active_1y" && d.effective_status !== "active_lifetime") return false;
+          if (
+            d.is_ps5_free_offer ||
+            (d.effective_status !== "active_1y" && d.effective_status !== "active_lifetime")
+          ) {
+            return false;
+          }
+        } else if (statusFilter === "free_ps5") {
+          if (!d.is_ps5_free_offer) return false;
         } else if (d.effective_status !== statusFilter) {
           return false;
         }
@@ -1476,7 +1908,7 @@ export default function AdminPage() {
     return (
       <div className="min-h-screen">
         <BrandHeader />
-        <div className="py-24 text-center text-sm text-[#8e9bb5]">Chargement Super-Admin…</div>
+        <ApazBirdLoader label="Chargement en cours…" />
       </div>
     );
   }
@@ -1490,26 +1922,51 @@ export default function AdminPage() {
       ? data.pending_payments?.length || 0
       : unseenPaymentIds.size;
 
-  const secondaryTabs: Array<{
+  const liveCount15m =
+    liveCountOverride !== null
+      ? liveCountOverride
+      : (data.devices || []).filter((d) => {
+          if (d.is_review_bot) return false;
+          const ts = Date.parse(d.last_seen_at || "");
+          return Number.isFinite(ts) && Date.now() - ts <= 15 * 60_000;
+        }).length;
+
+  const allNavTabs: Array<{
     id: AdminTab;
     label: string;
-    icon: typeof Mail;
+    title: string;
+    icon: typeof Home;
     badge?: number;
+    badgeTone?: "amber" | "cyan" | "emerald";
   }> = [
-    { id: "mail", label: "Boîte Mail", icon: Mail, badge: mailUnread },
-    { id: "vip", label: "Accès VIP", icon: KeyRound },
-    { id: "resellers", label: "Revendeurs & Crédits", icon: Users },
-    { id: "vouchers", label: "Codes Vouchers", icon: Ticket },
-    { id: "pricing", label: "Tarifs & Multi-Apps", icon: Settings },
-    { id: "audit", label: "Journal d'Audit", icon: Shield },
+    { id: "home", label: "Accueil", title: "Accueil Super-Admin", icon: Home, badge: pendingVipOrdersCount, badgeTone: "amber" },
+    { id: "live", label: "En Live", title: "Utilisateurs en direct", icon: Radio, badge: liveCount15m, badgeTone: "emerald" },
+    { id: "support", label: "Messagerie", title: "Messagerie & Support clients", icon: MessageSquare, badge: supportUnread, badgeTone: "amber" },
+    { id: "devices", label: "Appareils", title: "Appareils enregistrés", icon: Tv, badge: unseenDeviceIds.size, badgeTone: "cyan" },
+    {
+      id: "payments",
+      label: "Paiements",
+      title: "Paiements & Transactions",
+      icon: CreditCard,
+      badge: pendingPaymentsBadge,
+      badgeTone: (data.pending_payments?.length || 0) > 0 ? "amber" : "cyan",
+    },
+    { id: "mail", label: "Boîte Mail", title: "Boîte Mail", icon: Mail, badge: mailUnread, badgeTone: "cyan" },
+    { id: "vip", label: "Accès VIP", title: "Accès VIP & Membres", icon: KeyRound },
+    { id: "resellers", label: "Revendeurs", title: "Revendeurs & Crédits", icon: Users },
+    { id: "vouchers", label: "Codes", title: "Codes Vouchers", icon: Ticket },
+    { id: "pricing", label: "Tarifs", title: "Tarifs & Multi-Apps", icon: Settings },
+    { id: "security", label: "Sécurité", title: "Centre Cybersécurité & IP Guard", icon: ShieldAlert },
+    { id: "audit", label: "Audit", title: "Journal d'Audit", icon: Shield },
   ];
-  const activeSecondaryTab = secondaryTabs.find((t) => t.id === tab) || null;
 
   return (
     <div className="min-h-screen overflow-x-clip">
+      {reloading && <ApazBirdLoader fullScreen label="Actualisation en cours…" />}
       <BrandHeader
-        userLabel={`Super-Admin · ${data.profile.display_name}`}
+        userLabel={data.profile.display_name}
         showAdminNav
+        autoHideOnDesktop
         onLogout={handleLogout}
         rightSlot={
           <button
@@ -1520,13 +1977,13 @@ export default function AdminPage() {
                 ? "Double authentification (2FA) activée"
                 : "Activer la double authentification (2FA)"
             }
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+            className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium transition sm:px-3 ${
               mfaEnabled
                 ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
                 : "border-amber-400/35 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
             }`}
           >
-            <Shield className="h-3.5 w-3.5" />
+            <Shield className="h-3.5 w-3.5 shrink-0" />
             <span>{mfaEnabled ? "2FA active" : "Activer 2FA"}</span>
           </button>
         }
@@ -1538,160 +1995,86 @@ export default function AdminPage() {
         onStatusChange={(enabled) => setMfaEnabled(enabled)}
       />
 
-      <main className="mx-auto max-w-7xl space-y-5 px-3 pb-24 pt-5 sm:space-y-6 sm:px-6 sm:pt-7">
-        {/* Apple-style Segmented Top Navigation (identical spirit to VIP Member Hub) */}
-        <div ref={moreMenuRef} className="relative z-30 space-y-2.5">
-          <div className="flex w-full flex-wrap items-center gap-1 rounded-[22px] border border-white/[0.08] bg-white/[0.03] p-1.5 backdrop-blur-2xl sm:inline-flex sm:w-auto sm:rounded-full">
-            {[
-              { id: "home" as AdminTab, label: "Accueil", icon: Home, badge: pendingVipOrdersCount, badgeTone: "amber" as const },
-              { id: "support" as AdminTab, label: "Messagerie", icon: MessageSquare, badge: supportUnread, badgeTone: "amber" as const },
-              { id: "devices" as AdminTab, label: "Appareils", icon: Tv, badge: unseenDeviceIds.size, badgeTone: "cyan" as const },
-              {
-                id: "payments" as AdminTab,
-                label: "Paiements",
-                icon: CreditCard,
-                badge: pendingPaymentsBadge,
-                badgeTone: (data.pending_payments?.length || 0) > 0 ? ("amber" as const) : ("cyan" as const),
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    if (item.id === "devices" && unseenDeviceIds.size > 0) {
-                      markAllDevicesSeen();
-                    }
-                    setTab(item.id);
-                    setMoreMenuOpen(false);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition sm:gap-2 sm:px-4 sm:py-2 sm:text-[13px] ${
-                    active
-                      ? "bg-white/[0.14] text-white shadow-sm"
-                      : "text-[#8e9bb5] hover:bg-white/[0.05] hover:text-white"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-                  <span>{item.label}</span>
-                  {item.badge > 0 && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#02101f] ${
-                        item.badgeTone === "amber" ? "bg-amber-300" : "bg-[#7dede5]"
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-
-            {/* Secondary tools trigger ("Plus") */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setMoreMenuOpen((v) => !v)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition sm:px-4 sm:py-2 sm:text-[13px] ${
-                  activeSecondaryTab || moreMenuOpen
-                    ? "bg-white/[0.14] text-white shadow-sm"
-                    : "text-[#8e9bb5] hover:bg-white/[0.05] hover:text-white"
-                }`}
-              >
-                {activeSecondaryTab ? (
-                  <>
-                    <activeSecondaryTab.icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-                    <span>{activeSecondaryTab.label}</span>
-                  </>
-                ) : (
-                  <>
-                    <MoreHorizontal className="h-4 w-4 shrink-0" />
-                    <span>Plus</span>
-                  </>
-                )}
-                {mailUnread > 0 && tab !== "mail" && (
-                  <span className="rounded-full bg-[#7dede5] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#02101f]">
-                    {mailUnread}
-                  </span>
-                )}
-                <ChevronDown
-                  className={`h-3.5 w-3.5 shrink-0 transition-transform ${moreMenuOpen ? "rotate-180" : ""}`}
-                />
-              </button>
-
-              {/* Desktop floating dropdown */}
-              {moreMenuOpen && (
-                <div className="absolute right-0 z-50 mt-2 hidden w-56 rounded-2xl border border-white/[0.12] bg-[#0a0f1d]/95 p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)] backdrop-blur-2xl sm:block">
-                  {secondaryTabs.map((item) => {
-                    const Icon = item.icon;
-                    const active = tab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          setTab(item.id);
-                          setMoreMenuOpen(false);
-                        }}
-                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition ${
-                          active
-                            ? "bg-white/[0.12] text-white"
-                            : "text-[#b6c5dc] hover:bg-white/[0.06] hover:text-white"
-                        }`}
-                      >
-                        <span className="inline-flex items-center gap-2.5">
-                          <Icon className="h-4 w-4 text-[#8e9bb5]" />
-                          {item.label}
-                        </span>
-                        {item.badge && item.badge > 0 ? (
-                          <span className="rounded-full bg-[#7dede5] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#02101f]">
-                            {item.badge}
-                          </span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Mobile full-width Apple-style 2-column grid menu (never clipped off-screen!) */}
-          {moreMenuOpen && (
-            <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.12] bg-[#0a0f1d]/95 p-2 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85)] backdrop-blur-2xl sm:hidden">
-              {secondaryTabs.map((item) => {
+      <main
+        className={`mx-auto space-y-4 px-3 pt-3 sm:px-6 ${
+          tab === "support"
+            ? "max-w-[1680px] pb-3 sm:space-y-4 sm:pb-4 sm:pt-4"
+            : "max-w-7xl pb-24 sm:space-y-6 sm:pt-6"
+        }`}
+      >
+        {/* Full-width Frosted Top Navigation (Apple-style swipe rail on smartphone, full single line on desktop) */}
+        <nav aria-label="Navigation Super-Admin" className="relative z-30">
+          <div className="admin-nav-bar relative overflow-hidden rounded-full border border-white/[0.1] p-1 backdrop-blur-2xl sm:p-1.5">
+            <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#7dede5]/35 to-transparent" />
+            <div className="admin-nav-scroll admin-nav-fade no-scrollbar flex w-full flex-nowrap items-center gap-1 overflow-x-auto px-1 xl:justify-between xl:overflow-visible xl:px-0">
+              {allNavTabs.map((item) => {
                 const Icon = item.icon;
                 const active = tab === item.id;
+                const badge = item.badge || 0;
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setTab(item.id);
-                      setMoreMenuOpen(false);
-                    }}
-                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition ${
-                      active
-                        ? "border-white/20 bg-white/[0.12] text-white"
-                        : "border-white/[0.05] bg-white/[0.025] text-[#c5d9e8] active:bg-white/[0.08]"
-                    }`}
-                  >
-                    <span className="inline-flex min-w-0 items-center gap-2">
-                      <Icon className="h-4 w-4 shrink-0 text-[#7dede5]" />
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                    {item.badge && item.badge > 0 ? (
-                      <span className="shrink-0 rounded-full bg-[#7dede5] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#02101f]">
-                        {item.badge}
-                      </span>
-                    ) : null}
-                  </button>
+                  <Fragment key={item.id}>
+                    <button
+                      type="button"
+                      title={item.title}
+                      onClick={(e) => {
+                        if (item.id === "devices" && unseenDeviceIds.size > 0) {
+                          markAllDevicesSeen();
+                        }
+                        setTab(item.id);
+                        e.currentTarget.scrollIntoView({
+                          behavior: "smooth",
+                          inline: "center",
+                          block: "nearest",
+                        });
+                      }}
+                      className={`group relative inline-flex min-h-[40px] shrink-0 snap-center items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-[12.5px] font-medium transition-all duration-200 active:scale-[0.96] xl:min-h-0 xl:flex-1 xl:px-2.5 ${
+                        active
+                          ? "admin-nav-pill-active text-white"
+                          : "border-transparent text-[#8e9bb5] hover:border-white/[0.08] hover:bg-white/[0.05] hover:text-white"
+                      }`}
+                    >
+                      <Icon
+                        className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:scale-110 ${
+                          active ? "text-[#7dede5] drop-shadow-[0_0_8px_rgba(125,237,229,0.75)]" : "text-[#7e8ea8] group-hover:text-[#c8f4ff]"
+                        }`}
+                      />
+                      <span>{item.label}</span>
+                      {badge > 0 && (
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#02101f] shadow-sm ${
+                            item.badgeTone === "amber"
+                              ? "bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.55)]"
+                              : item.badgeTone === "emerald"
+                              ? "bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.65)] animate-pulse"
+                              : "bg-[#7dede5] shadow-[0_0_10px_rgba(125,237,229,0.55)]"
+                          }`}
+                        >
+                          {badge}
+                        </span>
+                      )}
+                    </button>
+                    {item.id === "home" && (
+                      <button
+                        type="button"
+                        onClick={handleReloadPage}
+                        disabled={reloading}
+                        title="Réactualiser la page"
+                        aria-label="Réactualiser la page"
+                        className="group relative inline-flex h-[40px] w-[40px] shrink-0 snap-center items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.03] text-[#9fb2cc] transition-all duration-200 hover:border-[#7dede5]/40 hover:bg-[#7dede5]/[0.1] hover:text-[#7dede5] active:scale-[0.94] disabled:opacity-60 xl:h-[34px] xl:w-[34px]"
+                      >
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 ${
+                            reloading ? "animate-spin text-[#7dede5]" : "group-hover:rotate-180"
+                          }`}
+                        />
+                      </button>
+                    )}
+                  </Fragment>
                 );
               })}
             </div>
-          )}
-        </div>
+          </div>
+        </nav>
 
         {/* Action feedback banner */}
         {banner && (
@@ -1773,9 +2156,47 @@ export default function AdminPage() {
         {/* TAB: HOME (Apple-style Executive Overview) */}
         {tab === "home" && (
           <div className="space-y-6">
+            {/* MINI-BANDEAU EN LIVE (visible dès l'ouverture du panel) */}
+            <button
+              type="button"
+              onClick={() => setTab("live")}
+              className="group relative flex w-full flex-wrap items-center justify-between gap-3 overflow-hidden rounded-2xl border border-emerald-400/25 bg-gradient-to-r from-emerald-500/[0.1] via-[#071829]/80 to-[#7dede5]/[0.08] px-4 py-3 text-left backdrop-blur-xl transition hover:border-emerald-400/50 hover:from-emerald-500/[0.16] sm:px-5"
+            >
+              <div className="flex items-center gap-3">
+                <span className="relative flex h-3 w-3 shrink-0">
+                  <span
+                    className={`absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 ${
+                      liveCount15m > 0 ? "animate-ping" : "hidden"
+                    }`}
+                  />
+                  <span
+                    className={`relative inline-flex h-3 w-3 rounded-full ${
+                      liveCount15m > 0 ? "bg-emerald-400" : "bg-[#6f7e99]"
+                    }`}
+                  />
+                </span>
+                <div>
+                  <span className="text-sm font-bold text-white tabular-nums">
+                    {liveCount15m}{" "}
+                    {liveCount15m <= 1 ? "personne en live" : "personnes en live"}
+                  </span>
+                  <span className="ml-2 text-xs text-[#9fb2cc]">
+                    actives ces 15 dernières min · cliquer pour voir la vue temps réel
+                  </span>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-200 transition group-hover:bg-emerald-500/25">
+                <Radio className="h-3.5 w-3.5" />
+                <span>Ouvrir En Live</span>
+                <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </button>
+
             {/* #1 PRIORITY: LIVE PASS VIP ORDERS */}
             <AdminVipOrdersAlert
               orders={data.vip_orders || []}
+              bonusClaims={data.vip_bonus_claims || []}
+              bonusFollowups={[]}
               pendingPaypalCount={data.pending_payments?.length || 0}
               notifPermission={notifPermission}
               soundEnabled={soundEnabled}
@@ -1788,6 +2209,92 @@ export default function AdminPage() {
               }}
               onOpenPayments={() => setTab("payments")}
               onMarkActivated={handleMarkVipOrderActivated}
+              onActivateBonusClaim={async (claimId, name) => {
+                setBanner(null);
+                const res = await fetch("/api/admin/vip-bonus", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ id: claimId, action: "activate", hours: 24 }),
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  setBanner({ kind: "err", text: json.error || "Impossible d'activer le Pass VIP 24 h." });
+                  return;
+                }
+                setBanner({
+                  kind: "ok",
+                  text: `Pass VIP 24 h activé pour ${name} ! E-mail de confirmation et message VIP envoyés.`,
+                });
+                await loadOverview();
+              }}
+              onMarkBonusActivated={async (claimId, name) => {
+                setBanner(null);
+                const res = await fetch("/api/admin/vip-bonus", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ id: claimId, action: "mark_activated", hours: 24 }),
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  setBanner({ kind: "err", text: json.error || "Impossible de mettre à jour ce Pass VIP 24 h." });
+                  return;
+                }
+                setBanner({
+                  kind: "ok",
+                  text: `Pass VIP 24 h marqué comme déjà activé pour ${name} (aucun e-mail ni message renvoyé).`,
+                });
+                await loadOverview();
+              }}
+              onCancelBonusClaim={async (claimId) => {
+                setBanner(null);
+                const res = await fetch("/api/admin/vip-bonus", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ id: claimId, action: "cancel" }),
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  setBanner({ kind: "err", text: json.error || "Impossible d'annuler cette offre Pass VIP 24 h." });
+                  return;
+                }
+                setBanner({ kind: "ok", text: "Offre Pass VIP 24 h annulée et place libérée." });
+                await loadOverview();
+              }}
+              onSendBonusFollowup={async (claimId, name) => {
+                setBanner(null);
+                const res = await fetch("/api/admin/vip-bonus", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ id: claimId, action: "send_followup" }),
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  setBanner({ kind: "err", text: json.error || "Impossible d'envoyer la relance 24 h." });
+                  return;
+                }
+                const emailPart = json.email_sent === false ? "e-mail non envoyé" : "e-mail envoyé";
+                const msgPart = json.vip_message_sent ? "message posté dans sa messagerie VIP" : "message VIP non posté";
+                setBanner({
+                  kind: "ok",
+                  text: `Relance 24 h envoyée à ${name} (${emailPart} + ${msgPart}).`,
+                });
+                await loadOverview();
+              }}
+              onDismissBonusFollowup={async (claimId) => {
+                setBanner(null);
+                const res = await fetch("/api/admin/vip-bonus", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ id: claimId, action: "dismiss_followup" }),
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  setBanner({ kind: "err", text: json.error || "Impossible de clôturer cette relance." });
+                  return;
+                }
+                setBanner({ kind: "ok", text: "Alerte de suivi 24 h clôturée." });
+                await loadOverview();
+              }}
               onCaptureStripe={async (paymentId, ticketCode) => {
                 const res = await fetch(`/api/admin/payments/${paymentId}/capture`, {
                   method: "POST",
@@ -1819,73 +2326,6 @@ export default function AdminPage() {
                 await loadOverview();
               }}
             />
-
-            {/* Executive KPI Grid */}
-            <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-3xl border border-white/[0.12] bg-white/[0.035] p-5 backdrop-blur-2xl">
-                <div className="flex items-center justify-between text-xs font-medium text-[#8e9bb5]">
-                  <span>Revenus totaux</span>
-                  <TrendingUp className="h-4 w-4 text-[#7dede5]" />
-                </div>
-                <div className="mt-2.5 text-3xl font-semibold tracking-tight text-white">
-                  {formatPrice(kpis.total_revenue_cents)}
-                </div>
-                <div className="mt-1 text-[11px] text-[#6e7e99]">
-                  B2C {formatPrice(kpis.b2c_revenue_cents)} · B2B {formatPrice(kpis.b2b_revenue_cents)}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (unseenDeviceIds.size > 0) markAllDevicesSeen();
-                  setTab("devices");
-                }}
-                className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-5 text-left backdrop-blur-xl transition hover:border-white/[0.16] hover:bg-white/[0.04]"
-              >
-                <div className="flex items-center justify-between text-xs font-medium text-[#8e9bb5]">
-                  <span>Appareils enregistrés</span>
-                  <Tv className="h-4 w-4 text-[#8e9bb5]" />
-                </div>
-                <div className="mt-2.5 text-3xl font-semibold tracking-tight text-white">
-                  {kpis.total_devices}
-                </div>
-                <div className="mt-1 text-[11px] text-[#6e7e99]">
-                  {kpis.trial_devices} essai · {kpis.active_1y + kpis.active_lifetime} payants · {kpis.expired_devices} expirés
-                </div>
-              </button>
-
-              <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-5 backdrop-blur-xl">
-                <div className="flex items-center justify-between text-xs font-medium text-[#8e9bb5]">
-                  <span>Conversion Essai → Payant</span>
-                  <Activity className="h-4 w-4 text-emerald-400" />
-                </div>
-                <div className="mt-2.5 text-3xl font-semibold tracking-tight text-white">
-                  {kpis.conversion_rate}%
-                </div>
-                <div className="mt-1 text-[11px] text-[#6e7e99]">
-                  {kpis.active_lifetime} À vie · {kpis.active_1y} 1 An
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setTab("resellers")}
-                className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-5 text-left backdrop-blur-xl transition hover:border-white/[0.16] hover:bg-white/[0.04]"
-              >
-                <div className="flex items-center justify-between text-xs font-medium text-[#8e9bb5]">
-                  <span>Réseau Revendeurs</span>
-                  <Coins className="h-4 w-4 text-[#8e9bb5]" />
-                </div>
-                <div className="mt-2.5 text-3xl font-semibold tracking-tight text-white">
-                  {kpis.credits_in_circulation}{" "}
-                  <span className="text-sm font-normal text-[#6e7e99]">crédits</span>
-                </div>
-                <div className="mt-1 text-[11px] text-[#6e7e99]">
-                  {kpis.resellers_count} revendeur(s) / sous-revendeur(s)
-                </div>
-              </button>
-            </section>
 
             {/* Daily Brief / Actualité du jour */}
             <AdminDailyBrief
@@ -1923,25 +2363,163 @@ export default function AdminPage() {
               }}
             />
 
+            {/* Centre Cybersécurité & IP Guard (résumé temps réel sur l'accueil) */}
+            <AdminSecurityPanel
+              variant="summary"
+              onOpenFull={() => setTab("security")}
+            />
+
+            {/* Executive KPI Grid */}
+            <section
+              className="admin-fade-up grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
+              style={{ animationDelay: "70ms" }}
+            >
+              {/* KPI 1: Total Revenue */}
+              <div className="admin-glass-card group rounded-3xl border border-[#7dede5]/20 bg-gradient-to-br from-[#0e2038]/80 via-[#081224]/75 to-[#060d1c]/80 p-5 backdrop-blur-2xl hover:border-[#7dede5]/45">
+                <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#7dede5]/60 to-transparent" />
+                <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-[#7dede5]/14 blur-2xl transition-opacity duration-300 group-hover:opacity-100" />
+                <div className="relative flex items-center justify-between text-xs font-medium text-[#9fb2cc]">
+                  <span>Revenus totaux</span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl border border-[#7dede5]/25 bg-[#7dede5]/12 text-[#7dede5] shadow-[0_0_20px_-4px_rgba(125,237,229,0.5)] transition-transform duration-300 group-hover:scale-110">
+                    <TrendingUp className="h-4 w-4" />
+                  </span>
+                </div>
+                <div className="grad-text relative mt-2.5 text-3xl font-bold tracking-tight tabular-nums">
+                  {formatPrice(kpis.total_revenue_cents)}
+                </div>
+                <div className="relative mt-2 flex items-center gap-2 text-[11px] text-[#7c90ad]">
+                  <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[#c8f4ff]">
+                    B2C {formatPrice(kpis.b2c_revenue_cents)}
+                  </span>
+                  <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[#9fb2cc]">
+                    B2B {formatPrice(kpis.b2b_revenue_cents)}
+                  </span>
+                </div>
+              </div>
+
+              {/* KPI 2: Registered Devices */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (unseenDeviceIds.size > 0) markAllDevicesSeen();
+                  setTab("devices");
+                }}
+                className="admin-glass-card group rounded-3xl border border-white/[0.1] bg-gradient-to-br from-[#0c1a32]/75 via-[#081122]/75 to-[#060c1a]/80 p-5 text-left backdrop-blur-2xl hover:border-[#40baff]/45"
+              >
+                <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#40baff]/50 to-transparent opacity-70 transition-opacity group-hover:opacity-100" />
+                <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-[#40baff]/12 blur-2xl opacity-75 transition-opacity duration-300 group-hover:opacity-100" />
+                <div className="relative flex items-center justify-between text-xs font-medium text-[#9fb2cc]">
+                  <span className="inline-flex items-center gap-1.5">
+                    Appareils enregistrés
+                    <ArrowRight className="h-3 w-3 -translate-x-1 text-[#40baff] opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
+                  </span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl border border-[#40baff]/25 bg-[#40baff]/12 text-[#40baff] shadow-[0_0_20px_-4px_rgba(64,186,255,0.45)] transition-transform duration-300 group-hover:scale-110">
+                    <Tv className="h-4 w-4" />
+                  </span>
+                </div>
+                <div className="relative mt-2.5 text-3xl font-bold tracking-tight text-white tabular-nums">
+                  {kpis.total_devices}
+                </div>
+                <div className="relative mt-2 text-[11px] text-[#7c90ad]">
+                  <span className="text-[#9ce2ff]">{kpis.trial_devices} essai</span> ·{" "}
+                  <span className="text-emerald-300">
+                    {kpis.paid_devices ?? kpis.active_1y + kpis.active_lifetime} payants
+                  </span>
+                  {(kpis.free_ps5_1y ?? 0) > 0 && (
+                    <>
+                      {" "}
+                      · <span className="text-indigo-300">{kpis.free_ps5_1y} PS5 offert</span>
+                    </>
+                  )}{" "}
+                  · <span>{kpis.expired_devices} expirés</span>
+                </div>
+              </button>
+
+              {/* KPI 3: Conversion Rate */}
+              <div className="admin-glass-card group rounded-3xl border border-white/[0.1] bg-gradient-to-br from-[#0a1e2a]/75 via-[#071222]/75 to-[#060c1a]/80 p-5 backdrop-blur-2xl hover:border-emerald-400/45">
+                <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent opacity-70 transition-opacity group-hover:opacity-100" />
+                <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-emerald-400/12 blur-2xl opacity-75 transition-opacity duration-300 group-hover:opacity-100" />
+                <div className="relative flex items-center justify-between text-xs font-medium text-[#9fb2cc]">
+                  <span>Conversion Essai → Payant</span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl border border-emerald-400/25 bg-emerald-400/12 text-emerald-300 shadow-[0_0_20px_-4px_rgba(52,211,153,0.45)] transition-transform duration-300 group-hover:scale-110">
+                    <Activity className="h-4 w-4" />
+                  </span>
+                </div>
+                <div className="relative mt-2.5 flex items-baseline gap-2">
+                  <span className="text-3xl font-bold tracking-tight text-white tabular-nums">
+                    {kpis.conversion_rate}%
+                  </span>
+                  <span className="text-[11px] text-[#7c90ad]">
+                    {kpis.active_lifetime} À vie · {kpis.paid_1y ?? kpis.active_1y} 1 An
+                    {(kpis.free_ps5_1y ?? 0) > 0 ? ` · ${kpis.free_ps5_1y} PS5 offert (hors taux)` : ""}
+                  </span>
+                </div>
+                <div className="relative mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-[#7dede5] to-[#40baff] shadow-[0_0_12px_rgba(125,237,229,0.75)] transition-all duration-700"
+                    style={{ width: `${Math.min(100, Math.max(4, kpis.conversion_rate))}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* KPI 4: Reseller Network */}
+              <button
+                type="button"
+                onClick={() => setTab("resellers")}
+                className="admin-glass-card group rounded-3xl border border-white/[0.1] bg-gradient-to-br from-[#121633]/75 via-[#091124]/75 to-[#060c1a]/80 p-5 text-left backdrop-blur-2xl hover:border-indigo-400/45"
+              >
+                <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-indigo-400/55 to-transparent opacity-70 transition-opacity group-hover:opacity-100" />
+                <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-indigo-400/14 blur-2xl opacity-75 transition-opacity duration-300 group-hover:opacity-100" />
+                <div className="relative flex items-center justify-between text-xs font-medium text-[#9fb2cc]">
+                  <span className="inline-flex items-center gap-1.5">
+                    Réseau Revendeurs
+                    <ArrowRight className="h-3 w-3 -translate-x-1 text-indigo-300 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
+                  </span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl border border-indigo-400/25 bg-indigo-400/12 text-indigo-300 shadow-[0_0_20px_-4px_rgba(129,140,248,0.45)] transition-transform duration-300 group-hover:scale-110">
+                    <Coins className="h-4 w-4" />
+                  </span>
+                </div>
+                <div className="relative mt-2.5 text-3xl font-bold tracking-tight text-white tabular-nums">
+                  {kpis.credits_in_circulation}{" "}
+                  <span className="text-sm font-normal text-[#8e9bb5]">crédits</span>
+                </div>
+                <div className="relative mt-2 text-[11px] text-[#7c90ad]">
+                  {kpis.resellers_count} revendeur(s) / sous-revendeur(s)
+                </div>
+              </button>
+            </section>
+
             {/* Platform breakdown strip */}
             {Object.keys(kpis.by_platform).length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#6e7e99]">
-                <span className="font-medium text-[#8e9bb5]">Plateformes :</span>
-                {Object.entries(kpis.by_platform)
-                  .sort((a, b) => b[1] - a[1])
-                  .map(([plat, count]) => (
-                    <button
-                      key={plat}
-                      type="button"
-                      onClick={() => {
-                        setTab("devices");
-                        setPlatformFilter(plat);
-                      }}
-                      className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-[#c5d9e8] transition hover:border-white/15 hover:bg-white/[0.07]"
-                    >
-                      {formatPlatformLabel(plat)} : <strong className="font-semibold text-white">{count}</strong>
-                    </button>
-                  ))}
+              <div
+                className="admin-fade-up relative overflow-hidden rounded-3xl border border-white/[0.09] bg-gradient-to-r from-[#0a152a]/70 via-[#081020]/65 to-[#0a152a]/70 px-5 py-3.5 backdrop-blur-2xl"
+                style={{ animationDelay: "190ms" }}
+              >
+                <div className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-[#40baff]/35 to-transparent" />
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#6e7e99]">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#9fb2cc]">
+                    <Layers className="h-3.5 w-3.5 text-[#7dede5]" />
+                    Plateformes :
+                  </span>
+                  {Object.entries(kpis.by_platform)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([plat, count]) => (
+                      <button
+                        key={plat}
+                        type="button"
+                        onClick={() => {
+                          setTab("devices");
+                          setPlatformFilter(plat);
+                        }}
+                        className="group inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-white/[0.04] px-3 py-1 text-[#c5d9e8] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#7dede5]/45 hover:bg-[#40baff]/12 hover:text-white hover:shadow-[0_8px_20px_-10px_rgba(125,237,229,0.65)]"
+                      >
+                        <span>{formatPlatformLabel(plat)}</span>
+                        <strong className="rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10.5px] font-bold text-[#7dede5] tabular-nums transition-colors group-hover:bg-[#7dede5]/20 group-hover:text-white">
+                          {count}
+                        </strong>
+                      </button>
+                    ))}
+                </div>
               </div>
             )}
           </div>
@@ -1998,10 +2576,27 @@ export default function AdminPage() {
         {/* TAB: VIP ACCESS CODES */}
         {tab === "vip" && (
           <div className="space-y-5">
-            <AdminVipBonusPanel onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
-            <AdminVipReviewsPanel onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
+            <AdminActiveVipBubble
+              onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)}
+              onOpenSupportTicket={(ticketId, ticketCode) => {
+                setSelectedSupportTicketId(ticketId);
+                setSelectedSupportTicketCode(ticketCode || null);
+                setTab("support");
+              }}
+            />
+            <AdminVipAnalyticsPanel onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
             <AdminVipCodesTab onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
+            <AdminVipReviewsPanel onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
           </div>
+        )}
+
+        {/* TAB: DEVICES */}
+        {/* TAB: EN LIVE (Real-time audience & active playback) */}
+        {tab === "live" && (
+          <AdminLivePanel
+            onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)}
+            onLiveCountChange={(count) => setLiveCountOverride(count)}
+          />
         )}
 
         {/* TAB: DEVICES */}
@@ -2065,6 +2660,7 @@ export default function AdminPage() {
                   <option value="all">Statut : Tous</option>
                   <option value="trial">Essai gratuit</option>
                   <option value="paid">Payants (1 An + À Vie)</option>
+                  <option value="free_ps5">PS5 offert (1 An)</option>
                   <option value="active_1y">Actif (1 An)</option>
                   <option value="active_lifetime">À Vie</option>
                   <option value="expired">Expiré</option>
@@ -2314,8 +2910,12 @@ export default function AdminPage() {
                   )}
                   <span>
                     <strong className="text-white">{filteredDevices.length}</strong> /{" "}
-                    {hideReviewBots ? nonBotDevices.length : allDevices.length} appareil
+                    {hideReviewBots ? nonBotDevices.length : allDevices.length} chargé
                     {(hideReviewBots ? nonBotDevices.length : allDevices.length) > 1 ? "s" : ""}
+                    {totalDevicesInDb > loadedBaseDevices.length
+                      ? ` (sur ${totalDevicesInDb} au total)`
+                      : ""}
+                    {remoteSearchLoading ? " • Recherche BDD…" : ""}
                   </span>
                   {unseenDeviceIds.size > 0 && (
                     <button
@@ -2347,6 +2947,7 @@ export default function AdminPage() {
                 onSelectCountry={setCountryFilter}
                 onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)}
                 onRefresh={loadOverview}
+                suppressArrivalSound
               />
             )}
 
@@ -2564,7 +3165,7 @@ export default function AdminPage() {
                       <td className="py-3 pr-4">
                         {d.country_code || d.city ? (
                           <div className="flex items-center gap-1.5 text-[#c5d9e8]">
-                            <span>{countryCodeToFlag(d.country_code)}</span>
+                            <CountryFlag code={d.country_code} />
                             <span>
                               {[d.city, d.country_code].filter(Boolean).join(", ")}
                             </span>
@@ -2608,7 +3209,17 @@ export default function AdminPage() {
                         })()}
                       </td>
                       <td className="py-3 pr-4">
-                        <StatusBadge status={d.effective_status} />
+                        <StatusBadge
+                          status={
+                            d.effective_status === "trial" &&
+                            String(d.note || "").includes("Offre +1 mois offert (VIP)")
+                              ? "trial_bonus_1m"
+                              : d.effective_status === "trial" &&
+                                  String(d.note || "").includes("Offre +7 jours offerts (VIP)")
+                                ? "trial_bonus_7d"
+                                : d.effective_status
+                          }
+                        />
                       </td>
                       <td className="py-3 pr-4 text-[#c5d9e8]">
                         {d.effective_status === "active_lifetime"
@@ -2686,6 +3297,27 @@ export default function AdminPage() {
                 </tbody>
               </table>
             </div>
+            {hasMoreDevicesToLoad && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-xs text-[#8e9bb5]">
+                <span>
+                  {loadedBaseDevices.length} appareils affichés sur{" "}
+                  <strong className="text-white">{totalDevicesInDb}</strong> enregistrés en base.
+                  {q.trim().length >= 2
+                    ? " La recherche interroge automatiquement toute la base."
+                    : ""}
+                </span>
+                <button
+                  type="button"
+                  disabled={loadingMoreDevices}
+                  onClick={handleLoadMoreDevices}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#40baff]/35 bg-[#40baff]/12 px-4 py-2 text-xs font-semibold text-[#7dede5] transition hover:bg-[#40baff]/20 disabled:opacity-50"
+                >
+                  {loadingMoreDevices
+                    ? "Chargement…"
+                    : `Charger les ${Math.min(300, totalDevicesInDb - loadedBaseDevices.length)} suivants`}
+                </button>
+              </div>
+            )}
           </section>
         )}
 
@@ -2934,7 +3566,18 @@ export default function AdminPage() {
                         </div>
                       </td>
                       <td className="py-3 pr-4 font-medium text-white">
-                        {p.customer_email || <span className="text-[#8e9bb5]">—</span>}
+                        {p.customer_name ? (
+                          <div>
+                            <div className="font-semibold text-white">{p.customer_name}</div>
+                            {p.customer_email && (
+                              <div className="text-[11px] font-normal text-[#8e9bb5]">
+                                {p.customer_email}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          p.customer_email || <span className="text-[#8e9bb5]">—</span>
+                        )}
                       </td>
                       <td className="py-3 pr-4">
                         {p.mac_address ? (
@@ -2997,7 +3640,7 @@ export default function AdminPage() {
                       <td className="py-3 pr-4 text-[#c5d9e8]">
                         {p.device_country_code || p.device_city ? (
                           <span className="inline-flex items-center gap-1.5">
-                            <span>{countryCodeToFlag(p.device_country_code || null)}</span>
+                            <CountryFlag code={p.device_country_code} />
                             <span>
                               {[p.device_city, p.device_country_code].filter(Boolean).join(", ")}
                             </span>
@@ -3095,6 +3738,103 @@ export default function AdminPage() {
               </>
             )}
           </section>
+
+          {data.pending_stripe_payments && data.pending_stripe_payments.length > 0 && (
+            <section className="glass-card overflow-x-auto rounded-3xl border border-amber-400/25 bg-amber-400/[0.03] p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-amber-200">
+                    Paiements &amp; tentatives Stripe en attente ({data.pending_stripe_payments.length})
+                  </h2>
+                  <p className="text-xs text-[#8e9bb5]">
+                    Sessions Stripe ouvertes non encore finalisées (panier abandonné ou webhook en échec). Vérifiez dans Stripe si un client signale un paiement débité.
+                  </p>
+                </div>
+              </div>
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-white/10 text-[#8e9bb5]">
+                  <tr>
+                    <th className="pb-3 pr-4">Date</th>
+                    <th className="pb-3 pr-4">Client (E-mail)</th>
+                    <th className="pb-3 pr-4">Appareil / Revendeur</th>
+                    <th className="pb-3 pr-4">Formule</th>
+                    <th className="pb-3 pr-4">Statut</th>
+                    <th className="pb-3 pr-4 text-right">Montant</th>
+                    <th className="pb-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {data.pending_stripe_payments.map((p) => (
+                    <tr key={p.id} className="hover:bg-white/[0.02]">
+                      <td className="py-3 pr-4 text-[#c5d9e8]">
+                        {formatDateFr(p.created_at)}
+                      </td>
+                      <td className="py-3 pr-4 font-medium text-white">
+                        {p.customer_name ? (
+                          <div>
+                            <div className="font-semibold text-white">{p.customer_name}</div>
+                            {p.customer_email && (
+                              <div className="text-[11px] font-normal text-[#8e9bb5]">
+                                {p.customer_email}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          p.customer_email || <span className="text-[#8e9bb5]">Non renseigné</span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4">
+                        {p.mac_address ? (
+                          <div className="flex items-center gap-1.5">
+                            <span className="mac-mono font-bold text-[#7dede5]">{p.mac_address}</span>
+                            {p.device_platform && (
+                              <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#c5d9e8]">
+                                {p.device_platform}
+                              </span>
+                            )}
+                          </div>
+                        ) : p.reseller_name ? (
+                          <span className="text-white">{p.reseller_name}</span>
+                        ) : (
+                          <span className="text-[#8e9bb5]">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4 text-[#c5d9e8]">
+                        {p.pack_label
+                          ? p.pack_label
+                          : p.kind === "b2c_lifetime"
+                            ? "Licence À Vie"
+                            : p.kind === "b2c_1y"
+                              ? "Licence 1 An"
+                              : `Pack ${p.credits_amount} crédits`}
+                      </td>
+                      <td className="py-3 pr-4">
+                        <span className="inline-flex items-center rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                          En attente
+                        </span>
+                      </td>
+                      <td className="py-3 pr-4 text-right font-bold text-amber-200">
+                        {formatPrice(p.amount_cents, p.currency)}
+                      </td>
+                      <td className="py-3 text-right">
+                        {p.device_id ? (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedDeviceId(p.device_id!)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-white/[0.12]"
+                          >
+                            Profil
+                          </button>
+                        ) : (
+                          <span className="text-[#8e9bb5]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
           </div>
         )}
 
@@ -3285,7 +4025,7 @@ export default function AdminPage() {
             <div className="glass-card rounded-3xl p-6 lg:col-span-2">
               <h2 className="text-base font-bold text-white">Générer des codes Vouchers</h2>
               <p className="mt-1 text-xs text-[#8e9bb5]">
-                Distribuez des codes prépayés utilisables sur le portail client MAC + Key.
+                Distribuez des codes prépayés ou activez directement un voucher sur le profil d&apos;un membre.
               </p>
               <form onSubmit={handleGenerateVouchers} className="mt-4 space-y-3">
                 <select
@@ -3296,24 +4036,173 @@ export default function AdminPage() {
                   <option value="1y">Licence 1 An</option>
                   <option value="lifetime">Licence À Vie</option>
                 </select>
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={vQty}
-                  onChange={(e) => setVQty(Number(e.target.value))}
-                  placeholder="Quantité (1 à 100)"
-                  className="input-apaz w-full rounded-xl px-3.5 py-2.5 text-sm"
-                />
+
+                {/* Optional direct member activation */}
+                <div className="relative">
+                  <label className="mb-1 block text-[11px] font-medium text-[#8e9bb5]">
+                    Activer directement pour un membre (optionnel)
+                  </label>
+                  {vSelectedMember ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <User className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                          <span className="mac-mono font-bold text-white">
+                            {vSelectedMember.member_code || vSelectedMember.mac_address}
+                          </span>
+                          {(vSelectedMember.contact_name || vSelectedMember.note) && (
+                            <span className="truncate text-[#c5d9e8]">
+                              · {vSelectedMember.contact_name || vSelectedMember.note}
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 truncate text-[11px] text-[#8e9bb5]">
+                          {vSelectedMember.mac_address}
+                          {vSelectedMember.contact_email ? ` · ${vSelectedMember.contact_email}` : ""}
+                          {vSelectedMember.platform ? ` · ${vSelectedMember.platform}` : ""}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVSelectedMember(null);
+                          setVMemberQuery("");
+                        }}
+                        className="rounded-lg p-1 text-[#8e9bb5] hover:bg-white/10 hover:text-white"
+                        aria-label="Retirer le membre sélectionné"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6e7e99]" />
+                        <input
+                          type="text"
+                          value={vMemberQuery}
+                          onChange={(e) => setVMemberQuery(e.target.value)}
+                          placeholder="Code APZ-XXXXXX, MAC, nom ou e-mail..."
+                          className="input-apaz w-full rounded-xl py-2.5 pl-9 pr-3 text-sm"
+                        />
+                      </div>
+                      {(vMemberLoading || vMemberResults.length > 0) && vMemberQuery.trim().length >= 2 && (
+                        <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-white/15 bg-[#0c1424]/95 p-1 shadow-xl backdrop-blur-xl">
+                          {vMemberLoading && vMemberResults.length === 0 && (
+                            <div className="px-3 py-2 text-xs text-[#8e9bb5]">Recherche...</div>
+                          )}
+                          {vMemberResults.map((m) => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => {
+                                setVSelectedMember(m);
+                                setVMemberQuery(m.member_code || m.mac_address);
+                                setVMemberResults([]);
+                              }}
+                              className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-white/10"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="mac-mono font-bold text-white">
+                                    {m.member_code || m.mac_address}
+                                  </span>
+                                  {(m.contact_name || m.note) && (
+                                    <span className="truncate text-[#a8bcd6]">
+                                      · {m.contact_name || m.note}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="truncate text-[11px] text-[#7c8da8]">
+                                  {m.mac_address}
+                                  {m.contact_email ? ` · ${m.contact_email}` : ""}
+                                </div>
+                              </div>
+                              <span
+                                className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                  m.effective_status === "active_lifetime"
+                                    ? "bg-emerald-500/20 text-emerald-300"
+                                    : m.effective_status === "active_1y"
+                                      ? "bg-cyan-500/20 text-cyan-300"
+                                      : m.effective_status === "banned"
+                                        ? "bg-rose-500/20 text-rose-300"
+                                        : "bg-white/10 text-[#9fb0c9]"
+                                }`}
+                              >
+                                {m.effective_status === "active_lifetime"
+                                  ? "À vie"
+                                  : m.effective_status === "active_1y"
+                                    ? "1 An"
+                                    : m.effective_status === "trial"
+                                      ? "Essai"
+                                      : m.effective_status === "banned"
+                                        ? "Banni"
+                                        : "Expiré"}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                {!(vSelectedMember || vMemberQuery.trim()) ? (
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={vQty}
+                    onChange={(e) => setVQty(Number(e.target.value))}
+                    placeholder="Quantité (1 à 100)"
+                    className="input-apaz w-full rounded-xl px-3.5 py-2.5 text-sm"
+                  />
+                ) : (
+                  <div className="space-y-2 rounded-xl border border-[#40baff]/20 bg-[#40baff]/[0.06] p-3 text-[11px] text-[#9adfff]">
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setVActivateNow(false)}
+                        className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
+                          !vActivateNow
+                            ? "bg-emerald-400/20 text-emerald-200 ring-1 ring-emerald-400/40"
+                            : "bg-white/5 text-[#8e9bb5] hover:text-white"
+                        }`}
+                      >
+                        Offrir sur le profil (disponible)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVActivateNow(true)}
+                        className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
+                          vActivateNow
+                            ? "bg-[#40baff]/25 text-white ring-1 ring-[#40baff]/50"
+                            : "bg-white/5 text-[#8e9bb5] hover:text-white"
+                        }`}
+                      >
+                        Activer immédiatement
+                      </button>
+                    </div>
+                    <p>
+                      {vActivateNow
+                        ? "1 voucher sera généré et consommé immédiatement sur cet appareil."
+                        : "1 voucher disponible sera affiché dans la section Activation du profil client (utilisable sur un autre appareil ou à offrir)."}
+                    </p>
+                  </div>
+                )}
                 <input
                   type="text"
                   value={vNote}
                   onChange={(e) => setVNote(e.target.value)}
-                  placeholder="Campagne / Note (ex. Lancement TikTok)"
+                  placeholder="Campagne / Note (ex. Offert client VIP)"
                   className="input-apaz w-full rounded-xl px-3.5 py-2.5 text-sm"
                 />
                 <button type="submit" disabled={busy} className="btn-apaz w-full rounded-xl py-2.5 text-sm">
-                  Générer les codes
+                  {vSelectedMember || vMemberQuery.trim()
+                    ? vActivateNow
+                      ? "Générer et activer pour ce membre"
+                      : "Générer et offrir sur le profil"
+                    : "Générer les codes"}
                 </button>
               </form>
             </div>
@@ -3333,22 +4222,32 @@ export default function AdminPage() {
                 {data.vouchers.map((v) => (
                   <div
                     key={v.id}
-                    className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-xs"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <span className="mac-mono font-bold text-white">{v.code}</span>
                       <span className="ml-2 rounded bg-[#40baff]/15 px-1.5 py-0.5 text-[10px] uppercase text-[#7dede5]">
                         {v.plan === "lifetime" ? "À vie" : "1 An"}
                       </span>
                       {v.note && <span className="ml-2 text-[#8e9bb5]">{v.note}</span>}
                     </div>
-                    <span
-                      className={`font-semibold ${
-                        v.redeemed_at ? "text-[#8e9bb5]" : "text-emerald-300"
-                      }`}
-                    >
-                      {v.redeemed_at ? `Utilisé le ${formatDateFr(v.redeemed_at)}` : "Disponible"}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {v.redeemed_by_member_code && (
+                        <span
+                          className="mac-mono rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200"
+                          title={v.redeemed_by_mac || undefined}
+                        >
+                          {v.redeemed_by_member_code}
+                        </span>
+                      )}
+                      <span
+                        className={`font-semibold ${
+                          v.redeemed_at ? "text-[#8e9bb5]" : "text-emerald-300"
+                        }`}
+                      >
+                        {v.redeemed_at ? `Utilisé le ${formatDateFr(v.redeemed_at)}` : "Disponible"}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -3563,6 +4462,9 @@ export default function AdminPage() {
           </section>
         )}
 
+        {/* TAB: SECURITY */}
+        {tab === "security" && <AdminSecurityPanel variant="full" />}
+
         {/* TAB: AUDIT */}
         {tab === "audit" && (
           <section className="glass-card overflow-x-auto rounded-3xl p-6">
@@ -3606,6 +4508,12 @@ export default function AdminPage() {
         onSendWelcomeEmail={handleSendWelcomeEmail}
         onSendVipInvite={handleSendVipInvite}
         onOpenCustomEmail={setEmailModalTarget}
+        onOpenSupportTicket={(ticketId, ticketCode) => {
+          setSelectedDeviceId(null);
+          setSelectedSupportTicketId(ticketId);
+          setSelectedSupportTicketCode(ticketCode || null);
+          setTab("support");
+        }}
       />
 
       <AdminCustomerEmailModal

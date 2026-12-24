@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { InteractivePortalBg } from "@/components/InteractivePortalBg";
+import { LazySupportChatWidget } from "@/components/LazySupportChatWidget";
 import { PanelI18nProvider } from "@/components/PanelI18nProvider";
 import "./globals.css";
 
 export const viewport: Viewport = {
   themeColor: "#02050d",
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
@@ -38,6 +40,7 @@ export default function RootLayout({
           <div className="aurora-bg" aria-hidden="true" />
           <InteractivePortalBg />
           <div className="relative z-10">{children}</div>
+          <LazySupportChatWidget />
         </PanelI18nProvider>
       </body>
     </html>
