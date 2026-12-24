@@ -16,16 +16,31 @@ final class LicenseClient {
     private final File cacheFile;
     private final String fingerprint;
     private final String platform;
+    private final String appVersion;
     private JSONObject cached;
     private volatile int localSourcesCount = -1;
     private volatile int localXtreamCount = -1;
     private volatile int localM3uCount = -1;
+    private volatile String liveState = "browsing";
+    private volatile String activeSourceType = null;
+    private volatile boolean heartbeatRunning = false;
+    private Thread heartbeatThread = null;
+    private static final long HEARTBEAT_INTERVAL_MS = 60_000L;
 
     LicenseClient(Context context, boolean television) {
         this.platform = television ? "android_tv" : "android";
+        this.appVersion = resolveAppVersion(context);
         this.cacheFile = new File(context.getFilesDir(), "license_cache.json");
         this.fingerprint = computeFingerprint(context);
         this.cached = readCache();
+    }
+
+    private static String resolveAppVersion(Context context) {
+        try {
+            String v = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
+            if (v != null && !v.trim().isEmpty()) return v.trim();
+        } catch (Exception ignored) {}
+        return "0.0.0";
     }
 
     private static String computeFingerprint(Context context) {
@@ -91,13 +106,13 @@ final class LicenseClient {
         }
     }
 
-    private static JSONObject httpJson(String method, String url, JSONObject body, String bearer) throws Exception {
+    private JSONObject httpJson(String method, String url, JSONObject body, String bearer) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setRequestMethod(method);
         conn.setConnectTimeout(12000);
         conn.setReadTimeout(15000);
         conn.setRequestProperty("Accept", "application/json");
-        conn.setRequestProperty("User-Agent", "ApazPlayer/1.0.8 Android");
+        conn.setRequestProperty("User-Agent", "ApazPlayer/" + appVersion + " Android");
         if (bearer != null && !bearer.isEmpty()) {
             conn.setRequestProperty("Authorization", "Bearer " + bearer);
         }
@@ -154,7 +169,7 @@ final class LicenseClient {
         out.put("member_code", resp.optString("member_code", ""));
         out.put("member_qr_url", resp.optString("member_qr_url", ""));
         out.put("member_qr_data_url", resp.optString("member_qr_data_url", ""));
-        out.put("app_version", "1.0.8");
+        out.put("app_version", appVersion);
         out.put("portal_url", resp.optString("portal_url", PANEL_URL + "/vip"));
         out.put("qr_url", resp.optString("qr_url", ""));
         out.put("qr_data_url", resp.optString("qr_data_url", ""));
@@ -178,7 +193,7 @@ final class LicenseClient {
         req.put("app_id", "apazplayer");
         req.put("hardware_fingerprint", fingerprint);
         req.put("platform", platform);
-        req.put("app_version", "1.0.8");
+        req.put("app_version", appVersion);
         if (lang != null && !lang.trim().isEmpty()) {
             req.put("lang", lang.trim().toLowerCase(Locale.ROOT));
         }
@@ -246,6 +261,80 @@ final class LicenseClient {
             return list != null ? list : new JSONArray();
         } catch (Exception ignored) {
             return new JSONArray();
+        }
+    }
+
+    void setLiveState(String state, String sourceType) {
+        String normalizedState = (state != null && !state.trim().isEmpty()) ? state.trim() : "browsing";
+        String normalizedSource = (sourceType != null && (sourceType.equals("xtream") || sourceType.equals("m3u") || sourceType.equals("portal")))
+                ? sourceType
+                : null;
+        boolean changed = !normalizedState.equals(this.liveState)
+                || !Objects.equals(normalizedSource, this.activeSourceType);
+        this.liveState = normalizedState;
+        this.activeSourceType = normalizedSource;
+        if (changed && heartbeatRunning) {
+            Thread t = new Thread(this::sendHeartbeatOnce, "apaz-heartbeat-now");
+            t.setDaemon(true);
+            t.start();
+        }
+    }
+
+    synchronized void startHeartbeatLoop() {
+        if (heartbeatRunning) return;
+        heartbeatRunning = true;
+        heartbeatThread = new Thread(() -> {
+            // Short initial delay so startup handshake finishes first
+            try { Thread.sleep(4_000L); } catch (InterruptedException e) { return; }
+            while (heartbeatRunning) {
+                sendHeartbeatOnce();
+                try {
+                    Thread.sleep(HEARTBEAT_INTERVAL_MS);
+                } catch (InterruptedException e) {
+                    break;
+                }
+            }
+        }, "apaz-heartbeat");
+        heartbeatThread.setDaemon(true);
+        heartbeatThread.start();
+    }
+
+    synchronized void stopHeartbeatLoop() {
+        heartbeatRunning = false;
+        if (heartbeatThread != null) {
+            heartbeatThread.interrupt();
+            heartbeatThread = null;
+        }
+    }
+
+    private void sendHeartbeatOnce() {
+        try {
+            JSONObject snap = cached;
+            if (snap == null || snap.optString("device_token", "").isEmpty()) {
+                return;
+            }
+            String token = snap.optString("device_token", "");
+            if (token.isEmpty()) return;
+            JSONObject body = new JSONObject();
+            body.put("state", liveState);
+            if (activeSourceType != null) {
+                body.put("source_type", activeSourceType);
+            } else {
+                body.put("source_type", JSONObject.NULL);
+            }
+            body.put("platform", platform);
+            body.put("app_version", appVersion);
+            int total = localSourcesCount;
+            int xtream = localXtreamCount;
+            int m3u = localM3uCount;
+            if (total >= 0) {
+                body.put("local_sources_count", total);
+                if (xtream >= 0) body.put("local_xtream_count", xtream);
+                if (m3u >= 0) body.put("local_m3u_count", m3u);
+            }
+            httpJson("POST", PANEL_URL + "/api/v1/device/heartbeat", body, token);
+        } catch (Exception ignored) {
+            // Best-effort telemetry: never disturb playback or UI
         }
     }
 }

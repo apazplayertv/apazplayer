@@ -49,4 +49,27 @@ public class ActivitySmokeTest {
             assertTrue(web.getSettings().getDomStorageEnabled());
         }
     }
+    @Test public void corruptedCatalogueShowsRecoveryActionsAndCanReset() throws Exception {
+        android.content.Context ctx=org.robolectric.RuntimeEnvironment.getApplication();
+        java.io.File enc=new java.io.File(ctx.getFilesDir(),"catalogue.enc");
+        java.nio.file.Files.write(enc.toPath(),"corrupted-encrypted-payload-1234567890".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        try(var controller=Robolectric.buildActivity(MainActivity.class).setup()){
+            MainActivity activity=controller.get();
+            ViewGroup content=activity.findViewById(android.R.id.content);
+            ViewGroup root=(ViewGroup)content.getChildAt(0);
+            assertTrue(root.getChildAt(0) instanceof android.widget.LinearLayout);
+            android.widget.LinearLayout card=(android.widget.LinearLayout)root.getChildAt(0);
+            android.widget.Button resetButton=null;
+            for(int i=0;i<card.getChildCount();i++){
+                if(card.getChildAt(i) instanceof android.widget.Button b && b.getText().toString().contains("Réinitialiser")){
+                    resetButton=b;
+                }
+            }
+            assertNotNull(resetButton);
+            resetButton.performClick();
+            assertFalse(enc.exists());
+        }finally{
+            NativeRepository.resetLocalSources(ctx);
+        }
+    }
 }

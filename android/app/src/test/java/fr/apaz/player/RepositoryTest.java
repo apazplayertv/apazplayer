@@ -70,4 +70,31 @@ public class RepositoryTest {
             repo.call(prefix+"/remove","POST",new JSONObject());assertEquals(0,repo.call("/api/sources","GET",new JSONObject()).getJSONArray("sources").length());
         }finally{server.close();}
     }
+    @Test public void defaultLocalKeyPersistsEncryptedCatalogueAndResetPreservesLicense()throws Exception {
+        Fixture server=new Fixture();Context context=RuntimeEnvironment.getApplication();
+        NativeRepository.resetLocalSources(context);
+        File licenseCache=new File(context.getFilesDir(),"license_cache.json");
+        Files.write(licenseCache.toPath(),"{\"usable\":true}".getBytes(StandardCharsets.UTF_8));
+        try{
+            NativeRepository repo=new NativeRepository(context);
+            JSONObject input=NativeRepository.obj("type","xtream","name","Projecteur TV","server","http://127.0.0.1:"+server.port(),"username",USER,"password",PASSWORD);
+            repo.call("/api/sources","POST",input);
+            File encFile=new File(context.getFilesDir(),"catalogue.enc");
+            File keyFile=new File(context.getFilesDir(),"catalogue.key");
+            assertTrue(encFile.isFile());
+            assertTrue(keyFile.isFile());
+            assertEquals(32,keyFile.length());
+            assertFalse(new String(Files.readAllBytes(encFile.toPath()),StandardCharsets.UTF_8).contains(PASSWORD));
+            NativeRepository reloaded=new NativeRepository(context);
+            assertEquals(1,reloaded.call("/api/sources","GET",new JSONObject()).getJSONArray("sources").length());
+            NativeRepository.resetLocalSources(context);
+            assertFalse(encFile.exists());
+            assertFalse(keyFile.exists());
+            assertTrue(licenseCache.isFile());
+        }finally{
+            NativeRepository.resetLocalSources(context);
+            licenseCache.delete();
+            server.close();
+        }
+    }
 }

@@ -65,7 +65,7 @@ public final class MainActivity extends AppCompatActivity {
         root=new FrameLayout(this);root.setBackgroundColor(Color.rgb(0,5,13));setContentView(root);
         // Android 15 impose l'edge-to-edge : le contenu reste hors des barres système.
         root.setOnApplyWindowInsetsListener((v,insets)->{if(playerPanel!=null)v.setPadding(0,0,0,0);else v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});
-        try{repository=new NativeRepository(this);}catch(Exception e){TextView error=new TextView(this);error.setText("Impossible de déchiffrer les sources enregistrées. Aucune donnée n’a été remplacée. Réinstallez uniquement si vous acceptez de les effacer.");error.setTextColor(Color.WHITE);error.setPadding(24,48,24,24);root.addView(error);return;}
+        try{repository=new NativeRepository(this);}catch(Exception e){showStorageRecoveryScreen();return;}
         web=new WebView(this);web.setBackgroundColor(Color.rgb(0,5,13));root.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);settings.setJavaScriptCanOpenWindowsAutomatically(false);settings.setSupportMultipleWindows(false);settings.setSupportZoom(false);settings.setBuiltInZoomControls(false);settings.setDisplayZoomControls(false);
         CookieManager.getInstance().setAcceptCookie(false);
@@ -74,7 +74,7 @@ public final class MainActivity extends AppCompatActivity {
             @Override public void onPageFinished(WebView view,String url){if(television)javascript("window.ApazTV?.restoreFocus()");}
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
                 Uri u=request.getUrl();
-                if("https".equals(u.getScheme())&&("apazplayer.com".equals(u.getHost())||"www.apazplayer.com".equals(u.getHost())||"panel.apazplayer.com".equals(u.getHost())||"apazplayer-panel.vercel.app".equals(u.getHost()))){
+                if(allowedExternalUrl(u)){
                     try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}
                     return true;
                 }
@@ -109,6 +109,7 @@ public final class MainActivity extends AppCompatActivity {
         web.loadUrl(ORIGIN+"/index.html");
     }
     private static boolean trusted(Uri uri){return "https".equals(uri.getScheme())&&"appassets.androidplatform.net".equals(uri.getHost())&&(uri.getPort()==-1||uri.getPort()==443);}
+    private static boolean allowedExternalUrl(Uri u){if(u==null||!"https".equals(u.getScheme()))return false;String host=u.getHost();return "apazplayer.com".equals(host)||"www.apazplayer.com".equals(host)||"panel.apazplayer.com".equals(host)||"apazplayer-panel.vercel.app".equals(host);}
     private static WebResourceResponse response(String mime,int code,byte[] data){return new WebResourceResponse(mime,"UTF-8",code,code==200?"OK":"Unavailable",Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(data));}
     private static WebResourceResponse imageResponse(String mime,byte[] data){Map<String,String> h=new HashMap<>();h.put("Cache-Control","private, max-age=3600");h.put("X-Content-Type-Options","nosniff");return new WebResourceResponse(mime,"UTF-8",200,"OK",h,new ByteArrayInputStream(data));}
     private byte[] cachedImage(String url)throws Exception {
@@ -141,7 +142,9 @@ public final class MainActivity extends AppCompatActivity {
     private void result(String id,int status,JSONObject value){javascript("window.__apazReply("+JSONObject.quote(id)+","+status+","+value.toString()+");");}
     private static String safe(Exception error){String m=error.getMessage();if(error instanceof IOException&&m!=null&&m.matches("^(Adresse|Le fournisseur|Catalogue|Ce fichier|Aucune vidéo|Trop de|Compte refusé|Donnez|Type de|Source introuvable|Contenu introuvable|Épisode introuvable|Fiche indisponible|Action inconnue|Les rubriques).*"))return m;return "Connexion au fournisseur impossible. Vérifiez le réseau, l’adresse et le compte, puis réessayez.";}
     final class Bridge {
-        @JavascriptInterface public String info(){try{return NativeRepository.obj("platform","android","television",television,"version",getPackageManager().getPackageInfo(getPackageName(),0).versionName).toString();}catch(Exception ignored){return "{\"platform\":\"android\",\"version\":\"Inconnue\"}";}}
+        @JavascriptInterface public String info(){try{return NativeRepository.obj("platform","android","television",television,"version",getPackageManager().getPackageInfo(getPackageName(),0).versionName,"canSelfUpdate",AppUpdater.canSelfUpdate()).toString();}catch(Exception ignored){return "{\"platform\":\"android\",\"version\":\"Inconnue\",\"canSelfUpdate\":false}";}}
+        @JavascriptInterface public void checkUpdate(){io.execute(()->{try{String ver=getPackageManager().getPackageInfo(getPackageName(),0).versionName;JSONObject res=AppUpdater.checkLatest(ver);javascript("window.__apazUpdateResult?.("+res.toString()+")");}catch(Exception ignored){}});}
+        @JavascriptInterface public void installUpdate(String url){io.execute(()->AppUpdater.downloadAndInstall(MainActivity.this,url,(state,progress,message)->javascript("window.__apazUpdateProgress?.("+JSONObject.quote(state)+","+progress+","+JSONObject.quote(message)+")")));}
         @JavascriptInterface public void setTextEditing(boolean editing){if(!television)return;main.post(()->{tvEditing=editing;android.view.inputmethod.InputMethodManager keyboard=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(editing){web.requestFocus();keyboard.showSoftInput(web,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);}else keyboard.hideSoftInputFromWindow(web.getWindowToken(),0);});}
         @JavascriptInterface public void call(String id,String path,String method,String body){
             if(id==null||!id.matches("[0-9]{1,9}"))return;
@@ -152,6 +155,72 @@ public final class MainActivity extends AppCompatActivity {
             try{JSONObject item=new JSONObject(json);main.post(()->openPlayer(item));}catch(Exception ignored){}
         }
         @JavascriptInterface public void closePlayer(){main.post(()->finishPlayer());}
+        @JavascriptInterface public void openExternal(String url){
+            if(url==null||url.length()>2048)return;
+            Uri u=Uri.parse(url);
+            if(!allowedExternalUrl(u))return;
+            main.post(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}});
+        }
+    }
+    private void showStorageRecoveryScreen(){
+        float d=getResources().getDisplayMetrics().density;
+        LinearLayout card=new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(Math.round(28*d),Math.round(28*d),Math.round(28*d),Math.round(28*d));
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xFF071222);
+        bg.setCornerRadius(16*d);
+        bg.setStroke(Math.round(1*d),0xFF2B4A6F);
+        card.setBackground(bg);
+
+        TextView title=new TextView(this);
+        title.setText("Impossible d’ouvrir les sources enregistrées");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(20);
+        title.setTypeface(null,android.graphics.Typeface.BOLD);
+        title.setGravity(Gravity.CENTER);
+        card.addView(title);
+
+        TextView body=new TextView(this);
+        body.setText("Les données locales chiffrées sont illisibles (par exemple après un redémarrage de l’appareil). Votre licence reste intacte.");
+        body.setTextColor(0xFFCBD5E1);
+        body.setTextSize(15);
+        body.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams bodyLp=new LinearLayout.LayoutParams(-1,-2);
+        bodyLp.topMargin=Math.round(12*d);
+        bodyLp.bottomMargin=Math.round(24*d);
+        card.addView(body,bodyLp);
+
+        Button retry=button("Réessayer",this::recreate);
+        retry.setFocusable(true);
+        retry.setFocusableInTouchMode(true);
+        if(!television){
+            android.graphics.drawable.GradientDrawable btnBg=new android.graphics.drawable.GradientDrawable();
+            btnBg.setColor(0xFF1D4ED8);btnBg.setCornerRadius(10*d);
+            retry.setBackground(btnBg);
+        }
+        LinearLayout.LayoutParams btnLp=new LinearLayout.LayoutParams(-1,-2);
+        btnLp.bottomMargin=Math.round(12*d);
+        card.addView(retry,btnLp);
+
+        Button reset=button("Réinitialiser les sources locales",()->{
+            NativeRepository.resetLocalSources(this);
+            recreate();
+        });
+        reset.setFocusable(true);
+        reset.setFocusableInTouchMode(true);
+        if(!television){
+            android.graphics.drawable.GradientDrawable btnBg=new android.graphics.drawable.GradientDrawable();
+            btnBg.setColor(0xFF334155);btnBg.setCornerRadius(10*d);
+            reset.setBackground(btnBg);
+        }
+        card.addView(reset,new LinearLayout.LayoutParams(-1,-2));
+
+        int maxWidth=Math.min(Math.round(520*d),Math.max(Math.round(280*d),getResources().getDisplayMetrics().widthPixels-Math.round(48*d)));
+        FrameLayout.LayoutParams cardLp=new FrameLayout.LayoutParams(maxWidth,-2,Gravity.CENTER);
+        root.addView(card,cardLp);
+        retry.requestFocus();
     }
     private Button button(String text,Runnable action){Button b=new Button(this);b.setText(text);b.setTextColor(Color.WHITE);if(television){b.setTextSize(16);b.setBackgroundResource(fr.apaz.player.R.drawable.tv_control_background);b.setPadding(20,10,20,10);b.setOnFocusChangeListener((v,focused)->{b.setTextColor(focused?Color.rgb(0,5,13):Color.WHITE);if(focused&&playerView!=null)playerView.setControllerShowTimeoutMs(0);});}b.setMinHeight((int)(48*getResources().getDisplayMetrics().density));b.setOnClickListener(v->action.run());return b;}
     private void openPlayer(JSONObject item){
@@ -186,6 +255,11 @@ public final class MainActivity extends AppCompatActivity {
         playerStatus.setBackground(statusBg);
         playerPanel.addView(playerStatus,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
         root.addView(playerPanel,new FrameLayout.LayoutParams(-1,-1));if(television)web.setVisibility(View.INVISIBLE);playerView.requestFocus();getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);configurePlayerScreen(true);
+        if(repository!=null){
+            String kind=item.optString("kind","");
+            String liveState="channels".equals(kind)?"playing_live":"movies".equals(kind)?"playing_vod":"series".equals(kind)?"playing_series":"playing_live";
+            repository.setLiveState(liveState,item.optString("source",""));
+        }
         javascript("window.__apazPlayerState(true)");preparePlayer(savedPosition);
     }
     private void reportProgress(boolean complete){
@@ -285,7 +359,7 @@ public final class MainActivity extends AppCompatActivity {
         });}catch(Exception error){main.post(()->{if(task==playVersion&&playerStatus!=null)playbackError(error);});}});
     }
     private void finishPlayer(){
-        playVersion++;remember();release();if(castBridge!=null&&castBridge.isCasting())castBridge.stopMedia();resolvedMedia=null;if(playerOverlay!=null){playerOverlay.release();playerOverlay=null;}if(playerPanel!=null){root.removeView(playerPanel);playerPanel=null;}resumeButton=null;playing=null;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);configurePlayerScreen(false);if(television&&web!=null){web.setVisibility(View.VISIBLE);web.requestFocus();}javascript("window.__apazPlayerState(false)");
+        playVersion++;remember();release();if(castBridge!=null&&castBridge.isCasting())castBridge.stopMedia();resolvedMedia=null;if(playerOverlay!=null){playerOverlay.release();playerOverlay=null;}if(playerPanel!=null){root.removeView(playerPanel);playerPanel=null;}resumeButton=null;playing=null;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);configurePlayerScreen(false);if(repository!=null)repository.setLiveState("browsing",null);if(television&&web!=null){web.setVisibility(View.VISIBLE);web.requestFocus();}javascript("window.__apazPlayerState(false)");
     }
     private void configurePlayerScreen(boolean enabled){
         if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(!enabled);WindowInsetsController controller=getWindow().getInsetsController();if(controller!=null){if(enabled){controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);controller.hide(WindowInsets.Type.systemBars());}else controller.show(WindowInsets.Type.systemBars());}}
@@ -294,9 +368,9 @@ public final class MainActivity extends AppCompatActivity {
         if(enabled)root.setPadding(0,0,0,0);root.requestApplyInsets();
     }
     @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus&&playerPanel!=null)configurePlayerScreen(true);}
-    @Override protected void onStop(){background=true;playVersion++;remember();if(castBridge==null||!castBridge.isCasting())release();super.onStop();}
-    @Override protected void onStart(){super.onStart();background=false;if(playing!=null&&player==null&&(castBridge==null||!castBridge.isCasting())){configurePlayerScreen(true);playerStatus.setVisibility(View.GONE);if(resumeButton!=null)playerPanel.removeView(resumeButton);resumeButton=button("▶ Reprendre la lecture",()->preparePlayer(savedPosition));resumeButton.setFocusable(true);resumeButton.setFocusableInTouchMode(true);playerPanel.addView(resumeButton,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));resumeButton.requestFocus();}}
-    @Override protected void onDestroy(){destroyed=true;playVersion++;remember();release();if(castBridge!=null){castBridge.release();castBridge=null;}io.shutdownNow();if(web!=null){web.removeJavascriptInterface("ApazAndroid");web.destroy();}super.onDestroy();}
+    @Override protected void onStop(){background=true;playVersion++;remember();if(repository!=null)repository.stopHeartbeat();if(castBridge==null||!castBridge.isCasting())release();super.onStop();}
+    @Override protected void onStart(){super.onStart();background=false;if(repository!=null)repository.startHeartbeat();if(playing!=null&&player==null&&(castBridge==null||!castBridge.isCasting())){configurePlayerScreen(true);playerStatus.setVisibility(View.GONE);if(resumeButton!=null)playerPanel.removeView(resumeButton);resumeButton=button("▶ Reprendre la lecture",()->preparePlayer(savedPosition));resumeButton.setFocusable(true);resumeButton.setFocusableInTouchMode(true);playerPanel.addView(resumeButton,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));resumeButton.requestFocus();}}
+    @Override protected void onDestroy(){destroyed=true;playVersion++;remember();if(repository!=null)repository.stopHeartbeat();release();if(castBridge!=null){castBridge.release();castBridge=null;}io.shutdownNow();if(web!=null){web.removeJavascriptInterface("ApazAndroid");web.destroy();}super.onDestroy();}
     @Override public void onBackPressed(){handleBack();}
     private void handleBack(){if(playerPanel!=null){if(playerOverlay!=null&&playerOverlay.isTrackPickerOpen()){playerOverlay.closeTrackPicker();return;}if(television&&playerView.isControllerFullyVisible()){playerView.hideController();playerView.requestFocus();}else finishPlayer();return;}if(tvEditing){tvEditing=false;javascript("window.ApazTV?.endEdit()");return;}if(web==null){finish();return;}if(web.canGoBack()){web.goBack();return;}if(television){web.evaluateJavascript("window.ApazTV?.back()===true",value->{if(!"true".equals(value))navigateBack();});return;}navigateBack();}
     private void navigateBack(){if(web==null){finish();return;}web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){d.querySelector('[data-action=close]')?.click();return true;}const current=document.querySelector('.nav-button[aria-current]');if(current?.dataset.id!=='accueil'){document.querySelector('.nav-button[data-id=accueil]')?.click();return true;}return false;})()",value->{if(!"true".equals(value))finish();});}
@@ -311,7 +385,7 @@ public final class MainActivity extends AppCompatActivity {
             if(playerOverlay!=null&&playerOverlay.handleTvKey(event))return true;
             return super.dispatchKeyEvent(event);
         }
-        if(tvEditing)return super.dispatchKeyEvent(event);
+        if(tvEditing||web==null)return super.dispatchKeyEvent(event);
         String key=code==KeyEvent.KEYCODE_DPAD_UP?"ArrowUp":code==KeyEvent.KEYCODE_DPAD_DOWN?"ArrowDown":code==KeyEvent.KEYCODE_DPAD_LEFT?"ArrowLeft":code==KeyEvent.KEYCODE_DPAD_RIGHT?"ArrowRight":(code==KeyEvent.KEYCODE_DPAD_CENTER||code==KeyEvent.KEYCODE_ENTER||code==KeyEvent.KEYCODE_NUMPAD_ENTER||code==KeyEvent.KEYCODE_BUTTON_A)?"Enter":null;
         if(key!=null){if(down&&(!key.equals("Enter")||event.getRepeatCount()==0))javascript("window.ApazTV?.key("+JSONObject.quote(key)+")");return true;}
         return super.dispatchKeyEvent(event);

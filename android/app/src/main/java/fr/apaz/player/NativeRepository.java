@@ -124,6 +124,27 @@ final class NativeRepository {
         if(notify)license.notifySourcesChanged(total,xtream,m3u);
         else license.setLocalSourceCounts(total,xtream,m3u);
     }
+    void startHeartbeat(){
+        syncLicenseSourceCounts(false);
+        license.startHeartbeatLoop();
+    }
+    void stopHeartbeat(){
+        license.stopHeartbeatLoop();
+    }
+    void setLiveState(String state, String sourceId){
+        String sourceType=null;
+        if(sourceId!=null&&!sourceId.isEmpty()){
+            for(int i=0;i<sources.length();i++){
+                JSONObject s=sources.optJSONObject(i);if(s==null)continue;
+                if(sourceId.equals(s.optString("id",""))){
+                    String t=s.optString("type","");
+                    if("xtream".equals(t)||"m3u".equals(t))sourceType=t;
+                    break;
+                }
+            }
+        }
+        license.setLiveState(state,sourceType);
+    }
     private SecretKey key()throws Exception {
         if(injectedKey!=null)return injectedKey;
         return getOrCreateLocalKey();

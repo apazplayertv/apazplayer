@@ -10,12 +10,12 @@ out=project/'app/src/main/assets/web'
 out.mkdir(parents=True,exist_ok=True)
 for retired in ('auth.js','auth.css','admin.html','admin.js','admin.css','cloud.js','cloud-config.js','device-player.js'):
     (out/retired).unlink(missing_ok=True)
-names=['browse.css','categories.js','comfort.js','index.html','styles.css','sources.css','library.css','player.css','cinema.css','brand.css','mobile.css','navigation-motion.css','app.js','sources.js','library.js','experience.js','navigation-motion.js']
+names=['browse.css','categories.js','comfort.js','index.html','styles.css','sources.css','library.css','player.css','cinema.css','brand.css','mobile.css','navigation-motion.css','license.css','app.js','sources.js','library.js','experience.js','navigation-motion.js','license.js']
 for name in names:
     text=(design/name).read_text(encoding='utf-8')
     if name=='index.html':
         text=text.replace('</head>','  <link rel="stylesheet" href="android-tv.css">\n</head>').replace('</body>','  <script src="android-tv.js"></script>\n</body>')
-        text=text.replace('  <script src="vendor/hls.min.js"></script>','  <script src="native-bootstrap.js"></script>')
+        text=text.replace('  <script src="vendor/hls.min.js"></script>','  <script src="native-bootstrap.js"></script>\n  <script src="i18n.js"></script>')
         text=text.replace('MAQUETTE INTERACTIVE · CONTENUS FICTIFS','APAZPLAYER · VOTRE LECTEUR ANDROID')
     if name=='sources.js':
         text=text.replace('Collez le lien complet, avec ses paramètres éventuels.','Collez le lien complet d’une source que vous êtes autorisé à utiliser. Préférez HTTPS : HTTP ne protège pas vos données sur le réseau.')
@@ -31,6 +31,7 @@ for name in names:
     (out/name).write_text(text,encoding='utf-8')
 for name in ('android-tv.js','android-tv.css'):shutil.copyfile(project/name,out/name)
 for source,target in [('native-bootstrap.js','native-bootstrap.js'),('native-player.js','player.js')]:shutil.copyfile(project/source,out/target)
+shutil.copyfile(project.parent/'desktop/i18n.js',out/'i18n.js')
 (out/'assets').mkdir(exist_ok=True)
 shutil.copyfile(design/'assets/apaz-bird.svg',out/'assets/apaz-bird.svg')
 (out/'licenses.html').write_text('<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Licences ApazPlayer</title><style>body{background:#00050d;color:#dcebf5;font:16px/1.7 system-ui;padding:24px}a{color:#8edaff}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><a href="index.html">Retour à ApazPlayer</a><h1>Licences</h1><pre>'+html.escape((project/'THIRD-PARTY-NOTICES.txt').read_text(encoding='utf-8'))+'</pre></html>',encoding='utf-8')

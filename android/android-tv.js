@@ -68,6 +68,10 @@
   selection.addEventListener('cancel',event=>{event.preventDefault();closeOptions();});document.body.append(selection);selection.showModal();focus(selection.querySelector('[aria-pressed=true]')||close);
  }
  function gridMove(current,dir){
+  if(dir==='ArrowRight'&&current.matches('.live-cat-btn')){
+   const firstItem=document.querySelector('#content .live-main .library-card[data-focus],#content .live-main .imported-channel[data-focus],#content .live-main [data-focus]');
+   if(visible(firstItem)){focus(firstItem);return true;}
+  }
   const grid=current.closest('.library-grid');
   if(!grid)return false;
   const items=[...grid.querySelectorAll('.library-card[data-focus]')].filter(visible);
@@ -76,7 +80,12 @@
   const firstTop=items[0].getBoundingClientRect().top;
   let cols=1;
   while(cols<items.length&&Math.abs(items[cols].getBoundingClientRect().top-firstTop)<12)cols++;
-  if(dir==='ArrowLeft'){if(idx%cols>0){focus(items[idx-1]);return true;}return false;}
+  if(dir==='ArrowLeft'){
+   if(idx%cols>0){focus(items[idx-1]);return true;}
+   const catBtn=document.querySelector('#content .live-cats-panel .live-cat-btn.is-active[data-focus],#content .live-cats-panel .live-cat-btn[data-focus]');
+   if(visible(catBtn)){focus(catBtn);return true;}
+   return false;
+  }
   if(dir==='ArrowRight'){if(idx%cols<cols-1&&idx+1<items.length){focus(items[idx+1]);return true;}return false;}
   if(dir==='ArrowUp'){if(idx>=cols){focus(items[idx-cols]);return true;}return false;}
   if(dir==='ArrowDown'){if(idx+cols<items.length){focus(items[idx+cols]);return true;}return false;}
