@@ -1,0 +1,36 @@
+/* Replis Chromium 69+ et styles TV pour Samsung Tizen (2019+). */
+html[data-tizen-dialog=open] body,html.tizen-playing body{overflow:hidden}
+html.tizen-avplay-active,html.tizen-avplay-active body{background:transparent!important}
+html.tizen-avplay-active .app{visibility:hidden}
+html[data-apaz-platform=tizen] .stream-art{height:0;padding:56.25% 0 0}
+html[data-apaz-platform=tizen] .library-poster{height:0;padding:150% 0 0}
+html[data-apaz-platform=tizen] .category-card,html[data-apaz-platform=tizen] .source-card,html[data-apaz-platform=tizen] .settings-panel{background:#102235}
+html[data-apaz-platform=tizen] .field input,html[data-apaz-platform=tizen] .field select{background:#17283b}
+html[data-apaz-platform=tizen] .button-row>*,html[data-apaz-platform=tizen] .feature-actions>*,html[data-apaz-platform=tizen] .detail-actions>*{margin-right:12px;margin-bottom:8px}
+html[data-apaz-platform=tizen] .sidebar .top-actions>*{margin-left:16px}
+html[data-apaz-platform=tizen] dialog{max-height:calc(100vh - 80px)}
+html[data-apaz-platform=tizen] #source-form{padding-bottom:32vh}
+html[data-apaz-platform=tizen] [data-source-action=input-mode][data-id=file]{display:none}
+html[data-apaz-platform=tizen] .page-title{font-size:38px}
+html[data-apaz-platform=tizen] .feature-copy h1{font-size:46px}
+html[data-apaz-platform=tizen] .feature-picture,html[data-apaz-platform=tizen] .feature-hero::after,html[data-apaz-platform=tizen] .stream-art img,html[data-apaz-platform=tizen] .stream-art::after,html[data-apaz-platform=tizen] .detail-cover::after{top:0;left:0;right:0;bottom:0}
+html[data-apaz-platform=tizen] dialog.tizen-player{top:0;left:0;width:100vw;height:100vh;max-width:100vw;max-height:100vh;margin:0;padding:0;border:0}
+.tizen-player{position:fixed;top:0;left:0;right:0;bottom:0;width:100vw;height:100vh;background:#000;z-index:1000;color:#fff}
+html.tizen-avplay-active .tizen-player{background:transparent}
+.tizen-player video,.tizen-player object.tizen-avplay{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;outline:none}
+.tizen-player video.tizen-fill{object-fit:cover}
+.tizen-controls{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(0,0,0,.92) 40%);padding:80px 4vw 4vh}
+.tizen-controls[hidden]{display:none}
+.tizen-controls h2{font-size:28px;text-shadow:0 2px 4px #000;max-width:90%;margin:0}
+.tizen-timeline{display:flex;align-items:center;margin:18px 0}
+.tizen-timeline span{white-space:nowrap;min-width:160px;font-size:18px}
+.tizen-timeline input{flex:1;min-height:40px}
+.tizen-actions{display:flex;flex-wrap:wrap}
+.tizen-player button{padding:14px 20px;min-height:54px;margin:8px 12px 0 0;border:2px solid transparent;border-radius:8px;background:#263e55;color:#fff;font-size:19px}
+.tizen-player button:focus,.tizen-timeline input:focus{outline:3px solid var(--accent,#45b8ff);outline-offset:3px;background:#e8f5ff;color:#001320}
+.tizen-status{position:absolute;top:5vh;left:5vw;max-width:80vw;background:rgba(7,21,34,.88);padding:15px 24px;border-radius:10px;font-size:20px;margin:0}
+.tizen-status[hidden]{display:none}
+.tizen-subtitle{position:absolute;bottom:14vh;left:8vw;right:8vw;text-align:center;font-size:32px;line-height:1.35;text-shadow:0 2px 6px #000,0 0 12px #000;pointer-events:none}
+.tizen-subtitle[hidden]{display:none}
+.tizen-tracks{position:absolute;top:8vh;right:5vw;bottom:8vh;width:480px;max-width:80vw;overflow:auto;padding:25px;background:rgba(12,30,48,.96);border-radius:14px}
+.tizen-tracks button{display:block;width:100%;text-align:left}
