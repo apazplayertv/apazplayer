@@ -1,0 +1,15 @@
+/* Masquer les rails visuels, conserver le défilement natif et le clavier. */
+html,body,dialog,.content-rail,.live-rail,.sidebar nav,.discovery-tabs{scrollbar-width:none;-ms-overflow-style:none}
+html::-webkit-scrollbar,body::-webkit-scrollbar,dialog::-webkit-scrollbar,.content-rail::-webkit-scrollbar,.live-rail::-webkit-scrollbar,.sidebar nav::-webkit-scrollbar,.discovery-tabs::-webkit-scrollbar{display:none;width:0;height:0}
+.sidebar{transition:opacity .24s ease,background-color .24s ease}
+.menu-away .sidebar{opacity:0;pointer-events:none}
+@media(min-width:761px) and (min-height:501px){
+  .sidebar{transition:opacity .24s ease,transform .24s ease,background-color .24s ease}
+  .menu-away .sidebar{transform:translateY(calc(-100% - 24px))}
+}
+@media(max-width:760px),(max-height:500px) and (orientation:landscape){
+  /* Le parent reste sans transformation pour préserver le menu fixé en bas. */
+  .sidebar nav{transition:transform .24s ease,opacity .24s ease}
+  .menu-away .sidebar nav{transform:translateY(110%);opacity:0;pointer-events:none}
+}
+@media(prefers-reduced-motion:reduce){.sidebar,.sidebar nav{transition:none}}

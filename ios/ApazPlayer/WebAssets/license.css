@@ -1,0 +1,334 @@
+.apaz-lic-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  margin: 12px 18px 0;
+  border-radius: 14px;
+  background: linear-gradient(120deg, rgba(64, 186, 255, 0.14), rgba(72, 112, 244, 0.18));
+  border: 1px solid rgba(125, 237, 229, 0.28);
+  color: #f5f8ff;
+  font-size: 0.85rem;
+}
+
+.apaz-lic-banner.is-urgent {
+  background: linear-gradient(120deg, rgba(245, 158, 11, 0.2), rgba(244, 63, 94, 0.2));
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.apaz-lic-banner button {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 0;
+  background: linear-gradient(120deg, #c8f4ff 0%, #7dede5 35%, #40baff 100%);
+  color: #02101f;
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.apaz-lic-pill-btn {
+  margin: 0 12px 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(125, 237, 229, 0.22);
+  background: rgba(125, 237, 229, 0.08);
+  color: #c8f4ff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.apaz-lic-pill-btn:hover {
+  background: rgba(125, 237, 229, 0.16);
+}
+
+.apaz-lic-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(2, 5, 13, 0.88);
+  backdrop-filter: blur(18px);
+}
+
+.apaz-lic-card {
+  width: min(680px, 100%);
+  border-radius: 26px;
+  padding: 28px;
+  background: rgba(12, 21, 38, 0.94);
+  border: 1px solid rgba(125, 237, 229, 0.24);
+  box-shadow: 0 36px 90px -20px rgba(0, 0, 0, 0.85);
+  color: #f5f8ff;
+}
+
+.apaz-lic-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.apaz-lic-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #7dede5;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(125, 237, 229, 0.12);
+  border: 1px solid rgba(125, 237, 229, 0.28);
+}
+
+.apaz-lic-close {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f5f8ff;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.apaz-lic-card h2 {
+  font-size: 1.45rem;
+  margin: 0 0 8px;
+}
+
+.apaz-lic-sub {
+  color: #8e9bb5;
+  font-size: 0.9rem;
+  margin: 0 0 20px;
+}
+
+.apaz-lic-body.has-qr {
+  display: grid;
+  grid-template-columns: 184px 1fr;
+  gap: 20px;
+  align-items: center;
+}
+
+.apaz-lic-qr-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 18px;
+  background: rgba(2, 5, 13, 0.85);
+  border: 1px solid rgba(125, 237, 229, 0.24);
+}
+
+.apaz-lic-qr {
+  width: 156px;
+  height: 156px;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 6px;
+  display: block;
+}
+
+.apaz-lic-qr-wrap span {
+  font-size: 0.72rem;
+  color: #c8f4ff;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.apaz-lic-creds {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 600px) {
+  .apaz-lic-body.has-qr {
+    grid-template-columns: 1fr;
+  }
+}
+
+.apaz-lic-box {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(2, 5, 13, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.apaz-lic-box span {
+  display: block;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  color: #8e9bb5;
+  margin-bottom: 6px;
+}
+
+.apaz-lic-box strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.15rem;
+  color: #c8f4ff;
+  letter-spacing: 0.06em;
+}
+
+.apaz-lic-url {
+  margin: 16px 0 0;
+  font-size: 0.85rem;
+  color: #c5d9e8;
+}
+
+.apaz-lic-url code {
+  color: #7dede5;
+}
+
+.apaz-lic-err {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(244, 63, 94, 0.14);
+  color: #fecdd3;
+  font-size: 0.82rem;
+}
+
+.apaz-lic-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.apaz-lic-btn-primary {
+  flex: 1;
+  padding: 12px 18px;
+  border-radius: 14px;
+  border: 0;
+  background: linear-gradient(120deg, #c8f4ff 0%, #7dede5 28%, #40baff 62%, #4870f4 100%);
+  color: #02101f;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.apaz-lic-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f5f8ff;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* First-launch Language Picker */
+.apaz-lang-card {
+  width: min(560px, 100%);
+  text-align: center;
+}
+
+.apaz-lang-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.apaz-lang-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.apaz-lang-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f5f8ff;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.apaz-lang-btn:hover,
+.apaz-lang-btn:focus-visible,
+.apaz-lang-btn.is-selected {
+  border-color: #7dede5;
+  background: rgba(125, 237, 229, 0.15);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.apaz-lang-code {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #7dede5;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(125, 237, 229, 0.12);
+}
+
+.apaz-lang-btn strong {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.apaz-lic-banner-mobile {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  /* Ne jamais injecter la pilule MAC dans la barre haute mobile (évite tout débordement) */
+  .apaz-lic-pill-btn {
+    display: none !important;
+  }
+
+  .apaz-lic-banner {
+    margin: 8px 0 12px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-size: 0.78rem;
+    gap: 8px;
+  }
+
+  .apaz-lic-banner-desktop {
+    display: none;
+  }
+
+  .apaz-lic-banner-mobile {
+    display: inline;
+  }
+
+  .apaz-lic-banner button {
+    padding: 6px 12px;
+    font-size: 0.74rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .apaz-lic-card {
+    padding: 20px 18px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    border-radius: 20px;
+  }
+
+  .apaz-lic-card h2 {
+    font-size: 1.2rem;
+  }
+}

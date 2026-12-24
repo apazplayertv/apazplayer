@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#00050d">
+  <link rel="icon" type="image/svg+xml" href="assets/apaz-bird.svg">
+  <title>ApazPlayer — Votre cinéma, votre télévision</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="sources.css">
+  <link rel="stylesheet" href="library.css">
+  <link rel="stylesheet" href="player.css">
+  <link rel="stylesheet" href="cinema.css">
+  <link rel="stylesheet" href="brand.css">
+  <link rel="stylesheet" href="mobile.css">
+  <link rel="stylesheet" href="navigation-motion.css">
+  <link rel="stylesheet" href="browse.css">
+  <link rel="stylesheet" href="license.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Navigation principale">
+      <a class="brand" href="#accueil" aria-label="ApazPlayer, accueil"><img class="brand-bird" src="assets/apaz-bird.svg" width="43" height="38" alt=""><span>apaz<span class="brand-light">player</span><small>DONNEZ DES AILES À VOS ENVIES.</small></span></a>
+      <div class="source-label"><span class="status-dot"></span> Mon espace <span class="source-tag">DÉMO</span></div>
+      <button class="mobile-more" data-focus data-action="more" aria-label="Plus : sources et paramètres">•••</button>
+      <nav id="navigation"></nav>
+      <div class="top-actions">
+        <button class="search-button" data-action="search" data-focus aria-label="Rechercher un contenu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span class="search-label">Rechercher</span></button>
+        <time id="clock" aria-label="Heure locale"></time>
+        <button class="category-shortcut" id="category-shortcut" data-focus data-action="page" data-id="categories" aria-label="Explorer les catégories" title="Catégories"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="5" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="5" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="19" r="1.6"/><circle cx="12" cy="19" r="1.6"/><circle cx="19" cy="19" r="1.6"/></svg></button>
+      </div>
+      <div class="sidebar-bottom"><span class="device-symbol" aria-hidden="true">▣</span><div><strong id="platform-name">ApazPlayer</strong><span>Bureau</span></div></div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div><span class="eyebrow">VOTRE SALON, VOS ENVIES</span><p id="page-heading">À regarder, à votre rythme.</p></div>
+      </header>
+      <main id="content" tabindex="-1"></main>
+      <footer><span class="prototype-label">APAZPLAYER iOS · VOS CONTENUS</span><span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Naviguer <kbd>Entrée</kbd> Choisir <kbd>Échap</kbd> Retour</span></footer>
+    </div>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="i18n.js"></script>
+  <script src="player.js"></script>
+  <script src="experience.js"></script>
+  <script src="library.js"></script>
+  <script src="categories.js"></script>
+  <script src="sources.js"></script>
+  <script src="comfort.js"></script>
+  <script src="app.js"></script>
+  <script src="navigation-motion.js"></script>
+  <script src="license.js"></script>
+</body>
+</html>
