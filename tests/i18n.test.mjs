@@ -27,7 +27,7 @@ test('English translates labels, plurals, durations and aria text; unknown text 
  assert.equal(t('Le Parrain'),'Le Parrain');assert.equal(t('Rose'),'Rose');
 });
 test('the language follows the system on first launch and switching saves it then reloads',()=>{
- assert.equal(load(null,'fr-CA').api.lang,'fr');assert.equal(load(null,'en-US').api.lang,'en');assert.equal(load(null,'es-ES').api.lang,'en');
+ assert.equal(load(null,'fr-CA').api.lang,'fr');assert.equal(load(null,'en-US').api.lang,'en');assert.equal(load(null,'es-ES').api.lang,'es');assert.equal(load(null,'pt-BR').api.lang,'pt');assert.equal(load(null,'ar-SA').api.lang,'ar');assert.equal(load(null,'de-DE').api.lang,'en');
  const {api,reloads,saved}=load('fr');api.set('en');assert.equal(saved.get('apaz-ui-language'),'en');assert.equal(reloads.length,1);
  api.set('de');assert.equal(reloads.length,1,'unsupported languages are ignored');
 });

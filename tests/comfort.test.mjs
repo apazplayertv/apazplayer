@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 const code=await readFile(new URL('../design/comfort.js',import.meta.url),'utf8');
 function fixture(){
  const storage=new Map(),events={},calls=[],played=[],dialogs=[];
- const window={ApazPlayer:{open:async item=>played.push(item)}};
+ const window={addEventListener(){},ApazPlayer:{open:async item=>played.push(item)}};
  vm.runInNewContext(code,{window,document:{addEventListener:(type,fn)=>events[type]=fn},localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},Intl,Date,Promise,alert(){}});
  const api=window.ApazComfort;
  api.init({request:async path=>{calls.push(path);return {item:{name:'Série'},seasons:[{number:1,episodes:[{id:'a',number:1,title:'Pilote'}]},{number:2,episodes:[{id:'b',number:1,title:'Retour'},{id:'c',number:2,title:'Fin'}]}]};},paint(){},toast(){},openDialog:html=>dialogs.push(html),closeDialog(){}});
