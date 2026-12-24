@@ -28,3 +28,9 @@ html[data-apaz-platform=webos] .feature-copy h1{font-size:46px}
 .lg-tracks button{display:block;width:100%;text-align:left}
 html[data-apaz-platform=webos] .feature-picture,html[data-apaz-platform=webos] .feature-hero::after,html[data-apaz-platform=webos] .stream-art img,html[data-apaz-platform=webos] .stream-art::after,html[data-apaz-platform=webos] .detail-cover::after{top:0;left:0;right:0;bottom:0}
 html[data-apaz-platform=webos] dialog.lg-player{top:0;left:0;width:100vw;height:100vh;max-width:100vw;max-height:100vh;margin:0;padding:0;border:0}
+.lg-offline{position:fixed;top:24px;left:50%;transform:translateX(-50%);z-index:1200;background:#7c1d1d;color:#fff;padding:14px 28px;border-radius:10px;font-size:20px;box-shadow:0 8px 24px rgba(0,0,0,.6)}
+dialog.lg-exit{padding:34px 40px;border-radius:16px;background:#0e2033;color:#eef6ff;border:1px solid #2b4968;max-width:520px;text-align:center}
+dialog.lg-exit h2{margin:0 0 24px;font-size:28px}
+.lg-exit-actions{display:flex;justify-content:center}
+.lg-exit-actions button{min-width:150px;padding:14px 24px;margin:0 10px;border-radius:8px;border:2px solid transparent;background:#243c54;color:#fff;font-size:20px}
+.lg-exit-actions button:focus{outline:3px solid var(--accent,#45b8ff);outline-offset:3px;background:#e8f5ff;color:#001320}
