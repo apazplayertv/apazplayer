@@ -2,7 +2,7 @@ appId: fr.apaz.player.linux
 productName: ApazPlayer
 extraMetadata:
   main: desktop/main.cjs
-  version: 1.0.18
+  version: 1.0.21
 directories:
   output: livraison/linux
 files:

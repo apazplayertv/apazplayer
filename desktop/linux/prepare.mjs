@@ -1,7 +1,8 @@
-import {cp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
+import {cp,mkdir,readFile,writeFile,rm,readdir} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
+import {transform} from 'esbuild';
 import {chromium} from '@playwright/test';
 
 const project=resolve(fileURLToPath(new URL('../..',import.meta.url)));
@@ -51,6 +52,19 @@ await writeFile(join(design,'index.html'),html);
 
 await cp(join(project,'desktop/native-player.js'),join(design,'player.js'));
 await cp(join(project,'desktop/i18n.js'),join(design,'i18n.js'));
+
+async function minifyDir(dir){
+ for(const entry of await readdir(dir,{withFileTypes:true})){
+  const full=join(dir,entry.name);
+  if(entry.isDirectory()){if(entry.name!=='vendor')await minifyDir(full);continue;}
+  const loader=entry.name.endsWith('.js')?'js':entry.name.endsWith('.css')?'css':null;
+  if(!loader)continue;
+  const src=await readFile(full,'utf8');
+  const out=await transform(src,{loader,minify:true,legalComments:'none'});
+  await writeFile(full,out.code,'utf8');
+ }
+}
+await minifyDir(design);
 await cp(join(project,'desktop/player-menu.lua'),join(runtime,'player-menu.lua'));
 await cp(join(project,'desktop/apaz-osc.lua'),join(runtime,'apaz-osc.lua'));
 await writeFile(join(runtime,'input.conf'),'ESC set fullscreen no\nF11 cycle fullscreen\nf cycle fullscreen\nq quit\nCLOSE_WIN quit\n');

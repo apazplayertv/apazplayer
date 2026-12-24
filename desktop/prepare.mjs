@@ -1,7 +1,8 @@
-import {cp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
+import {cp,mkdir,readFile,writeFile,rm,readdir} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {transform} from 'esbuild';
 import {chromium} from '@playwright/test';
 const project=resolve(fileURLToPath(new URL('..',import.meta.url))),runtime=join(project,'desktop','runtime');
 if(runtime!==resolve(project,'desktop/runtime'))throw Error('Invalid runtime directory');
@@ -16,8 +17,24 @@ let i18nSrc=await readFile(join(project,'desktop','i18n.js'),'utf8');
 i18nSrc=i18nSrc.replace(/const PROMPT_VERSION='[^']+';/,`const PROMPT_VERSION='${pkgVersion}';`);
 await writeFile(join(design,'i18n.js'),i18nSrc);
 let ui=await readFile(join(design,'app.js'),'utf8');ui=ui.replace('Profil local · vos données restent sur cet appareil','Application Windows · données conservées sur cet ordinateur');await writeFile(join(design,'app.js'),ui);
+async function minifyDir(dir){
+ for(const entry of await readdir(dir,{withFileTypes:true})){
+  const full=join(dir,entry.name);
+  if(entry.isDirectory()){if(entry.name!=='vendor')await minifyDir(full);continue;}
+  const loader=entry.name.endsWith('.js')?'js':entry.name.endsWith('.css')?'css':null;
+  if(!loader)continue;
+  const src=await readFile(full,'utf8');
+  const out=await transform(src,{loader,minify:true,legalComments:'none'});
+  await writeFile(full,out.code,'utf8');
+ }
+}
+await minifyDir(design);
 await cp(join(project,'.tooling','desktop','python'),join(runtime,'python'),{recursive:true});
 await writeFile(join(runtime,'python','python314._pth'),'python314.zip\n.\n../backend\n');
+const bundledPy=join(runtime,'python','python.exe');
+const backendDir=join(runtime,'backend');
+const pyModules=['server.py','catalogues.py','playback.py','mobile_access.py','guide.py','licensing.py'];
+execFileSync(bundledPy,['-I','-c',`import os,py_compile,sys;d=sys.argv[1];[py_compile.compile(os.path.join(d,f),cfile=os.path.join(d,f+'c'),dfile=f,doraise=True,optimize=2) and os.remove(os.path.join(d,f)) for f in sys.argv[2:]]`,backendDir,...pyModules],{stdio:'inherit'});
 await mkdir(join(runtime,'mpv'),{recursive:true});for(const name of ['mpv.exe','d3dcompiler_43.dll','doc','mpv'])await cp(join(project,'.tooling','desktop','mpv',name),join(runtime,'mpv',name),{recursive:true});
 await cp(join(project,'desktop','licenses'),join(runtime,'licenses'),{recursive:true});
 await writeFile(join(runtime,'input.conf'),'ESC set fullscreen no\nF11 cycle fullscreen\nf cycle fullscreen\nq quit\nCLOSE_WIN quit\nMBTN_LEFT cycle pause\nMBTN_LEFT_DBL cycle fullscreen\nPGUP script-message apaz-next\nPGDWN script-message apaz-prev\nb script-message apaz-last\n');
