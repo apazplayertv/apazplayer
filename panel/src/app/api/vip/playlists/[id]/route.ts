@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { syncAccountPlaylistsFromDevice } from "@/lib/account-sync";
 import { writeAuditLog } from "@/lib/auth";
 import { decryptJson, encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
 import {
@@ -198,6 +199,12 @@ export async function PATCH(
     .update({ playlists_version: (device.playlists_version || 0) + 1 })
     .eq("id", device.id);
 
+  try {
+    await syncAccountPlaylistsFromDevice(admin, device.id);
+  } catch {
+    // Fallback silencieux pour ne jamais bloquer la mise à jour de playlist
+  }
+
   await writeAuditLog({
     actorRole: "b2c_device",
     action: "vip.playlist.update",
@@ -263,6 +270,12 @@ export async function DELETE(
     .from("devices")
     .update({ playlists_version: (device.playlists_version || 0) + 1 })
     .eq("id", device.id);
+
+  try {
+    await syncAccountPlaylistsFromDevice(admin, device.id);
+  } catch {
+    // Fallback silencieux pour ne jamais bloquer la suppression de playlist
+  }
 
   await writeAuditLog({
     actorRole: "b2c_device",

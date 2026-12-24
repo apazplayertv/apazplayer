@@ -266,3 +266,80 @@ export async function setDeviceSyncEnabled(
     .eq("device_id", deviceId);
   return !error;
 }
+
+/**
+ * Miroir d'écriture sûr (V1) : lorsqu'une playlist est ajoutée, modifiée ou
+ * supprimée sur un appareil lié (avec sync_enabled=true), répercute l'état
+ * chiffré AES-256 vers `account_playlists` et incrémente `playlists_version`
+ * sur le compte ainsi que sur les autres appareils liés actifs.
+ * Ne lève jamais d'erreur si la migration 028 n'est pas jouée ou si
+ * l'appareil n'est pas lié (zéro impact en production).
+ */
+export async function syncAccountPlaylistsFromDevice(
+  admin: SupabaseClient,
+  deviceId: string
+): Promise<void> {
+  const link = await getAccountLinkForDevice(admin, deviceId);
+  if (!link || !link.sync_enabled) return;
+
+  const { data: account, error: accErr } = await admin
+    .from("apaz_accounts")
+    .select("id, playlists_version")
+    .eq("id", link.account_id)
+    .maybeSingle();
+
+  if (accErr || !account) return;
+
+  const { data: localRows, error: localErr } = await admin
+    .from("device_playlists")
+    .select(
+      "name, payload_enc, payload_iv, payload_tag, sort_order, pin_hash, is_locked_by_reseller"
+    )
+    .eq("device_id", deviceId)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (localErr) return;
+
+  // Remplacement atomique logique : soft-delete des anciennes entrées actives
+  // puis insertion du snapshot chiffré courant.
+  await admin
+    .from("account_playlists")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("account_id", link.account_id)
+    .is("deleted_at", null);
+
+  if (localRows && localRows.length > 0) {
+    await admin.from("account_playlists").insert(
+      localRows.map((row) => ({
+        account_id: link.account_id,
+        ...row,
+      }))
+    );
+  }
+
+  const nextVersion = Number(account.playlists_version || 0) + 1;
+  await admin
+    .from("apaz_accounts")
+    .update({
+      playlists_version: nextVersion,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", link.account_id);
+
+  // Notifie les autres appareils liés actifs via playlists_version
+  const { data: peers } = await admin
+    .from("account_devices")
+    .select("device_id")
+    .eq("account_id", link.account_id)
+    .eq("sync_enabled", true)
+    .neq("device_id", deviceId);
+
+  const peerIds = (peers || []).map((p) => p.device_id);
+  if (peerIds.length > 0) {
+    await admin
+      .from("devices")
+      .update({ playlists_version: nextVersion })
+      .in("id", peerIds);
+  }
+}
