@@ -3245,8 +3245,6 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: string;
     license1yBadge: string;
     license1yPromo: string;
-    license1yGift: string;
-    license1yGiftPerk: string;
     license1yDesc: (mac: string) => string;
     license1yBtn: string;
     license1yFeatDevices: string;
@@ -3305,8 +3303,6 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "Licence 1 An",
     license1yBadge: "2 appareils",
     license1yPromo: "-40% · Jusqu'au 31 déc.",
-    license1yGift: "Pass VIP 48h offert",
-    license1yGiftPerk: "Cadeau de Noël : Pass VIP 48h offert",
     license1yDesc: (mac) =>
       `Lecteur activé 12 mois · MAC : ${mac}.`,
     license1yBtn: "Activer 1 An — 5,99 €",
@@ -3369,8 +3365,6 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "1-Year License",
     license1yBadge: "2 devices",
     license1yPromo: "-40% · Until Dec 31",
-    license1yGift: "Free 48h VIP Pass",
-    license1yGiftPerk: "Christmas gift: Free 48h VIP Pass",
     license1yDesc: (mac) =>
       `Player active 12 months · MAC: ${mac}.`,
     license1yBtn: "Activate 1 Year — 5.99 €",
@@ -3433,8 +3427,6 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "Licencia 1 Año",
     license1yBadge: "2 dispositivos",
     license1yPromo: "-40% · Hasta 31 dic.",
-    license1yGift: "Pase VIP 48h gratis",
-    license1yGiftPerk: "Regalo de Navidad: Pase VIP 48h gratis",
     license1yDesc: (mac) =>
       `Reproductor activo 12 meses · MAC: ${mac}.`,
     license1yBtn: "Activar 1 Año — 5,99 €",
@@ -3497,8 +3489,6 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "Licença 1 Ano",
     license1yBadge: "2 dispositivos",
     license1yPromo: "-40% · Até 31 dez.",
-    license1yGift: "Passe VIP 48h grátis",
-    license1yGiftPerk: "Presente de Natal: Passe VIP 48h grátis",
     license1yDesc: (mac) =>
       `Player ativo 12 meses · MAC: ${mac}.`,
     license1yBtn: "Ativar 1 Ano — 5,99 €",
@@ -3561,8 +3551,6 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "ترخيص سنة واحدة",
     license1yBadge: "جهازان",
     license1yPromo: "خصم 40% · حتى 31 ديسمبر",
-    license1yGift: "باقة VIP 48 ساعة مجاناً",
-    license1yGiftPerk: "هدية الكريسماس: باقة VIP لمدة 48 ساعة مجاناً",
     license1yDesc: (mac) =>
       `مشغل مفعّل 12 شهراً · MAC: ${mac}.`,
     license1yBtn: "تفعيل سنة — 5,99 €",
@@ -3625,8 +3613,6 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "1年ライセンス",
     license1yBadge: "2台",
     license1yPromo: "40%オフ · 12月31日まで",
-    license1yGift: "VIPパス48時間無料",
-    license1yGiftPerk: "クリスマス特典：VIPパス48時間分プレゼント",
     license1yDesc: (mac) =>
       `12ヶ月有効 · MAC: ${mac}`,
     license1yBtn: "1年を有効化 — 5.99 €",
@@ -3689,8 +3675,6 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "1 年许可证",
     license1yBadge: "2 台设备",
     license1yPromo: "立省 40% · 截止至 12 月 31 日",
-    license1yGift: "赠送 48 小时 VIP 通行证",
-    license1yGiftPerk: "圣诞礼遇：免费赠送 48 小时 VIP 通行证",
     license1yDesc: (mac) =>
       `12 个月有效 · MAC: ${mac}`,
     license1yBtn: "激活 1 年 — 5.99 €",
@@ -3751,8 +3735,6 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "Лицензия на 1 год",
     license1yBadge: "2 устройства",
     license1yPromo: "-40% · До 31 дек.",
-    license1yGift: "VIP-пасс на 48ч в подарок",
-    license1yGiftPerk: "Новогодний подарок: VIP-пасс на 48ч бесплатно",
     license1yDesc: (mac) =>
       `Активен 12 месяцев · MAC: ${mac}.`,
     license1yBtn: "Активировать на 1 год — 5,99 €",
@@ -3813,8 +3795,6 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "1-Jahres-Lizenz",
     license1yBadge: "2 Geräte",
     license1yPromo: "-40% · Bis 31. Dezember",
-    license1yGift: "48h VIP-Pass gratis",
-    license1yGiftPerk: "Weihnachtsgeschenk: 48h VIP-Pass inklusive",
     license1yDesc: (mac) =>
       `12 Monate aktiv · MAC: ${mac}.`,
     license1yBtn: "Aktiviere 1 Jahr — 5,99 €",
@@ -3877,8 +3857,6 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "Licenza di 1 anno",
     license1yBadge: "2 dispositivos",
     license1yPromo: "-40% · Fino al 31 dicembre",
-    license1yGift: "Pass VIP 48h omaggio",
-    license1yGiftPerk: "Regalo di Natale: Pass VIP 48h in omaggio",
     license1yDesc: (mac) =>
       `Attivo 12 mesi · MAC: ${mac}.`,
     license1yBtn: "Attiva 1 anno — 5,99 €",
@@ -3941,8 +3919,6 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "1-Jaar Licentie",
     license1yBadge: "2 apparaten",
     license1yPromo: "-40% · Tot 31 dec.",
-    license1yGift: "48u VIP-pas cadeau",
-    license1yGiftPerk: "Kerstcadeau: 48u VIP-pas gratis inbegrepen",
     license1yDesc: (mac) =>
       `12 maanden actief · MAC: ${mac}.`,
     license1yBtn: "Activeer 1 Jaar — 5,99 €",
@@ -6390,45 +6366,9 @@ export function MemberHomeTab({
                           {c.status1y}
                         </span>
                       ) : (
-                        <div className="flex shrink-0 flex-col items-end gap-1.5">
-                          <span className="inline-flex items-center rounded-full border border-white/[0.1] bg-white/[0.06] px-2.5 py-0.5 text-[10.5px] font-medium text-[#c5d9e8]">
-                            {shop.license1yPromo}
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-gradient-to-r from-red-600/35 via-amber-500/20 to-red-600/30 px-2.5 py-1 text-[10.5px] font-semibold tracking-tight text-amber-100 shadow-[0_0_20px_-6px_rgba(251,191,36,0.65),inset_0_1px_0_rgba(255,255,255,0.2)]">
-                            <svg
-                              viewBox="0 0 32 32"
-                              fill="none"
-                              aria-hidden="true"
-                              className="h-3.5 w-3.5 shrink-0 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
-                            >
-                              <defs>
-                                <linearGradient id="xmasLic1yBoxGrad" x1="6" y1="13" x2="26" y2="28" gradientUnits="userSpaceOnUse">
-                                  <stop offset="0%" stopColor="#ff5a5f" />
-                                  <stop offset="55%" stopColor="#dc2626" />
-                                  <stop offset="100%" stopColor="#991b1b" />
-                                </linearGradient>
-                                <linearGradient id="xmasLic1yLidGrad" x1="4" y1="9" x2="28" y2="15" gradientUnits="userSpaceOnUse">
-                                  <stop offset="0%" stopColor="#ff7477" />
-                                  <stop offset="60%" stopColor="#ef4444" />
-                                  <stop offset="100%" stopColor="#b91c1c" />
-                                </linearGradient>
-                                <linearGradient id="xmasLic1yGoldGrad" x1="12" y1="4" x2="20" y2="28" gradientUnits="userSpaceOnUse">
-                                  <stop offset="0%" stopColor="#fef08a" />
-                                  <stop offset="45%" stopColor="#fbbf24" />
-                                  <stop offset="100%" stopColor="#d97706" />
-                                </linearGradient>
-                              </defs>
-                              <rect x="6" y="14" width="20" height="13.5" rx="2.5" fill="url(#xmasLic1yBoxGrad)" />
-                              <rect x="4" y="10.2" width="24" height="5" rx="1.8" fill="url(#xmasLic1yLidGrad)" />
-                              <rect x="14.1" y="10.2" width="3.8" height="17.3" fill="url(#xmasLic1yGoldGrad)" />
-                              <rect x="6" y="19.1" width="20" height="3" fill="url(#xmasLic1yGoldGrad)" opacity="0.92" />
-                              <path d="M16 10.2C14.2 6.2 9.4 5.4 9.2 8.2C9 10.2 12.6 10.6 16 10.2Z" fill="url(#xmasLic1yGoldGrad)" />
-                              <path d="M16 10.2C17.8 6.2 22.6 5.4 22.8 8.2C23 10.2 19.4 10.6 16 10.2Z" fill="url(#xmasLic1yGoldGrad)" />
-                              <circle cx="16" cy="10.1" r="1.85" fill="#fde047" />
-                            </svg>
-                            <span>{shop.license1yGift}</span>
-                          </span>
-                        </div>
+                        <span className="inline-flex shrink-0 items-center rounded-full border border-white/[0.1] bg-white/[0.06] px-2.5 py-0.5 text-[10.5px] font-medium text-[#c5d9e8]">
+                          {shop.license1yPromo}
+                        </span>
                       )}
                     </div>
                     <ul className="mt-3 space-y-1.5 text-xs text-[#a9bdd4]">
@@ -6444,12 +6384,6 @@ export function MemberHomeTab({
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-amber-300/85" />
                         <span>{shop.license1yFeatCatalog}</span>
                       </li>
-                      {!is1yAlreadyActive && (
-                        <li className="mt-2 flex items-center gap-2 rounded-xl border border-amber-300/25 bg-gradient-to-r from-red-500/[0.14] via-amber-400/[0.1] to-transparent px-2.5 py-1.5 font-medium text-amber-100">
-                          <Gift className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                          <span>{shop.license1yGiftPerk}</span>
-                        </li>
-                      )}
                     </ul>
                     <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                       <span className="text-3xl font-semibold tracking-tight text-white">
