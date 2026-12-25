@@ -24,7 +24,7 @@ export function buildVipPassFacts(): string {
         : "  * Regular pricing is active (no temporary flash sale currently running).";
 
   const trialLine =
-    "  * 48-hour VIP Pass test: YES, available on request! If a member asks to try/test before buying (24h or 48h), warmly confirm we can activate a 48-hour VIP Pass test tailored to what they want to watch, ask briefly what type/region they'd like to test, and set should_escalate=true so our team activates it manually (never pretend you activated it yourself).";
+    "  * 48-hour VIP Pass test: YES, available on request! If a member asks to try/test before buying (24h or 48h), warmly confirm we can activate a 48-hour VIP Pass test tailored to what they want to watch, ask briefly what type/region they'd like to test, and set should_escalate=true ONLY once the member explicitly asks or confirms they want to start the 48h test (never when you are merely mentioning it as an option, and never pretend you activated it yourself).";
 
   const lifetimeBonusLine =
     "  * ApazPlayer Licenses: 1-Year and Lifetime licenses unlock unlimited playlists on the device. BONUS: with a Lifetime license, we can include a 1-month VIP Pass on request (permanent offer).";
