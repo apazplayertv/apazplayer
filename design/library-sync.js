@@ -5,27 +5,37 @@
   const PANEL_URL = 'https://panel.apazplayer.com';
   const CACHE_KEY = 'apaz-license-cache-v1';
   const META_KEY = 'apaz-lib-sync-meta-v1';
-  const PUSH_DEBOUNCE_MS = 12_000;
-  const PULL_INTERVAL_MS = 90_000;
+  const PUSH_DEBOUNCE_MS = 5_000;
+  const PULL_INTERVAL_MS = 30_000;
 
   let pushTimer = 0;
   let pulling = false;
   let pushing = false;
+  let applyingRemote = false;
+  let initialPushDone = false;
   let lastVersion = 0;
 
   function getAuthHeaders() {
-    try {
-      const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-      if (!cached) return null;
-      if (cached.device_token) {
-        return { Authorization: 'Bearer ' + cached.device_token };
+    const pick = (obj) => {
+      if (!obj || typeof obj !== 'object') return null;
+      if (obj.device_token) {
+        return { Authorization: 'Bearer ' + obj.device_token };
       }
-      if (cached.mac_address && cached.device_key) {
+      if (obj.mac_address && obj.device_key) {
         return {
-          'x-device-mac': String(cached.mac_address),
-          'x-device-key': String(cached.device_key),
+          'x-device-mac': String(obj.mac_address),
+          'x-device-key': String(obj.device_key),
         };
       }
+      return null;
+    };
+    try {
+      const fromCache = pick(JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'));
+      if (fromCache) return fromCache;
+    } catch {}
+    try {
+      const fromLic = pick(window.ApazLicense?.getState?.());
+      if (fromLic) return fromLic;
     } catch {}
     return null;
   }
@@ -40,7 +50,7 @@
 
   function saveMeta(meta) {
     try {
-      localStorage.setItem(META_KEY, JSON.stringify(meta));
+      origSetItem.call(localStorage, META_KEY, JSON.stringify(meta));
     } catch {}
   }
 
@@ -51,6 +61,54 @@
     } catch {
       return [];
     }
+  }
+
+  function itemKey(it) {
+    if (!it || typeof it !== 'object') return '';
+    const s = String(it.source || '');
+    const k = String(it.kind || '');
+    const i = String(it.id || '');
+    const e = String(it.episode || '');
+    if (!i) return '';
+    return e ? `${s}:${k}:${i}:${e}` : `${s}:${k}:${i}`;
+  }
+
+  function itemTimestamp(it) {
+    if (!it || typeof it !== 'object') return 0;
+    const raw = it.updatedAt ?? it.updated_at ?? it.watchedAt ?? it.watched_at ?? it.at ?? 0;
+    if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+    if (typeof raw === 'string') {
+      const parsed = Date.parse(raw);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return 0;
+  }
+
+  function favKey(entry) {
+    if (typeof entry === 'string') {
+      const s = entry.trim();
+      if (!s || s === '[object Object]') return null;
+      return `str:${s}`;
+    }
+    if (entry && typeof entry === 'object' && entry.id) {
+      const s = String(entry.source || '');
+      return s ? `obj:${s}:${entry.id}` : `obj:${entry.id}`;
+    }
+    return null;
+  }
+
+  function cleanLiveFavorites(arr) {
+    return arr.filter((entry) => favKey(entry) !== null).slice(0, 200);
+  }
+
+  function hasLocalData(snapshot) {
+    return (
+      snapshot.my_list.length > 0 ||
+      snapshot.live_favorites.length > 0 ||
+      snapshot.watch_history.length > 0 ||
+      Object.keys(snapshot.resume_positions).length > 0 ||
+      Object.keys(snapshot.series_progress).length > 0
+    );
   }
 
   function collectSnapshot() {
@@ -87,7 +145,7 @@
 
     return {
       my_list: readJsonArray('apaz-my-list').slice(0, 100),
-      live_favorites: readJsonArray('apaz-live-favorites').map(String).slice(0, 200),
+      live_favorites: cleanLiveFavorites(readJsonArray('apaz-live-favorites')),
       watch_history: readJsonArray('apaz-watch-history').slice(0, 50),
       resume_positions: resumePositions,
       series_progress: seriesProgress,
@@ -101,87 +159,132 @@
     const posTimes = meta.posTimes || {};
     const seriesTimes = meta.seriesTimes || {};
 
-    if (Array.isArray(data.my_list) && data.my_list.length > 0) {
-      const cur = readJsonArray('apaz-my-list');
-      const map = new Map();
-      for (const it of cur) if (it?.id) map.set(`${it.source}:${it.kind}:${it.id}`, it);
-      for (const it of data.my_list) {
-        if (!it?.id) continue;
-        const k = `${it.source}:${it.kind}:${it.id}`;
-        if (!map.has(k)) {
-          map.set(k, it);
+    applyingRemote = true;
+    try {
+      if (Array.isArray(data.my_list) && data.my_list.length > 0) {
+        const cur = readJsonArray('apaz-my-list');
+        const map = new Map();
+        for (const it of cur) {
+          const k = itemKey(it);
+          if (k) map.set(k, it);
+        }
+        let listChanged = false;
+        for (const it of data.my_list) {
+          const k = itemKey(it);
+          if (!k) continue;
+          if (!map.has(k)) {
+            map.set(k, it);
+            listChanged = true;
+          }
+        }
+        if (listChanged) {
           changed = true;
+          try {
+            origSetItem.call(
+              localStorage,
+              'apaz-my-list',
+              JSON.stringify(Array.from(map.values()).slice(0, 100))
+            );
+          } catch {}
         }
       }
-      if (changed) {
-        try { localStorage.setItem('apaz-my-list', JSON.stringify(Array.from(map.values()).slice(0, 100))); } catch {}
-      }
-    }
 
-    if (Array.isArray(data.live_favorites) && data.live_favorites.length > 0) {
-      const cur = new Set(readJsonArray('apaz-live-favorites').map(String));
-      const before = cur.size;
-      for (const id of data.live_favorites) if (id) cur.add(String(id));
-      if (cur.size !== before) {
-        changed = true;
-        try { localStorage.setItem('apaz-live-favorites', JSON.stringify(Array.from(cur).slice(0, 200))); } catch {}
-      }
-    }
-
-    if (Array.isArray(data.watch_history) && data.watch_history.length > 0) {
-      const cur = readJsonArray('apaz-watch-history');
-      const map = new Map();
-      for (const it of cur) if (it?.id) map.set(`${it.source}:${it.kind}:${it.id}`, it);
-      for (const it of data.watch_history) {
-        if (!it?.id) continue;
-        const k = `${it.source}:${it.kind}:${it.id}`;
-        const prev = map.get(k);
-        const rTs = Number(it.updatedAt || it.updated_at || it.watchedAt || 0);
-        const lTs = Number(prev?.updatedAt || prev?.updated_at || prev?.watchedAt || 0);
-        if (!prev || rTs > lTs) {
-          map.set(k, prev ? { ...prev, ...it } : it);
+      if (Array.isArray(data.live_favorites) && data.live_favorites.length > 0) {
+        const cur = cleanLiveFavorites(readJsonArray('apaz-live-favorites'));
+        const map = new Map();
+        for (const entry of cur) {
+          const k = favKey(entry);
+          if (k) map.set(k, entry);
+        }
+        let favChanged = false;
+        for (const entry of data.live_favorites) {
+          const k = favKey(entry);
+          if (!k) continue;
+          if (!map.has(k)) {
+            map.set(k, entry);
+            favChanged = true;
+          }
+        }
+        if (favChanged) {
           changed = true;
+          try {
+            origSetItem.call(
+              localStorage,
+              'apaz-live-favorites',
+              JSON.stringify(Array.from(map.values()).slice(0, 200))
+            );
+          } catch {}
         }
       }
-      const merged = Array.from(map.values())
-        .sort((a, b) => Number(b.updatedAt || b.watchedAt || 0) - Number(a.updatedAt || a.watchedAt || 0))
-        .slice(0, 50);
-      try { localStorage.setItem('apaz-watch-history', JSON.stringify(merged)); } catch {}
-    }
 
-    if (data.resume_positions && typeof data.resume_positions === 'object') {
-      for (const [k, entry] of Object.entries(data.resume_positions)) {
-        if (!k.startsWith('apaz-position:') || !entry || typeof entry.position !== 'number') continue;
-        const remoteTs = Number(entry.updated_at || 0);
-        const localTs = Number(posTimes[k] || 0);
-        if (remoteTs > localTs) {
-          try { localStorage.setItem(k, String(entry.position)); } catch {}
-          posTimes[k] = remoteTs;
+      if (Array.isArray(data.watch_history) && data.watch_history.length > 0) {
+        const cur = readJsonArray('apaz-watch-history');
+        const map = new Map();
+        for (const it of cur) {
+          const k = itemKey(it);
+          if (k) map.set(k, it);
+        }
+        let historyChanged = false;
+        for (const it of data.watch_history) {
+          const k = itemKey(it);
+          if (!k) continue;
+          const prev = map.get(k);
+          const rTs = itemTimestamp(it);
+          const lTs = itemTimestamp(prev);
+          if (!prev || rTs > lTs) {
+            map.set(k, prev ? { ...prev, ...it } : it);
+            historyChanged = true;
+          }
+        }
+        if (historyChanged) {
           changed = true;
+          const merged = Array.from(map.values())
+            .sort((a, b) => itemTimestamp(b) - itemTimestamp(a))
+            .slice(0, 50);
+          try {
+            origSetItem.call(localStorage, 'apaz-watch-history', JSON.stringify(merged));
+          } catch {}
         }
       }
-    }
 
-    if (data.series_progress && typeof data.series_progress === 'object') {
-      for (const [k, entry] of Object.entries(data.series_progress)) {
-        if (!k.startsWith('apaz-series-progress:') || !entry || !entry.data) continue;
-        const remoteTs = Number(entry.updated_at || 0);
-        const localTs = Number(seriesTimes[k] || 0);
-        if (remoteTs > localTs) {
-          try { localStorage.setItem(k, JSON.stringify(entry.data)); } catch {}
-          seriesTimes[k] = remoteTs;
-          changed = true;
+      if (data.resume_positions && typeof data.resume_positions === 'object') {
+        for (const [k, entry] of Object.entries(data.resume_positions)) {
+          if (!k.startsWith('apaz-position:') || !entry || typeof entry.position !== 'number') continue;
+          const remoteTs = Number(entry.updated_at || 0);
+          const localTs = Number(posTimes[k] || 0);
+          if (remoteTs > localTs) {
+            try { origSetItem.call(localStorage, k, String(entry.position)); } catch {}
+            posTimes[k] = remoteTs;
+            changed = true;
+          }
         }
       }
-    }
 
-    meta.posTimes = posTimes;
-    meta.seriesTimes = seriesTimes;
-    saveMeta(meta);
-    if (typeof data.version === 'number') lastVersion = data.version;
+      if (data.series_progress && typeof data.series_progress === 'object') {
+        for (const [k, entry] of Object.entries(data.series_progress)) {
+          if (!k.startsWith('apaz-series-progress:') || !entry || !entry.data) continue;
+          const remoteTs = Number(entry.updated_at || 0);
+          const localTs = Number(seriesTimes[k] || 0);
+          if (remoteTs > localTs) {
+            try { origSetItem.call(localStorage, k, JSON.stringify(entry.data)); } catch {}
+            seriesTimes[k] = remoteTs;
+            changed = true;
+          }
+        }
+      }
+
+      meta.posTimes = posTimes;
+      meta.seriesTimes = seriesTimes;
+      saveMeta(meta);
+      if (typeof data.version === 'number') lastVersion = data.version;
+    } finally {
+      applyingRemote = false;
+    }
 
     if (changed) {
-      try { window.dispatchEvent(new CustomEvent('apaz:library-synced', { detail: { version: lastVersion } })); } catch {}
+      try {
+        window.dispatchEvent(new CustomEvent('apaz:library-synced', { detail: { version: lastVersion } }));
+      } catch {}
     }
     return changed;
   }
@@ -199,7 +302,17 @@
       });
       if (!res.ok) return false;
       const data = await res.json();
-      return applyRemoteState(data);
+      const changed = applyRemoteState(data);
+
+      // Push initial state once for devices that already had watch history before linking
+      if (data && data.synced === true && !initialPushDone) {
+        initialPushDone = true;
+        const snapshot = collectSnapshot();
+        if (hasLocalData(snapshot)) {
+          void pushNow();
+        }
+      }
+      return changed;
     } catch {
       return false;
     } finally {
@@ -234,6 +347,7 @@
   }
 
   function schedulePush() {
+    if (applyingRemote) return;
     if (pushTimer) window.clearTimeout(pushTimer);
     pushTimer = window.setTimeout(() => {
       pushTimer = 0;
@@ -245,7 +359,7 @@
   const origSetItem = Storage.prototype.setItem;
   Storage.prototype.setItem = function patchedSetItem(k, v) {
     origSetItem.call(this, k, v);
-    if (this !== window.localStorage || typeof k !== 'string') return;
+    if (applyingRemote || this !== window.localStorage || typeof k !== 'string') return;
     if (k.startsWith('apaz-position:')) {
       const meta = readMeta();
       meta.posTimes = meta.posTimes || {};
@@ -264,6 +378,18 @@
   };
 
   window.addEventListener('apaz:license', () => {
+    void pull();
+  });
+  window.addEventListener('apaz:license-updated', () => {
+    void pull();
+  });
+  window.addEventListener('apaz:sources-ready', () => {
+    void pull();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void pull();
+  });
+  window.addEventListener('focus', () => {
     void pull();
   });
   window.addEventListener('beforeunload', () => {

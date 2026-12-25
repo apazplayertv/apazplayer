@@ -318,7 +318,7 @@ class SourceStore:
             previous = next((s for s in self.sources if s["id"] == existing_id or s.get("fingerprint") == fingerprint), None)
             if existing_id and previous is None:
                 raise SourceError("Cette source a été retirée pendant l’actualisation.", "not_found", 404)
-            candidate.update(id=previous["id"] if previous else uuid.uuid4().hex, fingerprint=fingerprint, updatedAt=datetime.now(timezone.utc).isoformat())
+            candidate.update(id=previous["id"] if previous else canonical_source_id(candidate["type"], candidate["credentials"]), fingerprint=fingerprint, updatedAt=datetime.now(timezone.utc).isoformat())
             for ch in candidate["channels"]:
                 ch["id"] = hashlib.sha256((candidate["id"] + "\0" + str(ch.get("providerId") or ch["url"])).encode()).hexdigest()[:24]
             self.commit([s for s in self.sources if s["id"] != candidate["id"]] + [candidate])
@@ -330,6 +330,26 @@ class SourceStore:
             if source is None:
                 raise SourceError("Cette source n’existe plus. Actualise la liste.", "not_found", 404)
             return source
+
+
+def canonical_source_id(source_type, credentials):
+    if source_type == "xtream":
+        server = str(credentials.get("server") or "").strip().lower()
+        if server and not server.endswith("/"):
+            server += "/"
+        username = str(credentials.get("username") or "").strip()
+        password = str(credentials.get("password") or "")
+        key = f"apaz-src:xtream|{server}|{username}|{password}"
+    elif source_type == "m3u":
+        url = str(credentials.get("url") or "").strip()
+        if url:
+            key = f"apaz-src:m3u|{url}"
+        else:
+            text_hash = hashlib.sha256(str(credentials.get("text") or "").encode("utf-8")).hexdigest()
+            key = f"apaz-src:m3u-file|{text_hash}"
+    else:
+        key = "apaz-src:other|" + json.dumps([source_type, credentials], sort_keys=True)
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()[:32]
 
 
 def metadata(source):
