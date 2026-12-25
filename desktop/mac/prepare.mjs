@@ -21,7 +21,12 @@ run(vpython,['-m','pip','install','pyinstaller==6.16.0','certifi==2025.10.5']);
 if(runtime!==resolve(project,'desktop/runtime'))throw Error('Invalid output path');
 await rm(runtime,{recursive:true,force:true});await mkdir(runtime,{recursive:true});
 run(vpython,['-m','PyInstaller','--noconfirm','--clean','--onedir','--name','apaz-backend','--distpath',join(tools,'dist'),'--workpath',join(tools,'work'),'--specpath',tools,'--add-data',join(project,'design')+':design','--hidden-import','certifi','--collect-data','certifi',join(project,'server.py')]);
-await cp(join(tools,'dist/apaz-backend'),join(runtime,'backend'),{recursive:true});
+// Use ditto on macOS to preserve framework symlinks (Node fs.cp breaks Python.framework sealing for codesign).
+run('ditto',[join(tools,'dist/apaz-backend'),join(runtime,'backend')]);
+const pyFw=join(runtime,'backend/_internal/Python.framework');
+try{
+ console.log('Python.framework layout:\n'+output('ls',['-la',pyFw]));
+}catch{}
 const design=join(runtime,'backend/_internal/design');
 let html=await readFile(join(design,'index.html'),'utf8');
 html=html.replace('  <script src="vendor/hls.min.js"></script>','  <script src="i18n.js"></script>').replace('MAQUETTE INTERACTIVE · CONTENUS FICTIFS','APAZPLAYER MAC · VOS CONTENUS');
