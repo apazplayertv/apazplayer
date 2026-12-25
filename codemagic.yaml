@@ -1,0 +1,44 @@
+workflows:
+  apazplayer-mac:
+    name: ApazPlayer - Mac Apple Silicon
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      node: 22
+      vars:
+        HOMEBREW_NO_AUTO_UPDATE: '1'
+        HOMEBREW_NO_INSTALL_CLEANUP: '1'
+    scripts:
+      - name: Check Apple Silicon runner
+        script: |
+          test "$(uname -m)" = arm64
+          sw_vers
+          node -v
+          node -p "process.arch"
+      - name: Install build tools
+        script: |
+          brew install python@3.13 mpv dylibbundler
+      - name: Install locked JavaScript dependencies
+        script: |
+          npm ci
+      - name: Install icon renderer
+        script: |
+          npx playwright install chromium
+      - name: Test desktop transport and storage guards
+        script: |
+          npm run test:mac
+      - name: Build test DMG and ZIP
+        script: |
+          npm run mac:build
+      - name: Verify native bundle
+        script: |
+          node desktop/mac/verify.mjs
+      - name: Calculate download checksums
+        script: |
+          cd livraison/mac
+          shasum -a 256 *.dmg *.zip > SHA256SUMS.txt
+    artifacts:
+      - livraison/mac/*.dmg
+      - livraison/mac/*.zip
+      - livraison/mac/SHA256SUMS.txt
+      - livraison/mac/verification.json
