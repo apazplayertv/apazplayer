@@ -6715,7 +6715,7 @@ export function MemberMessagesTab({
   const [uploadingFile, setUploadingFile] = useState(false);
   const [confirmDeleteMsgId, setConfirmDeleteMsgId] = useState<string | null>(null);
   const [deletingMsgId, setDeletingMsgId] = useState<string | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const newFileInputRef = useRef<HTMLInputElement | null>(null);
   const newTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -6806,10 +6806,12 @@ export function MemberMessagesTab({
 
   const activeThread = threads.find((t) => t.id === selectedId) || null;
 
-  // Auto-scroll to latest message when opening a conversation or receiving/sending a message
+  // Auto-scroll only inside the messages list (never the page viewport, which would hide the composer on mobile)
   useEffect(() => {
     if (!activeThread || showNew) return;
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
   }, [activeThread?.id, activeThread?.messages.length, showNew, mobileDetailOpen]);
 
   function handleSelectThread(t: MemberThread) {
@@ -8034,6 +8036,7 @@ export function MemberMessagesTab({
                 </div>
 
                 <div
+                  ref={messagesContainerRef}
                   className={`my-4 flex-1 space-y-3 overflow-y-auto pr-1 ${
                     isFullscreen ? "min-h-0" : "max-h-[55vh] lg:max-h-[460px]"
                   }`}
@@ -8170,7 +8173,6 @@ export function MemberMessagesTab({
                       </div>
                     </div>
                   )}
-                  <div ref={messagesEndRef} />
                 </div>
 
                 {threadShowEscalate && (
