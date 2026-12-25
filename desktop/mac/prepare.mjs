@@ -49,8 +49,20 @@ async function minifyDir(dir){
 }
 await minifyDir(design);
 await mkdir(join(runtime,'mpv'),{recursive:true});
-await cp(mpv,join(runtime,'mpv/mpv'));await chmod(join(runtime,'mpv/mpv'),0o755);
-run('dylibbundler',['-od','-b','-x',join(runtime,'mpv/mpv'),'-d',join(runtime,'mpv/lib'),'-p','@executable_path/lib/']);
+// Dereference Homebrew's mpv symlink so dylibbundler patches only our bundled copy.
+const mpvBinary=join(runtime,'mpv/mpv');
+run('cp',['-L',mpv,mpvBinary]);await chmod(mpvBinary,0o755);
+run('dylibbundler',['-od','-b','-x',mpvBinary,'-d',join(runtime,'mpv/lib'),'-p','@executable_path/lib/']);
+// dylibbundler can turn multiple Swift rpaths into duplicate '@executable_path/lib/' entries, which aborts dyld.
+const rpaths=output('otool',['-l',mpvBinary]).split('cmd LC_RPATH').slice(1).map(block=>(block.match(/^\s*path\s+(.+?)\s+\(offset/m)||[])[1]).filter(Boolean);
+const seenRpaths=new Set();let rpathChanged=false;
+for(const rp of rpaths){
+ if(seenRpaths.has(rp)){
+  run('install_name_tool',['-delete_rpath',rp,mpvBinary]);
+  rpathChanged=true;
+ }else{seenRpaths.add(rp);}
+}
+if(rpathChanged){run('codesign',['--force','--sign','-',mpvBinary]);}
 // Audit and fix symlinks outside .framework bundles so codesign --verify --deep --strict passes.
 async function fixSymlinks(dir,root){
  for(const entry of await readdir(dir,{withFileTypes:true})){
