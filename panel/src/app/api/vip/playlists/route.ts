@@ -456,14 +456,19 @@ export async function POST(request: Request) {
         Math.ceil((Date.parse(expiresIso) - now.getTime()) / 86_400_000)
       );
       const prevNote = String(device.note || "").trim();
-      const nextNote = prevNote ? `${prevNote} | ${FREE_OFFER_NOTE_TAG}` : FREE_OFFER_NOTE_TAG;
+      const maxPrevLen = 160 - 3 - FREE_OFFER_NOTE_TAG.length;
+      const nextNote = prevNote
+        ? prevNote.length <= maxPrevLen
+          ? `${prevNote} | ${FREE_OFFER_NOTE_TAG}`
+          : `${prevNote.slice(0, maxPrevLen).trimEnd()} | ${FREE_OFFER_NOTE_TAG}`
+        : FREE_OFFER_NOTE_TAG;
 
       const { data: claimedDev, error: claimErr } = await admin
         .from("devices")
         .update({
           status: "trial",
           trial_ends_at: expiresIso,
-          note: nextNote.slice(0, 160),
+          note: nextNote,
         })
         .eq("id", device.id)
         .in("status", ["trial", "expired"])

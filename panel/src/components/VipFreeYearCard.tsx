@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { ArrowDown, CheckCircle2, Clock, Gift, ListVideo, Loader2, Sparkles, ShieldCheck } from "lucide-react";
 import type { PanelLang } from "@/lib/i18n";
-import { getFreeOfferPlatformLabel } from "@/lib/free-offer";
+import { FREE_OFFER_DURATION_DAYS, getFreeOfferPlatformLabel } from "@/lib/free-offer";
 
 interface FreeYearCopy {
   badge: (plat: string) => string;
@@ -299,7 +299,7 @@ export function VipFreeYearCard({
           ? json.trial_ends_at
           : typeof json.license_expires_at === "string"
             ? json.license_expires_at
-            : new Date(Date.now() + 7 * 86_400_000).toISOString();
+            : new Date(Date.now() + FREE_OFFER_DURATION_DAYS * 86_400_000).toISOString();
       setClaimedExpiresAt(exp);
       onClaimed(exp);
     } catch {

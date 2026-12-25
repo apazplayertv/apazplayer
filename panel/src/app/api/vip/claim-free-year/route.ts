@@ -282,14 +282,19 @@ export async function POST(request: Request) {
   const expiresIso = new Date(baseMs + FREE_OFFER_DURATION_DAYS * 86_400_000).toISOString();
   const totalDaysRemaining = Math.max(1, Math.ceil((Date.parse(expiresIso) - now.getTime()) / 86_400_000));
   const prevNote = String(d.note || "").trim();
-  const nextNote = prevNote ? `${prevNote} | ${FREE_OFFER_NOTE_TAG}` : FREE_OFFER_NOTE_TAG;
+  const maxPrevLen = 160 - 3 - FREE_OFFER_NOTE_TAG.length;
+  const nextNote = prevNote
+    ? prevNote.length <= maxPrevLen
+      ? `${prevNote} | ${FREE_OFFER_NOTE_TAG}`
+      : `${prevNote.slice(0, maxPrevLen).trimEnd()} | ${FREE_OFFER_NOTE_TAG}`
+    : FREE_OFFER_NOTE_TAG;
 
   const { data: updated, error: updateErr } = await admin
     .from("devices")
     .update({
       status: "trial",
       trial_ends_at: expiresIso,
-      note: nextNote.slice(0, 160),
+      note: nextNote,
     })
     .eq("id", d.id)
     .in("status", ["trial", "expired"])
