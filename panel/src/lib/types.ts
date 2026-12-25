@@ -94,9 +94,27 @@ export interface DeviceRow {
   last_heartbeat_at?: string | null;
   live_state?: DeviceLiveState | null;
   active_source_type?: DeviceActiveSourceType | null;
+  active_playlist_id?: string | null;
+  active_playlist_name?: string | null;
   live_session_started_at?: string | null;
+  last_browsing_at?: string | null;
+  last_live_at?: string | null;
+  last_vod_at?: string | null;
+  last_series_at?: string | null;
+  last_playback_at?: string | null;
+  last_playback_source_type?: DeviceActiveSourceType | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface DeviceActivityHistoryRow {
+  id: string;
+  device_id: string;
+  live_state: DeviceLiveState;
+  source_type: DeviceActiveSourceType | null;
+  playlist_name: string | null;
+  started_at: string;
+  ended_at: string;
 }
 
 export interface PlaylistPayloadM3U {

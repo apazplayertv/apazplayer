@@ -9,10 +9,35 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+const GOOGLE_SITE_VERIFICATION = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
+
 export const metadata: Metadata = {
+  metadataBase: new URL("https://panel.apazplayer.com"),
   title: "ApazPlayer Panel — Activation, Playlists & Revendeurs",
   description:
     "Portail officiel d'activation par adresse MAC et Device Key, gestion à distance des playlists M3U/Xtream et panel revendeurs ApazPlayer.",
+  alternates: {
+    canonical: "./",
+  },
+  openGraph: {
+    type: "website",
+    locale: "fr_FR",
+    siteName: "ApazPlayer Panel",
+    title: "ApazPlayer Panel — Activation, Playlists & Revendeurs",
+    description:
+      "Portail officiel d'activation par adresse MAC et Device Key, gestion à distance des playlists M3U/Xtream et panel revendeurs ApazPlayer.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+  ...(GOOGLE_SITE_VERIFICATION
+    ? {
+        verification: {
+          google: GOOGLE_SITE_VERIFICATION,
+        },
+      }
+    : {}),
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,

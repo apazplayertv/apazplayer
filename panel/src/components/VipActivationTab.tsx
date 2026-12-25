@@ -27,7 +27,9 @@ import type { PanelLang } from "@/lib/i18n";
 import type { MemberMePayload } from "@/components/VipMemberHub";
 import { AppDownloadsSection } from "@/components/AppDownloadsSection";
 import { VipMultiScreenCard } from "@/components/VipMultiScreenCard";
+import { VipLinkedDevicesCard } from "@/components/VipLinkedDevicesCard";
 import { getChristmasFlashSaleStatus, getPortalMultiPacks } from "@/lib/portal-packs";
+import { formatAppVersionLabel } from "@/lib/app-version";
 import { trackVipEvent } from "@/lib/vip-analytics";
 
 interface Copy {
@@ -941,6 +943,67 @@ const CONTACT_COPY: Record<
   },
 };
 
+const VERSION_COPY: Record<
+  PanelLang,
+  { upToDate: string; updateShort: string; updateTitle: (latest: string) => string }
+> = {
+  fr: {
+    upToDate: "À jour",
+    updateShort: "MAJ dispo",
+    updateTitle: (v) => `Mise à jour ${v} disponible via votre store habituel.`,
+  },
+  en: {
+    upToDate: "Up to date",
+    updateShort: "Update available",
+    updateTitle: (v) => `Update ${v} is available via your usual store.`,
+  },
+  es: {
+    upToDate: "Al día",
+    updateShort: "Actualización",
+    updateTitle: (v) => `Actualización ${v} disponible en tu tienda habitual.`,
+  },
+  pt: {
+    upToDate: "Atualizado",
+    updateShort: "Atualização",
+    updateTitle: (v) => `Atualização ${v} disponível na sua loja habitual.`,
+  },
+  ar: {
+    upToDate: "محدّث",
+    updateShort: "تحديث متاح",
+    updateTitle: (v) => `التحديث ${v} متاح عبر متجرك المعتاد.`,
+  },
+  ja: {
+    upToDate: "最新",
+    updateShort: "更新あり",
+    updateTitle: (v) => `アップデート ${v} が通常のストアで利用できます。`,
+  },
+  zh: {
+    upToDate: "最新",
+    updateShort: "有更新",
+    updateTitle: (v) => `新版本 ${v} 已在您的常用商店上架。`,
+  },
+  ru: {
+    upToDate: "Актуально",
+    updateShort: "Есть обновление",
+    updateTitle: (v) => `Обновление ${v} доступно в вашем магазине.`,
+  },
+  de: {
+    upToDate: "Aktuell",
+    updateShort: "Update verfügbar",
+    updateTitle: (v) => `Update ${v} ist in Ihrem gewohnten Store verfügbar.`,
+  },
+  it: {
+    upToDate: "Aggiornata",
+    updateShort: "Aggiornamento",
+    updateTitle: (v) => `Aggiornamento ${v} disponibile nel tuo store abituale.`,
+  },
+  nl: {
+    upToDate: "Up-to-date",
+    updateShort: "Update",
+    updateTitle: (v) => `Update ${v} beschikbaar via je gebruikelijke store.`,
+  },
+};
+
 export function VipActivationTab({
   lang,
   me,
@@ -1081,7 +1144,8 @@ export function VipActivationTab({
 
   const firstAvailableCode = availableCodes[0]?.code || "";
 
-  // Auto-prefill the first available voucher so the user only needs to enter APZ-XXXXXX
+  // Auto-prefill the first available voucher and current unactivated device code
+  // so multi-device clients can activate in 1 click without typing anything.
   useEffect(() => {
     if (!voucherTouched && !voucherCode && firstAvailableCode) {
       setVoucherCode(firstAvailableCode.toUpperCase());
@@ -1089,7 +1153,17 @@ export function VipActivationTab({
     if (!modeTouched && firstAvailableCode) {
       setActivationMode("voucher");
     }
-  }, [voucherTouched, voucherCode, firstAvailableCode, modeTouched]);
+    const devStatus = me?.device?.effective_status;
+    const currentCode = (me?.code || "").trim().toUpperCase();
+    if (
+      firstAvailableCode &&
+      !memberCode &&
+      MEMBER_CODE_RE.test(currentCode) &&
+      (devStatus === "trial" || devStatus === "expired")
+    ) {
+      setMemberCode(currentCode);
+    }
+  }, [voucherTouched, voucherCode, firstAvailableCode, modeTouched, memberCode, me?.code, me?.device?.effective_status]);
 
   // Live debounced device preview when a valid APZ-XXXXXX code is entered
   useEffect(() => {
@@ -1243,7 +1317,7 @@ export function VipActivationTab({
           vipBannerBadge: "PASS VIP CLÉ EN MAIN",
           vipBannerTitle: `Pass VIP dès ${fromVipPrice} · Bon 1 An offert pour un 2ᵉ appareil`,
           vipBannerSub: "Activé 7j/7 par notre équipe · 0 € débité avant validation · Garantie 14 j.",
-          vipBannerCta: "Voir les Passes VIP",
+          vipBannerCta: "Voir les Pass VIP",
           tileCta: "Voir les Passes →",
         }
       : lang === "es"
@@ -1545,7 +1619,7 @@ export function VipActivationTab({
       {me && (
         <section className="space-y-4">
           {/* Compact profile strip */}
-          <div className="overflow-hidden rounded-[24px] border border-white/[0.09] bg-white/[0.03] backdrop-blur-2xl transition-colors">
+          <div className="overflow-hidden rounded-[28px] border border-white/[0.08] bg-white/[0.025] backdrop-blur-2xl transition-colors">
             <div className="flex flex-col items-center gap-3 px-5 py-5 text-center sm:flex-row sm:justify-between sm:py-4 sm:text-left">
               <div className="flex min-w-0 flex-col items-center gap-2.5 sm:flex-row sm:gap-3.5">
                 <button
@@ -1620,11 +1694,52 @@ export function VipActivationTab({
                 </div>
               </div>
               {dev && (
-                <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/25 px-3 py-1.5 text-[11px] text-[#c5d9e8]">
-                  <MonitorSmartphone className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
-                  <span className="font-medium">{dev.platform}</span>
-                  <span className="opacity-40">·</span>
-                  <span className="mac-mono text-[#8e9bb5]">{dev.mac_address}</span>
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/25 px-3 py-1.5 text-[11px] text-[#c5d9e8]">
+                    <MonitorSmartphone className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                    <span className="font-medium">{dev.platform}</span>
+                    <span className="opacity-40">·</span>
+                    <span className="mac-mono text-[#8e9bb5]">{dev.mac_address}</span>
+                  </div>
+                  {(() => {
+                    const currentVer = formatAppVersionLabel(dev.app_version);
+                    const latestVer = formatAppVersionLabel(dev.latest_version);
+                    if (!currentVer) return null;
+                    const vc = VERSION_COPY[lang] || VERSION_COPY.en;
+                    if (dev.update_available && latestVer) {
+                      return (
+                        <span
+                          title={vc.updateTitle(latestVer)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/20 bg-amber-300/[0.08] px-2.5 py-1.5 text-[11px] font-medium text-amber-200/90 backdrop-blur-md"
+                        >
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300" />
+                          <span className="font-mono text-[10.5px] opacity-75">{currentVer}</span>
+                          <span className="opacity-45">→</span>
+                          <span className="font-mono text-[10.5px] text-amber-100">{latestVer}</span>
+                        </span>
+                      );
+                    }
+                    if (latestVer) {
+                      return (
+                        <span
+                          title={`${currentVer} · ${vc.upToDate}`}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-[#9fb0cc]"
+                        >
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400/80" />
+                          <span className="font-mono text-[10.5px]">{currentVer}</span>
+                          <span className="hidden opacity-40 sm:inline">·</span>
+                          <span className="hidden text-[10.5px] text-[#8e9bb5] sm:inline">
+                            {vc.upToDate}
+                          </span>
+                        </span>
+                      );
+                    }
+                    return (
+                      <span className="inline-flex items-center rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1.5 font-mono text-[10.5px] text-[#7e8ca6]">
+                        {currentVer}
+                      </span>
+                    );
+                  })()}
                 </div>
               )}
             </div>
@@ -1724,38 +1839,29 @@ export function VipActivationTab({
               </p>
             </div>
 
-            {hideVipPassTile ? null : orders.length === 0 && !me.vip_pass && !me.vip_region_blocked && onOpenCatalog ? (
-              <button
-                type="button"
-                onClick={() => {
-                  trackVipEvent({
-                    event_name: "boutique_open",
-                    category: "commerce",
-                    label: "activation_tab_tile",
-                  });
-                  onOpenCatalog();
-                }}
-                className="group flex flex-col items-center rounded-2xl border border-amber-300/30 bg-gradient-to-b from-amber-300/[0.1] to-white/[0.03] px-3 py-4 text-center backdrop-blur-xl transition hover:border-amber-300/55 hover:bg-amber-300/[0.14]"
+            {hideVipPassTile ? null : (
+              <div
+                className={`flex flex-col items-center rounded-2xl border px-3 py-4 text-center backdrop-blur-xl ${
+                  me.vip_pass
+                    ? "border-emerald-400/30 bg-emerald-500/[0.06]"
+                    : "border-white/[0.08] bg-white/[0.03]"
+                }`}
               >
-                <p className="text-[10px] font-medium uppercase tracking-wider text-amber-200/90">
-                  {trialCardTitle}
-                </p>
-                <p className="mt-2 text-xs font-semibold text-white sm:text-sm">
-                  {isTrialPausedForFlash ? `Flash · ${fromVipPrice}` : trialStatusText}
-                </p>
-                <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-300/20 px-2.5 py-0.5 text-[10.5px] font-semibold text-amber-200 transition group-hover:bg-amber-300/30">
-                  {remoteBuyCopy.tileCta}
-                </span>
-              </button>
-            ) : (
-              <div className="flex flex-col items-center rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-4 text-center backdrop-blur-xl">
                 <p className="text-[10px] font-medium uppercase tracking-wider text-[#8e9bb5]">
                   {trialCardTitle}
                 </p>
-                <p className="mt-2 text-xs font-semibold text-white sm:text-sm">
-                  {orders.length > 0 ? ov.vipOrdersCount(orders.length) : trialStatusText}
-                </p>
-                <p className="mt-1 text-[11px] text-[#8e9bb5]">
+                {me.vip_pass ? (
+                  <div className="mt-2 flex items-center justify-center">
+                    <span className="inline-flex rounded-full border border-emerald-400/35 bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
+                      {me.vip_pass.label}
+                    </span>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs font-semibold text-white sm:text-sm">
+                    {trialStatusText}
+                  </p>
+                )}
+                <p className="mt-1.5 text-[11px] text-[#8e9bb5]">
                   {me.vip_pass?.expires_at ? ov.expiresOn(formatShortDate(me.vip_pass.expires_at)) : "—"}
                 </p>
               </div>
@@ -1959,23 +2065,17 @@ export function VipActivationTab({
         </section>
       )}
 
+      {/* Linked devices & sync */}
+      {me && <VipLinkedDevicesCard />}
+
       {/* 2. Activate a device form */}
       <section
         id="activation-form-section"
-        className="vip-bento-card rounded-[26px] border border-cyan-300/20 bg-gradient-to-br from-cyan-400/[0.08] via-[#0a1324]/90 to-indigo-500/[0.06] p-6 backdrop-blur-2xl sm:p-7"
+        className="relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-white/[0.025] p-6 backdrop-blur-2xl sm:p-7"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-cyan-400/10 blur-3xl"
-        />
-
-          {/* 2. Activate a device form */}
-          <div className="relative z-10 text-center">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/30 bg-cyan-300/12 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-200">
-              <KeyRound className="h-3 w-3" />
-              {c.badge}
-            </div>
-            <h1 className="mt-3 text-xl font-semibold tracking-tight text-white sm:text-2xl">{c.title}</h1>
+        {/* 2. Activate a device form */}
+        <div className="relative z-10 text-center">
+          <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">{c.title}</h1>
 
           {me?.external_voucher?.claimed && (
             <div className="mt-5 border-t border-white/[0.08] pt-5">
@@ -2088,8 +2188,6 @@ export function VipActivationTab({
 
               {activationMode === "buy" ? (
                 <div className="space-y-4">
-                  <p className="text-xs text-[#9fb0c9]">{remoteBuyCopy.buySub}</p>
-
                   <div className="mx-auto max-w-sm">
                     <div className="mb-1.5 flex items-center justify-between gap-2">
                       <label className="text-[11px] font-medium text-[#c5d9e8]">
@@ -2164,7 +2262,7 @@ export function VipActivationTab({
                   ) : (
                     <div className="grid gap-3 pt-1 sm:grid-cols-2">
                       {/* 1-Year License Card */}
-                      <div className="flex flex-col justify-between rounded-2xl border border-white/12 bg-black/30 p-4 text-left">
+                      <div className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 text-left">
                         <div>
                           <div className="flex items-baseline justify-between gap-2">
                             <span className="text-sm font-semibold text-white">
@@ -2186,30 +2284,30 @@ export function VipActivationTab({
                             Boolean(previewError)
                           }
                           onClick={() => void handleRemoteLicenseCheckout("b2c_1y")}
-                          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/18 bg-white/[0.08] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.15] disabled:cursor-not-allowed disabled:opacity-45"
+                          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.12] disabled:cursor-not-allowed disabled:opacity-45"
                         >
                           {buyBusy === "b2c_1y" ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           ) : (
-                            <CreditCard className="h-3.5 w-3.5" />
+                            <CreditCard className="h-3.5 w-3.5 opacity-80" />
                           )}
                           <span>
                             {buyBusy === "b2c_1y"
                               ? remoteBuyCopy.redirecting
-                              : `${remoteBuyCopy.plan1yBtn} · ${fmtEur(599)}`}
+                              : remoteBuyCopy.plan1yBtn}
                           </span>
                         </button>
                       </div>
 
                       {/* Lifetime License Card */}
-                      <div className="flex flex-col justify-between rounded-2xl border border-cyan-300/35 bg-gradient-to-b from-cyan-400/[0.12] to-black/35 p-4 text-left">
+                      <div className="flex flex-col justify-between rounded-2xl border border-cyan-300/25 bg-gradient-to-b from-cyan-400/[0.07] to-white/[0.02] p-4 text-left">
                         <div>
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-semibold text-white">
                                 {remoteBuyCopy.planLifeTitle}
                               </span>
-                              <span className="rounded-full bg-cyan-300/20 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
+                              <span className="rounded-full bg-cyan-300/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-200">
                                 {remoteBuyCopy.planLifeBadge}
                               </span>
                             </div>
@@ -2229,25 +2327,21 @@ export function VipActivationTab({
                             Boolean(previewError)
                           }
                           onClick={() => void handleRemoteLicenseCheckout("b2c_lifetime")}
-                          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#060911] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-45"
+                          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 text-xs font-semibold text-[#060911] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-45"
                         >
                           {buyBusy === "b2c_lifetime" ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           ) : (
-                            <CreditCard className="h-3.5 w-3.5" />
+                            <CreditCard className="h-3.5 w-3.5 opacity-80" />
                           )}
                           <span>
                             {buyBusy === "b2c_lifetime"
                               ? remoteBuyCopy.redirecting
-                              : `${remoteBuyCopy.planLifeBtn} · ${fmtEur(999)}`}
+                              : remoteBuyCopy.planLifeBtn}
                           </span>
                         </button>
                       </div>
                     </div>
-                  )}
-
-                  {!MEMBER_CODE_RE.test(memberCode.trim().toUpperCase()) && (
-                    <p className="text-[11px] text-[#7e91ad]">{remoteBuyCopy.enterCodeFirst}</p>
                   )}
                 </div>
               ) : (

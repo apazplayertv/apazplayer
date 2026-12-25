@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Check,
   ChevronDown,
   Clock,
   Crown,
@@ -9,13 +10,14 @@ import {
   MessageSquare,
   RefreshCw,
   Search,
+  Send,
   Sparkles,
   Tv,
   Wifi,
 } from "lucide-react";
 import { CountryFlag } from "@/components/CountryFlag";
 
-type ActiveVipTier = "24h" | "1m" | "3m" | "6m" | "12m";
+type ActiveVipTier = "24h" | "48h" | "1m" | "3m" | "6m" | "12m";
 type TierFilter = "all" | ActiveVipTier;
 
 interface ActiveVipEntry {
@@ -45,6 +47,7 @@ interface ActiveVipEntry {
 interface ActiveVipCounts {
   total: number;
   "24h": number;
+  "48h": number;
   "1m": number;
   "3m": number;
   "6m": number;
@@ -70,6 +73,14 @@ const TIER_META: Record<
     dotCls: "bg-amber-400",
     barCls: "from-amber-400 to-yellow-300",
     activeFilterCls: "bg-amber-400/25 text-amber-100 border-amber-400/45",
+  },
+  "48h": {
+    short: "48 h",
+    pillCls: "border-orange-400/35 bg-orange-400/12 text-orange-200",
+    badgeCls: "border-orange-400/40 bg-orange-400/15 text-orange-100",
+    dotCls: "bg-orange-400",
+    barCls: "from-orange-400 to-amber-300",
+    activeFilterCls: "bg-orange-400/25 text-orange-100 border-orange-400/45",
   },
   "1m": {
     short: "1 mois",
@@ -212,11 +223,18 @@ export function AdminActiveVipBubble({
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [openingMsgKey, setOpeningMsgKey] = useState<string | null>(null);
+  const [sendingFollowupKey, setSendingFollowupKey] = useState<string | null>(null);
+  const [sentFollowupNotice, setSentFollowupNotice] = useState<{
+    key: string;
+    lang: string;
+    ticketId: string | null;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<ActiveVipEntry[]>([]);
   const [counts, setCounts] = useState<ActiveVipCounts>({
     total: 0,
     "24h": 0,
+    "48h": 0,
     "1m": 0,
     "3m": 0,
     "6m": 0,
@@ -272,6 +290,43 @@ export function AdminActiveVipBubble({
     [onOpenSupportTicket, openingMsgKey]
   );
 
+  const handleSendFollowup = useCallback(
+    async (item: ActiveVipEntry) => {
+      if (!item.device_id || (item.tier !== "24h" && item.tier !== "48h") || sendingFollowupKey) {
+        return;
+      }
+      setSendingFollowupKey(item.key);
+      setError(null);
+      try {
+        const res = await fetch("/api/admin/vip-active/followup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            device_id: item.device_id,
+            tier: item.tier,
+            expires_at: item.expires_at,
+            mode: "auto",
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.ok) {
+          setError(json.error || "Impossible d'envoyer le message de suivi.");
+          return;
+        }
+        setSentFollowupNotice({
+          key: item.key,
+          lang: String(json.lang || "fr").toUpperCase(),
+          ticketId: json.ticket_id || null,
+        });
+      } catch {
+        setError("Erreur réseau.");
+      } finally {
+        setSendingFollowupKey(null);
+      }
+    },
+    [sendingFollowupKey]
+  );
+
   useEffect(() => {
     void loadActive();
   }, [loadActive]);
@@ -287,7 +342,7 @@ export function AdminActiveVipBubble({
     });
   }, [items, filter, search]);
 
-  const tierOrder: ActiveVipTier[] = ["24h", "1m", "3m", "6m", "12m"];
+  const tierOrder: ActiveVipTier[] = ["24h", "48h", "1m", "3m", "6m", "12m"];
 
   return (
     <section className="relative overflow-hidden rounded-[26px] border border-[#7dede5]/20 bg-gradient-to-r from-[#0d1428]/90 via-[#0a1326]/88 to-[#131128]/90 shadow-[0_20px_55px_-28px_rgba(0,0,0,0.85)] backdrop-blur-2xl transition-all duration-300">
@@ -461,7 +516,7 @@ export function AdminActiveVipBubble({
                 </p>
                 {items.length === 0 && (
                   <p className="mt-0.5 text-[11px] text-[#8e9bb5]">
-                    Dès qu&apos;un accès 24 h, 3 mois, 6 mois ou 12 mois est activé, il apparaît ici automatiquement.
+                    Dès qu&apos;un accès 24 h, 48 h, 1 mois, 3 mois, 6 mois ou 12 mois est activé, il apparaît ici automatiquement.
                   </p>
                 )}
               </div>
@@ -599,6 +654,42 @@ export function AdminActiveVipBubble({
                           </span>
                         </div>
                       </div>
+
+                      {(item.tier === "24h" || item.tier === "48h") && item.device_id && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleSendFollowup(item);
+                          }}
+                          disabled={sendingFollowupKey === item.key}
+                          title={
+                            sentFollowupNotice?.key === item.key
+                              ? `Message envoyé (${sentFollowupNotice.lang})`
+                              : "Envoyer un message chaleureux dans sa langue (continuer l'aventure)"
+                          }
+                          aria-label={`Envoyer un message de suite à ${displayName}`}
+                          className={`flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-[11px] font-semibold transition disabled:opacity-55 ${
+                            sentFollowupNotice?.key === item.key
+                              ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+                              : "border-orange-400/30 bg-orange-500/12 text-orange-100 hover:border-orange-400/60 hover:bg-orange-500/22 hover:text-white"
+                          }`}
+                        >
+                          {sendingFollowupKey === item.key ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : sentFollowupNotice?.key === item.key ? (
+                            <>
+                              <Check className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">{sentFollowupNotice.lang}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Send className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">Relancer</span>
+                            </>
+                          )}
+                        </button>
+                      )}
 
                       {canMessage && (
                         <button

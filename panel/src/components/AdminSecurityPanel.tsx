@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Ban,
   CheckCircle2,
+  ChevronDown,
   Download,
   Globe2,
   Plus,
@@ -242,6 +243,7 @@ export function AdminSecurityPanel({ variant, onOpenFull }: AdminSecurityPanelPr
   const [checkIpInput, setCheckIpInput] = useState("");
   const [checkingIp, setCheckingIp] = useState(false);
   const [checkResult, setCheckResult] = useState<IpCheckResult | null>(null);
+  const [summaryExpanded, setSummaryExpanded] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -387,10 +389,10 @@ export function AdminSecurityPanel({ variant, onOpenFull }: AdminSecurityPanelPr
 
   if (variant === "summary") {
     return (
-      <section className="admin-glass-card rounded-3xl border border-[#7dede5]/20 bg-gradient-to-br from-[#0d1c34]/85 via-[#071122]/80 to-[#060c1a]/85 p-5 backdrop-blur-2xl">
+      <section className="admin-glass-card admin-surface-card rounded-3xl border border-[var(--mint)]/25 p-5 backdrop-blur-2xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#7dede5]/30 bg-[#7dede5]/12 text-[#7dede5]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[var(--mint)]/30 bg-[var(--mint)]/12 text-[var(--mint)]">
               {data?.settings.enabled && data?.settings.mode === "block" ? (
                 <ShieldCheck className="h-5 w-5" />
               ) : (
@@ -398,7 +400,7 @@ export function AdminSecurityPanel({ variant, onOpenFull }: AdminSecurityPanelPr
               )}
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-semibold text-white">Centre Cybersécurité &amp; IP Guard</h2>
                 {data && (
                   <span
@@ -419,10 +421,17 @@ export function AdminSecurityPanel({ variant, onOpenFull }: AdminSecurityPanelPr
                           : "Mode test"}
                   </span>
                 )}
+                {data && !summaryExpanded && (
+                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#8ea4c2]">
+                    {data.kpis.blocked_count} bloquée{data.kpis.blocked_count > 1 ? "s" : ""} · {data.kpis.total_events} analysées
+                  </span>
+                )}
               </div>
-              <p className="text-xs text-[#8ea4c2]">
-                Filtrage automatique via ipapi.is : autorise 4G/5G &amp; box particuliers, bloque datacenter, VPN, proxy, Tor, bots et gov.
-              </p>
+              {summaryExpanded && (
+                <p className="text-xs text-[#8ea4c2]">
+                  Filtrage automatique via ipapi.is : autorise 4G/5G &amp; box particuliers, bloque datacenter, VPN, proxy, Tor, bots et gov.
+                </p>
+              )}
             </div>
           </div>
 
@@ -439,22 +448,33 @@ export function AdminSecurityPanel({ variant, onOpenFull }: AdminSecurityPanelPr
               <button
                 type="button"
                 onClick={onOpenFull}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#7dede5]/35 bg-[#7dede5]/15 px-3.5 py-1.5 text-xs font-semibold text-[#c8fffb] hover:bg-[#7dede5]/25"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--mint)]/35 bg-[var(--mint)]/15 px-3.5 py-1.5 text-xs font-semibold text-[var(--ice)] hover:bg-[var(--mint)]/25"
               >
                 <Shield className="h-3.5 w-3.5" />
                 Ouvrir la sécurité
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setSummaryExpanded((prev) => !prev)}
+              aria-expanded={summaryExpanded}
+              className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-[#c8d8f0] hover:bg-white/[0.08]"
+            >
+              {summaryExpanded ? "Réduire" : "Déplier"}
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-200 ${summaryExpanded ? "rotate-180" : ""}`}
+              />
+            </button>
           </div>
         </div>
 
-        {error && (
+        {summaryExpanded && error && (
           <div className="mt-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
             {error}
           </div>
         )}
 
-        {data && (
+        {summaryExpanded && data && (
           <>
             <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
               <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">

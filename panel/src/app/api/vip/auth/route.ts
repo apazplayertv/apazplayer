@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { writeAuditLog } from "@/lib/auth";
+import { getAuthenticatedProfile, writeAuditLog } from "@/lib/auth";
 import { decryptString } from "@/lib/crypto";
 import { enforceIpGuard } from "@/lib/ip-guard";
 import { checkRateLimitShared, getClientIp } from "@/lib/rate-limit";
@@ -166,6 +166,16 @@ export async function POST(request: Request) {
 
   const reqMeta = getRequestContextMeta(request);
 
+  let isAdminPreview = false;
+  try {
+    const adminProfile = await getAuthenticatedProfile();
+    if (adminProfile?.role === "super_admin") {
+      isAdminPreview = true;
+    }
+  } catch {
+    // Never block client login if admin session check fails
+  }
+
   if (check.source === "device_code") {
     await writeAuditLog({
       actorRole: "device",
@@ -176,6 +186,7 @@ export async function POST(request: Request) {
         code: check.code,
         mac: check.macAddress,
         ...(mfaVerified ? { mfa_verified: true } : {}),
+        ...(isAdminPreview ? { admin_preview: true } : {}),
         ...reqMeta,
       },
       ipAddress: ip,

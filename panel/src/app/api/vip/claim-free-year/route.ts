@@ -7,6 +7,7 @@ import {
   FREE_OFFER_DURATION_DAYS,
   FREE_OFFER_NOTE_TAG,
   getFreeOfferPlatformLabel,
+  hasDeviceClaimedFreeOffer,
 } from "@/lib/free-offer";
 import { normalizeLang, type PanelLang } from "@/lib/i18n";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -27,57 +28,57 @@ const FREE_YEAR_ACTIVATION_MSG: Record<PanelLang, FreeYearActivationCopy> = {
   fr: {
     subject: (plat) => `+1 mois offert activé (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Bonjour ${name}` : "Bonjour"} 👋\n\nBonne nouvelle : votre +1 mois d'essai offert sur ${plat} (${code}) est maintenant activé !\n\n✅ Valable jusqu'au ${expiresLabel}\n\nProchaines étapes :\n1. Ajoutez votre playlist directement depuis votre espace membre (1 playlist incluse pendant l'essai).\n2. Ouvrez ou actualisez votre application ApazPlayer.\n3. Besoin de plusieurs playlists ? Passez à la Licence 1 An ou À vie pour débloquer les playlists illimitées.\n\nSi vous avez la moindre question, répondez-nous directement ici !`,
+      `${name ? `Bonjour ${name}` : "Bonjour"} 👋\n\nVotre +1 mois offert sur ${plat} (${code}) est actif jusqu'au ${expiresLabel} ✅\n\nVous avez déjà une playlist à ajouter, ou vous cherchez quelque chose pour commencer ? Répondez-moi ici !`,
   },
   en: {
     subject: (plat) => `+1 free month activated (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Hello ${name}` : "Hello"} 👋\n\nGreat news: your +1 free trial month on ${plat} (${code}) is now active!\n\n✅ Valid until ${expiresLabel}\n\nNext steps:\n1. Add your playlist directly from your member dashboard (1 playlist included during the trial).\n2. Open or refresh your ApazPlayer app.\n3. Need multiple playlists? Upgrade to a 1-Year or Lifetime License for unlimited playlists.\n\nIf you have any questions, simply reply right here!`,
+      `${name ? `Hello ${name}` : "Hello"} 👋\n\nYour +1 free month on ${plat} (${code}) is active until ${expiresLabel} ✅\n\nDo you already have a playlist to add, or are you looking for something to get started? Just reply here!`,
   },
   es: {
     subject: (plat) => `+1 mes gratis activado (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Hola ${name}` : "Hola"} 👋\n\n¡Buenas noticias! Tu +1 mes de prueba gratis en ${plat} (${code}) ya está activado.\n\n✅ Válido hasta el ${expiresLabel}\n\nPróximos pasos:\n1. Añade tu lista directamente desde tu espacio miembro (1 lista incluida durante la prueba).\n2. Abre o actualiza tu aplicación ApazPlayer.\n3. ¿Necesitas varias listas? Activa la Licencia 1 Año o De por vida para listas ilimitadas.\n\nSi tienes cualquier duda, respóndenos directamente aquí.`,
+      `${name ? `Hola ${name}` : "Hola"} 👋\n\nTu +1 mes gratis en ${plat} (${code}) está activo hasta el ${expiresLabel} ✅\n\n¿Ya tienes una lista para añadir o buscas algo para empezar? ¡Respóndeme aquí!`,
   },
   pt: {
     subject: (plat) => `+1 mês grátis ativado (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Olá ${name}` : "Olá"} 👋\n\nÓtima notícia: o seu +1 mês de teste grátis no ${plat} (${code}) agora está ativo!\n\n✅ Válido até ${expiresLabel}\n\nPróximos passos:\n1. Adicione a sua playlist diretamente na sua área de membro (1 playlist incluída no teste).\n2. Abra ou atualize o aplicativo ApazPlayer.\n3. Precisa de várias playlists? Ative a Licença 1 Ano ou Vitalícia para playlists ilimitadas.\n\nSe precisar de ajuda, responda diretamente aqui!`,
+      `${name ? `Olá ${name}` : "Olá"} 👋\n\nO seu +1 mês grátis no ${plat} (${code}) está ativo até ${expiresLabel} ✅\n\nJá tem uma playlist para adicionar ou está procurando algo para começar? Responda aqui!`,
   },
   ar: {
     subject: (plat) => `تم تفعيل شهر مجاني إضافي (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `مرحباً ${name}` : "مرحباً"} 👋\n\nأخبار رائعة: تم تفعيل شهر تجريبي مجاني إضافي على ${plat} (${code})!\n\n✅ صالح حتى ${expiresLabel}\n\nالخطوات التالية:\n1. أضف قائمة التشغيل الخاصة بك مباشرة من مساحتك الخاصة (قائمة واحدة خلال الفترة التجريبية).\n2. افتح أو حدّث تطبيق ApazPlayer.\n3. تحتاج إلى عدة قوائم؟ فعّل ترخيص سنة أو مدى الحياة لقوائم غير محدودة.\n\nإذا احتجت إلى أي مساعدة، رد علينا مباشرة هنا!`,
+      `${name ? `مرحباً ${name}` : "مرحباً"} 👋\n\nتم تفعيل الشهر المجاني على ${plat} (${code}) حتى ${expiresLabel} ✅\n\nهل لديك قائمة تشغيل لإضافتها أم تبحث عن خيار للبدء؟ رد علينا هنا!`,
   },
   ja: {
     subject: (plat) => `+1ヶ月無料トライアル有効化完了 (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `${name} 様、` : ""}こんにちは 👋\n\n${plat} (${code}) 向けの +1ヶ月無料トライアル延長が有効になりました！\n\n✅ 有効期限：${expiresLabel}\n\n次のステップ：\n1. メンバーダッシュボードからプレイリストを追加してください（トライアル中は1件まで）。\n2. ApazPlayer アプリを開くか更新してください。\n3. 複数のプレイリストを利用するには、1年または永久ライセンスをご購入ください。\n\nご不明点があればこのままご返信ください！`,
+      `${name ? `${name} 様、` : ""}こんにちは 👋\n\n${plat} (${code}) の +1ヶ月無料トライアルが ${expiresLabel} まで有効です ✅\n\n追加するプレイリストはお持ちですか？それともお探しですか？このままご返信ください！`,
   },
   zh: {
     subject: (plat) => `+1 个月免费试用已激活 (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `您好 ${name}` : "您好"} 👋\n\n好消息：您在 ${plat} (${code}) 上的 +1 个月额外免费试用已成功激活！\n\n✅ 有效期至 ${expiresLabel}\n\n下一步：\n1. 直接在会员中心添加您的播放列表（试用期包含 1 个播放列表）。\n2. 打开或刷新 ApazPlayer 应用。\n3. 需要添加多个播放列表？升级至 1 年或终身许可证即可无限添加。\n\n如有任何疑问，请直接在此回复！`,
+      `${name ? `您好 ${name}` : "您好"} 👋\n\n您在 ${plat} (${code}) 上的 +1 个月免费试用已激活，有效期至 ${expiresLabel} ✅\n\n您已经有要添加的播放列表了吗，还是正在寻找合适的方案？直接在这里回复即可！`,
   },
   ru: {
     subject: (plat) => `+1 бесплатный месяц активирован (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Здравствуйте, ${name}` : "Здравствуйте"} 👋\n\nОтличные новости: +1 дополнительный бесплатный месяц для ${plat} (${code}) активирован!\n\n✅ Действует до ${expiresLabel}\n\nСледующие шаги:\n1. Добавьте плейлист прямо из личного кабинета (1 плейлист во время пробного периода).\n2. Откройте или обновите приложение ApazPlayer.\n3. Нужно несколько плейлистов? Оформите лицензию на 1 год или Навсегда для безлимитных плейлистов.\n\nЕсли нужна помощь, просто ответьте прямо здесь!`,
+      `${name ? `Здравствуйте, ${name}` : "Здравствуйте"} 👋\n\nВаш +1 бесплатный месяц на ${plat} (${code}) активен до ${expiresLabel} ✅\n\nУ вас уже есть плейлист или вы ищете вариант для начала? Ответьте прямо здесь!`,
   },
   de: {
     subject: (plat) => `+1 Gratis-Monat aktiviert (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Hallo ${name}` : "Hallo"} 👋\n\nGute Nachrichten: Dein +1 zusätzlicher Gratis-Monat für ApazPlayer auf ${plat} (${code}) ist jetzt aktiv!\n\n✅ Gültig bis ${expiresLabel}\n\nNächste Schritte:\n1. Füge deine Playlist direkt im Mitgliederbereich hinzu (1 Playlist im Testzeitraum inklusive).\n2. Öffne oder aktualisiere deine ApazPlayer-App.\n3. Mehrere Playlists gewünscht? Aktiviere die 1-Jahres- oder Lebenslang-Lizenz für unbegrenzte Playlists.\n\nBei Fragen antworte einfach direkt hier!`,
+      `${name ? `Hallo ${name}` : "Hallo"} 👋\n\nDein +1 Gratis-Monat auf ${plat} (${code}) ist bis zum ${expiresLabel} aktiv ✅\n\nHast du schon eine Playlist zum Hinzufügen oder suchst du noch etwas zum Starten? Antworte einfach hier!`,
   },
   it: {
     subject: (plat) => `+1 mese gratis attivato (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Ciao ${name}` : "Ciao"} 👋\n\nOttime notizie: il tuo +1 mese di prova gratuito su ${plat} (${code}) è ora attivo!\n\n✅ Valido fino al ${expiresLabel}\n\nProssimi passi:\n1. Aggiungi la tua playlist direttamente dall'area membri (1 playlist inclusa durante la prova).\n2. Apri o aggiorna l'app ApazPlayer.\n3. Vuoi più playlist? Attiva la Licenza 1 Anno o A vita per playlist illimitate.\n\nSe hai bisogno di aiuto, rispondi direttamente qui!`,
+      `${name ? `Ciao ${name}` : "Ciao"} 👋\n\nIl tuo +1 mese gratis su ${plat} (${code}) è attivo fino al ${expiresLabel} ✅\n\nHai già una playlist da aggiungere o stai cercando qualcosa per iniziare? Rispondimi qui!`,
   },
   nl: {
     subject: (plat) => `+1 gratis maand geactiveerd (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Hallo ${name}` : "Hallo"} 👋\n\nGoed nieuws: je +1 extra gratis proefmaand op ${plat} (${code}) is nu actief!\n\n✅ Geldig tot ${expiresLabel}\n\nVolgende stappen:\n1. Voeg je afspeellijst direct toe vanuit je ledengebied (1 afspeellijst inbegrepen tijdens proefperiode).\n2. Open of vernieuw je ApazPlayer-app.\n3. Meerdere afspeellijsten nodig? Activeer de 1-Jaars of Levenslange licentie voor onbeperkte afspeellijsten.\n\nHeb je vragen? Antwoord gewoon direct hier!`,
+      `${name ? `Hallo ${name}` : "Hallo"} 👋\n\nJe +1 gratis maand op ${plat} (${code}) is actief tot ${expiresLabel} ✅\n\nHeb je al een afspeellijst om toe te voegen, of zoek je iets om te beginnen? Antwoord gewoon hier!`,
   },
 };
 
@@ -201,6 +202,78 @@ export async function POST(request: Request) {
     );
   }
 
+  const ip = getClientIp(request);
+  const platformKey = String(d.platform || "").trim().toLowerCase();
+
+  // Anti-abuse (PS5): allow at most one free +1-month claim per IP on PS5 within 90 days.
+  // Users who wipe /data/apazplayer & reinstall still get the 72h trial, never infinite free months.
+  if (platformKey === "ps5" && ip && ip !== "unknown") {
+    const sinceIso = new Date(now.getTime() - 90 * 86_400_000).toISOString();
+    try {
+      const [{ data: sameIpDevices }, { data: recentClaimLogs }] = await Promise.all([
+        admin
+          .from("devices")
+          .select("id, note, last_seen_at, created_at")
+          .eq("platform", "ps5")
+          .eq("last_ip", ip)
+          .neq("id", d.id)
+          .gte("last_seen_at", sinceIso)
+          .limit(20),
+        admin
+          .from("audit_logs")
+          .select("target_id, metadata")
+          .eq("action", "vip.free_trial_30d_claimed")
+          .eq("ip_address", ip)
+          .gte("created_at", sinceIso)
+          .limit(20),
+      ]);
+
+      const devDuplicate = (sameIpDevices || []).some((row) =>
+        hasDeviceClaimedFreeOffer({ note: typeof row.note === "string" ? row.note : "" })
+      );
+      const logDuplicate = (recentClaimLogs || []).some((log) => {
+        const meta = (log.metadata || {}) as Record<string, unknown>;
+        return (
+          String(log.target_id || "") !== d.id &&
+          String(meta.platform || "").trim().toLowerCase() === "ps5"
+        );
+      });
+
+      if (devDuplicate || logDuplicate) {
+        await writeAuditLog({
+          actorRole: "device",
+          action: "vip.free_trial_30d_blocked_duplicate_ip",
+          targetType: "device",
+          targetId: d.id,
+          metadata: {
+            mac: d.mac_address,
+            code: session.code,
+            platform: d.platform,
+            reason: devDuplicate ? "same_ip_device_note" : "same_ip_audit_log",
+          },
+          ipAddress: ip,
+        });
+        const lang = resolveActivationLang(
+          body && typeof body === "object" ? (body as Record<string, unknown>).lang : null,
+          request,
+          d.country_code
+        );
+        return NextResponse.json(
+          {
+            error:
+              lang === "fr"
+                ? "Le mois offert a déjà été utilisé récemment sur ce réseau pour une PS5. S'il s'agit d'une seconde console, contactez notre support et nous vous l'activerons manuellement."
+                : "The free month has already been used recently on this network for a PS5. If this is a second console, please contact support and we will activate it manually.",
+            error_code: "duplicate_ip_free_offer",
+          },
+          { status: 409 }
+        );
+      }
+    } catch {
+      // Fail-open on transient lookup errors so legitimate customers are never blocked.
+    }
+  }
+
   // Add +1 month (30 days) on top of max(now, current trial_ends_at) so users who claim early keep their remaining 72h
   const currentTrialEndMs = d.trial_ends_at ? Date.parse(d.trial_ends_at) : 0;
   const baseMs = Number.isFinite(currentTrialEndMs) && currentTrialEndMs > now.getTime()
@@ -241,8 +314,6 @@ export async function POST(request: Request) {
       days_remaining: totalDaysRemaining,
     });
   }
-
-  const ip = getClientIp(request);
 
   // Post localized 1-Year activation confirmation message to the user's VIP messaging thread
   try {

@@ -63,6 +63,7 @@ import {
 import type { CartEntry } from "@/components/PortalCartDrawer";
 import { VipInstallAppBanner } from "@/components/VipInstallAppBanner";
 import { VipAiTriagePanel } from "@/components/VipAiTriagePanel";
+import { SupportHoursBanner } from "@/components/SupportHoursBanner";
 import {
   hasPendingAiEscalation,
   isThreadAiActive,
@@ -70,7 +71,7 @@ import {
 } from "@/lib/vip-thread-ai";
 import type { BonusState } from "@/components/VipBonusBubble";
 import { VipFreeYearCard } from "@/components/VipFreeYearCard";
-import { VipLinkedDevicesCard } from "@/components/VipLinkedDevicesCard";
+import { VipSyncPlaylistBanner } from "@/components/VipSyncPlaylistBanner";
 import { VipPassPodiumCarousel } from "@/components/VipPassPodiumCarousel";
 import { isChristmasSeason } from "@/components/VipChristmasSnow";
 import type { ExternalVoucherState } from "@/lib/vip-external-voucher";
@@ -93,6 +94,8 @@ export interface MemberDeviceSummary {
   mac_address: string;
   platform: string;
   app_version: string;
+  latest_version?: string | null;
+  update_available?: boolean;
   country_code?: string | null;
   effective_status: string;
   days_remaining: number | null;
@@ -146,6 +149,7 @@ export interface MemberMePayload {
   bonus?: BonusState | null;
   external_voucher?: ExternalVoucherState | null;
   boutique_unlocked?: boolean;
+  vip_passes_visible?: boolean;
   vip_region_blocked?: boolean;
   mfa_enabled?: boolean;
 }
@@ -1457,6 +1461,9 @@ function MemberPlaylistsSection({
   localSourcesCount,
   initialTotalCount,
   onCloudCountChange,
+  freeYearClaimable,
+  onJumpToFreeYear,
+  onFreeMonthAutoActivated,
   bonusAvailable,
   onOpenBonus,
   voucherAvailable,
@@ -1470,6 +1477,9 @@ function MemberPlaylistsSection({
   localSourcesCount: number;
   initialTotalCount: number;
   onCloudCountChange: (count: number) => void;
+  freeYearClaimable?: boolean;
+  onJumpToFreeYear?: () => void;
+  onFreeMonthAutoActivated?: () => void;
   bonusAvailable?: boolean;
   onOpenBonus?: () => void;
   voucherAvailable?: boolean;
@@ -1598,8 +1608,8 @@ function MemberPlaylistsSection({
   const vipFallbackCopy =
     lang === "fr"
       ? {
-          errorHint: "Souci de configuration ou pas encore de playlist ? Nos Passes VIP clé en main sont activés 7j/7 par notre équipe.",
-          errorBtn: "Voir les Passes VIP",
+          errorHint: "Souci de configuration ou pas encore de playlist ? Nos Pass VIP clé en main sont activés 7j/7 par notre équipe.",
+          errorBtn: "Voir les Pass VIP",
         }
       : lang === "es"
         ? {
@@ -1667,6 +1677,7 @@ function MemberPlaylistsSection({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [justAddedPlaylist, setJustAddedPlaylist] = useState(false);
+  const [autoActivatedFreeMonth, setAutoActivatedFreeMonth] = useState(false);
   const [showSecurityInfo, setShowSecurityInfo] = useState(false);
 
   const securityCopy: { line: string; detail: string } = (
@@ -1818,7 +1829,60 @@ function MemberPlaylistsSection({
     loadPlaylists();
   }, [loadPlaylists]);
 
+  const formAbandonSentRef = useRef(false);
+  const formSnapshotRef = useRef({
+    open: false,
+    editing: false,
+    type: "xtream" as "xtream" | "m3u",
+    hadName: false,
+    hadEndpoint: false,
+    hadCreds: false,
+  });
+
+  useEffect(() => {
+    formSnapshotRef.current = {
+      open: formOpen,
+      editing: Boolean(editingId),
+      type,
+      hadName: Boolean(name.trim()),
+      hadEndpoint: Boolean(url.trim() || server.trim()),
+      hadCreds: Boolean(username.trim() || password.trim()),
+    };
+  }, [formOpen, editingId, type, name, url, server, username, password]);
+
+  const emitFormAbandon = useCallback((reason: "cancel" | "pagehide" | "hidden") => {
+    const snap = formSnapshotRef.current;
+    if (!snap.open || snap.editing || formAbandonSentRef.current) return;
+    formAbandonSentRef.current = true;
+    trackVipEvent({
+      event_name: "playlist_form_abandon",
+      category: "playlist",
+      label: snap.type,
+      metadata: {
+        reason,
+        had_name: snap.hadName,
+        had_endpoint: snap.hadEndpoint,
+        had_creds: snap.hadCreds,
+      },
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!formOpen || editingId) return;
+    const onPageHide = () => emitFormAbandon("pagehide");
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") emitFormAbandon("hidden");
+    };
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [formOpen, editingId, emitFormAbandon]);
+
   function openAddForm() {
+    formAbandonSentRef.current = false;
     setEditingId(null);
     setType("xtream");
     setName("");
@@ -1854,17 +1918,10 @@ function MemberPlaylistsSection({
   }
 
   function closeForm(submitted = false) {
-    if (!submitted && !editingId) {
-      trackVipEvent({
-        event_name: "playlist_form_abandon",
-        category: "playlist",
-        label: type,
-        metadata: {
-          had_name: Boolean(name.trim()),
-          had_endpoint: Boolean(url.trim() || server.trim()),
-          had_creds: Boolean(username.trim() || password.trim()),
-        },
-      });
+    if (submitted) {
+      formAbandonSentRef.current = true;
+    } else if (!editingId) {
+      emitFormAbandon("cancel");
     }
     setFormOpen(false);
     setEditingId(null);
@@ -1882,6 +1939,7 @@ function MemberPlaylistsSection({
               name: name.trim(),
               url: normalizePlaylistUrl(url),
               pin: pin.trim(),
+              lang,
             }
           : {
               type: "xtream",
@@ -1890,6 +1948,7 @@ function MemberPlaylistsSection({
               username: username.trim(),
               password: password.trim(),
               pin: pin.trim(),
+              lang,
             };
 
       const endpoint = editingId
@@ -1911,6 +1970,13 @@ function MemberPlaylistsSection({
             status: res.status,
             is_edit: Boolean(editingId),
             error_code: String(data.error_code || ""),
+            ...(data.error_field ? { error_field: String(data.error_field) } : {}),
+            ...(Array.isArray(data.error_fields) && data.error_fields.length > 0
+              ? { error_fields: data.error_fields.map((f: unknown) => String(f)).slice(0, 5) }
+              : {}),
+            ...(Array.isArray(data.issue_codes) && data.issue_codes.length > 0
+              ? { issue_codes: data.issue_codes.map((c: unknown) => String(c)).slice(0, 5) }
+              : {}),
             error_preview: String(localizedErr).slice(0, 80),
           },
         });
@@ -1918,11 +1984,21 @@ function MemberPlaylistsSection({
         return;
       }
       const wasNew = !editingId;
+      const autoActivated = Boolean(wasNew && data.free_month_auto_activated);
       trackVipEvent({
         event_name: wasNew ? "playlist_add" : "playlist_edit",
         category: "playlist",
         label: type,
       });
+      if (autoActivated) {
+        setAutoActivatedFreeMonth(true);
+        trackVipEvent({
+          event_name: "free_year_claimed",
+          category: "engagement",
+          label: "auto_first_playlist",
+        });
+        onFreeMonthAutoActivated?.();
+      }
       setFeedback({ kind: "ok", text: editingId ? p.updatedOk : p.addedOk });
       if (wasNew) setJustAddedPlaylist(true);
       closeForm(true);
@@ -1975,7 +2051,8 @@ function MemberPlaylistsSection({
     }
   }
 
-  const totalCount = loading ? initialTotalCount : playlists.length + localSourcesCount;
+  const extraLocalCount = Math.max(0, localSourcesCount - playlists.length);
+  const totalCount = loading ? initialTotalCount : playlists.length + extraLocalCount;
   const trialLimitReached = !isPaidLicense && playlists.length >= 1;
   const limitCopy: {
     trialBadge: string;
@@ -2117,7 +2194,7 @@ function MemberPlaylistsSection({
   if (!sectionOpen) {
     const isEmptyCanAdd = totalCount === 0 && !trialLimitReached;
     return (
-      <section id="member-playlists-section">
+      <section>
         <button
           type="button"
           onClick={() => {
@@ -2157,24 +2234,27 @@ function MemberPlaylistsSection({
 
   return (
     <section
-      id="member-playlists-section"
-      className="rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-5 backdrop-blur-2xl sm:p-7"
+      className="rounded-[28px] border border-white/[0.08] bg-white/[0.025] p-5 backdrop-blur-2xl sm:p-6"
     >
-      <div className="flex flex-col items-center gap-3.5 text-center">
-        <div className="flex items-center justify-center gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
           <ListVideo className="h-4 w-4 shrink-0 text-[#7dede5]" />
-          <h2 className="bg-gradient-to-r from-white via-amber-100 to-amber-200 bg-clip-text text-base font-semibold tracking-tight text-transparent sm:text-lg">{p.title}</h2>
-          <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] font-medium text-[#c5d9e8]">
-            {totalCount}
-          </span>
+          <h2 className="text-base font-semibold tracking-tight text-white">
+            {p.title}
+          </h2>
+          {totalCount > 0 && (
+            <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] font-medium text-[#c5d9e8]">
+              {totalCount}
+            </span>
+          )}
         </div>
 
-        <div className="flex items-center justify-center gap-2">
-          {!formOpen && !trialLimitReached && (
+        <div className="flex items-center gap-2">
+          {!formOpen && !trialLimitReached && totalCount > 0 && (
             <button
               type="button"
               onClick={openAddForm}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#060911] transition hover:bg-white/90"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#060911] transition hover:bg-white/90"
             >
               <Plus className="h-3.5 w-3.5" />
               {p.addBtn}
@@ -2184,10 +2264,10 @@ function MemberPlaylistsSection({
             <button
               type="button"
               onClick={onExploreLicenses}
-              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#fef08a] via-[#facc15] to-[#eab308] px-4 py-2 text-xs font-bold text-[#0a0d14] transition hover:brightness-105"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-300/25 bg-amber-400/10 px-3 py-1 text-[11px] font-medium text-amber-200 transition hover:border-amber-300/45 hover:bg-amber-400/15 hover:text-amber-100"
             >
-              <Lock className="h-3.5 w-3.5" />
-              {limitCopy.upgradeBtn}
+              <Lock className="h-3 w-3 shrink-0" />
+              <span>{limitCopy.trialBadge}</span>
             </button>
           )}
           <button
@@ -2196,38 +2276,14 @@ function MemberPlaylistsSection({
             aria-expanded={true}
             aria-label={collapseLabel}
             title={collapseLabel}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-[#9fb0c9] transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
           >
             <ChevronDown className="h-3.5 w-3.5 rotate-180" />
           </button>
         </div>
       </div>
 
-      {trialLimitReached && !formOpen && (
-        <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-amber-300/25 bg-amber-400/[0.07] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-100">
-              <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-              <span>{limitCopy.upgradeTitle}</span>
-            </div>
-            <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#c5d9e8]">
-              {limitCopy.upgradeSub}
-            </p>
-          </div>
-          {onExploreLicenses && (
-            <button
-              type="button"
-              onClick={onExploreLicenses}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#fef08a] via-[#facc15] to-[#eab308] px-4 py-2 text-xs font-bold text-[#0a0d14] transition hover:brightness-105"
-            >
-              <span>{limitCopy.upgradeBtn}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      )}
-
-      {feedback && (
+      {feedback && !(justAddedPlaylist && feedback.kind === "ok") && (
         <div
           className={`mt-4 flex flex-col gap-2.5 rounded-2xl border px-4 py-3 text-xs font-medium ${
             feedback.kind === "ok"
@@ -2275,6 +2331,164 @@ function MemberPlaylistsSection({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {justAddedPlaylist && (autoActivatedFreeMonth || (onExploreVipPasses && !freeYearClaimable)) && (
+        <div className="mt-3 flex flex-col gap-2.5 rounded-2xl border border-white/[0.10] bg-white/[0.03] px-4 py-3 backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+            </span>
+            <p className="text-[13px] font-medium tracking-[-0.01em] text-white">
+              {autoActivatedFreeMonth
+                ? (
+                    {
+                      fr: "Playlist prête · +1 mois offert activé",
+                      en: "Playlist ready · +1 free month activated",
+                      es: "Lista lista · +1 mes gratis activado",
+                      pt: "Playlist pronta · +1 mês grátis ativado",
+                      de: "Playlist bereit · +1 Gratis-Monat aktiv",
+                      it: "Playlist pronta · +1 mese gratis attivo",
+                      nl: "Afspeellijst klaar · +1 gratis maand actief",
+                      ar: "القائمة جاهزة · تم تفعيل شهر مجاني إضافي",
+                      ja: "プレイリスト準備完了 · +1ヶ月無料が有効化されました",
+                      zh: "播放列表已就绪 · +1 个月免费已自动激活",
+                      ru: "Плейлист готов · +1 бесплатный месяц активирован",
+                    } as Record<PanelLang, string>
+                  )[lang]
+                : (
+                    {
+                      fr: "Playlist ajoutée avec succès",
+                      en: "Playlist added successfully",
+                      es: "Lista añadida correctamente",
+                      pt: "Playlist adicionada com sucesso",
+                      de: "Playlist erfolgreich hinzugefügt",
+                      it: "Playlist aggiunta con successo",
+                      nl: "Afspeellijst succesvol toegevoegd",
+                      ar: "تمت إضافة قائمة التشغيل بنجاح",
+                      ja: "プレイリストを追加しました",
+                      zh: "播放列表已成功添加",
+                      ru: "Плейлист успешно добавлен",
+                    } as Record<PanelLang, string>
+                  )[lang]}
+            </p>
+          </div>
+          {onExploreVipPasses && (
+            <button
+              type="button"
+              onClick={() => onExploreVipPasses(autoActivatedFreeMonth ? "post_playlist_auto_month" : "post_playlist_ready")}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-4 py-1.5 text-[12px] font-medium text-white transition hover:border-white/30 hover:bg-white/[0.11]"
+            >
+              <span>
+                {(
+                  {
+                    fr: "Voir le catalogue",
+                    en: "Explore catalog",
+                    es: "Ver catálogo",
+                    pt: "Ver catálogo",
+                    de: "Katalog ansehen",
+                    it: "Vedi catalogo",
+                    nl: "Bekijk catalogus",
+                    ar: "عرض الكتالوج",
+                    ja: "カタログを見る",
+                    zh: "浏览目录",
+                    ru: "Открыть каталог",
+                  } as Record<PanelLang, string>
+                )[lang]}
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-white/70" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {!justAddedPlaylist && !autoActivatedFreeMonth && freeYearClaimable && onJumpToFreeYear && playlists.length === 0 && localSourcesCount === 0 && (
+        <div className="mt-2.5 flex justify-center">
+          <button
+            type="button"
+            onClick={() => {
+              trackVipEvent({
+                event_name: "free_year_nudge_click",
+                category: "engagement",
+                label: "discreet_no_playlist_link",
+              });
+              onJumpToFreeYear();
+            }}
+            className="text-[12px] text-white/45 transition hover:text-white/80"
+          >
+            {(
+              {
+                fr: "Pas encore de playlist ? Activer +1 mois offert →",
+                en: "No playlist yet? Activate +1 free month →",
+                es: "¿Aún sin lista? Activar +1 mes gratis →",
+                pt: "Ainda sem playlist? Ativar +1 mês grátis →",
+                de: "Noch keine Playlist? +1 Gratis-Monat aktivieren →",
+                it: "Non hai ancora una playlist? Attiva +1 mese gratis →",
+                nl: "Nog geen afspeellijst? Activeer +1 gratis maand →",
+                ar: "لا توجد قائمة بعد؟ فعّل شهراً مجانياً إضافياً ←",
+                ja: "プレイリストをお持ちでない方：+1ヶ月無料を有効化 →",
+                zh: "暂无播放列表？激活 +1 个月免费 →",
+                ru: "Ещё нет плейлиста? Активировать +1 мес. бесплатно →",
+              } as Record<PanelLang, string>
+            )[lang]}
+          </button>
+        </div>
+      )}
+
+      {justAddedPlaylist && !autoActivatedFreeMonth && freeYearClaimable && onJumpToFreeYear && (
+        <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-emerald-400/35 bg-gradient-to-r from-emerald-500/[0.14] via-[#0c162b]/90 to-amber-300/[0.10] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-white">
+            <Gift className="h-4 w-4 shrink-0 text-emerald-300" />
+            <span className="truncate">
+              {(
+                {
+                  fr: "Playlist prête ! N'oubliez pas d'activer votre +1 mois offert (1 clic).",
+                  en: "Playlist ready! Don't forget to activate your +1 free month (1 click).",
+                  es: "¡Lista lista! No olvides activar tu +1 mes gratis (1 clic).",
+                  pt: "Playlist pronta! Não se esqueça de ativar o seu +1 mês grátis (1 clique).",
+                  de: "Playlist bereit! Vergiss nicht, deinen +1 Gratis-Monat zu aktivieren (1 Klick).",
+                  it: "Playlist pronta! Non dimenticare di attivare il tuo +1 mese gratis (1 clic).",
+                  nl: "Afspeellijst klaar! Vergeet niet je +1 gratis maand te activeren (1 klik).",
+                  ar: "قائمة التشغيل جاهزة! لا تنسَ تفعيل شهرك المجاني الإضافي (نقرة واحدة).",
+                  ja: "プレイリスト準備完了！+1ヶ月無料延長の有効化をお忘れなく。",
+                  zh: "播放列表已就绪！别忘了点击激活您的 +1 个月免费试用。",
+                  ru: "Плейлист готов! Не забудьте активировать +1 бесплатный месяц (1 клик).",
+                } as Record<PanelLang, string>
+              )[lang]}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              trackVipEvent({
+                event_name: "free_year_nudge_click",
+                category: "engagement",
+                label: "post_playlist_banner",
+              });
+              onJumpToFreeYear();
+            }}
+            className="cta-sweep inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-emerald-400 px-3.5 py-1.5 text-xs font-semibold text-[#052e16] shadow-[0_8px_20px_-8px_rgba(16,185,129,0.55)] transition hover:bg-emerald-300"
+          >
+            <Gift className="h-3 w-3" />
+            <span>
+              {(
+                {
+                  fr: "Activer +1 mois",
+                  en: "Activate +1 month",
+                  es: "Activar +1 mes",
+                  pt: "Ativar +1 mês",
+                  de: "+1 Monat aktivieren",
+                  it: "Attiva +1 mese",
+                  nl: "+1 maand activeren",
+                  ar: "تفعيل شهر مجاني",
+                  ja: "+1ヶ月を有効化",
+                  zh: "激活 +1 个月",
+                  ru: "Активировать +1 мес.",
+                } as Record<PanelLang, string>
+              )[lang]}
+            </span>
+          </button>
         </div>
       )}
 
@@ -2344,16 +2558,16 @@ function MemberPlaylistsSection({
       {formOpen && (
         <form
           onSubmit={handleSubmit}
-          className="mt-5 rounded-2xl border border-white/[0.09] bg-black/25 p-4 sm:p-5"
+          className="mt-5 border-t border-white/[0.07] pt-5"
         >
-          <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex rounded-2xl border border-white/[0.07] bg-black/30 p-1 text-xs font-medium">
+          <div className="flex justify-center">
+            <div className="inline-grid w-full max-w-[300px] grid-cols-2 rounded-full border border-white/[0.08] bg-white/[0.04] p-1 text-xs font-medium">
               <button
                 type="button"
                 onClick={() => setType("xtream")}
-                className={`rounded-xl px-3.5 py-1.5 transition ${
+                className={`rounded-full px-3.5 py-1.5 transition ${
                   type === "xtream"
-                    ? "bg-white/[0.14] text-white"
+                    ? "bg-white text-[#060911] font-semibold shadow-sm"
                     : "text-[#8e9bb5] hover:text-white"
                 }`}
               >
@@ -2362,28 +2576,20 @@ function MemberPlaylistsSection({
               <button
                 type="button"
                 onClick={() => setType("m3u")}
-                className={`rounded-xl px-3.5 py-1.5 transition ${
+                className={`rounded-full px-3.5 py-1.5 transition ${
                   type === "m3u"
-                    ? "bg-white/[0.14] text-white"
+                    ? "bg-white text-[#060911] font-semibold shadow-sm"
                     : "text-[#8e9bb5] hover:text-white"
                 }`}
               >
                 {p.typeM3u}
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => closeForm(false)}
-              className="rounded-xl p-1.5 text-[#8e9bb5] transition hover:bg-white/10 hover:text-white"
-              aria-label={p.cancel}
-            >
-              <X className="h-4 w-4" />
-            </button>
           </div>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-[#8e9bb5]">{p.nameLabel}</label>
+          <div className="mt-5 grid grid-cols-2 gap-3.5">
+            <div className="col-span-2">
+              <label className="block text-[11px] font-medium text-[#8e9bb5]">{p.nameLabel}</label>
               <input
                 type="text"
                 required
@@ -2391,13 +2597,13 @@ function MemberPlaylistsSection({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={p.namePlaceholder}
-                className="mt-1.5 w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 text-xs text-white placeholder-[#5d6b85] outline-none transition focus:border-white/30"
+                className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
               />
             </div>
 
             {type === "m3u" ? (
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-[#8e9bb5]">{p.urlLabel}</label>
+              <div className="col-span-2">
+                <label className="block text-[11px] font-medium text-[#8e9bb5]">{p.urlLabel}</label>
                 <input
                   type="text"
                   inputMode="url"
@@ -2408,13 +2614,13 @@ function MemberPlaylistsSection({
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder={editingId ? p.passKeepPlaceholder : p.urlPlaceholder}
-                  className="mt-1.5 w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 font-mono text-xs text-white placeholder-[#5d6b85] outline-none transition focus:border-white/30"
+                  className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
                 />
               </div>
             ) : (
               <>
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-[#8e9bb5]">
+                <div className="col-span-2">
+                  <label className="block text-[11px] font-medium text-[#8e9bb5]">
                     {p.serverLabel}
                   </label>
                   <input
@@ -2427,11 +2633,11 @@ function MemberPlaylistsSection({
                     value={server}
                     onChange={(e) => setServer(e.target.value)}
                     placeholder={p.serverPlaceholder}
-                    className="mt-1.5 w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 font-mono text-xs text-white placeholder-[#5d6b85] outline-none transition focus:border-white/30"
+                    className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#8e9bb5]">
+                  <label className="block text-[11px] font-medium text-[#8e9bb5]">
                     {p.userLabel}
                   </label>
                   <input
@@ -2439,11 +2645,11 @@ function MemberPlaylistsSection({
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="mt-1.5 w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 font-mono text-xs text-white placeholder-[#5d6b85] outline-none transition focus:border-white/30"
+                    className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#8e9bb5]">
+                  <label className="block text-[11px] font-medium text-[#8e9bb5]">
                     {p.passLabel}
                   </label>
                   <input
@@ -2452,14 +2658,14 @@ function MemberPlaylistsSection({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={editingId ? p.passKeepPlaceholder : "••••••••"}
-                    className="mt-1.5 w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-2.5 font-mono text-xs text-white placeholder-[#5d6b85] outline-none transition focus:border-white/30"
+                    className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
                   />
                 </div>
               </>
             )}
 
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-[#8e9bb5]">{p.pinLabel}</label>
+            <div className="col-span-2">
+              <label className="block text-[11px] font-medium text-[#8e9bb5]">{p.pinLabel}</label>
               <input
                 type="text"
                 inputMode="numeric"
@@ -2468,31 +2674,28 @@ function MemberPlaylistsSection({
                 value={pin}
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder={p.pinPlaceholder}
-                className="mt-1.5 w-full max-w-[200px] rounded-2xl border border-white/12 bg-black/30 px-4 py-2 font-mono text-xs text-white placeholder-[#5d6b85] outline-none transition focus:border-white/30"
+                className="mt-1.5 w-full max-w-[170px] rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
               />
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
-            <div className="space-y-1">
-              <span className="block text-[11px] text-[#6e7e99]">{p.syncHint}</span>
-              <span className="flex items-center gap-1.5 text-[11px] text-[#7a89a6]">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400/75" />
-                <span>{securityCopy.line}</span>
-              </span>
-            </div>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-1">
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#7a89a6]">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400/75" />
+              <span>AES-256</span>
+            </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => closeForm(false)}
-                className="rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-[#c5d9e8] transition hover:bg-white/[0.09]"
+                className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-medium text-[#c5d9e8] transition hover:bg-white/[0.09] hover:text-white"
               >
                 {p.cancel}
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-white px-4 py-2 text-xs font-semibold text-[#060911] transition hover:bg-white/90 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2 text-xs font-semibold text-[#060911] transition hover:bg-white/90 active:scale-[0.98] disabled:opacity-60"
               >
                 {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {saving ? p.saving : editingId ? p.saveEdit : p.saveAdd}
@@ -2509,14 +2712,17 @@ function MemberPlaylistsSection({
           </div>
         ) : playlists.length === 0 && localSourcesCount === 0 ? (
           !formOpen && (
-            <button
-              type="button"
-              onClick={openAddForm}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-white/[0.12] bg-black/15 px-4 py-5 text-xs font-medium text-[#b8c7dc] transition hover:border-white/25 hover:bg-white/[0.03] hover:text-white"
-            >
-              <Plus className="h-3.5 w-3.5 text-[#7dede5]" />
-              <span>{p.addBtn}</span>
-            </button>
+            <div className="flex flex-col items-center justify-center gap-3.5 py-7 text-center">
+              <p className="text-xs text-[#8e9bb5]">M3U · Xtream</p>
+              <button
+                type="button"
+                onClick={openAddForm}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-xs font-semibold text-[#060911] transition hover:bg-white/90 active:scale-[0.98]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{p.addBtn}</span>
+              </button>
+            </div>
           )
         ) : (
           <div className="space-y-2.5">
@@ -2607,7 +2813,7 @@ function MemberPlaylistsSection({
               </div>
             ))}
 
-            {localSourcesCount > 0 && (
+            {extraLocalCount > 0 && (
               <div className="flex flex-col justify-between gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-400/[0.06] px-4 py-3.5 sm:flex-row sm:items-center">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -2616,7 +2822,7 @@ function MemberPlaylistsSection({
                       {p.localBadge}
                     </span>
                     <span className="text-sm font-extrabold text-white">
-                      {p.localCardTitle(localSourcesCount)}
+                      {p.localCardTitle(extraLocalCount)}
                     </span>
                     {platform && (
                       <span className="rounded-md border border-white/12 bg-white/6 px-2 py-0.5 text-[10px] font-bold uppercase text-[#c8daec]">
@@ -2628,6 +2834,23 @@ function MemberPlaylistsSection({
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {trialLimitReached && !formOpen && onExploreLicenses && (
+          <div className="mt-4 flex flex-col gap-2.5 border-t border-white/[0.07] pt-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-2 text-[12px] text-white/60">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300/80" />
+              <span className="truncate">{limitCopy.upgradeTitle}</span>
+            </div>
+            <button
+              type="button"
+              onClick={onExploreLicenses}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-amber-300/25 bg-amber-400/10 px-3.5 py-1.5 text-[12px] font-medium text-amber-200 transition hover:border-amber-300/45 hover:bg-amber-400/15 hover:text-amber-100"
+            >
+              <span>{limitCopy.upgradeBtn}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
       </div>
@@ -3022,6 +3245,8 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: string;
     license1yBadge: string;
     license1yPromo: string;
+    license1yGift: string;
+    license1yGiftPerk: string;
     license1yDesc: (mac: string) => string;
     license1yBtn: string;
     license1yFeatDevices: string;
@@ -3030,6 +3255,8 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeTitle: string;
     licenseLifetimeBadge: string;
     licenseLifetimePromo: string;
+    licenseLifetimeGift: string;
+    licenseLifetimeGiftPerk: string;
     licenseLifetimeDesc: (mac: string) => string;
     licenseLifetimeBtn: string;
     licenseLifetimeFeatDevices: string;
@@ -3078,6 +3305,8 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "Licence 1 An",
     license1yBadge: "2 appareils",
     license1yPromo: "-40% · Jusqu'au 31 déc.",
+    license1yGift: "Pass VIP 48h offert",
+    license1yGiftPerk: "Cadeau de Noël : Pass VIP 48h offert",
     license1yDesc: (mac) =>
       `Lecteur activé 12 mois · MAC : ${mac}.`,
     license1yBtn: "Activer 1 An — 5,99 €",
@@ -3087,6 +3316,8 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeTitle: "Licence À Vie",
     licenseLifetimeBadge: "Recommandée",
     licenseLifetimePromo: "-38% · Jusqu'au 31 déc.",
+    licenseLifetimeGift: "1 mois Pass VIP offert",
+    licenseLifetimeGiftPerk: "Cadeau de Noël : 1 mois de Pass VIP offert",
     licenseLifetimeDesc: (mac) =>
       `Lecteur activé à vie · Sans renouvellement.`,
     licenseLifetimeBtn: "Activer À Vie — 9,99 €",
@@ -3096,10 +3327,10 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseBonusNote:
       "Clés valables sur Windows, Android, Android TV et PS5 (bientôt LG, Samsung, Fire Stick).",
     vipGateBadge: "ACCÈS VIP",
-    vipGateDesc: "Activez une Licence pour accéder aux Passes VIP.",
+    vipGateDesc: "Activez une Licence pour accéder aux Pass VIP.",
     vipGateBtn: "Activer ma Licence",
     vipGateFreeMonthBadge: "ACCÈS VIP",
-    vipGateFreeMonthDesc: "Activez votre mois offert pour accéder aux Passes VIP.",
+    vipGateFreeMonthDesc: "Activez votre mois offert pour accéder aux Pass VIP.",
     vipGateFreeMonthBtn: "Activer mon mois offert",
     oneTimePayment: "paiement unique",
     redirecting: "Redirection…",
@@ -3138,6 +3369,8 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "1-Year License",
     license1yBadge: "2 devices",
     license1yPromo: "-40% · Until Dec 31",
+    license1yGift: "Free 48h VIP Pass",
+    license1yGiftPerk: "Christmas gift: Free 48h VIP Pass",
     license1yDesc: (mac) =>
       `Player active 12 months · MAC: ${mac}.`,
     license1yBtn: "Activate 1 Year — 5.99 €",
@@ -3147,6 +3380,8 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeTitle: "Lifetime License",
     licenseLifetimeBadge: "Recommended",
     licenseLifetimePromo: "-38% · Until Dec 31",
+    licenseLifetimeGift: "1 free month VIP Pass",
+    licenseLifetimeGiftPerk: "Christmas gift: 1 free month of VIP Pass",
     licenseLifetimeDesc: (mac) =>
       `Player active for life · No renewal.`,
     licenseLifetimeBtn: "Activate Lifetime — 9.99 €",
@@ -3198,6 +3433,8 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "Licencia 1 Año",
     license1yBadge: "2 dispositivos",
     license1yPromo: "-40% · Hasta 31 dic.",
+    license1yGift: "Pase VIP 48h gratis",
+    license1yGiftPerk: "Regalo de Navidad: Pase VIP 48h gratis",
     license1yDesc: (mac) =>
       `Reproductor activo 12 meses · MAC: ${mac}.`,
     license1yBtn: "Activar 1 Año — 5,99 €",
@@ -3207,6 +3444,8 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeTitle: "Licencia De Por Vida",
     licenseLifetimeBadge: "Recomendada",
     licenseLifetimePromo: "-38% · Hasta 31 dic.",
+    licenseLifetimeGift: "1 mes Pase VIP gratis",
+    licenseLifetimeGiftPerk: "Regalo de Navidad: 1 mes de Pase VIP gratis",
     licenseLifetimeDesc: (mac) =>
       `Reproductor activo de por vida · Sin renovación.`,
     licenseLifetimeBtn: "Activar De Por Vida — 9,99 €",
@@ -3258,6 +3497,8 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "Licença 1 Ano",
     license1yBadge: "2 dispositivos",
     license1yPromo: "-40% · Até 31 dez.",
+    license1yGift: "Passe VIP 48h grátis",
+    license1yGiftPerk: "Presente de Natal: Passe VIP 48h grátis",
     license1yDesc: (mac) =>
       `Player ativo 12 meses · MAC: ${mac}.`,
     license1yBtn: "Ativar 1 Ano — 5,99 €",
@@ -3267,6 +3508,8 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeTitle: "Licença Vitalícia",
     licenseLifetimeBadge: "Recomendada",
     licenseLifetimePromo: "-38% · Até 31 dez.",
+    licenseLifetimeGift: "1 mês Passe VIP grátis",
+    licenseLifetimeGiftPerk: "Presente de Natal: 1 mês de Passe VIP grátis",
     licenseLifetimeDesc: (mac) =>
       `Player ativo para sempre · Sem renovação.`,
     licenseLifetimeBtn: "Ativar Vitalícia — 9,99 €",
@@ -3318,6 +3561,8 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "ترخيص سنة واحدة",
     license1yBadge: "جهازان",
     license1yPromo: "خصم 40% · حتى 31 ديسمبر",
+    license1yGift: "باقة VIP 48 ساعة مجاناً",
+    license1yGiftPerk: "هدية الكريسماس: باقة VIP لمدة 48 ساعة مجاناً",
     license1yDesc: (mac) =>
       `مشغل مفعّل 12 شهراً · MAC: ${mac}.`,
     license1yBtn: "تفعيل سنة — 5,99 €",
@@ -3327,6 +3572,8 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeTitle: "ترخيص مدى الحياة",
     licenseLifetimeBadge: "موصى به",
     licenseLifetimePromo: "خصم 38% · حتى 31 ديسمبر",
+    licenseLifetimeGift: "شهر VIP مجاناً",
+    licenseLifetimeGiftPerk: "هدية الكريسماس: شهر مجاني من باقة VIP",
     licenseLifetimeDesc: (mac) =>
       `مشغل مفعّل مدى الحياة · بدون تجديد.`,
     licenseLifetimeBtn: "تفعيل مدى الحياة — 9,99 €",
@@ -3378,6 +3625,8 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "1年ライセンス",
     license1yBadge: "2台",
     license1yPromo: "40%オフ · 12月31日まで",
+    license1yGift: "VIPパス48時間無料",
+    license1yGiftPerk: "クリスマス特典：VIPパス48時間分プレゼント",
     license1yDesc: (mac) =>
       `12ヶ月有効 · MAC: ${mac}`,
     license1yBtn: "1年を有効化 — 5.99 €",
@@ -3387,6 +3636,8 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeTitle: "永久ライセンス",
     licenseLifetimeBadge: "おすすめ",
     licenseLifetimePromo: "38%オフ · 12月31日まで",
+    licenseLifetimeGift: "VIPパス1ヶ月無料",
+    licenseLifetimeGiftPerk: "クリスマス特典：VIPパス1ヶ月分プレゼント",
     licenseLifetimeDesc: (mac) =>
       `永久有効 · 更新不要`,
     licenseLifetimeBtn: "永久を有効化 — 9.99 €",
@@ -3438,6 +3689,8 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "1 年许可证",
     license1yBadge: "2 台设备",
     license1yPromo: "立省 40% · 截止至 12 月 31 日",
+    license1yGift: "赠送 48 小时 VIP 通行证",
+    license1yGiftPerk: "圣诞礼遇：免费赠送 48 小时 VIP 通行证",
     license1yDesc: (mac) =>
       `12 个月有效 · MAC: ${mac}`,
     license1yBtn: "激活 1 年 — 5.99 €",
@@ -3447,6 +3700,8 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeTitle: "终身许可证",
     licenseLifetimeBadge: "推荐",
     licenseLifetimePromo: "立省 38% · 截止至 12 月 31 日",
+    licenseLifetimeGift: "赠送 1 个月 VIP 通行证",
+    licenseLifetimeGiftPerk: "圣诞礼遇：免费赠送 1 个月 VIP 通行证",
     licenseLifetimeDesc: (mac) =>
       `永久有效 · 无需续费`,
     licenseLifetimeBtn: "激活终身 — 9.99 €",
@@ -3496,6 +3751,8 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "Лицензия на 1 год",
     license1yBadge: "2 устройства",
     license1yPromo: "-40% · До 31 дек.",
+    license1yGift: "VIP-пасс на 48ч в подарок",
+    license1yGiftPerk: "Новогодний подарок: VIP-пасс на 48ч бесплатно",
     license1yDesc: (mac) =>
       `Активен 12 месяцев · MAC: ${mac}.`,
     license1yBtn: "Активировать на 1 год — 5,99 €",
@@ -3505,6 +3762,8 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeTitle: "Пожизненная лицензия",
     licenseLifetimeBadge: "Рекомендуем",
     licenseLifetimePromo: "-38% · До 31 дек.",
+    licenseLifetimeGift: "1 месяц VIP-пасса в подарок",
+    licenseLifetimeGiftPerk: "Новогодний подарок: 1 месяц VIP-пасса бесплатно",
     licenseLifetimeDesc: (mac) =>
       `Активен навсегда · Без продлений.`,
     licenseLifetimeBtn: "Активировать навсегда — 9,99 €",
@@ -3554,6 +3813,8 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "1-Jahres-Lizenz",
     license1yBadge: "2 Geräte",
     license1yPromo: "-40% · Bis 31. Dezember",
+    license1yGift: "48h VIP-Pass gratis",
+    license1yGiftPerk: "Weihnachtsgeschenk: 48h VIP-Pass inklusive",
     license1yDesc: (mac) =>
       `12 Monate aktiv · MAC: ${mac}.`,
     license1yBtn: "Aktiviere 1 Jahr — 5,99 €",
@@ -3563,6 +3824,8 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeTitle: "Lebenslange Lizenz",
     licenseLifetimeBadge: "Empfohlen",
     licenseLifetimePromo: "-38% · Bis 31. Dezember",
+    licenseLifetimeGift: "1 Monat VIP-Pass gratis",
+    licenseLifetimeGiftPerk: "Weihnachtsgeschenk: 1 Monat VIP-Pass inklusive",
     licenseLifetimeDesc: (mac) =>
       `Lebenslang aktiv · Ohne Verlängerung.`,
     licenseLifetimeBtn: "Aktiviere lebenslang — 9,99 €",
@@ -3614,6 +3877,8 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "Licenza di 1 anno",
     license1yBadge: "2 dispositivos",
     license1yPromo: "-40% · Fino al 31 dicembre",
+    license1yGift: "Pass VIP 48h omaggio",
+    license1yGiftPerk: "Regalo di Natale: Pass VIP 48h in omaggio",
     license1yDesc: (mac) =>
       `Attivo 12 mesi · MAC: ${mac}.`,
     license1yBtn: "Attiva 1 anno — 5,99 €",
@@ -3623,6 +3888,8 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeTitle: "Licenza a vita",
     licenseLifetimeBadge: "Consigliata",
     licenseLifetimePromo: "-38% · Fino al 31 dicembre",
+    licenseLifetimeGift: "1 mese Pass VIP omaggio",
+    licenseLifetimeGiftPerk: "Regalo di Natale: 1 mese di Pass VIP in omaggio",
     licenseLifetimeDesc: (mac) =>
       `Attivo a vita · Senza rinnovo.`,
     licenseLifetimeBtn: "Attiva a vita — 9,99 €",
@@ -3674,6 +3941,8 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yTitle: "1-Jaar Licentie",
     license1yBadge: "2 apparaten",
     license1yPromo: "-40% · Tot 31 dec.",
+    license1yGift: "48u VIP-pas cadeau",
+    license1yGiftPerk: "Kerstcadeau: 48u VIP-pas gratis inbegrepen",
     license1yDesc: (mac) =>
       `12 maanden actief · MAC: ${mac}.`,
     license1yBtn: "Activeer 1 Jaar — 5,99 €",
@@ -3683,6 +3952,8 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeTitle: "Levenslange Licentie",
     licenseLifetimeBadge: "Aanbevolen",
     licenseLifetimePromo: "-38% · Tot 31 dec.",
+    licenseLifetimeGift: "1 maand VIP-pas cadeau",
+    licenseLifetimeGiftPerk: "Kerstcadeau: 1 maand VIP-pas gratis inbegrepen",
     licenseLifetimeDesc: (mac) =>
       `Levenslang actief · Zonder verlenging.`,
     licenseLifetimeBtn: "Activeer Levenslang — 9,99 €",
@@ -4125,6 +4396,9 @@ export function MemberHomeTab({
   onOpenActivation,
   onDeviceLinked,
   externalVoucherOpenSignal,
+  hideBoutiqueSection = false,
+  onlyBoutiqueSection = false,
+  onInterceptBoutiqueOpen,
 }: {
   lang: PanelLang;
   me: MemberMePayload | null;
@@ -4137,6 +4411,9 @@ export function MemberHomeTab({
   onOpenActivation?: (voucherCode?: string) => void;
   onDeviceLinked?: () => void;
   externalVoucherOpenSignal?: number;
+  hideBoutiqueSection?: boolean;
+  onlyBoutiqueSection?: boolean;
+  onInterceptBoutiqueOpen?: () => void;
 }) {
   const c = HUB_COPY[lang] || HUB_COPY.fr;
   const shop = MEMBER_COMMERCE_COPY[lang] || MEMBER_COMMERCE_COPY.fr;
@@ -4236,50 +4513,55 @@ export function MemberHomeTab({
   }
   const [cloudCountOverride, setCloudCountOverride] = useState<number | null>(null);
   const cloudCount = cloudCountOverride ?? (dev?.playlists_count || 0);
-  const totalPl = dev ? cloudCount + dev.local_sources_count : 0;
-  const [boutiqueOpen, setBoutiqueOpen] = useState(() =>
-    Boolean(me?.boutique_unlocked && !me?.vip_region_blocked)
-  );
+  const totalPl = dev ? Math.max(cloudCount, dev.local_sources_count) : 0;
+  const [boutiqueOpen, setBoutiqueOpen] = useState(onlyBoutiqueSection);
   const [vipAvatar, setVipAvatar] = useState<string | null>(() => me?.vip_avatar || null);
   useEffect(() => {
     if (me?.vip_avatar) setVipAvatar(me.vip_avatar);
   }, [me?.vip_avatar]);
   const [freeYearClaimedThisSession, setFreeYearClaimedThisSession] = useState(false);
-  const [passViewMode, setPassViewMode] = useState<"podium" | "grid">("podium");
-  const [expandedPackCodes, setExpandedPackCodes] = useState<Record<string, boolean>>({});
-  const togglePackDetails = (code: string) =>
-    setExpandedPackCodes((prev) => {
-      const next = !prev[code];
-      trackVipEvent({
-        event_name: "pack_details_toggle",
-        category: "commerce",
-        label: code,
-        metadata: { expanded: next },
+  const [claimingInlineFreeMonth, setClaimingInlineFreeMonth] = useState(false);
+  const [inlineFreeMonthError, setInlineFreeMonthError] = useState<string | null>(null);
+
+  async function handleClaimFreeMonthInline(source: string) {
+    if (claimingInlineFreeMonth || !dev) return;
+    setClaimingInlineFreeMonth(true);
+    setInlineFreeMonthError(null);
+    try {
+      const res = await fetch("/api/vip/claim-free-year", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lang }),
       });
-      return { ...prev, [code]: next };
-    });
-  const packDetailsCopy =
-    lang === "fr"
-      ? { show: "Voir le détail", hide: "Masquer le détail" }
-      : lang === "es"
-        ? { show: "Ver detalles", hide: "Ocultar detalles" }
-        : lang === "pt"
-          ? { show: "Ver detalhes", hide: "Ocultar detalhes" }
-          : lang === "de"
-            ? { show: "Details anzeigen", hide: "Details ausblenden" }
-            : lang === "it"
-              ? { show: "Vedi dettagli", hide: "Nascondi dettagli" }
-              : lang === "nl"
-                ? { show: "Details bekijken", hide: "Details verbergen" }
-                : lang === "ru"
-                  ? { show: "Подробнее", hide: "Скрыть" }
-                  : lang === "ar"
-                    ? { show: "عرض التفاصيل", hide: "إخفاء التفاصيل" }
-                    : lang === "ja"
-                      ? { show: "詳細を見る", hide: "詳細を閉じる" }
-                      : lang === "zh"
-                        ? { show: "查看详情", hide: "收起详情" }
-                        : { show: "View details", hide: "Hide details" };
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setInlineFreeMonthError(
+          typeof data.error === "string" && data.error.trim()
+            ? data.error
+            : lang === "fr"
+              ? "Impossible d'activer votre mois offert pour le moment."
+              : "Could not activate your free month right now."
+        );
+        return;
+      }
+      setFreeYearClaimedThisSession(true);
+      trackVipEvent({
+        event_name: "free_year_claimed",
+        category: "engagement",
+        label: source,
+      });
+      onDeviceLinked?.();
+    } catch {
+      setInlineFreeMonthError(
+        lang === "fr"
+          ? "Erreur réseau. Veuillez réessayer."
+          : "Network error. Please try again."
+      );
+    } finally {
+      setClaimingInlineFreeMonth(false);
+    }
+  }
+  const [passViewMode, setPassViewMode] = useState<"podium" | "grid">("grid");
   const [giftBurstKey, setGiftBurstKey] = useState(0);
   const boutiqueToggleCopy =
     lang === "fr"
@@ -4298,7 +4580,7 @@ export function MemberHomeTab({
           }
         : lang === "pt"
           ? {
-              title: "Passes VIP",
+              title: "Pass VIP",
               sub: "",
               open: "Abrir",
               close: "Recolher",
@@ -4356,7 +4638,7 @@ export function MemberHomeTab({
   const [contactError, setContactError] = useState<string | null>(null);
   const [contactSavedFlash, setContactSavedFlash] = useState(false);
   const [boutiqueUnlocked, setBoutiqueUnlocked] = useState(
-    () => Boolean(me?.boutique_unlocked && !me?.vip_region_blocked)
+    () => Boolean(me?.boutique_unlocked && !me?.vip_region_blocked && me?.vip_passes_visible !== false)
   );
   const [bonusOpenSignal, setBonusOpenSignal] = useState(0);
   const [localVoucherOpenSignal, setLocalVoucherOpenSignal] = useState(0);
@@ -4740,9 +5022,11 @@ export function MemberHomeTab({
 
   useEffect(() => {
     if (me) {
-      setBoutiqueUnlocked(Boolean(me.boutique_unlocked && !me.vip_region_blocked));
+      setBoutiqueUnlocked(
+        Boolean(me.boutique_unlocked && !me.vip_region_blocked && me.vip_passes_visible !== false)
+      );
     }
-  }, [me?.vip_region_blocked, me?.boutique_unlocked]);
+  }, [me?.vip_region_blocked, me?.boutique_unlocked, me?.vip_passes_visible]);
 
   useEffect(() => {
     const nextEmail = me?.contact?.email || me?.customer_email || "";
@@ -4874,7 +5158,9 @@ export function MemberHomeTab({
 
   return (
     <div className="flex flex-col gap-6 sm:gap-8">
-      {/* Free 1-Year activation hero card (72h trial -> 365d free in 1 click, all platforms) */}
+      {!onlyBoutiqueSection && (
+        <>
+      {/* Free +1-month activation hero card (72h trial -> +30d free in 1 click, all platforms) */}
       {me && dev && (dev.free_year_claimable || freeYearClaimedThisSession) && (
         <VipFreeYearCard
           lang={lang}
@@ -4910,6 +5196,17 @@ export function MemberHomeTab({
             }, 80);
           }}
         />
+      )}
+
+      {/* 1-click cross-device playlist sync banner when this device has 0 playlist */}
+      {totalPl === 0 && (
+        <div className="order-1">
+          <VipSyncPlaylistBanner
+            lang={lang}
+            currentMemberCode={me?.code}
+            onSynced={() => onDeviceLinked?.()}
+          />
+        </div>
       )}
 
       {/* Unread message alert */}
@@ -5097,57 +5394,167 @@ export function MemberHomeTab({
           </div>
         </section>
       )}
+        </>
+      )}
 
       {/* SECTION 3 : Pass VIP / Boutique */}
-      {dev && !me?.vip_region_blocked && (
-        <section id="member-boutique-section" className="order-7 space-y-4">
+      {!hideBoutiqueSection && dev && !me?.vip_region_blocked && me?.vip_passes_visible !== false && (
+        <section id="member-boutique-section" className="order-6 space-y-4">
           {!(
             dev.effective_status === "active_1y" ||
             dev.effective_status === "active_lifetime" ||
             dev.free_offer_claimed ||
             freeYearClaimedThisSession
           ) ? (
-            <div className="relative overflow-hidden rounded-[28px] border border-amber-300/25 bg-gradient-to-br from-amber-400/[0.08] via-white/[0.025] to-black/30 p-6 text-center backdrop-blur-2xl sm:p-7 sm:text-left">
-              <div className="flex flex-col items-center justify-between gap-5 sm:flex-row">
-                <div className="flex flex-col items-center gap-2 sm:items-start">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-300/12 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-amber-200">
-                    <Lock className="h-3 w-3" />
-                    {dev.free_year_claimable
-                      ? shop.vipGateFreeMonthBadge
-                      : shop.vipGateBadge}
-                  </span>
-                  {!dev.free_year_claimable && (
-                    <p className="max-w-xl text-xs leading-relaxed text-[#b8c7dc] sm:text-sm">
-                      {shop.vipGateDesc}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    document
-                      .getElementById(
-                        dev.free_year_claimable
-                          ? "free-offer-hero-section"
-                          : "member-licenses-section"
-                      )
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#fef08a] via-[#facc15] to-[#eab308] px-5 py-3 text-xs font-bold text-[#0a0d14] shadow-[0_0_24px_-6px_rgba(250,204,21,0.55)] transition hover:brightness-105 sm:text-sm"
+            <button
+              type="button"
+              disabled={claimingInlineFreeMonth}
+              onClick={() => {
+                if (dev.free_year_claimable) {
+                  void handleClaimFreeMonthInline("vip_gate_card");
+                  return;
+                }
+                document
+                  .getElementById("member-licenses-section")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="group relative flex w-full flex-col items-center justify-center overflow-hidden rounded-[28px] border border-amber-200/15 bg-gradient-to-b from-[#0d111a]/95 via-[#090d16]/98 to-[#070a11] px-6 py-9 text-center shadow-[0_24px_60px_-28px_rgba(0,0,0,0.85)] backdrop-blur-2xl transition duration-500 hover:border-amber-200/35 hover:shadow-[0_28px_70px_-26px_rgba(212,175,55,0.16)] disabled:cursor-wait disabled:opacity-80 sm:py-10"
+            >
+              {/* Ultra-subtle top gold hairline */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-14 top-0 h-px bg-gradient-to-r from-transparent via-amber-200/35 to-transparent transition duration-500 group-hover:via-amber-200/60"
+              />
+              {/* Soft warm ambient glow behind the golden bird */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute left-1/2 top-[38%] h-36 w-36 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/[0.08] blur-3xl transition duration-700 group-hover:scale-110 group-hover:bg-amber-300/[0.14]"
+              />
+
+              {/* Sculpted champagne-gold ApazPlayer bird-play logo: gently soaring & shimmering */}
+              <div className="apaz-hero-bird-float relative mb-4 flex h-16 w-20 items-center justify-center">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 72 64"
+                  fill="none"
+                  className="h-14 w-16 drop-shadow-[0_10px_24px_rgba(212,175,55,0.25)]"
+                  aria-hidden="true"
                 >
-                  <Sparkles className="h-4 w-4" />
-                  <span>
-                    {dev.free_year_claimable
-                      ? shop.vipGateFreeMonthBtn
-                      : shop.vipGateBtn}
-                  </span>
-                </button>
+                  <defs>
+                    <linearGradient id="vipGateGoldWing" x1="5" y1="7" x2="39" y2="40" gradientUnits="userSpaceOnUse">
+                      <stop stopColor="#FFF3C4" />
+                      <stop offset="0.52" stopColor="#DFBA57" />
+                      <stop offset="1" stopColor="#9C7222" />
+                    </linearGradient>
+                    <linearGradient id="vipGateGoldBody" x1="62" y1="22" x2="17" y2="55" gradientUnits="userSpaceOnUse">
+                      <stop stopColor="#FBEAB0" />
+                      <stop offset="0.45" stopColor="#D4AF37" />
+                      <stop offset="1" stopColor="#8F671B" />
+                    </linearGradient>
+                    <linearGradient id="vipGateGoldTail" x1="5" y1="27" x2="29" y2="44" gradientUnits="userSpaceOnUse">
+                      <stop stopColor="#C89D32" />
+                      <stop offset="1" stopColor="#7C5616" />
+                    </linearGradient>
+                    <linearGradient id="vipGateGoldShine" x1="0" y1="0" x2="26" y2="0" gradientUnits="userSpaceOnUse">
+                      <stop stopColor="#FFFFFF" stopOpacity="0" />
+                      <stop offset="0.5" stopColor="#FFFBEA" stopOpacity="0.95" />
+                      <stop stopColor="#FFFFFF" stopOpacity="0" />
+                    </linearGradient>
+                    <mask id="vipGatePlayMask">
+                      <path fill="white" d="M0 0h72v64H0z" />
+                      <path fill="black" d="m35 32 10 5-10 5z" />
+                    </mask>
+                    <mask id="vipGateBirdMask">
+                      <path d="M5 7c15 2 29 10 37 22L28 38C25 24 13 18 5 7Z" fill="white" />
+                      <path d="m5 27 24 9-8 8C14 40 9 34 5 27Z" fill="white" />
+                      <path d="m12 57 14-21 10-6 5-7c4-6 12-6 16 1l10 5-12 3c-4 10-15 17-30 18L12 57Z" fill="white" mask="url(#vipGatePlayMask)" />
+                    </mask>
+                  </defs>
+
+                  <path d="M5 7c15 2 29 10 37 22L28 38C25 24 13 18 5 7Z" fill="url(#vipGateGoldWing)" />
+                  <path d="m5 27 24 9-8 8C14 40 9 34 5 27Z" fill="url(#vipGateGoldTail)" />
+                  <path d="m12 57 14-21 10-6 5-7c4-6 12-6 16 1l10 5-12 3c-4 10-15 17-30 18L12 57Z" fill="url(#vipGateGoldBody)" mask="url(#vipGatePlayMask)" />
+
+                  <g mask="url(#vipGateBirdMask)">
+                    <rect
+                      x="0"
+                      y="0"
+                      width="28"
+                      height="68"
+                      fill="url(#vipGateGoldShine)"
+                      className="vip-gold-sheen"
+                    />
+                  </g>
+
+                  <path
+                    d="m35 32 10 5-10 5z"
+                    stroke="#FDE68A"
+                    strokeOpacity="0.45"
+                    strokeWidth="0.65"
+                    strokeLinejoin="round"
+                  />
+
+                  <path
+                    d="M52 17L53.1 20.4L56.5 21.5L53.1 22.6L52 26L50.9 22.6L47.5 21.5L50.9 20.4L52 17Z"
+                    fill="#FFF8DC"
+                    className="vip-gold-glint"
+                  />
+                  <path
+                    d="M16 9L16.75 11.25L19 12L16.75 12.75L16 15L15.25 12.75L13 12L15.25 11.25L16 9Z"
+                    fill="#FDE68A"
+                    className="vip-gold-glint-2"
+                  />
+                </svg>
               </div>
-            </div>
+
+              <h3 className="relative text-lg font-medium tracking-[0.02em] text-white/95">
+                {dev.free_year_claimable
+                  ? shop.vipGateFreeMonthBadge
+                  : shop.vipGateBadge}
+              </h3>
+
+              {!dev.free_year_claimable && (
+                <p className="relative mt-1.5 max-w-md text-xs text-[#8e9bb5]">
+                  {shop.vipGateDesc}
+                </p>
+              )}
+
+              <span className="relative mt-2.5 inline-flex items-center gap-1.5 text-xs font-medium tracking-[0.06em] text-amber-200/80 transition duration-300 group-hover:text-amber-100">
+                {claimingInlineFreeMonth ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>{lang === "fr" ? "Activation…" : "Activating…"}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      {dev.free_year_claimable
+                        ? shop.vipGateFreeMonthBtn
+                        : shop.vipGateBtn}
+                    </span>
+                    <ChevronRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
+                  </>
+                )}
+              </span>
+              {inlineFreeMonthError && (
+                <p className="relative mt-2.5 text-[11.5px] text-rose-300/90">
+                  {inlineFreeMonthError}
+                </p>
+              )}
+            </button>
           ) : !boutiqueOpen && boutiqueUnlocked ? (
             <button
               type="button"
               onClick={() => {
+                if (onInterceptBoutiqueOpen) {
+                  trackVipEvent({
+                    event_name: "boutique_open",
+                    category: "commerce",
+                    label: "home_to_ai_chat",
+                  });
+                  onInterceptBoutiqueOpen();
+                  return;
+                }
                 setGiftBurstKey((k) => k + 1);
                 setBoutiqueOpen(true);
                 trackVipEvent({
@@ -5157,9 +5564,9 @@ export function MemberHomeTab({
                 });
               }}
               aria-expanded={false}
-              className="group relative flex w-full flex-wrap items-center justify-between gap-3 overflow-hidden rounded-[28px] border border-amber-300/25 bg-gradient-to-r from-red-500/[0.09] via-white/[0.03] to-amber-400/[0.07] px-5 py-4 text-left backdrop-blur-2xl transition hover:border-amber-300/45 hover:from-red-500/[0.14] hover:via-white/[0.05] hover:to-amber-400/[0.12] sm:px-6"
+              className="group relative flex w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-[28px] border border-amber-300/25 bg-gradient-to-r from-red-500/[0.09] via-white/[0.03] to-amber-400/[0.07] px-5 py-4 text-center backdrop-blur-2xl transition hover:border-amber-300/45 hover:from-red-500/[0.14] hover:via-white/[0.05] hover:to-amber-400/[0.12] sm:flex-row sm:justify-between sm:px-6 sm:text-left"
             >
-              <div className="flex min-w-0 items-center gap-3.5">
+              <div className="flex min-w-0 flex-col items-center gap-2.5 sm:flex-row sm:gap-3.5">
                 <div className="xmas-gift-tile relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl transition-transform duration-300 group-hover:scale-105">
                   {/* Sparkling Christmas stars */}
                   <span
@@ -5238,7 +5645,7 @@ export function MemberHomeTab({
                   </svg>
                 </div>
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
                     <h2 className="bg-gradient-to-r from-white via-amber-100 to-amber-200 bg-clip-text text-sm font-bold tracking-tight text-transparent sm:text-base">
                       {boutiqueToggleCopy.title}
                     </h2>
@@ -5272,326 +5679,180 @@ export function MemberHomeTab({
               </span>
             </button>
           ) : !boutiqueOpen ? (
-            <div className="group relative overflow-hidden rounded-[26px] border border-sky-300/25 bg-gradient-to-r from-[#0b1f44] via-[#0a152e] to-[#231d17] p-6 text-center shadow-[0_20px_50px_-24px_rgba(14,165,233,0.34),0_18px_45px_-28px_rgba(251,191,36,0.32)] ring-1 ring-inset ring-white/[0.09] backdrop-blur-2xl sm:flex sm:min-h-[168px] sm:items-center sm:justify-between sm:px-7 sm:py-6 sm:text-left">
-              {/* Top & bottom base hairlines */}
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-400/45 via-cyan-200/30 to-amber-200/45" />
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-sky-400/20 via-white/10 to-amber-300/35" />
-
-              {/* Ping-pong scanning luminous beams on top & bottom edges */}
-              <div className="vip-edge-beam-top pointer-events-none absolute left-0 top-0 h-[2px] w-[36%] bg-gradient-to-r from-transparent via-cyan-200 to-amber-200/90 blur-[0.5px] shadow-[0_0_16px_2px_rgba(125,211,252,0.85)]" />
-              <div className="vip-edge-beam-bottom pointer-events-none absolute left-0 bottom-0 h-[2px] w-[36%] bg-gradient-to-r from-transparent via-amber-200 to-sky-300/90 blur-[0.5px] shadow-[0_0_16px_2px_rgba(253,224,71,0.8)]" />
-
-              {/* Alternating back-and-forth side edge light bars (left cyan ↔ right gold) */}
-              <div className="vip-side-bar-left pointer-events-none absolute inset-y-3 left-0 w-[2.5px] rounded-full bg-gradient-to-b from-transparent via-cyan-300 to-transparent shadow-[0_0_18px_4px_rgba(56,189,248,0.85)]" />
-              <div className="vip-side-bar-right pointer-events-none absolute inset-y-3 right-0 w-[2.5px] rounded-full bg-gradient-to-b from-transparent via-amber-200 to-transparent shadow-[0_0_18px_4px_rgba(251,191,36,0.85)]" />
-
-              {/* Alternating ambient side auras (left sapphire ↔ right champagne-gold) */}
-              <div className="vip-side-aura-left pointer-events-none absolute -left-16 -top-16 h-60 w-72 rounded-full bg-sky-400/28 blur-3xl" />
-              <div className="vip-side-aura-right pointer-events-none absolute -right-14 -bottom-16 h-60 w-72 rounded-full bg-amber-300/28 blur-3xl" />
-
-              {/* Multi-screen 3D glass centerpiece artwork */}
-              <img
-                src="/vip/banner-sapphire-multiscreen.jpg"
-                alt=""
-                aria-hidden="true"
-                style={{
-                  maskImage:
-                    "radial-gradient(ellipse 46% 56% at 50% 51%, rgba(0,0,0,1) 42%, rgba(0,0,0,0) 96%)",
-                  WebkitMaskImage:
-                    "radial-gradient(ellipse 46% 56% at 50% 51%, rgba(0,0,0,1) 42%, rgba(0,0,0,0) 96%)",
-                }}
-                className="pointer-events-none absolute left-1/2 top-1/2 h-[185%] w-auto max-w-none -translate-x-1/2 -translate-y-[51%] select-none object-contain opacity-35 mix-blend-lighten transition duration-500 sm:left-[54%] sm:h-[215%] sm:opacity-100 sm:group-hover:scale-[1.02]"
-              />
-
-              {/* Diagonal glass sheen sweeping back and forth */}
-              <div className="vip-glass-sweep pointer-events-none absolute inset-y-0 left-0 w-28 bg-gradient-to-r from-transparent via-white/[0.11] to-transparent blur-sm" />
-
-              {/* Twinkling diamond/star sparkles */}
-              <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-                {[
-                  { left: "18%", top: "18%", size: 11, color: "#bae6fd", dur: "2.6s", delay: "0s" },
-                  { left: "41%", top: "24%", size: 13, color: "#e0f2fe", dur: "3.1s", delay: "0.7s" },
-                  { left: "49%", top: "74%", size: 10, color: "#7dd3fc", dur: "2.4s", delay: "1.3s" },
-                  { left: "58%", top: "19%", size: 14, color: "#fef08a", dur: "2.9s", delay: "0.4s" },
-                  { left: "65%", top: "68%", size: 12, color: "#fde68a", dur: "3.3s", delay: "1.8s" },
-                  { left: "76%", top: "22%", size: 11, color: "#fef3c7", dur: "2.5s", delay: "1.1s" },
-                  { left: "90%", top: "76%", size: 10, color: "#fde047", dur: "2.8s", delay: "2.1s" },
-                ].map((s, idx) => (
-                  <svg
-                    key={idx}
-                    viewBox="0 0 24 24"
-                    width={s.size}
-                    height={s.size}
-                    style={
-                      {
-                        left: s.left,
-                        top: s.top,
-                        color: s.color,
-                        "--spark-dur": s.dur,
-                        "--spark-delay": s.delay,
-                      } as React.CSSProperties
-                    }
-                    className="vip-sparkle-star absolute drop-shadow-[0_0_8px_currentColor]"
-                    fill="currentColor"
-                  >
-                    <path d="M12 0L14.4 9.6L24 12L14.4 14.4L12 24L9.6 14.4L0 12L9.6 9.6L12 0Z" />
-                  </svg>
-                ))}
-              </div>
-
-              {/* Subtle left readability veil on narrow screens */}
-              <div className="pointer-events-none absolute inset-y-0 left-0 w-3/5 bg-gradient-to-r from-[#091836]/85 via-[#091836]/45 to-transparent sm:w-2/5 sm:from-[#091836]/70 sm:via-[#091836]/25" />
-
-              <div className="relative z-10 space-y-2">
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-300/[0.11] px-3 py-0.5 text-[10px] font-bold tracking-[0.14em] text-amber-200 shadow-[0_0_16px_-6px_rgba(251,191,36,0.5)]">
-                  <Lock className="h-3 w-3" />
-                  <span>
-                    {lang === "fr"
-                      ? "CLUB PRIVÉ"
-                      : lang === "es"
-                        ? "CLUB PRIVADO"
-                        : lang === "pt"
-                          ? "CLUBE PRIVADO"
-                          : lang === "de"
-                            ? "PRIVATCLUB"
-                            : lang === "it"
-                              ? "CLUB PRIVATO"
-                              : lang === "nl"
-                                ? "PRIVÉCLUB"
-                                : lang === "ar"
-                                  ? "نادي خاص"
-                                  : lang === "ja"
-                                    ? "プライベートクラブ"
-                                    : lang === "zh"
-                                      ? "私密俱乐部"
-                                      : lang === "ru"
-                                        ? "ЗАКРЫТЫЙ КЛУБ"
-                                        : "PRIVATE CLUB"}
-                  </span>
-                </div>
-                <h2 className="text-lg font-semibold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] sm:text-xl">
-                  {lang === "fr"
-                    ? "Passes VIP · 3 / 6 / 12 mois"
-                    : lang === "es"
-                      ? "Pases VIP · 3 / 6 / 12 meses"
-                      : lang === "pt"
-                        ? "Passes VIP · 3 / 6 / 12 meses"
-                        : lang === "de"
-                          ? "VIP-Pässe · 3 / 6 / 12 Monate"
-                          : lang === "it"
-                            ? "Pass VIP · 3 / 6 / 12 mesi"
-                            : lang === "nl"
-                              ? "VIP-passen · 3 / 6 / 12 mnd"
-                              : lang === "ar"
-                                ? "باقات VIP · 3 / 6 / 12 شهراً"
-                                : lang === "ja"
-                                  ? "VIPパス · 3 / 6 / 12ヶ月"
-                                  : lang === "zh"
-                                    ? "VIP 通行证 · 3 / 6 / 12 个月"
-                                    : lang === "ru"
-                                      ? "VIP-пропуска · 3 / 6 / 12 мес"
-                                      : "VIP Passes · 3 / 6 / 12 mo"}
-                </h2>
-                <p className="text-xs text-[#b4c4e4]">
-                  {lang === "fr"
-                    ? "Clé en main · activé 7j/7 par notre équipe · sans renouvellement automatique."
-                    : lang === "es"
-                      ? "Llave en mano · activado 7/7 por nuestro equipo · sin renovación automática."
-                      : lang === "pt"
-                        ? "Pronto a usar · ativado 7/7 pela nossa equipa · sem renovação automática."
-                        : lang === "de"
-                          ? "Schlüsselfertig · 7/7 von unserem Team aktiviert · keine automatische Verlängerung."
-                          : lang === "it"
-                            ? "Chiavi in mano · attivato 7/7 dal nostro team · nessun rinnovo automatico."
-                            : lang === "nl"
-                              ? "Kant-en-klaar · 7/7 door ons team geactiveerd · geen automatische verlenging."
-                              : lang === "ar"
-                                ? "جاهز للاستخدام · تفعيل 7/7 بواسطة فريقنا · بدون تجديد تلقائي."
-                                : lang === "ja"
-                                  ? "おまかせ設定 · 毎日サポート · 自動更新なし。"
-                                  : lang === "zh"
-                                    ? "一站式代配 · 团队 7/7 激活 · 无自动续费。"
-                                    : lang === "ru"
-                                      ? "Под ключ · активация 7/7 нашей командой · без автопродления."
-                                      : "Turnkey setup · activated 7/7 by our team · no auto-renewal."}
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-2 pt-1 sm:justify-start">
-                  {(() => {
-                    const lowestPack = getPortalMultiPacks().reduce(
-                      (min, pk) => (pk.priceCents < min.priceCents ? pk : min),
-                      getPortalMultiPacks()[0]
-                    );
-                    const fromPrice = lowestPack
-                      ? `${(lowestPack.priceCents / 100).toFixed(2).replace(".", lang === "fr" || lang === "de" || lang === "es" || lang === "pt" || lang === "it" || lang === "nl" ? "," : ".")} €`
-                      : "";
-                    const chips = [
-                      {
-                        label:
-                          lang === "fr"
-                            ? `Dès ${fromPrice}`
-                            : lang === "es"
-                              ? `Desde ${fromPrice}`
-                              : lang === "pt"
-                                ? `Desde ${fromPrice}`
-                                : lang === "de"
-                                  ? `Ab ${fromPrice}`
-                                  : lang === "it"
-                                    ? `Da ${fromPrice}`
-                                    : lang === "nl"
-                                      ? `Vanaf ${fromPrice}`
-                                      : lang === "ar"
-                                        ? `ابتداءً من ${fromPrice}`
-                                        : lang === "ja"
-                                          ? `${fromPrice}〜`
-                                          : lang === "zh"
-                                            ? `${fromPrice} 起`
-                                            : lang === "ru"
-                                              ? `От ${fromPrice}`
-                                              : `From ${fromPrice}`,
-                        highlight: true,
-                      },
-                      {
-                        label:
-                          lang === "fr"
-                            ? "0 € avant activation"
-                            : lang === "es"
-                              ? "0 € antes de activar"
-                              : lang === "pt"
-                                ? "0 € antes de ativar"
-                                : lang === "de"
-                                  ? "0 € vor Aktivierung"
-                                  : lang === "it"
-                                    ? "0 € prima dell'attivazione"
-                                    : lang === "nl"
-                                      ? "€0 vóór activatie"
-                                      : lang === "ar"
-                                        ? "0 € قبل التفعيل"
-                                        : lang === "ja"
-                                          ? "有効化まで0円"
-                                          : lang === "zh"
-                                            ? "激活前不扣款"
-                                            : lang === "ru"
-                                              ? "0 € до активации"
-                                              : "€0 before activation",
-                        highlight: false,
-                      },
-                      {
-                        label:
-                          lang === "fr"
-                            ? "Garantie 14 j"
-                            : lang === "es"
-                              ? "Garantía 14 d"
-                              : lang === "pt"
-                                ? "Garantia 14 d"
-                                : lang === "de"
-                                  ? "14 T. Garantie"
-                                  : lang === "it"
-                                    ? "Garanzia 14 g"
-                                    : lang === "nl"
-                                      ? "14 d garantie"
-                                      : lang === "ar"
-                                        ? "ضمان 14 يوماً"
-                                        : lang === "ja"
-                                          ? "14日間保証"
-                                          : lang === "zh"
-                                            ? "14 天保障"
-                                            : lang === "ru"
-                                              ? "Гарантия 14 дн."
-                                              : "14-day guarantee",
-                        highlight: false,
-                      },
-                    ];
-                    return chips.map((chip) => (
-                      <span
-                        key={chip.label}
-                        className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-medium backdrop-blur-md ${
-                          chip.highlight
-                            ? "border-amber-300/50 bg-amber-300/15 font-semibold text-amber-200 shadow-[0_0_16px_-6px_rgba(251,191,36,0.65)]"
-                            : "border-sky-200/20 bg-sky-200/[0.07] text-sky-100/85"
-                        }`}
-                      >
-                        {chip.label}
-                      </span>
-                    ));
-                  })()}
-                </div>
-              </div>
-
-              <div className="relative z-10 mt-5 flex flex-col items-center gap-2 sm:mt-0 sm:items-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBoutiqueOpen(true);
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => {
+                  if (onInterceptBoutiqueOpen) {
                     trackVipEvent({
                       event_name: "boutique_open",
                       category: "commerce",
-                      label: "locked_preview_cta",
+                      label: "home_locked_to_ai_chat",
                     });
-                  }}
-                  className="relative inline-flex w-full max-w-xs items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-[#fef08a] via-[#facc15] to-[#eab308] px-6 py-3.5 text-sm font-bold text-[#0a0d14] shadow-[0_0_32px_-6px_rgba(250,204,21,0.65),0_10px_24px_-10px_rgba(0,0,0,0.6)] ring-1 ring-amber-100/60 transition hover:scale-[1.02] hover:brightness-105 active:scale-[0.98] sm:w-auto"
-                >
-                  <span
+                    onInterceptBoutiqueOpen();
+                    return;
+                  }
+                  setBoutiqueOpen(true);
+                  trackVipEvent({
+                    event_name: "boutique_open",
+                    category: "commerce",
+                    label: "locked_preview_cta",
+                  });
+                }}
+                className="group relative flex w-full flex-col items-center justify-center overflow-hidden rounded-[26px] border border-amber-200/15 bg-gradient-to-b from-[#0d111a]/95 via-[#090d16]/98 to-[#070a11] px-6 py-10 text-center shadow-[0_24px_60px_-28px_rgba(0,0,0,0.85)] transition duration-500 hover:border-amber-200/35 hover:shadow-[0_28px_70px_-26px_rgba(212,175,55,0.16)] sm:py-12"
+              >
+                {/* Ultra-subtle top hairline */}
+                <div className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-amber-200/35 to-transparent opacity-80 transition duration-500 group-hover:via-amber-200/60" />
+
+                {/* Discreet ambient warm halo behind the golden emblem */}
+                <div className="pointer-events-none absolute left-1/2 top-[44%] h-40 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/[0.08] blur-3xl transition duration-700 group-hover:scale-110 group-hover:bg-amber-300/[0.13]" />
+
+                {/* Sculpted gold ApazPlayer bird-play emblem with masked shimmer */}
+                <div className="relative mb-5 flex h-20 w-24 items-center justify-center transition duration-500 group-hover:scale-[1.04]">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 72 64"
+                    fill="none"
+                    className="h-16 w-[72px] drop-shadow-[0_10px_24px_rgba(212,175,55,0.22)]"
                     aria-hidden="true"
-                    className="vip-btn-sheen pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-transparent via-white/70 to-transparent"
-                  />
-                  <Sparkles className="relative z-10 h-4 w-4" />
-                  <span className="relative z-10">
+                  >
+                    <defs>
+                      <linearGradient id="vipGoldWing" x1="5" y1="7" x2="39" y2="40" gradientUnits="userSpaceOnUse">
+                        <stop stopColor="#FFF3C4" />
+                        <stop offset="0.52" stopColor="#DFBA57" />
+                        <stop offset="1" stopColor="#9C7222" />
+                      </linearGradient>
+                      <linearGradient id="vipGoldBody" x1="62" y1="22" x2="17" y2="55" gradientUnits="userSpaceOnUse">
+                        <stop stopColor="#FBEAB0" />
+                        <stop offset="0.45" stopColor="#D4AF37" />
+                        <stop offset="1" stopColor="#8F671B" />
+                      </linearGradient>
+                      <linearGradient id="vipGoldTail" x1="5" y1="27" x2="29" y2="44" gradientUnits="userSpaceOnUse">
+                        <stop stopColor="#C89D32" />
+                        <stop offset="1" stopColor="#7C5616" />
+                      </linearGradient>
+                      <linearGradient id="vipGoldShine" x1="0" y1="0" x2="26" y2="0" gradientUnits="userSpaceOnUse">
+                        <stop stopColor="#FFFFFF" stopOpacity="0" />
+                        <stop offset="0.5" stopColor="#FFFBEA" stopOpacity="0.95" />
+                        <stop stopColor="#FFFFFF" stopOpacity="0" />
+                      </linearGradient>
+                      <mask id="vipGoldPlayMask">
+                        <path fill="white" d="M0 0h72v64H0z" />
+                        <path fill="black" d="m35 32 10 5-10 5z" />
+                      </mask>
+                      <mask id="vipGoldBirdMask">
+                        <path d="M5 7c15 2 29 10 37 22L28 38C25 24 13 18 5 7Z" fill="white" />
+                        <path d="m5 27 24 9-8 8C14 40 9 34 5 27Z" fill="white" />
+                        <path d="m12 57 14-21 10-6 5-7c4-6 12-6 16 1l10 5-12 3c-4 10-15 17-30 18L12 57Z" fill="white" mask="url(#vipGoldPlayMask)" />
+                      </mask>
+                    </defs>
+
+                    {/* Base brushed champagne gold emblem */}
+                    <path d="M5 7c15 2 29 10 37 22L28 38C25 24 13 18 5 7Z" fill="url(#vipGoldWing)" />
+                    <path d="m5 27 24 9-8 8C14 40 9 34 5 27Z" fill="url(#vipGoldTail)" />
+                    <path d="m12 57 14-21 10-6 5-7c4-6 12-6 16 1l10 5-12 3c-4 10-15 17-30 18L12 57Z" fill="url(#vipGoldBody)" mask="url(#vipGoldPlayMask)" />
+
+                    {/* Metallic shimmer sweep strictly clipped to the bird */}
+                    <g mask="url(#vipGoldBirdMask)">
+                      <rect
+                        x="0"
+                        y="0"
+                        width="28"
+                        height="68"
+                        fill="url(#vipGoldShine)"
+                        className="vip-gold-sheen"
+                      />
+                    </g>
+
+                    {/* Subtle warm highlight inside the play cutout */}
+                    <path
+                      d="m35 32 10 5-10 5z"
+                      stroke="#FDE68A"
+                      strokeOpacity="0.45"
+                      strokeWidth="0.65"
+                      strokeLinejoin="round"
+                    />
+
+                    {/* Two tiny discreet jewelry glints */}
+                    <path
+                      d="M52 17L53.1 20.4L56.5 21.5L53.1 22.6L52 26L50.9 22.6L47.5 21.5L50.9 20.4L52 17Z"
+                      fill="#FFF8DC"
+                      className="vip-gold-glint"
+                    />
+                    <path
+                      d="M16 9L16.75 11.25L19 12L16.75 12.75L16 15L15.25 12.75L13 12L15.25 11.25L16 9Z"
+                      fill="#FDE68A"
+                      className="vip-gold-glint-2"
+                    />
+                  </svg>
+                </div>
+
+                {/* Minimal title */}
+                <h2 className="relative text-lg font-medium tracking-[0.02em] text-white/95 sm:text-[21px]">
+                  {lang === "fr"
+                    ? "Pass VIP"
+                    : lang === "es"
+                      ? "Pases VIP"
+                      : lang === "pt"
+                        ? "Passes VIP"
+                        : lang === "de"
+                          ? "VIP-Pässe"
+                          : lang === "it"
+                            ? "Pass VIP"
+                            : lang === "nl"
+                              ? "VIP-passen"
+                              : lang === "ar"
+                                ? "باقات VIP"
+                                : lang === "ja"
+                                  ? "VIPパス"
+                                  : lang === "zh"
+                                    ? "VIP 通行证"
+                                    : lang === "ru"
+                                      ? "VIP-пропуска"
+                                      : "VIP Passes"}
+                </h2>
+
+                {/* Discreet invitation cue */}
+                <span className="relative mt-2.5 inline-flex items-center gap-1.5 text-xs font-medium tracking-[0.08em] text-amber-200/75 uppercase transition duration-300 group-hover:text-amber-100">
+                  <span>
                     {lang === "fr"
-                      ? "Voir les Passes VIP"
+                      ? "Découvrir"
                       : lang === "es"
-                        ? "Ver los Pases VIP"
+                        ? "Descubrir"
                         : lang === "pt"
-                          ? "Ver os Passes VIP"
+                          ? "Descobrir"
                           : lang === "de"
-                            ? "VIP-Pässe ansehen"
+                            ? "Entdecken"
                             : lang === "it"
-                              ? "Vedi i Pass VIP"
+                              ? "Scopri"
                               : lang === "nl"
-                                ? "Bekijk VIP-passen"
+                                ? "Ontdek"
                                 : lang === "ar"
-                                  ? "عرض باقات VIP"
+                                  ? "اكتشف"
                                   : lang === "ja"
-                                    ? "VIPパスを見る"
+                                    ? "見る"
                                     : lang === "zh"
-                                      ? "查看 VIP 通行证"
+                                      ? "探索"
                                       : lang === "ru"
-                                        ? "Смотреть VIP-пропуска"
-                                        : "See VIP Passes"}
+                                        ? "Открыть"
+                                        : "Discover"}
                   </span>
-                </button>
-                {bonusAvailable && (
+                  <ChevronRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
+                </span>
+              </button>
+
+              {bonusAvailable && (
+                <div className="flex justify-center">
                   <button
                     type="button"
                     onClick={handleTriggerBonus}
-                    className="text-[11px] font-medium text-amber-200/80 underline-offset-4 transition hover:text-white hover:underline"
+                    className="text-[11px] font-medium text-amber-200/70 underline-offset-4 transition hover:text-amber-100 hover:underline"
                   >
                     {croCopy.previewOrTry24h}
                   </button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
-          ) : !boutiqueUnlocked ? (
-            <VipBoutiqueGate
-              lang={lang}
-              defaultName={contactName || initialName}
-              defaultEmail={contactEmail || initialEmail}
-              defaultPhone={contactPhone || initialPhone}
-              onCancel={() => setBoutiqueOpen(false)}
-              onUnlocked={(saved) => {
-                setBoutiqueUnlocked(true);
-                setVipAvatar(saved.avatar);
-                trackVipEvent({
-                  event_name: "boutique_unlock",
-                  category: "commerce",
-                  label: "gate_unlocked",
-                });
-                setContactName(saved.name);
-                if (saved.email) setContactEmail(saved.email);
-                if (saved.phone) setContactPhone(saved.phone);
-                setContactSaved(true);
-                onDeviceLinked?.();
-              }}
-            />
           ) : (
             <div key={`vip-open-${giftBurstKey}`} className="xmas-unwrap-reveal relative space-y-4 border-t border-white/[0.08] pt-6">
               {giftBurstKey > 0 && (
@@ -5797,7 +6058,7 @@ export function MemberHomeTab({
               catalogueAriaLabel={catCopy.cardAria}
             />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 lg:grid-cols-3">
             {PORTAL_MULTI_PACKS.map((rawPack) => {
               const pack = getLocalizedPortalMultiPack(rawPack, lang);
               const priceStr =
@@ -5808,15 +6069,16 @@ export function MemberHomeTab({
                 (lang === "en" || lang === "ja" || lang === "zh"
                   ? (pack.compareAtCents / 100).toFixed(2)
                   : (pack.compareAtCents / 100).toFixed(2).replace(".", ",")) + " €";
-              const isDetailsOpen = Boolean(expandedPackCodes[pack.code]);
               const realSavingsCents = Math.max(0, pack.compareAtCents - pack.priceCents);
               return (
                 <div
                   key={pack.code}
-                  className={`group flex flex-col justify-between rounded-[28px] border bg-gradient-to-b from-white/[0.04] to-white/[0.015] p-5 backdrop-blur-2xl transition hover:from-white/[0.055] ${
+                  className={`group flex h-full flex-col rounded-[26px] border p-5 backdrop-blur-2xl transition duration-300 ${
                     pack.highlighted
-                      ? "border-amber-300/45 ring-1 ring-amber-300/25 shadow-[0_18px_40px_-20px_rgba(251,191,36,0.4)]"
-                      : "border-white/[0.09] hover:border-[#7dede5]/25"
+                      ? "border-amber-300/45 bg-gradient-to-b from-amber-300/[0.06] via-white/[0.03] to-white/[0.015] shadow-[0_20px_50px_-28px_rgba(251,191,36,0.35)]"
+                      : pack.code === "b2c_home_10"
+                        ? "border-sky-300/25 bg-gradient-to-b from-sky-300/[0.04] via-white/[0.025] to-white/[0.015] hover:border-sky-300/45"
+                        : "border-white/[0.09] bg-white/[0.025] hover:border-[#7dede5]/35 hover:bg-white/[0.04]"
                   }`}
                 >
                   <div>
@@ -5824,122 +6086,128 @@ export function MemberHomeTab({
                       type="button"
                       onClick={() => onOpenCatalogue(pack.code)}
                       aria-label={catCopy.cardAria}
-                      className="relative mb-3.5 block w-full aspect-[16/9] overflow-hidden rounded-2xl border border-white/[0.08] bg-black/30 text-left focus:outline-none focus:ring-2 focus:ring-[#7dede5]/50"
+                      className="relative mb-4 block w-full aspect-[16/9] overflow-hidden rounded-2xl border border-white/[0.08] bg-black/30 text-left focus:outline-none focus:ring-2 focus:ring-amber-300/50"
                     >
                       <img
                         src={pack.image}
                         alt={pack.shortLabel}
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
                       />
-                      <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/65 px-2.5 py-1 text-[10px] font-medium text-[#e2eef8] backdrop-blur-md transition group-hover:border-[#7dede5]/45 group-hover:text-[#7dede5]">
-                        <BookOpen className="h-3 w-3" />
-                        <span>{catCopy.cardBadge}</span>
-                      </span>
                     </button>
 
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-[15.5px] font-semibold tracking-tight text-[#eaf2fa]">
-                        {pack.shortLabel}
-                      </h3>
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wide ${
                           pack.highlighted
-                            ? "border border-amber-300/35 bg-amber-300/12 text-amber-200"
-                            : "border border-[#7dede5]/20 bg-[#7dede5]/[0.08] text-[#9be7e2]"
+                            ? "bg-amber-300 text-[#090d16]"
+                            : "border border-white/12 bg-white/[0.05] text-white/75"
                         }`}
                       >
                         {pack.badge}
                       </span>
-                    </div>
-                    {pack.productTag && (
-                      <div className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-[#7e96b0]">
+                      <span className="truncate text-[10.5px] font-medium uppercase tracking-[0.12em] text-[#8ba3be]">
                         {pack.productTag}
-                      </div>
-                    )}
+                      </span>
+                    </div>
 
-                    {/* Prominent price block */}
-                    <div className="mt-3.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                    <h3
+                      className={`mt-2.5 text-lg font-extrabold tracking-tight ${
+                        pack.code === "b2c_pro_20"
+                          ? "text-amber-300"
+                          : pack.code === "b2c_home_10"
+                            ? "text-sky-300"
+                            : "text-[#7dede5]"
+                      }`}
+                    >
+                      {pack.shortLabel}
+                    </h3>
+
+                    {/* Clean Apple-style price block */}
+                    <div className="mt-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                       <span
-                        className={`text-[30px] leading-none font-bold tracking-tight text-transparent bg-clip-text ${
-                          pack.highlighted
-                            ? "bg-gradient-to-r from-amber-100 via-amber-200 to-yellow-300"
-                            : "bg-gradient-to-r from-[#f8fafc] via-[#d7e8f7] to-[#7dede5]"
+                        className={`text-[30px] leading-none font-semibold tracking-[-0.02em] ${
+                          pack.highlighted ? "text-amber-100" : "text-white"
                         }`}
                       >
                         {priceStr}
                       </span>
-                      <span className="text-xs font-medium text-[#64748b] line-through">
+                      <span className="text-xs font-normal text-white/35 line-through">
                         {compareStr}
                       </span>
                       {localPrice(pack.priceCents) && (
-                        <span className="rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[10.5px] font-semibold text-amber-200">
+                        <span className="rounded-full border border-white/12 bg-white/[0.05] px-2 py-0.5 text-[10.5px] font-medium text-white/75">
                           {localPrice(pack.priceCents)}
                         </span>
                       )}
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
-                      <span className="font-semibold text-[#7dede5]/90">
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px]">
+                      <span className="text-[#7dede5]">
                         {croCopy.perMonth(fmtEur(Math.round(pack.priceCents / pack.months)))}
                       </span>
-                      <span className="rounded-full border border-emerald-400/25 bg-emerald-400/12 px-2 py-0.5 font-semibold text-emerald-200">
-                        {croCopy.saveAmount(fmtEur(realSavingsCents))}
-                      </span>
+                      {realSavingsCents > 0 && (
+                        <span className="rounded-full border border-emerald-400/25 bg-emerald-400/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-200">
+                          {croCopy.saveAmount(fmtEur(realSavingsCents))}
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  {/* Always-visible CTA right under the price */}
-                  <div className="mt-4 space-y-2">
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          trackVipEvent({
-                            event_name: "cart_add",
-                            category: "commerce",
-                            label: pack.code,
-                            metadata: {
-                              source: "pass_card",
-                              price_cents: pack.priceCents,
-                              months: pack.months,
-                            },
-                          });
-                          onAddToCart({
-                            code: pack.code,
-                            label: pack.shortLabel,
-                            subtitle: pack.productTag,
-                            image: pack.image,
-                            unitCents: pack.priceCents,
-                            currency: pack.currency,
-                            isLicense: false,
-                          });
-                        }}
-                        className={`flex flex-1 items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-semibold tracking-wide transition ${
-                          pack.highlighted
-                            ? "bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 text-[#090d16] shadow-[0_12px_28px_-12px_rgba(251,191,36,0.6)] hover:brightness-105"
-                            : "border border-[#7dede5]/35 bg-gradient-to-r from-[#0e3647] via-[#13485c] to-[#0e3647] text-[#e6f6ff] shadow-[0_10px_24px_-12px_rgba(56,189,248,0.45)] hover:border-[#7dede5]/60 hover:brightness-110"
-                        }`}
-                      >
-                        <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate">
-                          {(() => {
-                            const qty = cartItems.find((i) => i.code === pack.code)?.quantity || 0;
-                            return qty > 0
-                              ? shop.inCartAddOne(qty)
-                              : croCopy.choosePass(priceStr);
-                          })()}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onOpenCatalogue(pack.code)}
-                        title={catCopy.cardAria}
-                        aria-label={catCopy.cardAria}
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/12 bg-white/[0.04] text-[#cbd9e8] transition hover:border-[#7dede5]/45 hover:bg-[#7dede5]/12 hover:text-[#7dede5]"
-                      >
-                        <BookOpen className="h-4 w-4" />
-                      </button>
-                    </div>
+                  {/* Single full-width CTA right under the price */}
+                  <div className="mt-4 flex flex-1 flex-col gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        trackVipEvent({
+                          event_name: "cart_add",
+                          category: "commerce",
+                          label: pack.code,
+                          metadata: {
+                            source: "pass_card",
+                            price_cents: pack.priceCents,
+                            months: pack.months,
+                          },
+                        });
+                        onAddToCart({
+                          code: pack.code,
+                          label: pack.shortLabel,
+                          subtitle: pack.productTag,
+                          image: pack.image,
+                          unitCents: pack.priceCents,
+                          currency: pack.currency,
+                          isLicense: false,
+                        });
+                        onOpenCart();
+                      }}
+                      className={`flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-[13px] font-semibold transition ${
+                        pack.highlighted
+                          ? "bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 text-[#090d16] shadow-[0_12px_26px_-10px_rgba(251,191,36,0.55)] hover:brightness-105"
+                          : "border border-white/15 bg-white/[0.07] text-white hover:border-[#7dede5]/45 hover:bg-white/[0.12]"
+                      }`}
+                    >
+                      <span className="truncate">
+                        {(() => {
+                          const qty = cartItems.find((i) => i.code === pack.code)?.quantity || 0;
+                          if (qty > 0) return shop.inCartAddOne(qty);
+                          const baseLabel = (
+                            {
+                              fr: "Choisir",
+                              en: "Select",
+                              es: "Elegir",
+                              pt: "Escolher",
+                              de: "Auswählen",
+                              it: "Scegli",
+                              nl: "Kiezen",
+                              ar: "اختيار",
+                              ja: "選択",
+                              zh: "选择",
+                              ru: "Выбрать",
+                            } as Record<PanelLang, string>
+                          )[lang];
+                          return `${baseLabel} · ${priceStr}`;
+                        })()}
+                      </span>
+                    </button>
                     {cartItems.some((i) => i.code === pack.code) && (
                       <button
                         type="button"
@@ -5950,23 +6218,17 @@ export function MemberHomeTab({
                       </button>
                     )}
 
-                    {/* Collapsible details section (closed by default) */}
                     <button
                       type="button"
-                      onClick={() => togglePackDetails(pack.code)}
-                      aria-expanded={isDetailsOpen}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-medium text-[#8ba3be] transition hover:bg-white/[0.04] hover:text-[#cfe3f5]"
+                      onClick={() => onOpenCatalogue(pack.code)}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#7dede5]/20 bg-[#7dede5]/[0.05] py-1.5 text-[11px] font-medium text-[#7dede5] transition hover:border-[#7dede5]/40 hover:bg-[#7dede5]/[0.1] hover:text-[#b2f5f0]"
                     >
-                      <span>{isDetailsOpen ? packDetailsCopy.hide : packDetailsCopy.show}</span>
-                      <ChevronDown
-                        className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                          isDetailsOpen ? "rotate-180 text-[#7dede5]" : ""
-                        }`}
-                      />
+                      <span>{catCopy.bannerBtn}</span>
+                      <ArrowRight className="h-3 w-3" />
                     </button>
 
-                    {isDetailsOpen && (
-                      <div className="space-y-2.5 rounded-2xl border border-white/[0.07] bg-black/25 p-3.5 text-left">
+                    <div className="flex flex-1 flex-col justify-between space-y-2.5 rounded-2xl border border-white/[0.07] bg-black/25 p-3.5 text-left">
+                      <div className="space-y-2.5">
                         {pack.description && (
                           <p className="text-[11.5px] leading-relaxed text-[#94a8c0]">
                             {pack.description}
@@ -5976,7 +6238,15 @@ export function MemberHomeTab({
                           <ul className="space-y-1.5 text-[11px] text-[#b4c8df]">
                             {pack.highlights.map((item) => (
                               <li key={item} className="flex items-start gap-2">
-                                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7dede5]" />
+                                <CheckCircle2
+                                  className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                                    pack.code === "b2c_pro_20"
+                                      ? "text-amber-300"
+                                      : pack.code === "b2c_home_10"
+                                        ? "text-sky-300"
+                                        : "text-[#7dede5]"
+                                  }`}
+                                />
                                 <span>{item}</span>
                               </li>
                             ))}
@@ -5986,63 +6256,35 @@ export function MemberHomeTab({
                             {pack.platformsSummary}
                           </p>
                         )}
-                        <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/25 bg-amber-300/[0.08] px-2.5 py-1 text-[10.5px] font-medium text-amber-100">
-                          <Gift className="h-3 w-3 shrink-0 text-amber-300" />
-                          <span>
-                            {dev &&
-                            dev.effective_status !== "active_1y" &&
-                            dev.effective_status !== "active_lifetime"
-                              ? lang === "fr"
-                                ? "+ 2 Licences 1 An offertes (cet écran + 1 autre · 19,98 €)"
-                                : lang === "es"
-                                  ? "+ 2 Licencias 1 Año gratis (esta pantalla + otra · 19,98 €)"
-                                  : lang === "pt"
-                                    ? "+ 2 Licenças 1 Ano grátis (esta tela + outra · 19,98 €)"
-                                    : lang === "de"
-                                      ? "+ 2× 1-Jahres-Lizenz gratis (19,98 € Wert)"
-                                      : lang === "it"
-                                        ? "+ 2 Licenze 1 Anno gratis (valore 19,98 €)"
-                                        : lang === "nl"
-                                          ? "+ 2× 1-Jaar licentie gratis (t.w.v. €19,98)"
-                                          : lang === "ru"
-                                            ? "+ 2 лицензии на 1 год в подарок (19,98 €)"
-                                            : lang === "ar"
-                                              ? "+ ترخيصان لمدة سنة مجاناً (بقيمة 19,98 €)"
-                                              : lang === "ja"
-                                                ? "+ 1年ライセンス2本無料（19.98 €相当）"
-                                                : lang === "zh"
-                                                  ? "+ 赠送2份1年授权（价值19.98 €）"
-                                                  : "+ 2 Free 1-Year Licenses (this screen + 1 extra · €19.98)"
-                              : lang === "fr"
-                                ? "+ Licence 1 An offerte (valeur 15,99 €)"
-                                : lang === "es"
-                                  ? "+ Licencia 1 Año gratis (valor 15,99 €)"
-                                  : lang === "pt"
-                                    ? "+ Licença 1 Ano grátis (valor 15,99 €)"
-                                    : lang === "de"
-                                      ? "+ 1-Jahres-Lizenz gratis (Wert 15,99 €)"
-                                      : lang === "it"
-                                        ? "+ Licenza 1 Anno gratis (valore 15,99 €)"
-                                        : lang === "nl"
-                                          ? "+ 1-Jaar licentie gratis (t.w.v. €15,99)"
-                                          : lang === "ru"
-                                            ? "+ Лицензия 1 год в подарок (15,99 €)"
-                                            : lang === "ar"
-                                              ? "+ ترخيص سنة مجاناً (بقيمة 15,99 €)"
-                                              : lang === "ja"
-                                                ? "+ 1年ライセンス無料（15.99 €相当）"
-                                                : lang === "zh"
-                                                  ? "+ 赠送1年授权（价值15.99 €）"
-                                                  : "+ Free 1-Year License (€15.99 value)"}
-                          </span>
-                        </div>
-                        {localCurrency && (
-                          <p className="text-[10px] text-[#7e8ea8]">
-                            {(LOCAL_CURRENCY_NOTE[lang] || LOCAL_CURRENCY_NOTE.fr)(localCurrency.currency)}
-                          </p>
-                        )}
                       </div>
-                    )}
+                      <div className="inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-300/25 bg-amber-300/[0.08] px-2.5 py-1 text-[10.5px] font-medium text-amber-100">
+                        <Gift className="h-3 w-3 shrink-0 text-amber-300" />
+                        <span>
+                          {pack.code === "b2c_pro_20"
+                            ? lang === "fr"
+                              ? "+ 3 Licences À Vie offertes (29,97 €)"
+                              : "+ 3 free Lifetime Licenses (€29.97)"
+                            : pack.code === "b2c_home_10"
+                              ? lang === "fr"
+                                ? "+ 2 Licences 1 An offertes (19,98 €)"
+                                : "+ 2 free 1-Year Licenses (€19.98)"
+                              : dev &&
+                                  dev.effective_status !== "active_1y" &&
+                                  dev.effective_status !== "active_lifetime"
+                                ? lang === "fr"
+                                  ? "+ 2 Licences 1 An offertes (19,98 €)"
+                                  : "+ 2 free 1-Year Licenses (€19.98)"
+                                : lang === "fr"
+                                  ? "+ 1 Licence 1 An offerte (9,99 €)"
+                                  : "+ 1 free 1-Year License (€9.99)"}
+                        </span>
+                      </div>
+                      {localCurrency && (
+                        <p className="text-[10px] text-[#7e8ea8]">
+                          {(LOCAL_CURRENCY_NOTE[lang] || LOCAL_CURRENCY_NOTE.fr)(localCurrency.currency)}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -6060,10 +6302,11 @@ export function MemberHomeTab({
         </section>
       )}
 
+      {!onlyBoutiqueSection && (
+        <>
       {/* SECTION 1 : Mes Playlists */}
       {dev && (
         <div id="member-playlists-section" className="order-5 scroll-mt-6 space-y-5">
-        <VipLinkedDevicesCard />
         <MemberPlaylistsSection
           lang={lang}
           platform={dev.platform}
@@ -6071,6 +6314,14 @@ export function MemberHomeTab({
           localSourcesCount={dev.local_sources_count}
           initialTotalCount={dev.playlists_count + dev.local_sources_count}
           onCloudCountChange={setCloudCountOverride}
+          freeYearClaimable={Boolean(dev.free_year_claimable && !freeYearClaimedThisSession)}
+          onJumpToFreeYear={() => {
+            void handleClaimFreeMonthInline("discreet_no_playlist_link");
+          }}
+          onFreeMonthAutoActivated={() => {
+            setFreeYearClaimedThisSession(true);
+            onDeviceLinked?.();
+          }}
           bonusAvailable={bonusAvailable}
           onOpenBonus={handleTriggerBonus}
           voucherAvailable={voucherAvailable}
@@ -6099,9 +6350,9 @@ export function MemberHomeTab({
 
       {/* SECTION 2 : Licences ApazPlayer */}
       {dev && dev.effective_status !== "active_lifetime" && (
-        <section id="member-licenses-section" className="order-6 scroll-mt-6 space-y-4">
+        <section id="member-licenses-section" className="order-7 scroll-mt-6 space-y-4">
           <div className="flex justify-center px-1 text-center">
-            <h2 className="bg-gradient-to-r from-white via-amber-100 to-amber-200 bg-clip-text text-lg font-semibold tracking-tight text-transparent">
+            <h2 className="text-lg font-semibold tracking-tight text-white">
               {shop.licensesHeading}
             </h2>
           </div>
@@ -6131,17 +6382,53 @@ export function MemberHomeTab({
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
                       />
                     </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-base font-semibold tracking-tight text-white">{shop.license1yTitle}</h3>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <h3 className="pt-0.5 text-base font-semibold tracking-tight text-white">{shop.license1yTitle}</h3>
                       {is1yAlreadyActive ? (
                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
                           <CheckCircle2 className="h-3 w-3" />
                           {c.status1y}
                         </span>
                       ) : (
-                        <span className="shrink-0 rounded-full border border-white/[0.1] bg-white/[0.06] px-2.5 py-0.5 text-[10.5px] font-medium text-[#c5d9e8]">
-                          {shop.license1yPromo}
-                        </span>
+                        <div className="flex shrink-0 flex-col items-end gap-1.5">
+                          <span className="inline-flex items-center rounded-full border border-white/[0.1] bg-white/[0.06] px-2.5 py-0.5 text-[10.5px] font-medium text-[#c5d9e8]">
+                            {shop.license1yPromo}
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-gradient-to-r from-red-600/35 via-amber-500/20 to-red-600/30 px-2.5 py-1 text-[10.5px] font-semibold tracking-tight text-amber-100 shadow-[0_0_20px_-6px_rgba(251,191,36,0.65),inset_0_1px_0_rgba(255,255,255,0.2)]">
+                            <svg
+                              viewBox="0 0 32 32"
+                              fill="none"
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5 shrink-0 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
+                            >
+                              <defs>
+                                <linearGradient id="xmasLic1yBoxGrad" x1="6" y1="13" x2="26" y2="28" gradientUnits="userSpaceOnUse">
+                                  <stop offset="0%" stopColor="#ff5a5f" />
+                                  <stop offset="55%" stopColor="#dc2626" />
+                                  <stop offset="100%" stopColor="#991b1b" />
+                                </linearGradient>
+                                <linearGradient id="xmasLic1yLidGrad" x1="4" y1="9" x2="28" y2="15" gradientUnits="userSpaceOnUse">
+                                  <stop offset="0%" stopColor="#ff7477" />
+                                  <stop offset="60%" stopColor="#ef4444" />
+                                  <stop offset="100%" stopColor="#b91c1c" />
+                                </linearGradient>
+                                <linearGradient id="xmasLic1yGoldGrad" x1="12" y1="4" x2="20" y2="28" gradientUnits="userSpaceOnUse">
+                                  <stop offset="0%" stopColor="#fef08a" />
+                                  <stop offset="45%" stopColor="#fbbf24" />
+                                  <stop offset="100%" stopColor="#d97706" />
+                                </linearGradient>
+                              </defs>
+                              <rect x="6" y="14" width="20" height="13.5" rx="2.5" fill="url(#xmasLic1yBoxGrad)" />
+                              <rect x="4" y="10.2" width="24" height="5" rx="1.8" fill="url(#xmasLic1yLidGrad)" />
+                              <rect x="14.1" y="10.2" width="3.8" height="17.3" fill="url(#xmasLic1yGoldGrad)" />
+                              <rect x="6" y="19.1" width="20" height="3" fill="url(#xmasLic1yGoldGrad)" opacity="0.92" />
+                              <path d="M16 10.2C14.2 6.2 9.4 5.4 9.2 8.2C9 10.2 12.6 10.6 16 10.2Z" fill="url(#xmasLic1yGoldGrad)" />
+                              <path d="M16 10.2C17.8 6.2 22.6 5.4 22.8 8.2C23 10.2 19.4 10.6 16 10.2Z" fill="url(#xmasLic1yGoldGrad)" />
+                              <circle cx="16" cy="10.1" r="1.85" fill="#fde047" />
+                            </svg>
+                            <span>{shop.license1yGift}</span>
+                          </span>
+                        </div>
                       )}
                     </div>
                     <ul className="mt-3 space-y-1.5 text-xs text-[#a9bdd4]">
@@ -6157,6 +6444,12 @@ export function MemberHomeTab({
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-amber-300/85" />
                         <span>{shop.license1yFeatCatalog}</span>
                       </li>
+                      {!is1yAlreadyActive && (
+                        <li className="mt-2 flex items-center gap-2 rounded-xl border border-amber-300/25 bg-gradient-to-r from-red-500/[0.14] via-amber-400/[0.1] to-transparent px-2.5 py-1.5 font-medium text-amber-100">
+                          <Gift className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                          <span>{shop.license1yGiftPerk}</span>
+                        </li>
+                      )}
                     </ul>
                     <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                       <span className="text-3xl font-semibold tracking-tight text-white">
@@ -6210,6 +6503,10 @@ export function MemberHomeTab({
                 aria-hidden="true"
                 className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-cyan-400/15 blur-3xl"
               />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -left-10 bottom-10 h-28 w-28 rounded-full bg-amber-400/[0.08] blur-3xl"
+              />
               <div className="relative">
                 <div className="mb-4 aspect-[16/9] overflow-hidden rounded-2xl border border-white/[0.1] bg-black/30">
                   <img
@@ -6218,13 +6515,49 @@ export function MemberHomeTab({
                     className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
                   />
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="bg-gradient-to-r from-white via-[#d6f5ff] to-[#a7f3d0] bg-clip-text text-base font-semibold tracking-tight text-transparent">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h3 className="bg-gradient-to-r from-white via-[#d6f5ff] to-[#a7f3d0] bg-clip-text pt-0.5 text-base font-semibold tracking-tight text-transparent">
                     {shop.licenseLifetimeTitle}
                   </h3>
-                  <span className="shrink-0 rounded-full border border-[#7dede5]/30 bg-[#7dede5]/12 px-2.5 py-0.5 text-[10.5px] font-medium text-[#9ef2eb]">
-                    {shop.licenseLifetimePromo}
-                  </span>
+                  <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    <span className="inline-flex items-center rounded-full border border-[#7dede5]/30 bg-[#7dede5]/12 px-2.5 py-0.5 text-[10.5px] font-medium text-[#9ef2eb]">
+                      {shop.licenseLifetimePromo}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-gradient-to-r from-red-600/35 via-amber-500/20 to-red-600/30 px-2.5 py-1 text-[10.5px] font-semibold tracking-tight text-amber-100 shadow-[0_0_20px_-6px_rgba(251,191,36,0.65),inset_0_1px_0_rgba(255,255,255,0.2)]">
+                      <svg
+                        viewBox="0 0 32 32"
+                        fill="none"
+                        aria-hidden="true"
+                        className="h-3.5 w-3.5 shrink-0 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
+                      >
+                        <defs>
+                          <linearGradient id="xmasLicBoxGrad" x1="6" y1="13" x2="26" y2="28" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stopColor="#ff5a5f" />
+                            <stop offset="55%" stopColor="#dc2626" />
+                            <stop offset="100%" stopColor="#991b1b" />
+                          </linearGradient>
+                          <linearGradient id="xmasLicLidGrad" x1="4" y1="9" x2="28" y2="15" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stopColor="#ff7477" />
+                            <stop offset="60%" stopColor="#ef4444" />
+                            <stop offset="100%" stopColor="#b91c1c" />
+                          </linearGradient>
+                          <linearGradient id="xmasLicGoldGrad" x1="12" y1="4" x2="20" y2="28" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stopColor="#fef08a" />
+                            <stop offset="45%" stopColor="#fbbf24" />
+                            <stop offset="100%" stopColor="#d97706" />
+                          </linearGradient>
+                        </defs>
+                        <rect x="6" y="14" width="20" height="13.5" rx="2.5" fill="url(#xmasLicBoxGrad)" />
+                        <rect x="4" y="10.2" width="24" height="5" rx="1.8" fill="url(#xmasLicLidGrad)" />
+                        <rect x="14.1" y="10.2" width="3.8" height="17.3" fill="url(#xmasLicGoldGrad)" />
+                        <rect x="6" y="19.1" width="20" height="3" fill="url(#xmasLicGoldGrad)" opacity="0.92" />
+                        <path d="M16 10.2C14.2 6.2 9.4 5.4 9.2 8.2C9 10.2 12.6 10.6 16 10.2Z" fill="url(#xmasLicGoldGrad)" />
+                        <path d="M16 10.2C17.8 6.2 22.6 5.4 22.8 8.2C23 10.2 19.4 10.6 16 10.2Z" fill="url(#xmasLicGoldGrad)" />
+                        <circle cx="16" cy="10.1" r="1.85" fill="#fde047" />
+                      </svg>
+                      <span>{shop.licenseLifetimeGift}</span>
+                    </span>
+                  </div>
                 </div>
                 <ul className="mt-3 space-y-1.5 text-xs text-[#c2d8ec]">
                   <li className="flex items-center gap-2">
@@ -6238,6 +6571,10 @@ export function MemberHomeTab({
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                     <span>{shop.licenseLifetimeFeatCatalog}</span>
+                  </li>
+                  <li className="mt-2 flex items-center gap-2 rounded-xl border border-amber-300/25 bg-gradient-to-r from-red-500/[0.14] via-amber-400/[0.1] to-transparent px-2.5 py-1.5 font-medium text-amber-100">
+                    <Gift className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <span>{shop.licenseLifetimeGiftPerk}</span>
                   </li>
                 </ul>
                 <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -6261,15 +6598,17 @@ export function MemberHomeTab({
                 )}
               </div>
               <div className="relative mt-5">
-                <button
-                  type="button"
-                  disabled={licenseBusy !== null}
-                  onClick={() => handleMemberLicenseCheckout("b2c_lifetime")}
-                  className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#7dede5] via-[#63d2ff] to-[#6ee7b7] py-2.5 text-xs font-semibold text-[#03131d] shadow-[0_0_24px_-6px_rgba(125,237,229,0.55)] ring-1 ring-white/25 transition hover:brightness-105 hover:shadow-[0_0_30px_-4px_rgba(125,237,229,0.7)] active:scale-[0.99] disabled:opacity-50"
-                >
-                  <CreditCard className="h-3.5 w-3.5" />
-                  {licenseBusy === "b2c_lifetime" ? shop.redirecting : shop.licenseLifetimeBtn}
-                </button>
+                <div className="apaz-cta-halo w-full">
+                  <button
+                    type="button"
+                    disabled={licenseBusy !== null}
+                    onClick={() => handleMemberLicenseCheckout("b2c_lifetime")}
+                    className="flex w-full items-center justify-center gap-2 rounded-full bg-white py-2.5 text-xs font-semibold text-[#060911] transition hover:bg-white/95 active:scale-[0.99] disabled:opacity-50"
+                  >
+                    <CreditCard className="h-3.5 w-3.5 opacity-80" />
+                    {licenseBusy === "b2c_lifetime" ? shop.redirecting : shop.licenseLifetimeBtn}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -6301,6 +6640,8 @@ export function MemberHomeTab({
           <span>{refundCopy.btn}</span>
         </button>
       </section>
+        </>
+      )}
     </div>
   );
 }
@@ -6323,6 +6664,9 @@ export function MemberMessagesTab({
   onDraftConsumed,
   onUnreadChanged,
   onContactSaved,
+  onRevealVipPass,
+  openAiSignal = 0,
+  vipIntroMode = false,
 }: {
   lang: PanelLang;
   boutiqueUnlocked?: boolean;
@@ -6333,6 +6677,9 @@ export function MemberMessagesTab({
   onDraftConsumed?: () => void;
   onUnreadChanged: (unread: number) => void;
   onContactSaved?: (contact: { email?: string; phone?: string }) => void;
+  onRevealVipPass?: () => void;
+  openAiSignal?: number;
+  vipIntroMode?: boolean;
 }) {
   const c = HUB_COPY[lang] || HUB_COPY.fr;
   const shop = MEMBER_COMMERCE_COPY[lang] || MEMBER_COMMERCE_COPY.fr;
@@ -6434,6 +6781,14 @@ export function MemberMessagesTab({
     setError("");
     onDraftConsumed?.();
   }, [initialDraft, onDraftConsumed]);
+
+  useEffect(() => {
+    if (!openAiSignal) return;
+    setShowNew(true);
+    setAiEscalatedToHuman(false);
+    setMobileDetailOpen(true);
+    setError("");
+  }, [openAiSignal]);
 
   useEffect(() => {
     if (!isFullscreen) return;
@@ -6992,6 +7347,9 @@ export function MemberMessagesTab({
         return;
       }
       if (json.ai_handled && json.message) {
+        if (json.show_vip_pass_panel && boutiqueUnlocked) {
+          onRevealVipPass?.();
+        }
         setThreads((prev) =>
           prev.map((t) => {
             if (t.id !== threadId) return t;
@@ -7176,7 +7534,8 @@ export function MemberMessagesTab({
   const xmas = isChristmasSeason();
 
   return (
-    <div className="min-w-0 max-w-full space-y-5 overflow-x-hidden">
+    <div className="min-w-0 max-w-full space-y-4 overflow-x-hidden sm:space-y-5">
+      <SupportHoursBanner lang={lang} />
       {loading ? (
         <div className="flex items-center justify-center gap-2 rounded-[28px] border border-white/[0.09] bg-white/[0.03] p-12 text-xs text-[#8e9bb5] backdrop-blur-2xl">
           <Loader2 className="h-4 w-4 animate-spin text-[#7dede5]" />
@@ -7190,6 +7549,21 @@ export function MemberMessagesTab({
               showMobileList ? "block" : "hidden lg:block"
             }`}
           >
+            <button
+              type="button"
+              onClick={() => {
+                setShowNew(true);
+                setMobileDetailOpen(true);
+              }}
+              className={`mb-1 flex w-full items-center justify-center gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-semibold transition active:scale-[0.99] ${
+                showNew
+                  ? "border-[#7dede5]/40 bg-[#7dede5]/10 text-[#7dede5]"
+                  : "border-white/[0.10] bg-white/[0.04] text-[#e6edf7] hover:border-white/20 hover:bg-white/[0.08]"
+              }`}
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{c.newMsgBtn}</span>
+            </button>
             {threads.length === 0 ? (
               <p className="p-4 text-center text-xs text-[#8e9bb5]">{c.noThreads}</p>
             ) : (
@@ -7289,7 +7663,9 @@ export function MemberMessagesTab({
                 <VipAiTriagePanel
                   lang={lang}
                   boutiqueUnlocked={boutiqueUnlocked}
+                  vipIntroMode={vipIntroMode}
                   isFullscreen={isFullscreen}
+                  onRevealVipPass={onRevealVipPass}
                   headerAction={
                     <div className="flex items-center gap-1.5">
                       <button
@@ -7331,10 +7707,10 @@ export function MemberMessagesTab({
                       </button>
                     </div>
                   }
-                  onEscalate={({ subject: nextSub, category: nextCat, aiContext: nextAiContext }) => {
+                  onEscalate={({ subject: nextSub, category: nextCat, body: nextBody, aiContext: nextAiContext }) => {
                     setSubject(nextSub);
                     setCategory(nextCat);
-                    setBody("");
+                    setBody(nextBody || "");
                     setHiddenAiContext(nextAiContext || "");
                     setAiEscalatedToHuman(true);
                   }}

@@ -4,11 +4,14 @@
  * and ensures only valid http:// or https:// URLs with a real hostname pass.
  */
 export function normalizePlaylistUrl(raw: string): string {
-  const trimmed = String(raw ?? "").trim();
-  if (!trimmed) return "";
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (trimmed.includes("://")) return trimmed; // Preserve non-http schemes so validation rejects them
-  return `http://${trimmed}`;
+  const cleaned = String(raw ?? "")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[\r\n\t]+/g, "")
+    .trim();
+  if (!cleaned) return "";
+  if (/^https?:\/\//i.test(cleaned)) return cleaned;
+  if (cleaned.includes("://")) return cleaned; // Preserve non-http schemes so validation rejects them
+  return `http://${cleaned}`;
 }
 
 export function isValidHttpUrl(raw: string): boolean {

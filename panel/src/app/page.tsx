@@ -3,12 +3,18 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
+  Cloud,
   CreditCard,
+  Crown,
   ExternalLink,
+  Headphones,
   Infinity as InfinityIcon,
+  Link2,
   Lock,
+  Play,
   QrCode,
   ShieldCheck,
+  SlidersHorizontal,
   Ticket,
   Users,
   Zap,
@@ -21,8 +27,12 @@ const FAQ_ITEMS = [
     a: "Non. ApazPlayer est exclusivement un lecteur multimédia logiciel. L'activation débloque uniquement l'application sur votre appareil ; vous ajoutez librement vos propres playlists M3U ou comptes Xtream.",
   },
   {
-    q: "Comment fonctionne l'essai gratuit de 14 jours ?",
-    a: "Dès la première ouverture d'ApazPlayer sur votre TV, PS5 ou PC, vous profitez de 14 jours complets sans carte bancaire.",
+    q: "Comment fonctionne l'essai gratuit ?",
+    a: "Dès la première ouverture d'ApazPlayer sur votre TV, PS5, PC ou mobile, vous profitez de 72 heures gratuites sans carte bancaire. Depuis votre Espace Membre (/vip), vous pouvez ensuite débloquer +1 mois offert supplémentaire (30 jours, 1 playlist max pendant l'essai).",
+  },
+  {
+    q: "Comment synchroniser mes playlists et ma bibliothèque entre mes écrans ?",
+    a: "Ouvrez votre Espace Membre (/vip) et liez vos appareils grâce au Code Membre (APZ-XXXXXX) ou à l'adresse MAC + Device Key. Vos playlists (chiffrées AES-256), vos reprises de lecture, vos favoris, votre progression de séries et votre historique se synchronisent alors automatiquement. Chaque écran dispose de son propre interrupteur Sync ON/OFF et peut être délié sans perte de données.",
   },
   {
     q: "Comment envoyer mes playlists sans tout taper à la télécommande ?",
@@ -65,11 +75,11 @@ export default function HomePage() {
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1 text-xs font-medium tracking-wide text-[#a8bcd6]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#7dede5]" />
-              <span>14 jours d&apos;essai gratuit inclus</span>
+              <span>72h gratuites · +1 mois offert</span>
             </div>
           </div>
           <h1 className="mt-5 flex flex-wrap items-baseline justify-center gap-x-2.5 gap-y-1 text-4xl font-semibold tracking-tight text-white sm:gap-x-3.5 sm:text-6xl sm:leading-[1.08]">
-            <span>Activez</span>
+            <span>Gérez</span>
             <span
               dir="ltr"
               data-no-i18n
@@ -77,10 +87,10 @@ export default function HomePage() {
             >
               ApazPlayer
             </span>
-            <span>en un clic.</span>
+            <span>partout.</span>
           </h1>
-          <p className="mx-auto mt-5 max-w-xl text-base font-normal leading-relaxed text-[#9dabc4] sm:text-lg">
-            Connectez votre TV, PS5 ou PC avec votre adresse MAC et Device Key, puis gérez vos playlists à distance.
+          <p className="mx-auto mt-5 max-w-lg text-base font-normal leading-relaxed text-[#9dabc4] sm:text-lg">
+            Activez vos écrans. Synchronisez vos playlists, favoris et reprises en un instant.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
@@ -91,6 +101,13 @@ export default function HomePage() {
               <span>Activer mon appareil</span>
               <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             </Link>
+            <Link
+              href="/vip"
+              className="inline-flex items-center gap-2 rounded-full border border-[#7dede5]/30 bg-[#7dede5]/10 px-6 py-3.5 text-sm font-medium text-[#d9fffc] transition hover:bg-[#7dede5]/18"
+            >
+              <Link2 className="h-4 w-4 text-[#7dede5]" />
+              <span>Espace Membre &amp; Synchro</span>
+            </Link>
             <a
               href="#tarifs"
               className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-6 py-3.5 text-sm font-medium text-white transition hover:bg-white/[0.1]"
@@ -100,7 +117,7 @@ export default function HomePage() {
           </div>
 
           <p className="mt-10 text-xs font-medium tracking-wide text-[#94a3bd]">
-            Windows &amp; macOS · Android TV · PlayStation 5 · Samsung Tizen · LG webOS
+            Windows · macOS · Linux · Android &amp; TV · PlayStation 5 · Samsung Tizen · LG webOS
           </p>
         </section>
 
@@ -115,10 +132,10 @@ export default function HomePage() {
             </div>
             <div>
               <h2 className="text-base font-semibold tracking-tight text-white">
-                Relevez votre MAC &amp; Key
+                Connectez
               </h2>
               <p className="mt-1.5 text-xs leading-relaxed text-[#9dabc4]">
-                Ouvrez ApazPlayer sur votre écran ou scannez le QR Code.
+                QR Code, MAC + Key ou Code Membre.
               </p>
             </div>
           </article>
@@ -132,10 +149,10 @@ export default function HomePage() {
             </div>
             <div>
               <h2 className="text-base font-semibold tracking-tight text-white">
-                Envoyez vos playlists
+                Synchronisez
               </h2>
               <p className="mt-1.5 text-xs leading-relaxed text-[#9dabc4]">
-                Ajoutez vos liens M3U ou Xtream depuis votre téléphone, chiffrés AES-256.
+                Playlists, favoris et reprises partagés.
               </p>
             </div>
           </article>
@@ -149,13 +166,83 @@ export default function HomePage() {
             </div>
             <div>
               <h2 className="text-base font-semibold tracking-tight text-white">
-                Activez en 1 clic
+                Activez
               </h2>
               <p className="mt-1.5 text-xs leading-relaxed text-[#9dabc4]">
-                Licence 1 An ou À Vie par carte, PayPal ou code prépayé.
+                1 An ou À Vie, paiement unique.
               </p>
             </div>
           </article>
+        </section>
+
+        {/* Ecosystem & Sync Capabilities */}
+        <section id="fonctionnalites" className="mx-auto mt-24 max-w-4xl">
+          <div className="text-center">
+            <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-4xl">
+              Pensé pour être simple.
+            </h2>
+            <p className="mx-auto mt-2.5 max-w-md text-sm text-[#9dabc4] sm:text-base">
+              Une seule configuration pour tous vos écrans.
+            </p>
+          </div>
+
+          <div className="mt-10 grid gap-4 md:grid-cols-2">
+            <article className="flex items-start gap-4 rounded-3xl border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-xl">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#7dede5]/14 text-[#7dede5]">
+                <Link2 className="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <h3 className="text-base font-semibold tracking-tight text-white">
+                  Liaison entre écrans
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#9dabc4]">
+                  Associez vos appareils en un clic. Sync ON/OFF par écran.
+                </p>
+              </div>
+            </article>
+
+            <article className="flex items-start gap-4 rounded-3xl border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-xl">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sky-400/14 text-sky-300">
+                <Cloud className="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <h3 className="text-base font-semibold tracking-tight text-white">
+                  Playlists synchronisées
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#9dabc4]">
+                  M3U et Xtream chiffrés AES-256, mis à jour partout.
+                </p>
+              </div>
+            </article>
+
+            <article className="flex items-start gap-4 rounded-3xl border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-xl">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-400/14 text-emerald-300">
+                <Play className="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <h3 className="text-base font-semibold tracking-tight text-white">
+                  Reprise cloud
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#9dabc4]">
+                  Films, séries, favoris et historique suivent chaque écran.
+                </p>
+              </div>
+            </article>
+
+            <article className="flex items-start gap-4 rounded-3xl border border-white/[0.09] bg-white/[0.03] p-6 backdrop-blur-xl">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-400/14 text-indigo-300">
+                <SlidersHorizontal className="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <h3 className="text-base font-semibold tracking-tight text-white">
+                  Confort &amp; contrôle
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#9dabc4]">
+                  Guide TV, code PIN, filtres qualité et 11 langues.
+                </p>
+              </div>
+            </article>
+          </div>
         </section>
 
         {/* Pricing */}
@@ -205,10 +292,10 @@ export default function HomePage() {
                 </div>
                 <ul className="mt-6 space-y-2.5 text-xs text-[#bccce0]">
                   <li className="flex items-center gap-2.5">
-                    <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" /> Activation complète pour 1 appareil
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" /> Playlists M3U &amp; Xtream illimitées à distance
                   </li>
                   <li className="flex items-center gap-2.5">
-                    <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" /> Playlists M3U &amp; Xtream à distance
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" /> Synchro multi-appareils (playlists &amp; favoris)
                   </li>
                   <li className="flex items-center gap-2.5">
                     <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" /> Aucun prélèvement automatique
@@ -264,7 +351,7 @@ export default function HomePage() {
                     <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" /> Toutes les mises à jour incluses
                   </li>
                   <li className="flex items-center gap-2.5">
-                    <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" /> Synchro playlists illimitée + code PIN
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" /> Synchro playlists &amp; bibliothèque + code PIN
                   </li>
                 </ul>
               </div>
@@ -305,6 +392,64 @@ export default function HomePage() {
               <Ticket className="h-3 w-3 text-[#94a3bd]" />
               <span>Code prépayé</span>
             </span>
+          </div>
+
+          {/* Member Space & VIP Conversion Block */}
+          <div
+            id="espace-membre"
+            className="mt-10 scroll-mt-24 overflow-hidden rounded-[28px] border border-[#7dede5]/25 bg-[radial-gradient(ellipse_at_top_right,rgba(64,186,255,0.12),rgba(255,255,255,0.02)_55%)] p-7 backdrop-blur-2xl sm:p-9"
+          >
+            <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+              <div className="flex items-start gap-4">
+                <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#7dede5]/30 bg-[#7dede5]/12 text-[#7dede5]">
+                  <Crown className="h-5 w-5" />
+                </span>
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#7dede5]">
+                    Espace Membre &amp; Pass VIP
+                  </span>
+                  <h3 className="mt-1 text-xl font-semibold tracking-tight text-white sm:text-2xl">
+                    Déjà sur ApazPlayer ? Passez au niveau supérieur.
+                  </h3>
+                  <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-[#9dabc4] sm:text-sm">
+                    Centralisez tous vos écrans, débloquez <strong className="text-white">+1 mois offert</strong> après
+                    les 72h d&apos;essai, et profitez d&apos;un accompagnement clé en main avec le Pass VIP.
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-col gap-2 sm:flex-row md:flex-col">
+                <Link
+                  href="/vip"
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-xs font-semibold text-[#060911] transition hover:bg-white/90"
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>Ouvrir mon Espace Membre</span>
+                  <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                </Link>
+                <Link
+                  href="/support"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.05] px-5 py-2.5 text-xs font-medium text-white transition hover:bg-white/[0.11]"
+                >
+                  <Headphones className="h-3.5 w-3.5 text-[#7dede5]" />
+                  <span>Nouveau ? Demander un accès</span>
+                </Link>
+              </div>
+            </div>
+
+            <div className="mt-6 grid gap-2.5 border-t border-white/[0.08] pt-6 text-xs text-[#c5d9e8] sm:grid-cols-3">
+              <div className="flex items-center gap-2">
+                <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" />
+                <span>Activation clé en main 7j/7</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" />
+                <span>Licence 1 An offerte pour un 2e écran</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" />
+                <span>Garantie 14j · Sans abonnement</span>
+              </div>
+            </div>
           </div>
 
           {/* Discreet B2B Reseller Banner */}
@@ -354,6 +499,9 @@ export default function HomePage() {
         <footer className="mt-20 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-6 text-xs text-[#8a98b0]">
           <span>© 2026 ApazPlayer · Lecteur logiciel uniquement</span>
           <div className="flex flex-wrap items-center gap-4">
+            <a href="#espace-membre" className="transition hover:text-white">
+              Espace Membre
+            </a>
             <Link href="/terms" className="transition hover:text-white">
               CGV &amp; Conditions
             </Link>

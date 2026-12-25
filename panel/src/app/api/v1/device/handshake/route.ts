@@ -20,6 +20,7 @@ import { extractDeviceTelemetry } from "@/lib/device-telemetry";
 import {
   buildShortVipQrUrl,
   FREE_OFFER_TRIAL_HOURS,
+  hasDeviceClaimedFreeOffer,
 } from "@/lib/free-offer";
 import { enforceIpGuard, loadIpGuardConfig } from "@/lib/ip-guard";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -165,7 +166,7 @@ export async function POST(request: Request) {
 
   if (!device) {
     // Premier lancement : création de la MAC virtuelle déterministe + Device Key
-    // Option 1 (toutes plateformes) : essai gratuit 72h, puis 1 An offert (365j) à débloquer en 1 clic sur /vip.
+    // Option 1 (toutes plateformes) : essai gratuit 72h, puis +1 mois offert (30j, 1 playlist max) à débloquer en 1 clic sur /vip.
     // Les appareils déjà existants en base (active_1y / active_lifetime) ne sont jamais modifiés.
     const virtualMac = body.hardware_fingerprint
       ? deriveVirtualMac(body.hardware_fingerprint, body.app_id)
@@ -205,18 +206,31 @@ export async function POST(request: Request) {
     };
 
     const computedMemberCode = deriveDeviceMemberCode(virtualMac);
+    const baseInsertWithCode = {
+      ...baseInsert,
+      member_code: computedMemberCode,
+    };
     let { data: inserted, error: insertErr } = await admin
       .from("devices")
       .insert({
-        ...baseInsert,
-        member_code: computedMemberCode,
+        ...baseInsertWithCode,
         latitude: telemetry.latitude,
         longitude: telemetry.longitude,
       })
       .select("*")
       .single();
 
-    if (insertErr && /latitude|longitude|member_code/i.test(insertErr.message || "")) {
+    if (insertErr && /latitude|longitude/i.test(insertErr.message || "")) {
+      const retry = await admin
+        .from("devices")
+        .insert(baseInsertWithCode)
+        .select("*")
+        .single();
+      inserted = retry.data;
+      insertErr = retry.error;
+    }
+
+    if (insertErr && /member_code/i.test(insertErr.message || "")) {
       const retry = await admin.from("devices").insert(baseInsert).select("*").single();
       inserted = retry.data;
       insertErr = retry.error;
@@ -283,11 +297,14 @@ export async function POST(request: Request) {
       !device.member_code && device.mac_address
         ? deriveDeviceMemberCode(device.mac_address)
         : null;
+    const updatesWithCode = {
+      ...updates,
+      ...(computedMemberCode ? { member_code: computedMemberCode } : {}),
+    };
     let { data: updated, error: updateErr } = await admin
       .from("devices")
       .update({
-        ...updates,
-        ...(computedMemberCode ? { member_code: computedMemberCode } : {}),
+        ...updatesWithCode,
         ...(telemetry.latitude !== null && telemetry.longitude !== null
           ? { latitude: telemetry.latitude, longitude: telemetry.longitude }
           : {}),
@@ -295,7 +312,17 @@ export async function POST(request: Request) {
       .eq("id", device.id)
       .select("*")
       .single();
-    if (updateErr && /latitude|longitude|member_code/i.test(updateErr.message || "")) {
+    if (updateErr && /latitude|longitude/i.test(updateErr.message || "")) {
+      const retry = await admin
+        .from("devices")
+        .update(updatesWithCode)
+        .eq("id", device.id)
+        .select("*")
+        .single();
+      updated = retry.data;
+      updateErr = retry.error;
+    }
+    if (updateErr && /member_code/i.test(updateErr.message || "")) {
       const retry = await admin
         .from("devices")
         .update(updates)
@@ -364,6 +391,8 @@ export async function POST(request: Request) {
   const qrUrl = memberQrUrl;
   const qrDataUrl = memberQrDataUrl;
 
+  const offerClaimed = hasDeviceClaimedFreeOffer(device);
+
   return NextResponse.json({
     mac_address: device.mac_address,
     device_key: plainDeviceKey,
@@ -374,6 +403,7 @@ export async function POST(request: Request) {
     portal_url: portalUrl,
     qr_url: qrUrl,
     qr_data_url: qrDataUrl,
+    offer_claimed: offerClaimed,
     certificate,
   });
 }

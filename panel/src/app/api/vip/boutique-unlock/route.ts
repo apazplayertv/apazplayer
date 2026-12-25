@@ -8,6 +8,7 @@ import { createSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server
 import { getVipSession, setVipBoutiqueUnlockedCookie } from "@/lib/vip-auth";
 import { resolveSessionDevice } from "@/lib/vip-bonus";
 import { isVipRegionBlocked } from "@/lib/vip-region";
+import { getVipPassesVisibilityState } from "@/lib/vip-visibility";
 
 export const runtime = "nodejs";
 
@@ -73,57 +74,21 @@ const UnlockSchema = z.object({
     .max(40)
     .optional()
     .transform((v) => (v && v.length > 0 ? v : null)),
-  captcha_token: z.string().trim().min(1, "Veuillez valider la vérification anti-robot."),
+  captcha_token: z.string().trim().optional(),
 });
-
-async function verifyTurnstileToken(token: string, ip: string): Promise<{ ok: boolean; error?: string }> {
-  const secret = (process.env.TURNSTILE_SECRET_KEY || "").trim();
-  if (!secret) {
-    if (process.env.NODE_ENV !== "production") {
-      return { ok: true };
-    }
-    return { ok: false, error: "Vérification anti-robot non configurée sur le serveur." };
-  }
-
-  try {
-    const formData = new URLSearchParams();
-    formData.set("secret", secret);
-    formData.set("response", token);
-    if (ip && ip !== "unknown") {
-      formData.set("remoteip", ip);
-    }
-
-    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: formData.toString(),
-      cache: "no-store",
-    });
-    const data = (await res.json().catch(() => ({}))) as {
-      success?: boolean;
-      "error-codes"?: string[];
-    };
-    if (!res.ok || !data.success) {
-      console.warn("[vip/boutique-unlock] Turnstile verification failed:", data["error-codes"] || res.status);
-      return { ok: false, error: "Vérification anti-robot expirée ou invalide. Réessayez." };
-    }
-    return { ok: true };
-  } catch (err) {
-    console.error("[vip/boutique-unlock] Turnstile fetch error:", err);
-    return { ok: false, error: "Impossible de vérifier le contrôle anti-robot. Réessayez." };
-  }
-}
 
 export async function POST(request: Request) {
   const session = await getVipSession();
   if (!session) {
     return NextResponse.json({ error: "Accès membre requis." }, { status: 401 });
   }
+  const vipVisibility = await getVipPassesVisibilityState();
   if (
     isVipRegionBlocked({
       request,
       sessionCode: session.code,
       macAddress: session.macAddress,
+      blockedCountries: vipVisibility.blocked_countries,
     })
   ) {
     return NextResponse.json(
@@ -133,6 +98,12 @@ export async function POST(request: Request) {
   }
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "Service indisponible." }, { status: 503 });
+  }
+  if (!vipVisibility.visible) {
+    return NextResponse.json(
+      { error: "Les Pass VIP sont temporairement indisponibles." },
+      { status: 403 }
+    );
   }
 
   const ip = getClientIp(request);
@@ -152,11 +123,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: msg || "Données invalides." }, { status: 400 });
   }
 
-  // Verify Cloudflare Turnstile server-side
-  const captchaCheck = await verifyTurnstileToken(body.captcha_token, ip);
-  if (!captchaCheck.ok) {
-    return NextResponse.json({ error: captchaCheck.error }, { status: 400 });
-  }
+  // Authenticated session + rate limit already protect this endpoint (Turnstile verified at login).
 
   // Block disposable or invalid email domains only when email is provided
   if (body.email) {

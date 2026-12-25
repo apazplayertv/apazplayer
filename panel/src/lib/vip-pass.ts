@@ -1,4 +1,4 @@
-export type VipPassPlan = "1m" | "3m" | "6m" | "12m";
+export type VipPassPlan = "48h" | "1m" | "3m" | "6m" | "12m";
 
 export type VipPassSource = "manual" | "stripe" | "boutique";
 
@@ -10,7 +10,7 @@ export interface VipPassInfo {
   source: VipPassSource;
 }
 
-const PLAN_MONTHS: Record<VipPassPlan, number> = {
+const PLAN_MONTHS: Partial<Record<VipPassPlan, number>> = {
   "1m": 1,
   "3m": 3,
   "6m": 6,
@@ -18,6 +18,7 @@ const PLAN_MONTHS: Record<VipPassPlan, number> = {
 };
 
 export const VIP_PASS_LABELS: Record<VipPassPlan, string> = {
+  "48h": "Pass VIP 48 h",
   "1m": "Pass VIP 1 mois",
   "3m": "Pass VIP 3 mois",
   "6m": "Pass VIP 6 mois",
@@ -25,6 +26,7 @@ export const VIP_PASS_LABELS: Record<VipPassPlan, string> = {
 };
 
 export function formatVipPassShort(plan: VipPassPlan | null | undefined): string {
+  if (plan === "48h") return "48 h";
   if (plan === "1m") return "1 mois";
   if (plan === "3m") return "3 mois";
   if (plan === "6m") return "6 mois";
@@ -36,10 +38,15 @@ export function inferVipPassPlan(raw: unknown): VipPassPlan | null {
   if (typeof raw !== "string") return null;
   const s = raw.trim().toLowerCase();
   if (!s) return null;
+  if (s === "48h" || s === "48_hours" || s === "2d" || s === "2days") return "48h";
   if (s === "12m" || s === "12_months" || s === "1y") return "12m";
   if (s === "6m" || s === "6_months") return "6m";
   if (s === "3m" || s === "3_months") return "3m";
   if (s === "1m" || s === "1_month") return "1m";
+
+  if (/\b48\s*(h|heure|heures|hour|hours|hr|hrs|std|uur|ora|ore|hora|horas)\b/.test(s)) {
+    return "48h";
+  }
 
   if (
     /\b12\s*(mois|month|months|m|mes|meses|monat|monate|mese|mesi|maand|maanden)\b/.test(s) ||
@@ -62,8 +69,11 @@ export function inferVipPassPlan(raw: unknown): VipPassPlan | null {
 export function computeVipPassExpiry(fromIso: string, plan: VipPassPlan): string {
   const base = new Date(fromIso);
   const ts = Number.isFinite(base.getTime()) ? base : new Date();
+  if (plan === "48h") {
+    return new Date(ts.getTime() + 48 * 3_600_000).toISOString();
+  }
   const next = new Date(ts.getTime());
-  next.setMonth(next.getMonth() + PLAN_MONTHS[plan]);
+  next.setMonth(next.getMonth() + (PLAN_MONTHS[plan] ?? 1));
   return next.toISOString();
 }
 

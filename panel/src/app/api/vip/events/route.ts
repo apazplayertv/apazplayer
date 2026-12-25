@@ -130,7 +130,7 @@ export async function POST(request: Request) {
           `Session : ${session_id}`,
           refundEvent.label ? `Action : ${refundEvent.label}` : null,
         ],
-        ctaLabel: "Ouvrir l'Admin",
+        ctaLabel: "Ouvrir le panel Admin",
         ctaUrl: `${siteUrl}/admin`,
       }).catch(() => {});
     }

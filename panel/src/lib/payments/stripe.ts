@@ -24,6 +24,25 @@ export interface StripeCheckoutLineItem {
   quantity: number;
 }
 
+export function resolveStripeLocale(
+  lang?: string | null
+): Stripe.Checkout.SessionCreateParams.Locale | undefined {
+  const normalized = (lang || "").trim().toLowerCase().slice(0, 2);
+  const map: Record<string, Stripe.Checkout.SessionCreateParams.Locale> = {
+    fr: "fr",
+    en: "en",
+    es: "es",
+    pt: "pt",
+    de: "de",
+    it: "it",
+    nl: "nl",
+    ja: "ja",
+    zh: "zh",
+    ru: "ru",
+  };
+  return map[normalized];
+}
+
 export async function createStripeCheckout(params: {
   paymentId: string;
   kind: "b2c_1y" | "b2c_lifetime" | "b2b_credits";
@@ -34,6 +53,7 @@ export async function createStripeCheckout(params: {
   successUrl: string;
   cancelUrl: string;
   customerEmail?: string;
+  locale?: string;
   metadata: Record<string, string>;
   lineItems?: StripeCheckoutLineItem[];
   captureMethod?: "automatic" | "manual";
@@ -69,8 +89,11 @@ export async function createStripeCheckout(params: {
           },
         ];
 
+  const stripeLocale = resolveStripeLocale(params.locale || params.metadata?.lang);
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
+    expires_at: Math.floor(Date.now() / 1000) + 35 * 60,
+    ...(stripeLocale ? { locale: stripeLocale } : {}),
     billing_address_collection: isB2B ? "required" : "auto",
     customer_email: params.customerEmail,
     ...(isB2B
@@ -147,4 +170,52 @@ export async function captureStripePaymentIntent(paymentIntentId: string) {
 export async function cancelStripePaymentIntent(paymentIntentId: string) {
   const stripe = getStripe();
   return stripe.paymentIntents.cancel(paymentIntentId);
+}
+
+export interface StripeSessionInspectResult {
+  id: string;
+  url: string | null;
+  status: string | null;
+  paymentStatus: string | null;
+  expiresAt: string | null;
+  paymentIntentId: string | null;
+  paymentIntentStatus: string | null;
+  customerEmail: string | null;
+  lastErrorCode: string | null;
+}
+
+export async function retrieveStripeCheckoutSession(
+  sessionId: string
+): Promise<StripeSessionInspectResult> {
+  const stripe = getStripe();
+  const session = await stripe.checkout.sessions.retrieve(sessionId, {
+    expand: ["payment_intent"],
+  });
+  const pi =
+    typeof session.payment_intent === "object" && session.payment_intent !== null
+      ? session.payment_intent
+      : null;
+  return {
+    id: session.id,
+    url: session.url ?? null,
+    status: session.status ?? null,
+    paymentStatus: session.payment_status ?? null,
+    expiresAt: session.expires_at ? new Date(session.expires_at * 1000).toISOString() : null,
+    paymentIntentId:
+      pi?.id || (typeof session.payment_intent === "string" ? session.payment_intent : null),
+    paymentIntentStatus: pi?.status ?? null,
+    customerEmail: session.customer_details?.email || session.customer_email || null,
+    lastErrorCode:
+      pi?.last_payment_error?.decline_code || pi?.last_payment_error?.code || null,
+  };
+}
+
+export async function expireStripeCheckoutSession(sessionId: string): Promise<boolean> {
+  const stripe = getStripe();
+  try {
+    await stripe.checkout.sessions.expire(sessionId);
+    return true;
+  } catch {
+    return false;
+  }
 }

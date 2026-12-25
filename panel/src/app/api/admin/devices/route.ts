@@ -218,7 +218,7 @@ const AdminDeviceActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("set_vip_pass"),
     device_id: z.string().uuid(),
-    plan: z.enum(["1m", "3m", "6m", "12m", "none"]),
+    plan: z.enum(["48h", "1m", "3m", "6m", "12m", "none"]),
   }),
   z.object({
     action: z.literal("create_manual"),

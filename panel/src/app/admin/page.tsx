@@ -15,6 +15,8 @@ import {
   Coins,
   CreditCard,
   Download,
+  Eye,
+  EyeOff,
   Globe2,
   Home,
   KeyRound,
@@ -45,6 +47,7 @@ import {
 import { BrandHeader } from "@/components/BrandHeader";
 import { ApazBirdLoader } from "@/components/ApazBirdLoader";
 import { AdminMfaModal } from "@/components/AdminMfaModal";
+import { AdminThemeSwitcher } from "@/components/AdminThemeSwitcher";
 import { AdminSupportTab } from "@/components/AdminSupportTab";
 import { AdminMailTab } from "@/components/AdminMailTab";
 import { AdminVipCodesTab } from "@/components/AdminVipCodesTab";
@@ -61,6 +64,7 @@ import {
   type CustomerEmailTarget,
 } from "@/components/AdminCustomerEmailModal";
 import { AdminDailyBrief } from "@/components/AdminDailyBrief";
+import { AdminSupportPresenceControl } from "@/components/AdminSupportPresenceControl";
 import { AdminLivePanel } from "@/components/AdminLivePanel";
 import { AdminSecurityPanel } from "@/components/AdminSecurityPanel";
 import {
@@ -74,6 +78,7 @@ import {
 } from "@/components/AdminVipOrdersAlert";
 import {
   formatDateFr,
+  formatDateTimeFr,
   formatMacInput,
   formatPrice,
   StatusBadge,
@@ -216,7 +221,33 @@ interface AdminOverview {
     device_effective_status?: string | null;
     reseller_name: string | null;
     pack_label?: string | null;
+    stripe_state?: "requires_action" | "processing" | "open_no_intent" | "expired" | "unknown";
+    stripe_payment_intent_id?: string | null;
+    stripe_expires_at?: string | null;
+    stripe_error_code?: string | null;
     created_at: string;
+  }>;
+  refunded_payments?: Array<{
+    id: string;
+    provider: string;
+    kind: string;
+    amount_cents: number;
+    currency: string;
+    status: string;
+    credits_amount: number;
+    device_id: string | null;
+    customer_email: string | null;
+    customer_name?: string | null;
+    mac_address: string | null;
+    device_country_code?: string | null;
+    device_city?: string | null;
+    device_platform?: string | null;
+    device_effective_status?: string | null;
+    reseller_name: string | null;
+    refunded_at?: string | null;
+    manual_refund?: boolean;
+    created_at: string;
+    completed_at?: string | null;
   }>;
   vouchers: Array<{
     id: string;
@@ -268,7 +299,34 @@ interface AdminOverview {
   vip_orders?: AdminVipOrder[];
   vip_bonus_claims?: AdminVipBonusClaim[];
   vip_bonus_followups?: AdminVipBonusFollowup[];
+  vip_passes_visibility?: {
+    visible: boolean;
+    blocked_countries?: string[];
+    updated_at: string | null;
+    updated_by_role: string | null;
+  };
 }
+
+const VIP_RECENT_COUNTRY_PRESETS: ReadonlyArray<{ code: string; label: string }> = [
+  { code: "FR", label: "France" },
+  { code: "IT", label: "Italie" },
+  { code: "GR", label: "Grèce" },
+  { code: "GB", label: "Royaume-Uni" },
+  { code: "ES", label: "Espagne" },
+  { code: "SG", label: "Singapour" },
+  { code: "KR", label: "Corée du Sud" },
+];
+
+const VIP_LEGACY_COUNTRY_PRESETS: ReadonlyArray<{ code: string; label: string }> = [
+  { code: "DE", label: "Allemagne" },
+  { code: "BE", label: "Belgique" },
+  { code: "CH", label: "Suisse" },
+  { code: "NL", label: "Pays-Bas" },
+];
+
+const VIP_PRESET_COUNTRY_CODE_SET = new Set(
+  [...VIP_RECENT_COUNTRY_PRESETS, ...VIP_LEGACY_COUNTRY_PRESETS].map((c) => c.code)
+);
 
 type AdminTab = "home" | "live" | "devices" | "payments" | "support" | "mail" | "vip" | "resellers" | "vouchers" | "pricing" | "security" | "audit";
 type SourceFilter = "all" | "with" | "without" | "xtream" | "m3u" | "portal";
@@ -440,6 +498,7 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<AdminTab>("home");
   const [reloading, setReloading] = useState(false);
+  const [revenueRevealed, setRevenueRevealed] = useState(false);
 
   // Restore the active tab after clicking the header reload button
   useEffect(() => {
@@ -570,7 +629,7 @@ export default function AdminPage() {
                 `💬 Nouveau message — ${first.ticket_code || "Support"}`,
                 {
                   body: first.subject || "Un client vient de vous écrire.",
-                  icon: "/apaz-bird.svg",
+                  icon: "/apaz-bird-gold.svg",
                   tag: `apaz-ticket-${first.id}`,
                 }
               );
@@ -648,6 +707,7 @@ export default function AdminPage() {
   const [emailModalTarget, setEmailModalTarget] = useState<CustomerEmailTarget | null>(null);
   const [drawerRefreshKey, setDrawerRefreshKey] = useState(0);
   const [onlyNewDevices, setOnlyNewDevices] = useState(false);
+  const [onlyTrialResets, setOnlyTrialResets] = useState(false);
   const [hideReviewBots, setHideReviewBots] = useState(true);
   const [seenDeviceIds, setSeenDeviceIds] = useState<Set<string> | null>(null);
   const [seenPaymentIds, setSeenPaymentIds] = useState<Set<string> | null>(null);
@@ -750,6 +810,8 @@ export default function AdminPage() {
   // 2FA (MFA TOTP) modal & status
   const [mfaModalOpen, setMfaModalOpen] = useState(false);
   const [mfaEnabled, setMfaEnabled] = useState<boolean | null>(null);
+  const [vipPassesToggling, setVipPassesToggling] = useState(false);
+  const [vipCustomCountryInput, setVipCustomCountryInput] = useState("");
 
   useEffect(() => {
     fetch("/api/auth/mfa", { cache: "no-store" })
@@ -761,6 +823,177 @@ export default function AdminPage() {
   }, []);
 
   const overviewInFlightRef = useRef(false);
+
+  const vipPassesVisible = data?.vip_passes_visibility?.visible !== false;
+  const vipBlockedCountries = useMemo(
+    () =>
+      Array.isArray(data?.vip_passes_visibility?.blocked_countries)
+        ? data.vip_passes_visibility.blocked_countries
+        : [],
+    [data?.vip_passes_visibility?.blocked_countries]
+  );
+  const vipBlockedCountriesSet = useMemo(
+    () => new Set(vipBlockedCountries.map((c) => c.toUpperCase())),
+    [vipBlockedCountries]
+  );
+  const vipCustomBlockedCountries = useMemo(
+    () => vipBlockedCountries.filter((c) => !VIP_PRESET_COUNTRY_CODE_SET.has(c.toUpperCase())),
+    [vipBlockedCountries]
+  );
+
+  const handleToggleVipPassesVisibility = useCallback(async () => {
+    if (vipPassesToggling) return;
+    const nextVisible = !vipPassesVisible;
+    setVipPassesToggling(true);
+    setBanner(null);
+    try {
+      const res = await fetch("/api/admin/vip-visibility", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ visible: nextVisible }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBanner({
+          kind: "err",
+          text: json.error || "Impossible de modifier la visibilité des Pass VIP.",
+        });
+        return;
+      }
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              vip_passes_visibility: {
+                visible: Boolean(json.visible),
+                blocked_countries: Array.isArray(json.blocked_countries)
+                  ? json.blocked_countries
+                  : prev.vip_passes_visibility?.blocked_countries || [],
+                updated_at: typeof json.updated_at === "string" ? json.updated_at : new Date().toISOString(),
+                updated_by_role: typeof json.updated_by_role === "string" ? json.updated_by_role : "super_admin",
+              },
+            }
+          : prev
+      );
+      setBanner({
+        kind: "ok",
+        text: nextVisible
+          ? "Pass VIP de nouveau visibles pour tous les membres."
+          : "Pass VIP masqués pour l'ensemble des membres.",
+      });
+    } catch {
+      setBanner({
+        kind: "err",
+        text: "Erreur réseau lors de la mise à jour de la visibilité des Pass VIP.",
+      });
+    } finally {
+      setVipPassesToggling(false);
+    }
+  }, [vipPassesToggling, vipPassesVisible]);
+
+  const handleSaveVipBlockedCountries = useCallback(
+    async (nextCountries: string[], message?: string) => {
+      if (vipPassesToggling) return;
+      const normalized = Array.from(
+        new Set(
+          nextCountries
+            .map((c) => c.trim().toUpperCase())
+            .filter((c) => /^[A-Z]{2}$/.test(c))
+        )
+      ).sort();
+      setVipPassesToggling(true);
+      setBanner(null);
+      try {
+        const res = await fetch("/api/admin/vip-visibility", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ blocked_countries: normalized }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setBanner({
+            kind: "err",
+            text: json.error || "Impossible de mettre à jour les pays bloqués.",
+          });
+          return;
+        }
+        const saved: string[] = Array.isArray(json.blocked_countries)
+          ? json.blocked_countries
+          : normalized;
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                vip_passes_visibility: {
+                  visible:
+                    typeof json.visible === "boolean"
+                      ? json.visible
+                      : prev.vip_passes_visibility?.visible !== false,
+                  blocked_countries: saved,
+                  updated_at:
+                    typeof json.updated_at === "string"
+                      ? json.updated_at
+                      : new Date().toISOString(),
+                  updated_by_role:
+                    typeof json.updated_by_role === "string"
+                      ? json.updated_by_role
+                      : "super_admin",
+                },
+              }
+            : prev
+        );
+        setBanner({
+          kind: "ok",
+          text:
+            message ||
+            (saved.length === 0
+              ? "Aucun pays n'est désormais bloqué pour les Pass VIP et le catalogue."
+              : `Pays bloqués mis à jour (${saved.length}) : ${saved.join(", ")}.`),
+        });
+      } catch {
+        setBanner({
+          kind: "err",
+          text: "Erreur réseau lors de la mise à jour des pays bloqués.",
+        });
+      } finally {
+        setVipPassesToggling(false);
+      }
+    },
+    [vipPassesToggling]
+  );
+
+  const handleToggleVipBlockedCountry = useCallback(
+    (code: string) => {
+      const upper = code.trim().toUpperCase();
+      if (!/^[A-Z]{2}$/.test(upper)) return;
+      const exists = vipBlockedCountriesSet.has(upper);
+      const next = exists
+        ? vipBlockedCountries.filter((c) => c.toUpperCase() !== upper)
+        : [...vipBlockedCountries, upper];
+      void handleSaveVipBlockedCountries(
+        next,
+        exists
+          ? `${upper} débloqué pour les Pass VIP et le catalogue.`
+          : `${upper} bloqué pour les Pass VIP et le catalogue.`
+      );
+    },
+    [handleSaveVipBlockedCountries, vipBlockedCountries, vipBlockedCountriesSet]
+  );
+
+  const handleAddVipCustomCountry = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      const parts = vipCustomCountryInput
+        .split(/[\s,;]+/)
+        .map((s) => s.trim().toUpperCase())
+        .filter((s) => /^[A-Z]{2}$/.test(s));
+      if (parts.length === 0) return;
+      const next = Array.from(new Set([...vipBlockedCountries, ...parts]));
+      setVipCustomCountryInput("");
+      void handleSaveVipBlockedCountries(next);
+    },
+    [handleSaveVipBlockedCountries, vipBlockedCountries, vipCustomCountryInput]
+  );
 
   const loadOverview = useCallback(async () => {
     if (overviewInFlightRef.current) return;
@@ -838,7 +1071,7 @@ export default function AdminPage() {
       try {
         const n = new window.Notification(title, {
           body,
-          icon: "/apaz-bird.svg",
+          icon: "/apaz-bird-gold.svg",
           tag: newcomers.length === 1 ? `apaz-device-${first.id}` : "apaz-device-batch",
         });
         n.onclick = () => {
@@ -949,7 +1182,7 @@ export default function AdminPage() {
       try {
         const n = new window.Notification(title, {
           body,
-          icon: "/apaz-bird.svg",
+          icon: "/apaz-bird-gold.svg",
           tag: firstVip
             ? `apaz-vip-${firstVip.ticket_id}`
             : firstBonus
@@ -980,7 +1213,7 @@ export default function AdminPage() {
         playOrderNotificationChime();
         new window.Notification("Alertes sonores activées ✓", {
           body: "Vous serez averti instantanément pour chaque commande Pass VIP et chaque nouveau message client.",
-          icon: "/apaz-bird.svg",
+          icon: "/apaz-bird-gold.svg",
         });
       }
     } catch {
@@ -1334,6 +1567,44 @@ export default function AdminPage() {
     }
   }
 
+  async function handleRefundPayment(
+    paymentId: string,
+    label: string,
+    amountCents: number
+  ) {
+    if (
+      !confirm(
+        `Marquer le paiement de ${formatPrice(amountCents)} (${label}) comme remboursé ?\n\nIl sera retiré de l'historique des paiements et du total encaissé. La licence ou période d'essai sur l'appareil ne sera pas modifiée.`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setBanner(null);
+    try {
+      const res = await fetch(`/api/admin/payments/${paymentId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "refund" }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBanner({
+          kind: "err",
+          text: json.error || "Impossible de marquer ce paiement comme remboursé.",
+        });
+      } else {
+        setBanner({
+          kind: "ok",
+          text: `Paiement de ${formatPrice(amountCents)} (${label}) marqué comme remboursé et retiré du suivi.`,
+        });
+        await loadOverview();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handlePendingPaymentAction(paymentId: string, action: "approve" | "reject") {
     const label =
       action === "approve"
@@ -1519,6 +1790,40 @@ export default function AdminPage() {
     () => allDevices.filter((d) => !d.is_review_bot),
     [allDevices]
   );
+
+  // Detect PS5 devices sharing the exact same last_ip when at least one is expired
+  // or already claimed the free +1-month offer (typical reinstall / trial reset).
+  const trialResetSuspectMap = useMemo(() => {
+    const byIp = new Map<string, typeof nonBotDevices>();
+    for (const d of nonBotDevices) {
+      if (String(d.platform || "").trim().toLowerCase() !== "ps5") continue;
+      const ip = String(d.last_ip || "").trim();
+      if (!ip || ip === "unknown") continue;
+      const list = byIp.get(ip);
+      if (list) list.push(d);
+      else byIp.set(ip, [d]);
+    }
+    const suspects = new Map<string, { count: number; ip: string; reason: string }>();
+    for (const [ip, group] of byIp.entries()) {
+      if (group.length < 2) continue;
+      const hasExpiredOrOffer = group.some((d) => {
+        const note = String(d.note || "");
+        return (
+          d.effective_status === "expired" ||
+          note.includes("Offre +1 mois offert (VIP)") ||
+          note.includes("Offre +7 jours offerts (VIP)") ||
+          note.includes("Offre 1 an offert (VIP)") ||
+          note.includes("Offre PS5 1 an offert")
+        );
+      });
+      if (!hasExpiredOrOffer) continue;
+      const reason = `${group.length} PS5 sur la même IP (${ip}) dont au moins une expirée ou ayant déjà utilisé le mois offert.`;
+      for (const d of group) {
+        suspects.set(d.id, { count: group.length, ip, reason });
+      }
+    }
+    return suspects;
+  }, [nonBotDevices]);
 
   const unseenDeviceIds = useMemo(() => {
     if (!seenDeviceIds) return new Set<string>();
@@ -1794,6 +2099,9 @@ export default function AdminPage() {
       if (onlyNewDevices && !unseenDeviceIds.has(d.id)) {
         return false;
       }
+      if (onlyTrialResets && !trialResetSuspectMap.has(d.id)) {
+        return false;
+      }
       if (needle) {
         const platLabel = formatPlatformLabel(getDevicePlatformKey(d));
         const haystack =
@@ -1891,6 +2199,8 @@ export default function AdminPage() {
     allDevices,
     hideReviewBots,
     onlyNewDevices,
+    onlyTrialResets,
+    trialResetSuspectMap,
     unseenDeviceIds,
     q,
     sourceFilter,
@@ -1908,7 +2218,7 @@ export default function AdminPage() {
     return (
       <div className="min-h-screen">
         <BrandHeader />
-        <ApazBirdLoader label="Chargement en cours…" />
+        <ApazBirdLoader variant="gold" label="Chargement en cours…" />
       </div>
     );
   }
@@ -1962,7 +2272,7 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen overflow-x-clip">
-      {reloading && <ApazBirdLoader fullScreen label="Actualisation en cours…" />}
+      {reloading && <ApazBirdLoader variant="gold" fullScreen label="Actualisation en cours…" />}
       <BrandHeader
         userLabel={data.profile.display_name}
         showAdminNav
@@ -2005,7 +2315,7 @@ export default function AdminPage() {
         {/* Full-width Frosted Top Navigation (Apple-style swipe rail on smartphone, full single line on desktop) */}
         <nav aria-label="Navigation Super-Admin" className="relative z-30">
           <div className="admin-nav-bar relative overflow-hidden rounded-full border border-white/[0.1] p-1 backdrop-blur-2xl sm:p-1.5">
-            <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#7dede5]/35 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[var(--mint)]/40 to-transparent" />
             <div className="admin-nav-scroll admin-nav-fade no-scrollbar flex w-full flex-nowrap items-center gap-1 overflow-x-auto px-1 xl:justify-between xl:overflow-visible xl:px-0">
               {allNavTabs.map((item) => {
                 const Icon = item.icon;
@@ -2035,7 +2345,7 @@ export default function AdminPage() {
                     >
                       <Icon
                         className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:scale-110 ${
-                          active ? "text-[#7dede5] drop-shadow-[0_0_8px_rgba(125,237,229,0.75)]" : "text-[#7e8ea8] group-hover:text-[#c8f4ff]"
+                          active ? "text-[var(--mint)] drop-shadow-[0_0_8px_var(--nav-glow-2)]" : "text-[#7e8ea8] group-hover:text-[var(--ice)]"
                         }`}
                       />
                       <span>{item.label}</span>
@@ -2046,7 +2356,7 @@ export default function AdminPage() {
                               ? "bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.55)]"
                               : item.badgeTone === "emerald"
                               ? "bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.65)] animate-pulse"
-                              : "bg-[#7dede5] shadow-[0_0_10px_rgba(125,237,229,0.55)]"
+                              : "bg-[var(--mint)] shadow-[0_0_10px_var(--nav-glow-2)]"
                           }`}
                         >
                           {badge}
@@ -2054,20 +2364,23 @@ export default function AdminPage() {
                       )}
                     </button>
                     {item.id === "home" && (
-                      <button
-                        type="button"
-                        onClick={handleReloadPage}
-                        disabled={reloading}
-                        title="Réactualiser la page"
-                        aria-label="Réactualiser la page"
-                        className="group relative inline-flex h-[40px] w-[40px] shrink-0 snap-center items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.03] text-[#9fb2cc] transition-all duration-200 hover:border-[#7dede5]/40 hover:bg-[#7dede5]/[0.1] hover:text-[#7dede5] active:scale-[0.94] disabled:opacity-60 xl:h-[34px] xl:w-[34px]"
-                      >
-                        <RefreshCw
-                          className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 ${
-                            reloading ? "animate-spin text-[#7dede5]" : "group-hover:rotate-180"
-                          }`}
-                        />
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleReloadPage}
+                          disabled={reloading}
+                          title="Réactualiser la page"
+                          aria-label="Réactualiser la page"
+                          className="group relative inline-flex h-[40px] w-[40px] shrink-0 snap-center items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.03] text-[#9fb2cc] transition-all duration-200 hover:border-[var(--mint)]/40 hover:bg-[var(--mint)]/[0.1] hover:text-[var(--mint)] active:scale-[0.94] disabled:opacity-60 xl:h-[34px] xl:w-[34px]"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 ${
+                              reloading ? "animate-spin text-[var(--mint)]" : "group-hover:rotate-180"
+                            }`}
+                          />
+                        </button>
+                        <AdminThemeSwitcher />
+                      </>
                     )}
                   </Fragment>
                 );
@@ -2112,9 +2425,9 @@ export default function AdminPage() {
         )}
 
         {pendingVipOrdersCount > 0 && tab !== "home" && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#7dede5]/25 bg-[#7dede5]/[0.07] px-5 py-3.5 backdrop-blur-xl">
-            <div className="flex items-center gap-3 text-sm font-medium text-[#d7fbff]">
-              <CreditCard className="h-4 w-4 shrink-0 text-[#7dede5]" />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--mint)]/25 bg-[var(--mint)]/[0.07] px-5 py-3.5 backdrop-blur-xl">
+            <div className="flex items-center gap-3 text-sm font-medium text-[var(--ice)]">
+              <CreditCard className="h-4 w-4 shrink-0 text-[var(--mint)]" />
               <span>
                 {pendingVipOrdersCount === 1
                   ? "1 commande Pass VIP en attente d'activation !"
@@ -2135,7 +2448,7 @@ export default function AdminPage() {
         {mailUnread > 0 && tab !== "mail" && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.12] bg-white/[0.04] px-5 py-3.5 backdrop-blur-xl">
             <div className="flex items-center gap-3 text-sm font-medium text-white/90">
-              <Mail className="h-4 w-4 shrink-0 text-[#7dede5]" />
+              <Mail className="h-4 w-4 shrink-0 text-[var(--mint)]" />
               <span>
                 {mailUnread === 1
                   ? "1 nouvel e-mail non lu dans votre boîte mail."
@@ -2156,11 +2469,14 @@ export default function AdminPage() {
         {/* TAB: HOME (Apple-style Executive Overview) */}
         {tab === "home" && (
           <div className="space-y-6">
+            {/* Support Human Presence Quick Control */}
+            <AdminSupportPresenceControl />
+
             {/* MINI-BANDEAU EN LIVE (visible dès l'ouverture du panel) */}
             <button
               type="button"
               onClick={() => setTab("live")}
-              className="group relative flex w-full flex-wrap items-center justify-between gap-3 overflow-hidden rounded-2xl border border-emerald-400/25 bg-gradient-to-r from-emerald-500/[0.1] via-[#071829]/80 to-[#7dede5]/[0.08] px-4 py-3 text-left backdrop-blur-xl transition hover:border-emerald-400/50 hover:from-emerald-500/[0.16] sm:px-5"
+              className="admin-surface-live group relative flex w-full flex-wrap items-center justify-between gap-3 overflow-hidden rounded-2xl border border-emerald-400/25 px-4 py-3 text-left backdrop-blur-xl transition hover:border-emerald-400/50 sm:px-5"
             >
               <div className="flex items-center gap-3">
                 <span className="relative flex h-3 w-3 shrink-0">
@@ -2191,6 +2507,240 @@ export default function AdminPage() {
                 <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
               </span>
             </button>
+
+            {/* CONTRÔLE GLOBAL : VISIBILITÉ DES PASS VIP & BLOCAGE PAR PAYS */}
+            <div
+              className={`rounded-2xl border px-4 py-3 backdrop-blur-xl transition sm:px-5 ${
+                vipPassesVisible
+                  ? "border-amber-300/25 bg-amber-400/[0.06]"
+                  : "border-rose-400/35 bg-rose-500/[0.08]"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                      vipPassesVisible
+                        ? "border-amber-300/30 bg-amber-400/15 text-amber-200"
+                        : "border-rose-400/35 bg-rose-500/15 text-rose-200"
+                    }`}
+                  >
+                    {vipPassesVisible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-white">
+                        Visibilité des Pass VIP
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                          vipPassesVisible
+                            ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
+                            : "border-rose-400/40 bg-rose-500/20 text-rose-200"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            vipPassesVisible ? "bg-emerald-400" : "bg-rose-400"
+                          }`}
+                        />
+                        {vipPassesVisible ? "Visible pour tous" : "Masqué pour tous"}
+                      </span>
+                      {vipBlockedCountries.length > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
+                          <Ban className="h-2.5 w-2.5" />
+                          {vipBlockedCountries.length} pays bloqué{vipBlockedCountries.length > 1 ? "s" : ""}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#9fb2cc]">
+                      {!vipPassesVisible
+                        ? "La section Pass VIP et le catalogue sont masqués pour l'ensemble des membres."
+                        : vipBlockedCountries.length > 0
+                        ? `Pass VIP et catalogue masqués pour ${vipBlockedCountries.length} pays (${vipBlockedCountries.join(", ")}). Les sessions admin et IP autorisées restent exemptées.`
+                        : "Tous les membres voient actuellement la section Pass VIP et le catalogue."}
+                      {data.vip_passes_visibility?.updated_at
+                        ? ` · Modifié ${formatRelativeSeen(data.vip_passes_visibility.updated_at).toLowerCase()}`
+                        : ""}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={vipPassesVisible}
+                  aria-label="Activer ou désactiver la visibilité des Pass VIP pour tous les membres"
+                  disabled={vipPassesToggling}
+                  onClick={handleToggleVipPassesVisibility}
+                  className={`inline-flex shrink-0 items-center gap-2.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 ${
+                    vipPassesVisible
+                      ? "border-rose-400/35 bg-rose-500/15 text-rose-100 hover:border-rose-400/60 hover:bg-rose-500/25"
+                      : "border-emerald-400/40 bg-emerald-500/20 text-emerald-100 hover:border-emerald-400/65 hover:bg-emerald-500/30"
+                  }`}
+                >
+                  <span
+                    className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
+                      vipPassesVisible ? "bg-emerald-400/80" : "bg-rose-400/70"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3 w-3 rounded-full bg-white shadow transition-transform ${
+                        vipPassesVisible ? "translate-x-3.5" : "translate-x-0.5"
+                      }`}
+                    />
+                  </span>
+                  <span>
+                    {vipPassesToggling
+                      ? "Mise à jour..."
+                      : vipPassesVisible
+                      ? "Désactiver"
+                      : "Activer"}
+                  </span>
+                </button>
+              </div>
+
+              {/* BLOCAGE GÉOGRAPHIQUE DIRECT PAR PAYS */}
+              <div className="mt-3 border-t border-white/10 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#b7c7de]">
+                      <Globe2 className="h-3.5 w-3.5 text-amber-300/80" />
+                      Bloquer par pays (IP & appareil)
+                    </span>
+                    <button
+                      type="button"
+                      disabled={vipPassesToggling}
+                      onClick={() =>
+                        void handleSaveVipBlockedCountries(
+                          VIP_RECENT_COUNTRY_PRESETS.map((c) => c.code),
+                          "Liste principale (7 pays) bloquée pour les Pass VIP et le catalogue."
+                        )
+                      }
+                      className="rounded-full border border-rose-400/35 bg-rose-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-rose-200 transition hover:border-rose-400/60 hover:bg-rose-500/20 disabled:opacity-50"
+                    >
+                      Bloquer la liste (7)
+                    </button>
+                    {vipBlockedCountries.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={vipPassesToggling}
+                        onClick={() =>
+                          void handleSaveVipBlockedCountries(
+                            [],
+                            "Tous les pays ont été débloqués pour les Pass VIP et le catalogue."
+                          )
+                        }
+                        className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-200 transition hover:border-emerald-400/55 hover:bg-emerald-500/20 disabled:opacity-50"
+                      >
+                        Tout débloquer
+                      </button>
+                    )}
+                  </div>
+                  <form onSubmit={handleAddVipCustomCountry} className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={vipCustomCountryInput}
+                      onChange={(e) => setVipCustomCountryInput(e.target.value.toUpperCase())}
+                      placeholder="Code ISO (ex: US, CA)"
+                      maxLength={24}
+                      aria-label="Ajouter un ou plusieurs codes pays ISO à bloquer"
+                      className="w-36 rounded-full border border-white/15 bg-black/30 px-2.5 py-1 text-[11px] text-white placeholder:text-[#7f93b0] focus:border-amber-300/50 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={vipPassesToggling || !vipCustomCountryInput.trim()}
+                      className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[10px] font-semibold text-white transition hover:border-amber-300/45 hover:bg-amber-400/15 disabled:opacity-40"
+                    >
+                      <Plus className="h-3 w-3" />
+                      Ajouter
+                    </button>
+                  </form>
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  {VIP_RECENT_COUNTRY_PRESETS.map((country) => {
+                    const active = vipBlockedCountriesSet.has(country.code);
+                    return (
+                      <button
+                        key={country.code}
+                        type="button"
+                        disabled={vipPassesToggling}
+                        onClick={() => handleToggleVipBlockedCountry(country.code)}
+                        title={
+                          active
+                            ? `Cliquer pour débloquer ${country.label} (${country.code})`
+                            : `Cliquer pour bloquer ${country.label} (${country.code})`
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition active:scale-[0.97] disabled:cursor-wait disabled:opacity-55 ${
+                          active
+                            ? "border-rose-400/55 bg-rose-500/20 text-rose-100 shadow-[0_0_10px_rgba(244,63,94,0.22)] hover:bg-rose-500/30"
+                            : "border-white/10 bg-white/[0.03] text-[#b8c7dc] hover:border-white/25 hover:bg-white/[0.07] hover:text-white"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            active ? "bg-rose-400" : "bg-emerald-400/70"
+                          }`}
+                        />
+                        <CountryFlag code={country.code} width={16} />
+                        <span className="font-mono text-[10px] font-bold">{country.code}</span>
+                        <span>{country.label}</span>
+                      </button>
+                    );
+                  })}
+
+                  <span className="mx-1 hidden h-4 w-px bg-white/10 sm:inline-block" aria-hidden="true" />
+                  <span className="text-[10px] font-medium text-[#7f93b0]">Anciens :</span>
+
+                  {VIP_LEGACY_COUNTRY_PRESETS.map((country) => {
+                    const active = vipBlockedCountriesSet.has(country.code);
+                    return (
+                      <button
+                        key={country.code}
+                        type="button"
+                        disabled={vipPassesToggling}
+                        onClick={() => handleToggleVipBlockedCountry(country.code)}
+                        title={
+                          active
+                            ? `Cliquer pour débloquer ${country.label} (${country.code})`
+                            : `Cliquer pour bloquer ${country.label} (${country.code})`
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition active:scale-[0.97] disabled:cursor-wait disabled:opacity-55 ${
+                          active
+                            ? "border-rose-400/55 bg-rose-500/20 text-rose-100 shadow-[0_0_10px_rgba(244,63,94,0.22)] hover:bg-rose-500/30"
+                            : "border-white/10 bg-white/[0.02] text-[#94a6c0] hover:border-white/25 hover:bg-white/[0.07] hover:text-white"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            active ? "bg-rose-400" : "bg-emerald-400/50"
+                          }`}
+                        />
+                        <CountryFlag code={country.code} width={16} />
+                        <span className="font-mono text-[10px] font-bold">{country.code}</span>
+                        <span>{country.label}</span>
+                      </button>
+                    );
+                  })}
+
+                  {vipCustomBlockedCountries.map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      disabled={vipPassesToggling}
+                      onClick={() => handleToggleVipBlockedCountry(code)}
+                      title={`Cliquer pour débloquer ${code}`}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/55 bg-rose-500/20 px-2.5 py-1 text-[11px] font-medium text-rose-100 transition hover:bg-rose-500/30 disabled:opacity-55"
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+                      <CountryFlag code={code} width={16} />
+                      <span className="font-mono text-[10px] font-bold">{code}</span>
+                      <span aria-hidden="true">×</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
 
             {/* #1 PRIORITY: LIVE PASS VIP ORDERS */}
             <AdminVipOrdersAlert
@@ -2375,27 +2925,56 @@ export default function AdminPage() {
               style={{ animationDelay: "70ms" }}
             >
               {/* KPI 1: Total Revenue */}
-              <div className="admin-glass-card group rounded-3xl border border-[#7dede5]/20 bg-gradient-to-br from-[#0e2038]/80 via-[#081224]/75 to-[#060d1c]/80 p-5 backdrop-blur-2xl hover:border-[#7dede5]/45">
-                <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#7dede5]/60 to-transparent" />
-                <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-[#7dede5]/14 blur-2xl transition-opacity duration-300 group-hover:opacity-100" />
+              <button
+                type="button"
+                onClick={() => setRevenueRevealed((v) => !v)}
+                aria-label={
+                  revenueRevealed
+                    ? "Masquer les revenus totaux"
+                    : "Afficher les revenus totaux"
+                }
+                title={
+                  revenueRevealed
+                    ? "Cliquer pour masquer les revenus"
+                    : "Cliquer pour révéler les revenus"
+                }
+                className="admin-glass-card admin-surface-card group w-full cursor-pointer rounded-3xl border border-[var(--mint)]/25 p-5 text-left backdrop-blur-2xl transition-colors hover:border-[var(--mint)]/50"
+              >
+                <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[var(--mint)]/65 to-transparent" />
+                <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-[var(--mint)]/15 blur-2xl transition-opacity duration-300 group-hover:opacity-100" />
                 <div className="relative flex items-center justify-between text-xs font-medium text-[#9fb2cc]">
-                  <span>Revenus totaux</span>
-                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl border border-[#7dede5]/25 bg-[#7dede5]/12 text-[#7dede5] shadow-[0_0_20px_-4px_rgba(125,237,229,0.5)] transition-transform duration-300 group-hover:scale-110">
+                  <span className="inline-flex items-center gap-1.5">
+                    Revenus totaux
+                    {revenueRevealed ? (
+                      <Eye className="h-3.5 w-3.5 opacity-60 transition-opacity group-hover:opacity-100" />
+                    ) : (
+                      <EyeOff className="h-3.5 w-3.5 opacity-60 transition-opacity group-hover:opacity-100" />
+                    )}
+                  </span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl border border-[var(--mint)]/25 bg-[var(--mint)]/12 text-[var(--mint)] shadow-[0_0_20px_-4px_var(--nav-glow-2)] transition-transform duration-300 group-hover:scale-110">
                     <TrendingUp className="h-4 w-4" />
                   </span>
                 </div>
-                <div className="grad-text relative mt-2.5 text-3xl font-bold tracking-tight tabular-nums">
-                  {formatPrice(kpis.total_revenue_cents)}
+                <div
+                  className={`grad-text relative mt-2.5 text-3xl font-bold tracking-tight tabular-nums transition-all duration-300 ${
+                    revenueRevealed ? "" : "select-none blur-md"
+                  }`}
+                >
+                  {formatPrice(revenueRevealed ? kpis.total_revenue_cents : 1485000)}
                 </div>
-                <div className="relative mt-2 flex items-center gap-2 text-[11px] text-[#7c90ad]">
-                  <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[#c8f4ff]">
-                    B2C {formatPrice(kpis.b2c_revenue_cents)}
+                <div
+                  className={`relative mt-2 flex items-center gap-2 text-[11px] text-[#7c90ad] transition-all duration-300 ${
+                    revenueRevealed ? "" : "select-none blur-sm"
+                  }`}
+                >
+                  <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[var(--ice)]">
+                    B2C {formatPrice(revenueRevealed ? kpis.b2c_revenue_cents : 1165000)}
                   </span>
                   <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[#9fb2cc]">
-                    B2B {formatPrice(kpis.b2b_revenue_cents)}
+                    B2B {formatPrice(revenueRevealed ? kpis.b2b_revenue_cents : 320000)}
                   </span>
                 </div>
-              </div>
+              </button>
 
               {/* KPI 2: Registered Devices */}
               <button
@@ -2404,16 +2983,16 @@ export default function AdminPage() {
                   if (unseenDeviceIds.size > 0) markAllDevicesSeen();
                   setTab("devices");
                 }}
-                className="admin-glass-card group rounded-3xl border border-white/[0.1] bg-gradient-to-br from-[#0c1a32]/75 via-[#081122]/75 to-[#060c1a]/80 p-5 text-left backdrop-blur-2xl hover:border-[#40baff]/45"
+                className="admin-glass-card admin-surface-card group rounded-3xl border border-white/[0.1] p-5 text-left backdrop-blur-2xl hover:border-[var(--sky)]/45"
               >
-                <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#40baff]/50 to-transparent opacity-70 transition-opacity group-hover:opacity-100" />
-                <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-[#40baff]/12 blur-2xl opacity-75 transition-opacity duration-300 group-hover:opacity-100" />
+                <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[var(--sky)]/55 to-transparent opacity-70 transition-opacity group-hover:opacity-100" />
+                <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-[var(--sky)]/14 blur-2xl opacity-75 transition-opacity duration-300 group-hover:opacity-100" />
                 <div className="relative flex items-center justify-between text-xs font-medium text-[#9fb2cc]">
                   <span className="inline-flex items-center gap-1.5">
                     Appareils enregistrés
-                    <ArrowRight className="h-3 w-3 -translate-x-1 text-[#40baff] opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
+                    <ArrowRight className="h-3 w-3 -translate-x-1 text-[var(--sky)] opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
                   </span>
-                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl border border-[#40baff]/25 bg-[#40baff]/12 text-[#40baff] shadow-[0_0_20px_-4px_rgba(64,186,255,0.45)] transition-transform duration-300 group-hover:scale-110">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl border border-[var(--sky)]/25 bg-[var(--sky)]/12 text-[var(--sky)] shadow-[0_0_20px_-4px_var(--nav-glow-1)] transition-transform duration-300 group-hover:scale-110">
                     <Tv className="h-4 w-4" />
                   </span>
                 </div>
@@ -2421,7 +3000,7 @@ export default function AdminPage() {
                   {kpis.total_devices}
                 </div>
                 <div className="relative mt-2 text-[11px] text-[#7c90ad]">
-                  <span className="text-[#9ce2ff]">{kpis.trial_devices} essai</span> ·{" "}
+                  <span className="text-[var(--ice)]">{kpis.trial_devices} essai</span> ·{" "}
                   <span className="text-emerald-300">
                     {kpis.paid_devices ?? kpis.active_1y + kpis.active_lifetime} payants
                   </span>
@@ -2436,7 +3015,7 @@ export default function AdminPage() {
               </button>
 
               {/* KPI 3: Conversion Rate */}
-              <div className="admin-glass-card group rounded-3xl border border-white/[0.1] bg-gradient-to-br from-[#0a1e2a]/75 via-[#071222]/75 to-[#060c1a]/80 p-5 backdrop-blur-2xl hover:border-emerald-400/45">
+              <div className="admin-glass-card admin-surface-card group rounded-3xl border border-white/[0.1] p-5 backdrop-blur-2xl hover:border-emerald-400/45">
                 <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent opacity-70 transition-opacity group-hover:opacity-100" />
                 <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-emerald-400/12 blur-2xl opacity-75 transition-opacity duration-300 group-hover:opacity-100" />
                 <div className="relative flex items-center justify-between text-xs font-medium text-[#9fb2cc]">
@@ -2456,7 +3035,7 @@ export default function AdminPage() {
                 </div>
                 <div className="relative mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-[#7dede5] to-[#40baff] shadow-[0_0_12px_rgba(125,237,229,0.75)] transition-all duration-700"
+                    className="h-full rounded-full bg-gradient-to-r from-[var(--indigo)] via-[var(--mint)] to-[var(--sky)] shadow-[0_0_12px_var(--nav-glow-2)] transition-all duration-700"
                     style={{ width: `${Math.min(100, Math.max(4, kpis.conversion_rate))}%` }}
                   />
                 </div>
@@ -2466,16 +3045,16 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={() => setTab("resellers")}
-                className="admin-glass-card group rounded-3xl border border-white/[0.1] bg-gradient-to-br from-[#121633]/75 via-[#091124]/75 to-[#060c1a]/80 p-5 text-left backdrop-blur-2xl hover:border-indigo-400/45"
+                className="admin-glass-card admin-surface-card group rounded-3xl border border-white/[0.1] p-5 text-left backdrop-blur-2xl hover:border-[var(--indigo)]/50"
               >
-                <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-indigo-400/55 to-transparent opacity-70 transition-opacity group-hover:opacity-100" />
-                <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-indigo-400/14 blur-2xl opacity-75 transition-opacity duration-300 group-hover:opacity-100" />
+                <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[var(--indigo)]/60 to-transparent opacity-70 transition-opacity group-hover:opacity-100" />
+                <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-[var(--indigo)]/16 blur-2xl opacity-75 transition-opacity duration-300 group-hover:opacity-100" />
                 <div className="relative flex items-center justify-between text-xs font-medium text-[#9fb2cc]">
                   <span className="inline-flex items-center gap-1.5">
                     Réseau Revendeurs
-                    <ArrowRight className="h-3 w-3 -translate-x-1 text-indigo-300 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
+                    <ArrowRight className="h-3 w-3 -translate-x-1 text-[var(--ice)] opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
                   </span>
-                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl border border-indigo-400/25 bg-indigo-400/12 text-indigo-300 shadow-[0_0_20px_-4px_rgba(129,140,248,0.45)] transition-transform duration-300 group-hover:scale-110">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl border border-[var(--indigo)]/30 bg-[var(--indigo)]/15 text-[var(--ice)] shadow-[0_0_20px_-4px_var(--nav-glow-1)] transition-transform duration-300 group-hover:scale-110">
                     <Coins className="h-4 w-4" />
                   </span>
                 </div>
@@ -2492,13 +3071,13 @@ export default function AdminPage() {
             {/* Platform breakdown strip */}
             {Object.keys(kpis.by_platform).length > 0 && (
               <div
-                className="admin-fade-up relative overflow-hidden rounded-3xl border border-white/[0.09] bg-gradient-to-r from-[#0a152a]/70 via-[#081020]/65 to-[#0a152a]/70 px-5 py-3.5 backdrop-blur-2xl"
+                className="admin-fade-up admin-surface-strip relative overflow-hidden rounded-3xl border border-white/[0.09] px-5 py-3.5 backdrop-blur-2xl"
                 style={{ animationDelay: "190ms" }}
               >
-                <div className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-[#40baff]/35 to-transparent" />
+                <div className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-[var(--sky)]/40 to-transparent" />
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#6e7e99]">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-[#9fb2cc]">
-                    <Layers className="h-3.5 w-3.5 text-[#7dede5]" />
+                    <Layers className="h-3.5 w-3.5 text-[var(--mint)]" />
                     Plateformes :
                   </span>
                   {Object.entries(kpis.by_platform)
@@ -2511,10 +3090,10 @@ export default function AdminPage() {
                           setTab("devices");
                           setPlatformFilter(plat);
                         }}
-                        className="group inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-white/[0.04] px-3 py-1 text-[#c5d9e8] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#7dede5]/45 hover:bg-[#40baff]/12 hover:text-white hover:shadow-[0_8px_20px_-10px_rgba(125,237,229,0.65)]"
+                        className="group inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-white/[0.04] px-3 py-1 text-[#c5d9e8] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--mint)]/45 hover:bg-[var(--sky)]/12 hover:text-white hover:shadow-[0_8px_20px_-10px_var(--nav-glow-2)]"
                       >
                         <span>{formatPlatformLabel(plat)}</span>
-                        <strong className="rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10.5px] font-bold text-[#7dede5] tabular-nums transition-colors group-hover:bg-[#7dede5]/20 group-hover:text-white">
+                        <strong className="rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10.5px] font-bold text-[var(--mint)] tabular-nums transition-colors group-hover:bg-[var(--mint)]/20 group-hover:text-white">
                           {count}
                         </strong>
                       </button>
@@ -2522,6 +3101,19 @@ export default function AdminPage() {
                 </div>
               </div>
             )}
+
+            {/* Live World Map */}
+            <div className="admin-fade-up" style={{ animationDelay: "250ms" }}>
+              <AdminWorldMap
+                devices={hideReviewBots ? nonBotDevices : allDevices}
+                allDevices={allDevices}
+                selectedCountry={countryFilter}
+                onSelectCountry={setCountryFilter}
+                onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)}
+                onRefresh={loadOverview}
+                suppressArrivalSound
+              />
+            </div>
           </div>
         )}
 
@@ -2908,6 +3500,23 @@ export default function AdminPage() {
                       </span>
                     </button>
                   )}
+                  {trialResetSuspectMap.size > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setOnlyTrialResets((v) => !v)}
+                      title="Afficher uniquement les PS5 partageant la même adresse IP dont au moins une est expirée ou a déjà réclamé le mois offert (suspects de reset d'essai)."
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        onlyTrialResets
+                          ? "border-amber-400/70 bg-amber-500/25 text-white"
+                          : "border-amber-400/30 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20"
+                      }`}
+                    >
+                      <span>⚠️</span>
+                      <span>
+                        Resets essai PS5 ({trialResetSuspectMap.size})
+                      </span>
+                    </button>
+                  )}
                   <span>
                     <strong className="text-white">{filteredDevices.length}</strong> /{" "}
                     {hideReviewBots ? nonBotDevices.length : allDevices.length} chargé
@@ -3116,6 +3725,14 @@ export default function AdminPage() {
                               className="inline-flex items-center gap-1 rounded border border-violet-400/35 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-bold text-violet-200"
                             >
                               🤖 Review {d.review_bot_vendor || "Store"}
+                            </span>
+                          )}
+                          {trialResetSuspectMap.has(d.id) && (
+                            <span
+                              title={trialResetSuspectMap.get(d.id)?.reason}
+                              className="inline-flex items-center gap-1 rounded border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-200"
+                            >
+                              ⚠️ Reset essai ×{trialResetSuspectMap.get(d.id)?.count}
                             </span>
                           )}
                         </div>
@@ -3339,7 +3956,7 @@ export default function AdminPage() {
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-white/10 text-[#8e9bb5]">
                     <tr>
-                      <th className="pb-3 pr-4">Date</th>
+                      <th className="pb-3 pr-4">Date &amp; heure</th>
                       <th className="pb-3 pr-4">Compte PayPal / Note</th>
                       <th className="pb-3 pr-4">Cible / Référence</th>
                       <th className="pb-3 pr-4">Formule</th>
@@ -3350,8 +3967,8 @@ export default function AdminPage() {
                   <tbody className="divide-y divide-white/5">
                     {data.pending_payments.map((p) => (
                       <tr key={p.id} className="hover:bg-white/[0.02]">
-                        <td className="py-3 pr-4 text-[#c5d9e8]">
-                          {formatDateFr(p.created_at)}
+                        <td className="whitespace-nowrap py-3 pr-4 text-[#c5d9e8]">
+                          {formatDateTimeFr(p.created_at)}
                         </td>
                         <td className="py-3 pr-4">
                           <div className="font-medium text-white">
@@ -3511,7 +4128,7 @@ export default function AdminPage() {
                         className="h-3.5 w-3.5 cursor-pointer accent-[#7dede5]"
                       />
                     </th>
-                    <th className="pb-3 pr-4">Date</th>
+                    <th className="pb-3 pr-4">Date &amp; heure</th>
                     <th className="pb-3 pr-4">Client (E-mail)</th>
                     <th className="pb-3 pr-4">Appareil / Revendeur</th>
                     <th className="pb-3 pr-4">Localisation</th>
@@ -3555,9 +4172,9 @@ export default function AdminPage() {
                           <span className="text-[#8e9bb5]/40">—</span>
                         )}
                       </td>
-                      <td className="py-3 pr-4 text-[#c5d9e8]">
+                      <td className="whitespace-nowrap py-3 pr-4 text-[#c5d9e8]">
                         <div className="flex items-center gap-2">
-                          <span>{formatDateFr(p.completed_at || p.created_at)}</span>
+                          <span>{formatDateTimeFr(p.completed_at || p.created_at)}</span>
                           {unseenPaymentIds.has(p.id) && (
                             <span className="rounded-full bg-[#7dede5]/15 px-1.5 py-0.2 text-[9px] font-extrabold uppercase tracking-wider text-[#7dede5]">
                               Nouveau
@@ -3728,6 +4345,22 @@ export default function AdminPage() {
                           ) : (
                             !hasDevice && !unseenPaymentIds.has(p.id) && <span className="text-[#8e9bb5]">—</span>
                           )}
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              handleRefundPayment(
+                                p.id,
+                                p.customer_name || p.customer_email || p.mac_address || "client",
+                                p.amount_cents
+                              )
+                            }
+                            title="Marquer comme remboursé (retire de la liste et du total encaissé sans modifier l'essai/licence)"
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-40"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            Remboursé
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -3738,6 +4371,127 @@ export default function AdminPage() {
               </>
             )}
           </section>
+
+          {data.refunded_payments && data.refunded_payments.length > 0 && (
+            <section className="glass-card overflow-x-auto rounded-3xl border border-rose-400/25 bg-rose-500/[0.03] p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-rose-200">
+                    Paiements remboursés ({data.refunded_payments.length})
+                  </h2>
+                  <p className="text-xs text-[#8e9bb5]">
+                    Clients remboursés (via Stripe ou marqués manuellement). Ces montants sont exclus du total encaissé.
+                  </p>
+                </div>
+                <span className="rounded-full bg-rose-500/15 px-3 py-1 text-xs font-bold text-rose-300">
+                  Total remboursé :{" "}
+                  {formatPrice(
+                    data.refunded_payments.reduce((acc, p) => acc + (p.amount_cents || 0), 0)
+                  )}
+                </span>
+              </div>
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-white/10 text-[#8e9bb5]">
+                  <tr>
+                    <th className="pb-3 pr-4">Date &amp; heure</th>
+                    <th className="pb-3 pr-4">Client (E-mail)</th>
+                    <th className="pb-3 pr-4">Appareil / Revendeur</th>
+                    <th className="pb-3 pr-4">Localisation</th>
+                    <th className="pb-3 pr-4">Formule</th>
+                    <th className="pb-3 pr-4">Prestataire</th>
+                    <th className="pb-3 pr-4">Type</th>
+                    <th className="pb-3 pr-4 text-right">Montant</th>
+                    <th className="pb-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {data.refunded_payments.map((p) => (
+                    <tr key={p.id} className="hover:bg-white/[0.02]">
+                      <td className="whitespace-nowrap py-3 pr-4 text-[#c5d9e8]">
+                        {formatDateTimeFr(p.refunded_at || p.created_at)}
+                      </td>
+                      <td className="py-3 pr-4 font-medium text-white">
+                        {p.customer_name ? (
+                          <div>
+                            <div className="font-semibold text-white">{p.customer_name}</div>
+                            {p.customer_email && (
+                              <div className="text-[11px] font-normal text-[#8e9bb5]">
+                                {p.customer_email}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          p.customer_email || <span className="text-[#8e9bb5]">Non renseigné</span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4">
+                        {p.mac_address ? (
+                          <div className="flex items-center gap-1.5">
+                            <span className="mac-mono font-bold text-[#7dede5]">{p.mac_address}</span>
+                            {p.device_platform && (
+                              <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#c5d9e8]">
+                                {p.device_platform}
+                              </span>
+                            )}
+                          </div>
+                        ) : p.reseller_name ? (
+                          <span className="text-white">{p.reseller_name}</span>
+                        ) : (
+                          <span className="text-[#8e9bb5]">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4 text-[#c5d9e8]">
+                        {p.device_country_code || p.device_city ? (
+                          <div className="flex items-center gap-1.5">
+                            {p.device_country_code && (
+                              <CountryFlag code={p.device_country_code} />
+                            )}
+                            <span>
+                              {[p.device_city, p.device_country_code].filter(Boolean).join(", ")}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-[#8e9bb5]">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4 text-[#c5d9e8]">
+                        {p.kind === "b2c_lifetime"
+                          ? "Licence À Vie"
+                          : p.kind === "b2c_1y"
+                            ? "Licence 1 An"
+                            : p.kind === "b2b_credits"
+                              ? `Pack ${p.credits_amount} crédits`
+                              : p.kind}
+                      </td>
+                      <td className="py-3 pr-4 uppercase text-[#c5d9e8]">{p.provider}</td>
+                      <td className="py-3 pr-4">
+                        <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
+                          {p.manual_refund ? "Manuel" : "Webhook"}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-4 text-right font-bold text-rose-300 line-through">
+                        {formatPrice(p.amount_cents)}
+                      </td>
+                      <td className="py-3 text-right">
+                        {p.device_id ? (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedDeviceId(p.device_id!)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:border-[#7dede5]/40 hover:bg-[#7dede5]/10 hover:text-[#7dede5]"
+                          >
+                            <User className="h-3 w-3" />
+                            Profil
+                          </button>
+                        ) : (
+                          <span className="text-[#8e9bb5]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
 
           {data.pending_stripe_payments && data.pending_stripe_payments.length > 0 && (
             <section className="glass-card overflow-x-auto rounded-3xl border border-amber-400/25 bg-amber-400/[0.03] p-6">
@@ -3754,7 +4508,7 @@ export default function AdminPage() {
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-white/10 text-[#8e9bb5]">
                   <tr>
-                    <th className="pb-3 pr-4">Date</th>
+                    <th className="pb-3 pr-4">Date &amp; heure</th>
                     <th className="pb-3 pr-4">Client (E-mail)</th>
                     <th className="pb-3 pr-4">Appareil / Revendeur</th>
                     <th className="pb-3 pr-4">Formule</th>
@@ -3766,8 +4520,8 @@ export default function AdminPage() {
                 <tbody className="divide-y divide-white/5">
                   {data.pending_stripe_payments.map((p) => (
                     <tr key={p.id} className="hover:bg-white/[0.02]">
-                      <td className="py-3 pr-4 text-[#c5d9e8]">
-                        {formatDateFr(p.created_at)}
+                      <td className="whitespace-nowrap py-3 pr-4 text-[#c5d9e8]">
+                        {formatDateTimeFr(p.created_at)}
                       </td>
                       <td className="py-3 pr-4 font-medium text-white">
                         {p.customer_name ? (
@@ -3809,25 +4563,70 @@ export default function AdminPage() {
                               : `Pack ${p.credits_amount} crédits`}
                       </td>
                       <td className="py-3 pr-4">
-                        <span className="inline-flex items-center rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
-                          En attente
-                        </span>
+                        {p.stripe_state === "requires_action" ? (
+                          <span
+                            title="Le client a saisi un moyen de paiement mais n'a pas finalisé la validation 3DS / externe."
+                            className="inline-flex items-center rounded-full border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-200"
+                          >
+                            Validation 3DS / externe
+                          </span>
+                        ) : p.stripe_state === "processing" ? (
+                          <span className="inline-flex items-center rounded-full border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-200">
+                            Paiement en cours
+                          </span>
+                        ) : p.stripe_state === "open_no_intent" ? (
+                          <span
+                            title="Le client a ouvert la page Stripe sans saisir de carte ni d'e-mail."
+                            className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-[#c5d9e8]"
+                          >
+                            Page ouverte
+                          </span>
+                        ) : p.stripe_state === "expired" ? (
+                          <span className="inline-flex items-center rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-[#8e9bb5]">
+                            Expirée
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                            En attente
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 pr-4 text-right font-bold text-amber-200">
                         {formatPrice(p.amount_cents, p.currency)}
                       </td>
                       <td className="py-3 text-right">
-                        {p.device_id ? (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedDeviceId(p.device_id!)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-white/[0.12]"
-                          >
-                            Profil
-                          </button>
-                        ) : (
-                          <span className="text-[#8e9bb5]">—</span>
-                        )}
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {p.customer_email && (
+                            <a
+                              href={`mailto:${encodeURIComponent(p.customer_email)}?subject=${encodeURIComponent(
+                                `ApazPlayer — ${
+                                  p.pack_label
+                                    ? p.pack_label
+                                    : p.kind === "b2c_lifetime"
+                                      ? "Licence À Vie"
+                                      : p.kind === "b2c_1y"
+                                        ? "Licence 1 An"
+                                        : "Votre commande"
+                                }`
+                              )}`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/25"
+                            >
+                              <Mail className="h-3 w-3" />
+                              Relancer
+                            </a>
+                          )}
+                          {p.device_id ? (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDeviceId(p.device_id!)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-white/[0.12]"
+                            >
+                              Profil
+                            </button>
+                          ) : !p.customer_email ? (
+                            <span className="text-[#8e9bb5]">—</span>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   ))}

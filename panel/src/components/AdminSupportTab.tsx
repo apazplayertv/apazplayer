@@ -7,6 +7,7 @@ import {
   CheckCheck,
   CheckCircle2,
   Clock,
+  Crown,
   Download,
   Gamepad2,
   Languages,
@@ -29,6 +30,7 @@ import {
   Wand2,
   X,
 } from "lucide-react";
+import { AdminOfflineReminderBanner } from "@/components/AdminSupportPresenceControl";
 import {
   MessageAttachmentsView,
   PendingAttachmentsStrip,
@@ -145,6 +147,136 @@ const CAT_LABELS: Record<string, string> = {
 
 type UpdatePlatformKey = "ps5" | "windows" | "android";
 type UpdateMsgLang = "fr" | "es" | "en" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl";
+type VipPassDurationKey = "48h" | "1m" | "6m" | "12m";
+
+const VALID_QUICK_LANGS: UpdateMsgLang[] = [
+  "fr",
+  "en",
+  "es",
+  "pt",
+  "ar",
+  "ja",
+  "zh",
+  "ru",
+  "de",
+  "it",
+  "nl",
+];
+
+const VIP_PASS_QUICK_BUTTONS: Array<{ key: VipPassDurationKey; label: string; title: string }> = [
+  { key: "48h", label: "48h", title: "Insérer le message d'activation du Pass VIP 48 heures" },
+  { key: "1m", label: "1 mois", title: "Insérer le message d'activation du Pass VIP 1 mois" },
+  { key: "6m", label: "6 mois", title: "Insérer le message d'activation du Pass VIP 6 mois" },
+  { key: "12m", label: "12 mois", title: "Insérer le message d'activation du Pass VIP 12 mois" },
+];
+
+const VIP_PASS_DURATION_LABELS: Record<VipPassDurationKey, Record<UpdateMsgLang, string>> = {
+  "48h": {
+    fr: "48 heures",
+    en: "48 hours",
+    es: "48 horas",
+    pt: "48 horas",
+    ar: "48 ساعة",
+    ja: "48時間",
+    zh: "48小时",
+    ru: "48 часов",
+    de: "48 Stunden",
+    it: "48 ore",
+    nl: "48 uur",
+  },
+  "1m": {
+    fr: "1 mois",
+    en: "1 month",
+    es: "1 mes",
+    pt: "1 mês",
+    ar: "شهر واحد",
+    ja: "1か月",
+    zh: "1个月",
+    ru: "1 месяц",
+    de: "1 Monat",
+    it: "1 mese",
+    nl: "1 maand",
+  },
+  "6m": {
+    fr: "6 mois",
+    en: "6 months",
+    es: "6 meses",
+    pt: "6 meses",
+    ar: "6 أشهر",
+    ja: "6か月",
+    zh: "6个月",
+    ru: "6 месяцев",
+    de: "6 Monate",
+    it: "6 mesi",
+    nl: "6 maanden",
+  },
+  "12m": {
+    fr: "12 mois",
+    en: "12 months",
+    es: "12 meses",
+    pt: "12 meses",
+    ar: "12 شهرًا",
+    ja: "12か月",
+    zh: "12个月",
+    ru: "12 месяцев",
+    de: "12 Monate",
+    it: "12 mesi",
+    nl: "12 maanden",
+  },
+};
+
+function formatDeviceLabel(platform?: string | null): string | null {
+  const raw = String(platform || "").trim();
+  const lower = raw.toLowerCase();
+  if (!raw || lower === "web" || lower === "other" || lower === "unknown" || lower === "autre") {
+    return null;
+  }
+  if (lower.includes("ps5") || lower.includes("playstation")) return "PS5";
+  if (lower.includes("win")) return "Windows";
+  if (lower.includes("fire")) return "Firestick";
+  if (lower.includes("android tv")) return "Android TV";
+  if (lower.includes("android")) return "Android";
+  if (lower.includes("webos") || lower.includes("lg")) return "LG webOS";
+  if (lower.includes("tizen") || lower.includes("samsung")) return "Samsung Tizen";
+  if (lower.includes("ios") || lower.includes("iphone") || lower.includes("ipad")) return "iOS";
+  if (lower.includes("mac")) return "Mac";
+  if (lower.includes("linux")) return "Linux";
+  return raw;
+}
+
+function buildVipPassActivatedMessage(
+  duration: VipPassDurationKey,
+  lang: UpdateMsgLang,
+  platform?: string | null
+): string {
+  const dur = VIP_PASS_DURATION_LABELS[duration][lang];
+  const device = formatDeviceLabel(platform);
+
+  switch (lang) {
+    case "en":
+      return `Your ApazTV VIP Pass (${dur}) has just been activated! ✅\n\nYou can find it in your sources${device ? ` on your ${device}` : ""} (refresh ApazPlayer if needed).\nFeel free to reply here if you have any questions. Enjoy!`;
+    case "es":
+      return `¡Tu Pase VIP ApazTV (${dur}) acaba de ser activado! ✅\n\nYa puedes encontrarlo en tus fuentes${device ? ` en tu ${device}` : ""} (actualiza ApazPlayer si es necesario).\nNo dudes en responder aquí si tienes alguna pregunta. ¡Que lo disfrutes!`;
+    case "pt":
+      return `O seu Passe VIP ApazTV (${dur}) acabou de ser ativado! ✅\n\nPode encontrá-lo nas suas fontes${device ? ` no seu ${device}` : ""} (atualize o ApazPlayer se necessário).\nFique à vontade para responder aqui se tiver alguma dúvida. Aproveite!`;
+    case "ar":
+      return `تم تفعيل باقة VIP ApazTV (${dur}) الخاصة بك للتو! ✅\n\nيمكنك العثور عليها في قائمة المصادر${device ? ` على جهاز ${device}` : ""} (قم بتحديث ApazPlayer إذا لزم الأمر).\nلا تتردد في الرد هنا إذا كان لديك أي سؤال. مشاهدة ممتعة!`;
+    case "ja":
+      return `ApazTV VIPパス（${dur}）が有効化されました！✅\n\n${device ? `${device} の` : ""}ソース一覧からご確認いただけます（必要に応じて ApazPlayer を更新してください）。\nご不明な点がございましたら、お気軽にご返信ください。お楽しみください！`;
+    case "zh":
+      return `您的 ApazTV VIP 通行证（${dur}）已激活！✅\n\n您可以在${device ? ` ${device} 的` : ""}片源列表中找到它（如有需要请刷新 ApazPlayer）。\n如有任何问题，欢迎随时在此回复。祝您使用愉快！`;
+    case "ru":
+      return `Ваш VIP-пасс ApazTV (${dur}) только что активирован! ✅\n\nВы найдёте его в своих источниках${device ? ` на ${device}` : ""} (при необходимости обновите ApazPlayer).\nЕсли возникнут вопросы — просто ответьте здесь. Приятного просмотра!`;
+    case "de":
+      return `Ihr ApazTV VIP-Pass (${dur}) wurde soeben aktiviert! ✅\n\nSie finden ihn in Ihren Quellen${device ? ` auf Ihrem ${device}` : ""} (aktualisieren Sie ApazPlayer bei Bedarf).\nBei Fragen antworten Sie einfach hier. Viel Spaß!`;
+    case "it":
+      return `Il tuo Pass VIP ApazTV (${dur}) è stato appena attivato! ✅\n\nPuoi trovarlo nelle tue sorgenti${device ? ` sul tuo ${device}` : ""} (aggiorna ApazPlayer se necessario).\nSe hai domande, rispondi pure qui. Buon divertimento!`;
+    case "nl":
+      return `Je ApazTV VIP-pas (${dur}) is zojuist geactiveerd! ✅\n\nJe vindt deze bij je bronnen${device ? ` op je ${device}` : ""} (ververs ApazPlayer indien nodig).\nLaat het hier gerust weten als je vragen hebt. Veel plezier!`;
+    default:
+      return `Votre Pass VIP ApazTV (${dur}) vient d'être activé ! ✅\n\nVous pouvez le retrouver dans vos sources${device ? ` sur votre ${device}` : ""} (rafraîchissez ApazPlayer si besoin).\nN'hésitez pas à me répondre ici si vous avez la moindre question. Bon visionnage !`;
+  }
+}
 
 function buildAppUpdateMessage(
   platform: UpdatePlatformKey,
@@ -155,27 +287,27 @@ function buildAppUpdateMessage(
   if (platform === "ps5") {
     switch (lang) {
       case "es":
-        return `¡Hola! Ya está disponible una nueva actualización de ApazPlayer${vTag} para PlayStation 5 🎮\n\nTambién está actualizada y disponible en Prospero Store.\n\nO puedes descargarla directamente aquí:\n${DOWNLOAD_URLS.ps5}\n\n(Formato .pkg: ${DOWNLOAD_URLS.ps5Pkg})`;
+        return `¡Hola! Ya está disponible una nueva actualización de ApazPlayer${vTag} para PlayStation 5 🎮\n\nTambién está actualizada y disponible en Prospero Store.\n\nO puedes descargarla directamente aquí:\n${DOWNLOAD_URLS.ps5}`;
       case "en":
-        return `Hello! A new ApazPlayer${vTag} update is now available for PlayStation 5 🎮\n\nIt is also up to date and available on Prospero Store.\n\nOr you can download it directly here:\n${DOWNLOAD_URLS.ps5}\n\n(.pkg format: ${DOWNLOAD_URLS.ps5Pkg})`;
+        return `Hello! A new ApazPlayer${vTag} update is now available for PlayStation 5 🎮\n\nIt is also up to date and available on Prospero Store.\n\nOr you can download it directly here:\n${DOWNLOAD_URLS.ps5}`;
       case "pt":
-        return `Olá! Uma nova atualização do ApazPlayer${vTag} já está disponível para PlayStation 5 🎮\n\nTambém está atualizada e disponível na Prospero Store.\n\nOu pode transferi-la diretamente aqui:\n${DOWNLOAD_URLS.ps5}\n\n(Formato .pkg: ${DOWNLOAD_URLS.ps5Pkg})`;
+        return `Olá! Uma nova atualização do ApazPlayer${vTag} já está disponível para PlayStation 5 🎮\n\nTambém está atualizada e disponível na Prospero Store.\n\nOu pode transferi-la diretamente aqui:\n${DOWNLOAD_URLS.ps5}`;
       case "ar":
-        return `مرحبًا! يتوفر الآن تحديث جديد لتطبيق ApazPlayer${vTag} لجهاز PlayStation 5 🎮\n\nالتحديث متاح أيضًا ومحدّث على Prospero Store.\n\nأو يمكنك تحميله مباشرة من هنا:\n${DOWNLOAD_URLS.ps5}\n\n(بصيغة .pkg: ${DOWNLOAD_URLS.ps5Pkg})`;
+        return `مرحبًا! يتوفر الآن تحديث جديد لتطبيق ApazPlayer${vTag} لجهاز PlayStation 5 🎮\n\nالتحديث متاح أيضًا ومحدّث على Prospero Store.\n\nأو يمكنك تحميله مباشرة من هنا:\n${DOWNLOAD_URLS.ps5}`;
       case "ja":
-        return `こんにちは！PlayStation 5 向けの ApazPlayer${vTag} 最新アップデートが公開されました 🎮\n\nProspero Store でも最新版が利用可能です。\n\nまたは、こちらから直接ダウンロードできます：\n${DOWNLOAD_URLS.ps5}\n\n（.pkg 形式：${DOWNLOAD_URLS.ps5Pkg}）`;
+        return `こんにちは！PlayStation 5 向けの ApazPlayer${vTag} 最新アップデートが公開されました 🎮\n\nProspero Store でも最新版が利用可能です。\n\nまたは、こちらから直接ダウンロードできます：\n${DOWNLOAD_URLS.ps5}`;
       case "zh":
-        return `您好！PlayStation 5 版 ApazPlayer${vTag} 最新更新已发布 🎮\n\nProspero Store 上也已同步更新。\n\n或者您可以直接在此下载：\n${DOWNLOAD_URLS.ps5}\n\n（.pkg 格式：${DOWNLOAD_URLS.ps5Pkg}）`;
+        return `您好！PlayStation 5 版 ApazPlayer${vTag} 最新更新已发布 🎮\n\nProspero Store 上也已同步更新。\n\n或者您可以直接在此下载：\n${DOWNLOAD_URLS.ps5}`;
       case "ru":
-        return `Здравствуйте! Вышло новое обновление ApazPlayer${vTag} для PlayStation 5 🎮\n\nОно также уже доступно в Prospero Store.\n\nИли вы можете скачать его напрямую здесь:\n${DOWNLOAD_URLS.ps5}\n\n(Формат .pkg: ${DOWNLOAD_URLS.ps5Pkg})`;
+        return `Здравствуйте! Вышло новое обновление ApazPlayer${vTag} для PlayStation 5 🎮\n\nОно также уже доступно в Prospero Store.\n\nИли вы можете скачать его напрямую здесь:\n${DOWNLOAD_URLS.ps5}`;
       case "de":
-        return `Hallo! Ein neues Update für ApazPlayer${vTag} auf PlayStation 5 ist jetzt verfügbar 🎮\n\nEs ist auch im Prospero Store aktuell und verfügbar.\n\nOder Sie können es direkt hier herunterladen:\n${DOWNLOAD_URLS.ps5}\n\n(.pkg-Format: ${DOWNLOAD_URLS.ps5Pkg})`;
+        return `Hallo! Ein neues Update für ApazPlayer${vTag} auf PlayStation 5 ist jetzt verfügbar 🎮\n\nEs ist auch im Prospero Store aktuell und verfügbar.\n\nOder Sie können es direkt hier herunterladen:\n${DOWNLOAD_URLS.ps5}`;
       case "it":
-        return `Ciao! È disponibile un nuovo aggiornamento di ApazPlayer${vTag} per PlayStation 5 🎮\n\nÈ aggiornato e disponibile anche su Prospero Store.\n\nOppure puoi scaricarlo direttamente qui:\n${DOWNLOAD_URLS.ps5}\n\n(Formato .pkg: ${DOWNLOAD_URLS.ps5Pkg})`;
+        return `Ciao! È disponibile un nuovo aggiornamento di ApazPlayer${vTag} per PlayStation 5 🎮\n\nÈ aggiornato e disponibile anche su Prospero Store.\n\nOppure puoi scaricarlo direttamente qui:\n${DOWNLOAD_URLS.ps5}`;
       case "nl":
-        return `Hallo! Er is nu een nieuwe update van ApazPlayer${vTag} beschikbaar voor PlayStation 5 🎮\n\nDeze is ook up-to-date en beschikbaar in de Prospero Store.\n\nOf download hem direct hier:\n${DOWNLOAD_URLS.ps5}\n\n(.pkg-formaat: ${DOWNLOAD_URLS.ps5Pkg})`;
+        return `Hallo! Er is nu een nieuwe update van ApazPlayer${vTag} beschikbaar voor PlayStation 5 🎮\n\nDeze is ook up-to-date en beschikbaar in de Prospero Store.\n\nOf download hem direct hier:\n${DOWNLOAD_URLS.ps5}`;
       default:
-        return `Bonjour ! Une nouvelle mise à jour d'ApazPlayer${vTag} vient de sortir pour PlayStation 5 🎮\n\nElle est aussi à jour et disponible directement sur Prospero Store.\n\nOu vous pouvez la télécharger ici :\n${DOWNLOAD_URLS.ps5}\n\n(Format .pkg : ${DOWNLOAD_URLS.ps5Pkg})`;
+        return `Bonjour ! Une nouvelle mise à jour d'ApazPlayer${vTag} vient de sortir pour PlayStation 5 🎮\n\nElle est aussi à jour et disponible directement sur Prospero Store.\n\nOu vous pouvez la télécharger ici :\n${DOWNLOAD_URLS.ps5}`;
     }
   }
   if (platform === "windows") {
@@ -413,16 +545,32 @@ export function AdminSupportTab({
     };
   }, []);
 
-  // Close update menu on outside click
+  // Close update menu on outside click & refresh latest versions when opened
   useEffect(() => {
     if (!updateMenuOpen) return;
+    let cancelled = false;
+    fetch("/api/admin/latest-versions", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.versions) {
+          setLatestVersions({
+            ps5: data.versions.ps5 || "",
+            windows: data.versions.windows || "",
+            android: data.versions.android || "",
+          });
+        }
+      })
+      .catch(() => {});
     const onDocClick = (ev: MouseEvent) => {
       if (updateMenuRef.current && !updateMenuRef.current.contains(ev.target as Node)) {
         setUpdateMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("mousedown", onDocClick);
+    };
   }, [updateMenuOpen]);
 
   // Live 30s polling while tab is visible for VIP presence LEDs & read receipts
@@ -1502,24 +1650,11 @@ export function AdminSupportTab({
                   </button>
 
                   {updateMenuOpen && (() => {
-                    const validLangs: UpdateMsgLang[] = [
-                      "fr",
-                      "en",
-                      "es",
-                      "pt",
-                      "ar",
-                      "ja",
-                      "zh",
-                      "ru",
-                      "de",
-                      "it",
-                      "nl",
-                    ];
-                    const resolvedLang: UpdateMsgLang = validLangs.includes(
+                    const resolvedLang: UpdateMsgLang = VALID_QUICK_LANGS.includes(
                       autoTranslateLang as UpdateMsgLang
                     )
                       ? (autoTranslateLang as UpdateMsgLang)
-                      : validLangs.includes(aiDetectedLang as UpdateMsgLang)
+                      : VALID_QUICK_LANGS.includes(aiDetectedLang as UpdateMsgLang)
                         ? (aiDetectedLang as UpdateMsgLang)
                         : "fr";
                     const clientPlatform = String(selected?.platform || "").toLowerCase();
@@ -1534,7 +1669,7 @@ export function AdminSupportTab({
                       {
                         key: "ps5",
                         label: "PlayStation 5",
-                        sub: "Prospero Store · .zip + .pkg",
+                        sub: "Prospero Store · .zip",
                         version: latestVersions.ps5,
                         icon: Gamepad2,
                         match: clientPlatform.includes("ps5") || clientPlatform.includes("playstation"),
@@ -1620,6 +1755,53 @@ export function AdminSupportTab({
                   })()}
                 </div>
 
+                {(() => {
+                  const resolvedLang: UpdateMsgLang = VALID_QUICK_LANGS.includes(
+                    autoTranslateLang as UpdateMsgLang
+                  )
+                    ? (autoTranslateLang as UpdateMsgLang)
+                    : VALID_QUICK_LANGS.includes(aiDetectedLang as UpdateMsgLang)
+                      ? (aiDetectedLang as UpdateMsgLang)
+                      : "fr";
+                  return (
+                    <div
+                      className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-0.5"
+                      title={`Pass VIP — insertion automatique (${resolvedLang.toUpperCase()})`}
+                    >
+                      <span className="inline-flex items-center gap-1 pl-2 pr-1 text-[10px] font-bold uppercase tracking-wider text-amber-300/90">
+                        <Crown className="h-3 w-3" />
+                        VIP
+                      </span>
+                      {VIP_PASS_QUICK_BUTTONS.map((btn) => (
+                        <button
+                          key={btn.key}
+                          type="button"
+                          onClick={() => {
+                            const msg = buildVipPassActivatedMessage(
+                              btn.key,
+                              resolvedLang,
+                              selected?.platform
+                            );
+                            setReply(msg);
+                            setDraftAlreadyTranslated(
+                              Boolean(autoTranslateLang && resolvedLang === autoTranslateLang)
+                            );
+                            setAiReplyFr(
+                              resolvedLang !== "fr"
+                                ? buildVipPassActivatedMessage(btn.key, "fr", selected?.platform)
+                                : null
+                            );
+                          }}
+                          title={`${btn.title} (${resolvedLang.toUpperCase()})`}
+                          className="rounded-lg border border-amber-400/25 bg-amber-400/12 px-2 py-1 text-[11px] font-semibold text-amber-100 transition hover:border-amber-300/50 hover:bg-amber-400/25 hover:text-white"
+                        >
+                          {btn.label}
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })()}
+
                 {reply.trim() && (
                   <>
                     <button
@@ -1702,6 +1884,7 @@ export function AdminSupportTab({
               </div>
             </div>
 
+            <AdminOfflineReminderBanner />
             <form onSubmit={sendReply} className="mt-2 min-w-0 space-y-2">
               <PendingAttachmentsStrip
                 attachments={pendingAttachments}
@@ -1826,7 +2009,11 @@ export function AdminSupportTab({
               {aiReplyFr && (
                 <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/[0.07] px-3 py-2 text-[11px] leading-relaxed text-emerald-100">
                   <span className="font-bold text-emerald-300">
-                    Aperçu FR du brouillon ({(aiDetectedLang || "").toUpperCase()}) :
+                    Aperçu FR du brouillon
+                    {(autoTranslateLang || aiDetectedLang)
+                      ? ` (${(autoTranslateLang || aiDetectedLang || "").toUpperCase()})`
+                      : ""}{" "}
+                    :
                   </span>{" "}
                   {aiReplyFr}
                 </div>

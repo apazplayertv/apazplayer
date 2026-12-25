@@ -7,6 +7,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { hasVipBoutiqueAccess } from "@/lib/vip-auth";
 import { resolveVipSessionAndDevice } from "@/lib/vip-device";
 import { isVipRegionBlocked } from "@/lib/vip-region";
+import { getVipPassesVisibilityState } from "@/lib/vip-visibility";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,15 +52,27 @@ export async function GET(req: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: "Accès membre requis." }, { status: 401 });
   }
+  const vipVisibility = await getVipPassesVisibilityState();
   if (
     isVipRegionBlocked({
       request: req,
       sessionCode: session.code,
       macAddress: session.macAddress,
+      blockedCountries: vipVisibility.blocked_countries,
     })
   ) {
     return NextResponse.json(
       { error: "Ce catalogue n'est pas disponible dans votre région." },
+      { status: 403 }
+    );
+  }
+  const vipPassesVisible = vipVisibility.visible;
+  if (!vipPassesVisible) {
+    return NextResponse.json(
+      {
+        error: "Les Pass VIP sont temporairement indisponibles.",
+        error_code: "vip_passes_disabled",
+      },
       { status: 403 }
     );
   }
@@ -75,19 +88,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // Require Cloudflare Turnstile unlock (via VipBoutiqueGate) for non-paid free-month sessions
-  if (session.code !== "MASTER" && !isDeviceLicensePaid(effStatus)) {
-    const boutiqueAccess = await hasVipBoutiqueAccess(session);
-    if (!boutiqueAccess) {
-      return NextResponse.json(
-        {
-          error: "Veuillez valider la vérification anti-robot dans l'espace Pass VIP pour ouvrir le catalogue.",
-          error_code: "boutique_unlock_required",
-        },
-        { status: 403 }
-      );
-    }
-  }
+  // Authenticated member session + region block + rate limit protect the catalogue directly.
 
   // Rate limit catalogue access (stops scraping while remaining generous for real users)
   const ip = getClientIp(req);

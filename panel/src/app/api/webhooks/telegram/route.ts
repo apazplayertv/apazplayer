@@ -94,6 +94,7 @@ async function handleQuickCommand(
         "• /brief — Résumé KPI 24h",
         "• /live — Appareils en ligne + dernières connexions (1h)",
         "• /stats — Comparatif conversion par version (24h)",
+        "• /catalogue — Activité catalogue, playlists &amp; synchro V1 (24h)",
         "• /ip — Événements &amp; blocages IP Guard (24h)",
         "• /tickets — Tickets support non lus",
         "• /repondre <code>CODE message</code> — Répondre à un ticket",
@@ -144,7 +145,7 @@ async function handleQuickCommand(
   if (normalized === "/live") {
     const reply = await runTelegramAssistant(
       admin,
-      "Fais-moi un point concis sur les connexions de la dernière heure (pays, version, durée, état live, passage /vip, playlist cloud/locale, pass 1 mois, IP Guard)."
+      "Fais-moi un point concis sur les connexions de la dernière heure (pays, version, ancienneté appareil vs durée session VIP si dispo, état live, passage espace VIP, playlist cloud/locale, synchro multi-appareils, offre +1 mois offert, IP Guard)."
     );
     await sendAssistantReply(reply);
     return true;
@@ -153,9 +154,33 @@ async function handleQuickCommand(
   if (normalized === "/stats") {
     const reply = await runTelegramAssistant(
       admin,
-      "Donne-moi le comparatif de conversion par version d'application sur les dernières 24h (nouveaux, /vip, playlists cloud, sources locales, pass 1 mois)."
+      "Donne-moi le comparatif de conversion par version d'application sur les dernières 24h (nouveaux, espace VIP, playlists cloud, sources locales, offre +1 mois offert)."
     );
     await sendAssistantReply(reply);
+    return true;
+  }
+
+  if (normalized === "/catalogue" || normalized === "/sync") {
+    const reply = await runTelegramAssistant(
+      admin,
+      "Fais-moi un point concis sur l'activité catalogue/playlists des dernières 24h et l'état des comptes de synchronisation multi-appareils V1."
+    );
+    await sendAssistantReply(reply);
+    return true;
+  }
+
+  if (normalized === "/repondre" || normalized === "/reply") {
+    await sendTelegramText({
+      text: [
+        "<b>↩️ Utilisation de /repondre</b>",
+        "",
+        "Indique le code du ticket puis ton message :",
+        "<code>/repondre MEM-12345 Bonjour, votre accès est activé !</code>",
+        "",
+        "<i>Astuce :</i> tu peux aussi directement <b>glisser (Répondre)</b> sur une alerte ticket Telegram — le message est traduit automatiquement.",
+      ].join("\n"),
+      silent: true,
+    });
     return true;
   }
 

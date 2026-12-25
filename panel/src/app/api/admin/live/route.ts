@@ -40,6 +40,8 @@ export interface LiveDeviceEntry {
   is_playing: boolean;
   active_source_type: DeviceActiveSourceType | null;
   inferred_source_type: DeviceActiveSourceType | null;
+  active_playlist_id: string | null;
+  active_playlist_name: string | null;
   online_via: "heartbeat" | "handshake";
   last_active_at: string;
   seconds_ago: number;
@@ -62,6 +64,10 @@ function isMissingHeartbeatColumnError(message: string | undefined): boolean {
   return /last_heartbeat_at|live_state|active_source_type|live_session_started_at/i.test(
     message || ""
   );
+}
+
+function isMissingActivePlaylistColumnError(message: string | undefined): boolean {
+  return /active_playlist_id|active_playlist_name/i.test(message || "");
 }
 
 function inferSourceType(row: {
@@ -94,6 +100,9 @@ export async function GET(request: Request) {
   const cutoff24hIso = new Date(nowMs - 24 * 3_600_000).toISOString();
 
   const fullSelect =
+    "id, app_id, mac_address, member_code, platform, app_version, country_code, city, last_ip, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, note, contact_name, contact_email, last_seen_at, last_heartbeat_at, live_state, active_source_type, active_playlist_id, active_playlist_name, live_session_started_at, created_at";
+
+  const heartbeatOnlySelect =
     "id, app_id, mac_address, member_code, platform, app_version, country_code, city, last_ip, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, note, contact_name, contact_email, last_seen_at, last_heartbeat_at, live_state, active_source_type, live_session_started_at, created_at";
 
   const fallbackSelect =
@@ -124,7 +133,15 @@ export async function GET(request: Request) {
   let rows = ((devicesRes.data || []) as unknown) as Array<Record<string, unknown>>;
 
   if (devicesRes.error) {
-    if (isMissingHeartbeatColumnError(devicesRes.error.message)) {
+    if (isMissingActivePlaylistColumnError(devicesRes.error.message)) {
+      const retry = await admin
+        .from("devices")
+        .select(heartbeatOnlySelect)
+        .gte("last_seen_at", cutoff24hIso)
+        .order("last_seen_at", { ascending: false })
+        .limit(400);
+      rows = ((retry.data || []) as unknown) as Array<Record<string, unknown>>;
+    } else if (isMissingHeartbeatColumnError(devicesRes.error.message)) {
       heartbeatEnabled = false;
       const retry = await admin
         .from("devices")
@@ -338,6 +355,14 @@ export async function GET(request: Request) {
       is_playing: isPlayingState(liveState),
       active_source_type: activeSourceType,
       inferred_source_type: inferredSource,
+      active_playlist_id:
+        typeof raw.active_playlist_id === "string" && raw.active_playlist_id.trim()
+          ? raw.active_playlist_id.trim()
+          : null,
+      active_playlist_name:
+        typeof raw.active_playlist_name === "string" && raw.active_playlist_name.trim()
+          ? raw.active_playlist_name.trim()
+          : null,
       online_via: useHb && lastHeartbeatAt ? "heartbeat" : "handshake",
       last_active_at: lastActiveAt,
       seconds_ago: Math.round(ageMs / 1000),

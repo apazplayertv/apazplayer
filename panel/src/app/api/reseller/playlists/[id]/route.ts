@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { syncAccountPlaylistsFromDevice } from "@/lib/account-sync";
 import { requirePanelUser } from "@/lib/auth";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -21,7 +22,53 @@ export async function DELETE(
     .maybeSingle();
 
   if (!row) {
-    return NextResponse.json({ error: "Playlist introuvable." }, { status: 404 });
+    // Fallback : suppression directe d'une playlist partagée dans account_playlists
+    const { data: syncedRow } = await admin
+      .from("account_playlists")
+      .select("id, account_id")
+      .eq("id", id)
+      .is("deleted_at", null)
+      .maybeSingle();
+
+    if (!syncedRow) {
+      return NextResponse.json({ error: "Playlist introuvable." }, { status: 404 });
+    }
+
+    if (profile.role !== "super_admin") {
+      return NextResponse.json({ error: "Accès refusé." }, { status: 403 });
+    }
+
+    await admin
+      .from("account_playlists")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("account_id", syncedRow.account_id);
+
+    const { data: account } = await admin
+      .from("apaz_accounts")
+      .select("playlists_version")
+      .eq("id", syncedRow.account_id)
+      .maybeSingle();
+    const nextVersion = Number(account?.playlists_version || 0) + 1;
+    await admin
+      .from("apaz_accounts")
+      .update({ playlists_version: nextVersion, updated_at: new Date().toISOString() })
+      .eq("id", syncedRow.account_id);
+
+    const { data: peers } = await admin
+      .from("account_devices")
+      .select("device_id")
+      .eq("account_id", syncedRow.account_id)
+      .eq("sync_enabled", true);
+    const peerIds = (peers || []).map((p) => p.device_id);
+    if (peerIds.length > 0) {
+      await admin
+        .from("devices")
+        .update({ playlists_version: nextVersion })
+        .in("id", peerIds);
+    }
+
+    return NextResponse.json({ ok: true });
   }
 
   const { data: device } = await admin
@@ -42,6 +89,12 @@ export async function DELETE(
     .from("devices")
     .update({ playlists_version: device.playlists_version + 1 })
     .eq("id", device.id);
+
+  try {
+    await syncAccountPlaylistsFromDevice(admin, device.id);
+  } catch {
+    // Fallback silencieux pour ne jamais bloquer la suppression admin/revendeur
+  }
 
   return NextResponse.json({ ok: true });
 }

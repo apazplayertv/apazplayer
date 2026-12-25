@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, ShoppingBag } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, ShieldCheck, ShoppingBag } from "lucide-react";
 import type { PanelLang } from "@/lib/i18n";
 import {
   getLocalizedPortalMultiPack,
@@ -31,62 +31,73 @@ interface VipPassPodiumCarouselProps {
 
 const PODIUM_COPY: Record<
   PanelLang,
-  { prevPass: string; nextPass: string; swipeHint: string }
+  { prevPass: string; nextPass: string; swipeHint: string; trustLine: string }
 > = {
   fr: {
     prevPass: "Offre précédente",
     nextPass: "Offre suivante",
     swipeHint: "← Glissez sur les côtés pour comparer les offres →",
+    trustLine: "0 € débité avant validation · Garantie 14j · PayPal, Carte & Apple Pay",
   },
   en: {
     prevPass: "Previous pass",
     nextPass: "Next pass",
     swipeHint: "← Swipe left or right to compare passes →",
+    trustLine: "€0 charged before confirmation · 14-day guarantee · PayPal, Card & Apple Pay",
   },
   es: {
     prevPass: "Oferta anterior",
     nextPass: "Siguiente oferta",
     swipeHint: "← Desliza hacia los lados para comparar las ofertas →",
+    trustLine: "0 € antes de confirmar · Garantía 14 días · PayPal, Tarjeta y Apple Pay",
   },
   pt: {
     prevPass: "Oferta anterior",
     nextPass: "Próxima oferta",
     swipeHint: "← Deslize para os lados para comparar as ofertas →",
+    trustLine: "0 € antes da confirmação · Garantia 14 dias · PayPal, Cartão e Apple Pay",
   },
   ar: {
     prevPass: "العرض السابق",
     nextPass: "العرض التالي",
     swipeHint: "→ اسحب يميناً أو يساراً لمقارنة العروض ←",
+    trustLine: "0 € قبل التأكيد · ضمان 14 يوماً · PayPal وبطاقة وApple Pay",
   },
   ja: {
     prevPass: "前のパス",
     nextPass: "次のパス",
     swipeHint: "← 左右にスワイプしてパスを比較 →",
+    trustLine: "確認まで請求0€ · 14日間保証 · PayPal / カード / Apple Pay",
   },
   zh: {
     prevPass: "上一个方案",
     nextPass: "下一个方案",
     swipeHint: "← 左右滑动比较方案 →",
+    trustLine: "确认前 0 € 扣款 · 14 天保障 · PayPal、银行卡和 Apple Pay",
   },
   ru: {
     prevPass: "Предыдущий тариф",
     nextPass: "Следующий тариф",
     swipeHint: "← Листайте влево или вправо, чтобы сравнить тарифы →",
+    trustLine: "0 € до подтверждения · Гарантия 14 дней · PayPal, карта и Apple Pay",
   },
   de: {
     prevPass: "Vorheriger Pass",
     nextPass: "Nächster Pass",
     swipeHint: "← Nach links oder rechts wischen, um Pässe zu vergleichen →",
+    trustLine: "0 € vor Bestätigung · 14-Tage-Garantie · PayPal, Karte & Apple Pay",
   },
   it: {
     prevPass: "Offerta precedente",
     nextPass: "Offerta successiva",
     swipeHint: "← Scorri a sinistra o a destra per confrontare i pass →",
+    trustLine: "0 € prima della conferma · Garanzia 14g · PayPal, Carta e Apple Pay",
   },
   nl: {
     prevPass: "Vorige pas",
     nextPass: "Volgende pas",
     swipeHint: "← Veeg naar links of rechts om passen te vergelijken →",
+    trustLine: "€0 vóór bevestiging · 14 dagen garantie · PayPal, kaart & Apple Pay",
   },
 };
 
@@ -124,7 +135,7 @@ export function VipPassPodiumCarousel({
   );
   const defaultIdx = Math.max(
     0,
-    packs.findIndex((p) => p.code === "b2c_pro_20")
+    packs.findIndex((p) => p.code === "b2c_family_5")
   );
   const [activeIndex, setActiveIndex] = useState<number>(defaultIdx);
   const [dragDeltaX, setDragDeltaX] = useState<number>(0);
@@ -346,7 +357,15 @@ export function VipPassPodiumCarousel({
         <div className="text-[10.5px] font-medium uppercase tracking-[0.22em] text-[#8ba3be]">
           {activePack.productTag}
         </div>
-        <h3 className="mt-1 text-2xl font-black uppercase italic tracking-tight text-white sm:text-4xl">
+        <h3
+          className={`mt-1 text-2xl font-black uppercase italic tracking-tight sm:text-4xl ${
+            activePack.code === "b2c_pro_20"
+              ? "text-amber-300"
+              : activePack.code === "b2c_home_10"
+                ? "text-sky-300"
+                : "text-[#7dede5]"
+          }`}
+        >
           {activePack.shortLabel}
         </h3>
 
@@ -400,6 +419,7 @@ export function VipPassPodiumCarousel({
                 currency: activePack.currency,
                 isLicense: false,
               });
+              onOpenCart();
             }}
             className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-xs font-bold tracking-wide transition sm:w-auto ${
               activePack.highlighted
@@ -431,7 +451,12 @@ export function VipPassPodiumCarousel({
           </button>
         )}
 
-        <p className="mt-3 text-[11px] text-[#7e96b0]">
+        <p className="mt-3 inline-flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-medium text-emerald-200/90">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+          <span>{copy.trustLine}</span>
+        </p>
+
+        <p className="mt-2 text-[11px] text-[#7e96b0]">
           {copy.swipeHint}
         </p>
       </div>

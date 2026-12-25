@@ -8,7 +8,9 @@ import type { DeviceRow } from "@/lib/types";
 import { deriveDeviceMemberCode } from "@/lib/vip-auth";
 import { backfillMissingMemberCodes } from "@/lib/vip-device";
 import { detectReviewBot } from "@/lib/review-bot-detector";
+import { isStripeConfigured, retrieveStripeCheckoutSession } from "@/lib/payments/stripe";
 import { resolveVipPassMaps } from "@/lib/vip-pass";
+import { getVipPassesVisibilityState } from "@/lib/vip-visibility";
 
 export async function GET(request: Request) {
   const auth = await requirePanelUser(["super_admin"]);
@@ -27,6 +29,7 @@ export async function GET(request: Request) {
     paymentsRes,
     pendingPaymentsRes,
     pendingStripePaymentsRes,
+    refundedPaymentsRes,
     vouchersRes,
     plansRes,
     appsRes,
@@ -38,6 +41,7 @@ export async function GET(request: Request) {
     vipBonusActiveRes,
     vipBonusFollowupRes,
     vipBonusFollowupAuditsRes,
+    vipPassesVisibilityState,
   ] = await Promise.all([
     admin
       .from("devices")
@@ -78,6 +82,14 @@ export async function GET(request: Request) {
       .eq("status", "pending")
       .order("created_at", { ascending: false })
       .limit(30),
+    admin
+      .from("payments")
+      .select(
+        "id, provider, kind, amount_cents, currency, status, credits_amount, device_id, reseller_id, customer_email, metadata, created_at, completed_at"
+      )
+      .eq("status", "refunded")
+      .order("created_at", { ascending: false })
+      .limit(100),
     admin
       .from("vouchers")
       .select("id, code, app_id, plan, redeemed_by_device_id, redeemed_at, expires_at, note, created_at")
@@ -159,6 +171,7 @@ export async function GET(request: Request) {
       ])
       .order("created_at", { ascending: false })
       .limit(250),
+    getVipPassesVisibilityState(admin),
   ]);
 
   // Aggregate VIP member logins per device (by target_id and by MAC)
@@ -487,8 +500,38 @@ export async function GET(request: Request) {
       );
     }
     const extraResults = await Promise.all(extraQueries);
+    const extraDevices: Array<Record<string, unknown>> = [];
+    const extraDeviceIdsToCount: string[] = [];
+    const extraSeenIds = new Set<string>();
     for (const res of extraResults) {
       for (const raw of (res.data || []) as Array<Record<string, unknown>>) {
+        const extraId = String(raw.id || "");
+        if (!extraId || extraSeenIds.has(extraId)) continue;
+        extraSeenIds.add(extraId);
+        extraDevices.push(raw);
+        if (!playlistCounts.has(extraId)) {
+          extraDeviceIdsToCount.push(extraId);
+        }
+      }
+    }
+    if (extraDeviceIdsToCount.length > 0) {
+      const chunkSize = 150;
+      const extraChunks: string[][] = [];
+      for (let i = 0; i < extraDeviceIdsToCount.length; i += chunkSize) {
+        extraChunks.push(extraDeviceIdsToCount.slice(i, i + chunkSize));
+      }
+      const extraPlResults = await Promise.all(
+        extraChunks.map((ids) =>
+          admin.from("device_playlists").select("device_id").in("device_id", ids)
+        )
+      );
+      for (const chunkRes of extraPlResults) {
+        for (const row of chunkRes.data || []) {
+          playlistCounts.set(row.device_id, (playlistCounts.get(row.device_id) || 0) + 1);
+        }
+      }
+    }
+    for (const raw of extraDevices) {
         const d = raw as unknown as DeviceRow;
         const eff = computeEffectiveLicense(d, now);
         const vipInfo =
@@ -525,7 +568,6 @@ export async function GET(request: Request) {
         if (enriched.mac_address && !deviceByMac.has(enriched.mac_address.toUpperCase())) {
           deviceByMac.set(enriched.mac_address.toUpperCase(), enriched);
         }
-      }
     }
   }
 
@@ -585,7 +627,57 @@ export async function GET(request: Request) {
     };
   });
 
-  const enrichedPendingStripePayments = (pendingStripePaymentsRes.data || []).map((p) => {
+  const rawPendingStripe = pendingStripePaymentsRes.data || [];
+  const stripeInspectMap = new Map<
+    string,
+    {
+      stripe_state: "requires_action" | "processing" | "open_no_intent" | "expired" | "unknown";
+      stripe_payment_intent_id: string | null;
+      stripe_expires_at: string | null;
+      stripe_email: string | null;
+      stripe_error_code: string | null;
+    }
+  >();
+
+  if (isStripeConfigured() && rawPendingStripe.length > 0) {
+    const toInspect = rawPendingStripe
+      .filter((p) => typeof p.provider_order_id === "string" && p.provider_order_id.startsWith("cs_"))
+      .slice(0, 15);
+    await Promise.allSettled(
+      toInspect.map(async (p) => {
+        const orderId = p.provider_order_id as string;
+        try {
+          const insp = await retrieveStripeCheckoutSession(orderId);
+          let stripe_state:
+            | "requires_action"
+            | "processing"
+            | "open_no_intent"
+            | "expired"
+            | "unknown" = "unknown";
+          if (insp.status === "expired") {
+            stripe_state = "expired";
+          } else if (insp.paymentIntentStatus === "requires_action") {
+            stripe_state = "requires_action";
+          } else if (insp.paymentIntentStatus === "processing") {
+            stripe_state = "processing";
+          } else if (insp.status === "open" && !insp.paymentIntentId) {
+            stripe_state = "open_no_intent";
+          }
+          stripeInspectMap.set(p.id, {
+            stripe_state,
+            stripe_payment_intent_id: insp.paymentIntentId,
+            stripe_expires_at: insp.expiresAt,
+            stripe_email: insp.customerEmail,
+            stripe_error_code: insp.lastErrorCode,
+          });
+        } catch {
+          // Keep default unknown state if Stripe lookup fails
+        }
+      })
+    );
+  }
+
+  const enrichedPendingStripePayments = rawPendingStripe.map((p) => {
     const meta = (p.metadata || {}) as Record<string, unknown>;
     const dev = p.device_id ? deviceById.get(p.device_id) : undefined;
     const mac =
@@ -594,8 +686,10 @@ export async function GET(request: Request) {
     const resellerName =
       (p.reseller_id ? resellerNameById.get(p.reseller_id) : null) ||
       (typeof meta.reseller_name === "string" ? meta.reseller_name : null);
+    const insp = stripeInspectMap.get(p.id);
     const email =
       p.customer_email ||
+      insp?.stripe_email ||
       (typeof meta.contact_email === "string" ? meta.contact_email : null) ||
       dev?.contact_email ||
       null;
@@ -612,6 +706,39 @@ export async function GET(request: Request) {
       device_platform: dev?.platform || null,
       device_effective_status: dev?.effective_status || null,
       pack_label: typeof meta.pack_label === "string" ? meta.pack_label : null,
+      stripe_state: insp?.stripe_state || "unknown",
+      stripe_payment_intent_id: insp?.stripe_payment_intent_id || null,
+      stripe_expires_at: insp?.stripe_expires_at || null,
+      stripe_error_code: insp?.stripe_error_code || null,
+    };
+  });
+
+  const enrichedRefundedPayments = (refundedPaymentsRes.data || []).map((p) => {
+    const meta = (p.metadata || {}) as Record<string, unknown>;
+    const metaMac = typeof meta.mac_address === "string" ? meta.mac_address.trim() : null;
+    const matchedDevice =
+      (p.device_id ? deviceById.get(p.device_id) : undefined) ||
+      (metaMac ? deviceByMac.get(metaMac.toUpperCase()) : undefined) ||
+      null;
+    const mac = matchedDevice?.mac_address || metaMac;
+    const resellerName = p.reseller_id ? resellerNameById.get(p.reseller_id) || null : null;
+    const customerName =
+      (typeof meta.customer_name === "string" && meta.customer_name.trim() ? meta.customer_name.trim() : null) ||
+      (typeof meta.contact_name === "string" && meta.contact_name.trim() ? meta.contact_name.trim() : null) ||
+      matchedDevice?.contact_name ||
+      null;
+    return {
+      ...p,
+      customer_name: customerName,
+      device_id: matchedDevice?.id || p.device_id || null,
+      mac_address: mac,
+      device_country_code: matchedDevice?.country_code || null,
+      device_city: matchedDevice?.city || null,
+      device_platform: matchedDevice?.platform || null,
+      device_effective_status: matchedDevice?.effective_status || null,
+      reseller_name: resellerName,
+      refunded_at: typeof meta.refunded_at === "string" ? meta.refunded_at : null,
+      manual_refund: Boolean(meta.manual_refund),
     };
   });
 
@@ -854,9 +981,11 @@ export async function GET(request: Request) {
     payments: enrichedPayments,
     pending_payments: enrichedPendingPayments,
     pending_stripe_payments: enrichedPendingStripePayments,
+    refunded_payments: enrichedRefundedPayments,
     vip_orders: vipOrders,
     vip_bonus_claims: enrichedBonusClaims,
     vip_bonus_followups: vipBonusFollowups,
+    vip_passes_visibility: vipPassesVisibilityState,
     vouchers: (vouchersRes.data || []).map((v) => {
       const dev = v.redeemed_by_device_id ? deviceById.get(v.redeemed_by_device_id) : undefined;
       return {

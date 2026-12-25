@@ -66,9 +66,11 @@ test("isFollowupDue prevents duplicate send for same cycle, but allows after 24h
   );
 });
 
-test("hasActiveLongerVipPass skips 3m/6m/12m upgrades but not 24h or null", () => {
+test("hasActiveLongerVipPass skips 1m/3m/6m/12m upgrades but not 24h, 48h or null", () => {
   assert.equal(hasActiveLongerVipPass(null), false);
   assert.equal(hasActiveLongerVipPass({ plan: "24h" }), false);
+  assert.equal(hasActiveLongerVipPass({ plan: "48h" }), false);
+  assert.equal(hasActiveLongerVipPass({ plan: "1m" }), true);
   assert.equal(hasActiveLongerVipPass({ plan: "3m" }), true);
   assert.equal(hasActiveLongerVipPass({ plan: "6m" }), true);
   assert.equal(hasActiveLongerVipPass({ plan: "12m" }), true);

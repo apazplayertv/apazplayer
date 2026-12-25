@@ -15,6 +15,526 @@ import {
   sendVipPassValidatedEmail,
 } from "../welcome-email";
 
+function buildMultiDeviceVouchersEmail(params: {
+  lang?: string | null;
+  countryCode?: string | null;
+  voucherCodes: string[];
+  packLabel?: string | null;
+  macAddress: string;
+}) {
+  const locale = normalizeMailLocale(params.lang, params.countryCode);
+  const count = params.voucherCodes.length;
+  const codesList = params.voucherCodes.map((code, idx) => `${idx + 1}. ${code}`);
+  const plural = count > 1;
+  const pack = (params.packLabel || "").trim();
+  const mac = params.macAddress;
+
+  switch (locale) {
+    case "de":
+      return {
+        locale,
+        subject: `Ihre ${count} ApazPlayer-Aktivierungscodes — ${pack || "Multi-Geräte-Paket"}`,
+        badge: "MULTI-GERÄTE-PAKET",
+        headline: `Ihre ${count} Lebenslang-Aktivierungscodes`,
+        ctaLabel: "Mein ApazPlayer-Portal öffnen",
+        text: [
+          "Vielen Dank für Ihre ApazPlayer-Bestellung!",
+          "",
+          `Angebot: ${pack || "Multi-Geräte-Paket"}`,
+          `1. aktiviertes Gerät (MAC): ${mac}`,
+          "",
+          `Hier sind Ihre ${count} Lebenslang-Aktivierungscodes (nutzbar auf Android, Fire Stick, Windows, Samsung, LG und PS5):`,
+          "",
+          ...codesList,
+          "",
+          "So verwenden Sie die Codes:",
+          "Verbinden Sie jedes neue Gerät unter https://panel.apazplayer.com/portal mit seiner MAC-Adresse und seinem Schlüssel und geben Sie dann einfach einen der obigen Codes unter „Aktivierungscode“ ein.",
+        ].join("\n"),
+      };
+    case "en":
+      return {
+        locale,
+        subject: `Your ${count} ApazPlayer activation code${plural ? "s" : ""} — ${pack || "Multi-Device Pack"}`,
+        badge: "MULTI-DEVICE PACK",
+        headline: `Your ${count} Lifetime activation code${plural ? "s" : ""}`,
+        ctaLabel: "Open my ApazPlayer Portal",
+        text: [
+          "Thank you for your ApazPlayer order!",
+          "",
+          `Offer: ${pack || "Multi-Device Pack"}`,
+          `1st activated device (MAC): ${mac}`,
+          "",
+          `Here are your ${count} Lifetime activation code${plural ? "s" : ""} (usable on Android, Fire Stick, Windows, Samsung, LG and PS5):`,
+          "",
+          ...codesList,
+          "",
+          "How to use them:",
+          "Connect each new device at https://panel.apazplayer.com/portal with its MAC address and key, then simply enter one of the codes above in “Activation Code”.",
+        ].join("\n"),
+      };
+    case "es":
+      return {
+        locale,
+        subject: `Tus ${count} código${plural ? "s" : ""} de activación ApazPlayer — ${pack || "Pack Multidispositivo"}`,
+        badge: "PACK MULTIDISPOSITIVO",
+        headline: `Tus ${count} código${plural ? "s" : ""} de activación De por vida`,
+        ctaLabel: "Abrir mi Portal ApazPlayer",
+        text: [
+          "¡Gracias por tu pedido de ApazPlayer!",
+          "",
+          `Oferta: ${pack || "Pack Multidispositivo"}`,
+          `1.er dispositivo activado (MAC): ${mac}`,
+          "",
+          `Aquí tienes tus ${count} código${plural ? "s" : ""} de activación De por vida (válidos en Android, Fire Stick, Windows, Samsung, LG y PS5):`,
+          "",
+          ...codesList,
+          "",
+          "Cómo usarlos:",
+          "Conecta cada nuevo dispositivo en https://panel.apazplayer.com/portal con su dirección MAC y clave, y luego introduce uno de los códigos anteriores en « Código de activación ».",
+        ].join("\n"),
+      };
+    case "pt":
+      return {
+        locale,
+        subject: `Seus ${count} código${plural ? "s" : ""} de ativação ApazPlayer — ${pack || "Pacote Multi-Aparelhos"}`,
+        badge: "PACOTE MULTI-APARELHOS",
+        headline: `Seus ${count} código${plural ? "s" : ""} de ativação Vitalícios`,
+        ctaLabel: "Abrir meu Portal ApazPlayer",
+        text: [
+          "Obrigado pelo seu pedido ApazPlayer!",
+          "",
+          `Oferta: ${pack || "Pacote Multi-Aparelhos"}`,
+          `1.º aparelho ativado (MAC): ${mac}`,
+          "",
+          `Aqui estão seus ${count} código${plural ? "s" : ""} de ativação Vitalícios (utilizáveis no Android, Fire Stick, Windows, Samsung, LG e PS5):`,
+          "",
+          ...codesList,
+          "",
+          "Como usar:",
+          "Conecte cada novo aparelho em https://panel.apazplayer.com/portal com seu endereço MAC e chave, depois insira um dos códigos acima em « Código de ativação ».",
+        ].join("\n"),
+      };
+    case "it":
+      return {
+        locale,
+        subject: `I tuoi ${count} codic${plural ? "i" : "e"} di attivazione ApazPlayer — ${pack || "Pacchetto Multi-Dispositivo"}`,
+        badge: "PACCHETTO MULTI-DISPOSITIVO",
+        headline: `I tuoi ${count} codic${plural ? "i" : "e"} di attivazione A Vita`,
+        ctaLabel: "Apri il mio Portale ApazPlayer",
+        text: [
+          "Grazie per il tuo ordine ApazPlayer!",
+          "",
+          `Offerta: ${pack || "Pacchetto Multi-Dispositivo"}`,
+          `1° dispositivo attivato (MAC): ${mac}`,
+          "",
+          `Ecco i tuoi ${count} codic${plural ? "i" : "e"} di attivazione A Vita (utilizzabili su Android, Fire Stick, Windows, Samsung, LG e PS5):`,
+          "",
+          ...codesList,
+          "",
+          "Come usarli:",
+          "Collega ogni nuovo dispositivo su https://panel.apazplayer.com/portal con il suo indirizzo MAC e la sua chiave, poi inserisci uno dei codici sopra in « Codice di attivazione ».",
+        ].join("\n"),
+      };
+    case "nl":
+      return {
+        locale,
+        subject: `Je ${count} ApazPlayer-activatiecode${plural ? "s" : ""} — ${pack || "Multi-Apparaatpakket"}`,
+        badge: "MULTI-APPARAATPAKKET",
+        headline: `Je ${count} Levenslange activatiecode${plural ? "s" : ""}`,
+        ctaLabel: "Open mijn ApazPlayer-portaal",
+        text: [
+          "Bedankt voor je ApazPlayer-bestelling!",
+          "",
+          `Aanbieding: ${pack || "Multi-Apparaatpakket"}`,
+          `1e geactiveerde apparaat (MAC): ${mac}`,
+          "",
+          `Hier zijn je ${count} Levenslange activatiecode${plural ? "s" : ""} (bruikbaar op Android, Fire Stick, Windows, Samsung, LG en PS5):`,
+          "",
+          ...codesList,
+          "",
+          "Zo gebruik je ze:",
+          "Koppel elk nieuw apparaat op https://panel.apazplayer.com/portal met zijn MAC-adres en sleutel en vul daarna een van de bovenstaande codes in bij « Activatiecode ».",
+        ].join("\n"),
+      };
+    case "ar":
+      return {
+        locale,
+        subject: `رموز تفعيل ApazPlayer الخاصة بك (${count}) — ${pack || "باقة الأجهزة المتعددة"}`,
+        badge: "باقة الأجهزة المتعددة",
+        headline: `رموز التفعيل مدى الحياة الخاصة بك (${count})`,
+        ctaLabel: "افتح بوابة ApazPlayer الخاصة بي",
+        text: [
+          "شكراً لطلبك من ApazPlayer!",
+          "",
+          `العرض: ${pack || "باقة الأجهزة المتعددة"}`,
+          `أول جهاز مفعّل (MAC): ${mac}`,
+          "",
+          `إليك رموز التفعيل مدى الحياة الخاصة بك (${count}) (صالحة لأجهزة Android و Fire Stick و Windows و Samsung و LG و PS5):`,
+          "",
+          ...codesList,
+          "",
+          "طريقة الاستخدام:",
+          "اربط كل جهاز جديد عبر https://panel.apazplayer.com/portal باستخدام عنوان MAC والمفتاح الخاص به، ثم أدخل أحد الرموز أعلاه في خانة « رمز التفعيل ».",
+        ].join("\n"),
+      };
+    case "ja":
+      return {
+        locale,
+        subject: `ApazPlayer アクティベーションコード（${count}件）— ${pack || "マルチデバイスパック"}`,
+        badge: "マルチデバイスパック",
+        headline: `永久ライセンス用アクティベーションコード（${count}件）`,
+        ctaLabel: "ApazPlayer ポータルを開く",
+        text: [
+          "ApazPlayer をご注文いただきありがとうございます！",
+          "",
+          `プラン：${pack || "マルチデバイスパック"}`,
+          `1台目の有効化デバイス（MAC）：${mac}`,
+          "",
+          `以下は ${count} 件の永久ライセンス用アクティベーションコードです（Android / Fire Stick / Windows / Samsung / LG / PS5 で利用可能）：`,
+          "",
+          ...codesList,
+          "",
+          "ご利用方法：",
+          "新しいデバイスを https://panel.apazplayer.com/portal に MAC アドレスとキーで接続し、「アクティベーションコード」欄に上記コードのいずれかを入力してください。",
+        ].join("\n"),
+      };
+    case "zh":
+      return {
+        locale,
+        subject: `您的 ${count} 个 ApazPlayer 激活码 — ${pack || "多设备套装"}`,
+        badge: "多设备套装",
+        headline: `您的 ${count} 个终身版激活码`,
+        ctaLabel: "打开我的 ApazPlayer 门户",
+        text: [
+          "感谢您订购 ApazPlayer！",
+          "",
+          `套餐：${pack || "多设备套装"}`,
+          `首个已激活设备（MAC）：${mac}`,
+          "",
+          `以下是您的 ${count} 个终身版激活码（适用于 Android、Fire Stick、Windows、Samsung、LG 和 PS5）：`,
+          "",
+          ...codesList,
+          "",
+          "使用方法：",
+          "在 https://panel.apazplayer.com/portal 使用新设备的 MAC 地址和密钥连接后，在「激活码」栏中输入以上任意一个激活码即可。",
+        ].join("\n"),
+      };
+    case "ru":
+      return {
+        locale,
+        subject: `Ваши ${count} код${plural ? "а" : ""} активации ApazPlayer — ${pack || "Пакет для нескольких устройств"}`,
+        badge: "ПАКЕТ ДЛЯ НЕСКОЛЬКИХ УСТРОЙСТВ",
+        headline: `Ваши ${count} код${plural ? "а" : ""} пожизненной активации`,
+        ctaLabel: "Открыть мой портал ApazPlayer",
+        text: [
+          "Спасибо за ваш заказ ApazPlayer!",
+          "",
+          `Предложение: ${pack || "Пакет для нескольких устройств"}`,
+          `1-е активированное устройство (MAC): ${mac}`,
+          "",
+          `Вот ваши ${count} код${plural ? "а" : ""} пожизненной активации (подходят для Android, Fire Stick, Windows, Samsung, LG и PS5):`,
+          "",
+          ...codesList,
+          "",
+          "Как использовать:",
+          "Подключите каждое новое устройство на https://panel.apazplayer.com/portal с его MAC-адресом и ключом, затем введите один из указанных выше кодов в поле «Код активации».",
+        ].join("\n"),
+      };
+    default:
+      return {
+        locale: "fr" as const,
+        subject: `Vos ${count} codes d'activation ApazPlayer — ${pack || "Pack Multi-Appareils"}`,
+        badge: "PACK MULTI-APPAREILS",
+        headline: `Vos ${count} codes d'activation À Vie`,
+        ctaLabel: "Ouvrir mon Portail ApazPlayer",
+        text: [
+          "Merci pour votre commande ApazPlayer !",
+          "",
+          `Offre : ${pack || "Pack Multi-Appareils"}`,
+          `1er appareil activé (MAC) : ${mac}`,
+          "",
+          `Voici vos ${count} codes d'activation À Vie (utilisables sur Android, Fire Stick, Windows, Samsung, LG et PS5) :`,
+          "",
+          ...codesList,
+          "",
+          "Comment les utiliser :",
+          "Connectez chaque nouvel appareil sur https://panel.apazplayer.com/portal avec son adresse MAC et sa clé, puis saisissez simplement l'un des codes ci-dessus dans « Code d'activation ».",
+        ].join("\n"),
+      };
+  }
+}
+
+function buildLicenseActivatedMemberMessage(params: {
+  lang?: string | null;
+  countryCode?: string | null;
+  isLifetime: boolean;
+  voucherCodes: string[];
+  contactName?: string | null;
+}): { subject: string; body: string } {
+  const locale = normalizeMailLocale(params.lang, params.countryCode);
+  const name = (params.contactName || "").trim();
+  const count = params.voucherCodes.length;
+  const plural = count > 1;
+  const codesList = params.voucherCodes.map((code, idx) => `${idx + 1}. ${code}`);
+  const isLifetime = params.isLifetime;
+
+  switch (locale) {
+    case "de":
+      return {
+        subject: isLifetime
+          ? "Lebenslang-Lizenz aktiviert + 3 Gratis-Schlüssel"
+          : "1-Jahres-Lizenz aktiviert + 1 Gratis-Schlüssel",
+        body: [
+          `${name ? `Hallo ${name}` : "Hallo"} 👋`,
+          "",
+          `Vielen Dank! Ihre ApazPlayer ${isLifetime ? "Lebenslang-Lizenz" : "1-Jahres-Lizenz"} ist jetzt auf diesem Gerät aktiv.`,
+          "✅ Unbegrenzte Playlists + lokales Hinzufügen (Privatmodus) freigeschaltet.",
+          ...(count > 0
+            ? [
+                "",
+                `🔑 Ihre ${count} Bonus-Schlüssel für weitere Geräte (Windows, Android, Android TV, PS5, Smart TV…):`,
+                ...codesList,
+              ]
+            : []),
+          "",
+          isLifetime
+            ? "🎁 Diskreter Vorteil für Lebenslang-Mitglieder: Ihr privater Zugang zum VIP-Pass-Katalog ist freigeschaltet und ein VIP-Willkommensbonus wartet auf Sie — antworten Sie einfach auf diese Nachricht, um ihn anzufordern (unser Team richtet ihn manuell ein, sobald es Ihre Anfrage bearbeitet)."
+            : "🎁 Diskreter Mitgliedervorteil: Ihr privater Zugang zum VIP-Pass-Katalog ist jetzt freigeschaltet (inklusive einem kostenlosen 24-Stunden-VIP-Flash-Test direkt in Ihrem Mitgliederbereich).",
+        ].join("\n"),
+      };
+    case "en":
+      return {
+        subject: isLifetime
+          ? "Lifetime License activated + 3 free keys"
+          : "1-Year License activated + 1 free key",
+        body: [
+          `${name ? `Hello ${name}` : "Hello"} 👋`,
+          "",
+          `Thank you! Your ApazPlayer ${isLifetime ? "Lifetime License" : "1-Year License"} is now active on this device.`,
+          "✅ Unlimited playlists + local upload (Private Mode) unlocked.",
+          ...(count > 0
+            ? [
+                "",
+                `🔑 Your ${count} multi-device bonus key${plural ? "s" : ""} (Windows, Android, Android TV, PS5, Smart TV…):`,
+                ...codesList,
+              ]
+            : []),
+          "",
+          isLifetime
+            ? "🎁 Discreet Lifetime Member perk: your private access to the VIP Pass Catalog is unlocked and a VIP welcome bonus is waiting for you — simply reply to this message to request it (our team will review and set it up manually once processed)."
+            : "🎁 Discreet Member perk: your private access to the VIP Pass Catalog is now unlocked (with a free 24h VIP Flash trial available directly from your Member Area).",
+        ].join("\n"),
+      };
+    case "es":
+      return {
+        subject: isLifetime
+          ? "Licencia De por vida activada + 3 claves gratis"
+          : "Licencia 1 Año activada + 1 clave gratis",
+        body: [
+          `${name ? `Hola ${name}` : "Hola"} 👋`,
+          "",
+          `¡Gracias! Tu ${isLifetime ? "Licencia De por vida" : "Licencia 1 Año"} de ApazPlayer ya está activa en este dispositivo.`,
+          "✅ Playlists ilimitadas + carga local (Modo Privado) desbloqueados.",
+          ...(count > 0
+            ? [
+                "",
+                `🔑 Tus ${count} clave${plural ? "s" : ""} extra multidispositivo (Windows, Android, Android TV, PS5, Smart TV…):`,
+                ...codesList,
+              ]
+            : []),
+          "",
+          isLifetime
+            ? "🎁 Ventaja discreta Miembro De por vida: tu acceso privado al Catálogo Pase VIP está desbloqueado y te espera un bono VIP de bienvenida — responde simplemente a este mensaje para solicitarlo (nuestro equipo lo configurará manualmente en cuanto gestione tu solicitud)."
+            : "🎁 Ventaja discreta Miembro: tu acceso privado al Catálogo Pase VIP ya está desbloqueado (con una prueba VIP Flash 24h gratis directamente desde tu Espacio Miembro).",
+        ].join("\n"),
+      };
+    case "pt":
+      return {
+        subject: isLifetime
+          ? "Licença Vitalícia ativada + 3 chaves grátis"
+          : "Licença 1 Ano ativada + 1 chave grátis",
+        body: [
+          `${name ? `Olá ${name}` : "Olá"} 👋`,
+          "",
+          `Obrigado! Sua ${isLifetime ? "Licença Vitalícia" : "Licença 1 Ano"} ApazPlayer já está ativa neste aparelho.`,
+          "✅ Playlists ilimitadas + adição local (Modo Privado) desbloqueados.",
+          ...(count > 0
+            ? [
+                "",
+                `🔑 Suas ${count} chave${plural ? "s" : ""} bônus multi-aparelhos (Windows, Android, Android TV, PS5, Smart TV…):`,
+                ...codesList,
+              ]
+            : []),
+          "",
+          isLifetime
+            ? "🎁 Benefício discreto Membro Vitalício: seu acesso privado ao Catálogo Passe VIP está desbloqueado e um bônus VIP de boas-vindas espera por você — basta responder a esta mensagem para solicitá-lo (nossa equipe irá analisar e configurar manualmente assim que atender seu pedido)."
+            : "🎁 Benefício discreto Membro: seu acesso privado ao Catálogo Passe VIP já está desbloqueado (com um teste VIP Flash 24h grátis diretamente na sua Área de Membro).",
+        ].join("\n"),
+      };
+    case "it":
+      return {
+        subject: isLifetime
+          ? "Licenza A Vita attivata + 3 chiavi omaggio"
+          : "Licenza 1 Anno attivata + 1 chiave omaggio",
+        body: [
+          `${name ? `Ciao ${name}` : "Ciao"} 👋`,
+          "",
+          `Grazie! La tua ${isLifetime ? "Licenza A Vita" : "Licenza 1 Anno"} ApazPlayer è ora attiva su questo dispositivo.`,
+          "✅ Playlist illimitate + aggiunta locale (Modalità Privata) sbloccati.",
+          ...(count > 0
+            ? [
+                "",
+                `🔑 Le tue ${count} chiav${plural ? "i" : "e"} bonus multi-dispositivo (Windows, Android, Android TV, PS5, Smart TV…):`,
+                ...codesList,
+              ]
+            : []),
+          "",
+          isLifetime
+            ? "🎁 Vantaggio discreto Membro A Vita: il tuo accesso privato al Catalogo Pass VIP è sbloccato e un bonus VIP di benvenuto ti aspetta — rispondi semplicemente a questo messaggio per richiederlo (il nostro team lo configurerà manualmente non appena avrà preso in carico la richiesta)."
+            : "🎁 Vantaggio discreto Membro: il tuo accesso privato al Catalogo Pass VIP è ora sbloccato (con una prova VIP Flash 24h gratuita direttamente dalla tua Area Membri).",
+        ].join("\n"),
+      };
+    case "nl":
+      return {
+        subject: isLifetime
+          ? "Levenslange licentie geactiveerd + 3 gratis sleutels"
+          : "1-jarig abonnement geactiveerd + 1 gratis sleutel",
+        body: [
+          `${name ? `Hallo ${name}` : "Hallo"} 👋`,
+          "",
+          `Bedankt! Je ApazPlayer ${isLifetime ? "Levenslange licentie" : "1-jarige licentie"} is nu actief op dit apparaat.`,
+          "✅ Onbeperkte playlists + lokaal toevoegen (Privémodus) ontgrendeld.",
+          ...(count > 0
+            ? [
+                "",
+                `🔑 Je ${count} bonussleutel${plural ? "s" : ""} voor meerdere apparaten (Windows, Android, Android TV, PS5, Smart TV…):`,
+                ...codesList,
+              ]
+            : []),
+          "",
+          isLifetime
+            ? "🎁 Discreet voordeel voor Levenslang-leden: je privétoegang tot de VIP-pas-catalogus is ontgrendeld en er staat een VIP-welkomstbonus voor je klaar — reageer gewoon op dit bericht om hem aan te vragen (ons team stelt hem handmatig in zodra we je aanvraag hebben verwerkt)."
+            : "🎁 Discreet ledenvoordeel: je privétoegang tot de VIP-pas-catalogus is nu ontgrendeld (met een gratis VIP Flash-proefperiode van 24 uur direct in je Ledenomgeving).",
+        ].join("\n"),
+      };
+    case "ar":
+      return {
+        subject: isLifetime
+          ? "تم تفعيل الترخيص مدى الحياة + 3 مفاتيح مجانية"
+          : "تم تفعيل ترخيص السنة الواحدة + مفتاح مجاني واحد",
+        body: [
+          `${name ? `مرحباً ${name}` : "مرحباً"} 👋`,
+          "",
+          `شكراً لك! تم تفعيل ${isLifetime ? "الترخيص مدى الحياة" : "ترخيص السنة الواحدة"} من ApazPlayer الآن على هذا الجهاز.`,
+          "✅ تم فتح قوائم التشغيل غير المحدودة + الإضافة المحلية (الوضع الخاص).",
+          ...(count > 0
+            ? [
+                "",
+                `🔑 مفاتيحك الإضافية المجانية لعدة أجهزة (${count}) (Windows و Android و Android TV و PS5 و Smart TV…):`,
+                ...codesList,
+              ]
+            : []),
+          "",
+          isLifetime
+            ? "🎁 ميزة حصرية لعضو مدى الحياة: تم فتح وصولك الخاص إلى كتالوج باقات VIP وبانتظارك مكافأة ترحيبية VIP — فقط رد على هذه الرسالة لطلبها (سيقوم فريقنا بمراجعتها وإعدادها يدوياً فور استلام طلبك)."
+            : "🎁 ميزة حصرية للأعضاء: تم فتح وصولك الخاص إلى كتالوج باقات VIP الآن (مع تجربة VIP Flash مجانية لمدة 24 ساعة مباشرة من مساحة الأعضاء الخاصة بك).",
+        ].join("\n"),
+      };
+    case "ja":
+      return {
+        subject: isLifetime
+          ? "永久ライセンス有効化完了＋無料キー3本進呈"
+          : "1年間ライセンス有効化完了＋無料キー1本進呈",
+        body: [
+          `${name ? `${name} 様` : "こんにちは"} 👋`,
+          "",
+          `ありがとうございます！このデバイスで ApazPlayer ${isLifetime ? "永久ライセンス" : "1年間ライセンス"} が有効になりました。`,
+          "✅ 無制限プレイリスト＋ローカル追加（プライベートモード）が解放されました。",
+          ...(count > 0
+            ? [
+                "",
+                `🔑 マルチデバイス用ボーナスキー ${count} 本（Windows / Android / Android TV / PS5 / Smart TV…）：`,
+                ...codesList,
+              ]
+            : []),
+          "",
+          isLifetime
+            ? "🎁 永久会員限定特典：VIP パスカタログへのプライベートアクセスが解放され、VIP ウェルカムボーナスもご用意しております。このメッセージに返信してリクエストしてください（担当チームが確認次第、手動で設定いたします）。"
+            : "🎁 会員限定特典：VIP パスカタログへのプライベートアクセスが解放されました（メンバーエリアから 24 時間無料の VIP Flash トライアルをお試しいただけます）。",
+        ].join("\n"),
+      };
+    case "zh":
+      return {
+        subject: isLifetime
+          ? "终身版许可证已激活 + 赠送 3 个激活密钥"
+          : "1年期许可证已激活 + 赠送 1 个激活密钥",
+        body: [
+          `${name ? `${name}，您好` : "您好"} 👋`,
+          "",
+          `感谢您！您的 ApazPlayer ${isLifetime ? "终身版许可证" : "1年期许可证"} 现已在此设备上激活。`,
+          "✅ 无限播放列表 + 本地添加（隐私模式）已解锁。",
+          ...(count > 0
+            ? [
+                "",
+                `🔑 您的 ${count} 个多设备赠送密钥（Windows、Android、Android TV、PS5、智能电视…）：`,
+                ...codesList,
+              ]
+            : []),
+          "",
+          isLifetime
+            ? "🎁 终身会员专属福利：您的 VIP 通行证目录私人访问权限已解锁，还有一份 VIP 欢迎奖励等待着您 — 只需回复此消息即可申请（我们的团队会在处理您的请求后手动为您配置）。"
+            : "🎁 会员专属福利：您的 VIP 通行证目录私人访问权限现已解锁（可直接在会员中心领取 24 小时免费 VIP Flash 试用）。",
+        ].join("\n"),
+      };
+    case "ru":
+      return {
+        subject: isLifetime
+          ? "Пожизненная лицензия активирована + 3 ключа в подарок"
+          : "Лицензия на 1 год активирована + 1 ключ в подарок",
+        body: [
+          `${name ? `Здравствуйте, ${name}` : "Здравствуйте"} 👋`,
+          "",
+          `Спасибо! Ваша ${isLifetime ? "Пожизненная лицензия" : "Лицензия на 1 год"} ApazPlayer теперь активна на этом устройстве.`,
+          "✅ Разблокированы безлимитные плейлисты и локальное добавление (Приватный режим).",
+          ...(count > 0
+            ? [
+                "",
+                `🔑 Ваши ${count} бонусных ключа для других устройств (Windows, Android, Android TV, PS5, Smart TV…):`,
+                ...codesList,
+              ]
+            : []),
+          "",
+          isLifetime
+            ? "🎁 Скрытый бонус для владельцев Пожизненной лицензии: ваш приватный доступ к каталогу VIP-пропусков открыт, и вас ждёт приветственный VIP-бонус — просто ответьте на это сообщение, чтобы запросить его (наша команда настроит его вручную, как только обработает ваш запрос)."
+            : "🎁 Скрытый бонус участника: ваш приватный доступ к каталогу VIP-пропусков открыт (вместе с бесплатным 24-часовым тестом VIP Flash прямо в вашем личном кабинете).",
+        ].join("\n"),
+      };
+    default:
+      return {
+        subject: isLifetime
+          ? "Licence À Vie activée + 3 clés offertes"
+          : "Licence 1 An activée + 1 clé offerte",
+        body: [
+          `Bonjour${name ? ` ${name}` : ""} 👋`,
+          "",
+          `Merci ! Votre ${isLifetime ? "Licence À Vie" : "Licence 1 An"} ApazPlayer est maintenant active sur cet appareil.`,
+          "✅ Playlists illimitées + ajout local (Mode Privé) débloqués.",
+          ...(count > 0
+            ? [
+                "",
+                `🔑 Vos ${count} clé${plural ? "s" : ""} bonus multi-appareils (Windows, Android, Android TV, PS5, Smart TV…) :`,
+                ...codesList,
+              ]
+            : []),
+          "",
+          isLifetime
+            ? "🎁 Avantage discret Membre À Vie : votre accès privé au Catalogue Pass VIP est débloqué et un bonus VIP de bienvenue vous attend — répondez simplement à ce message pour le demander (notre équipe le configurera manuellement dès la prise en compte de votre demande)."
+            : "🎁 Avantage discret Membre : votre accès privé au Catalogue Pass VIP est désormais débloqué (avec un essai VIP Flash 24h offert directement depuis votre Espace Membre).",
+        ].join("\n"),
+      };
+  }
+}
+
 function buildVipOrderReceivedMemberMessage(params: {
   lang?: string | null;
   countryCode?: string | null;
@@ -494,6 +1014,19 @@ export async function fulfillCompletedPayment(params: {
   if ((payment.kind === "b2c_1y" || payment.kind === "b2c_lifetime") && result.device) {
     const device = result.device;
 
+    // Nettoie automatiquement les anciennes tentatives Stripe restées en attente pour ce même appareil
+    try {
+      await admin
+        .from("payments")
+        .update({ status: "failed" })
+        .eq("provider", "stripe")
+        .eq("status", "pending")
+        .eq("device_id", device.id)
+        .neq("id", payment.id);
+    } catch {
+      // non-bloquant
+    }
+
     await writeAuditLog({
       actorRole: "payment_webhook",
       action: `payment.${payment.kind}`,
@@ -618,30 +1151,51 @@ export async function fulfillCompletedPayment(params: {
         }
       }
 
-      // Pour tout achat de Pass VIP (3, 6 ou 12 mois), génère automatiquement
-      // 1 code voucher Licence ApazPlayer 1 An (APAZ-...) transférable sur un autre appareil.
+      // Pour tout achat de Pass VIP :
+      // - 3 mois (b2c_family_5) : 1 code voucher Licence 1 An
+      // - 6 mois (b2c_home_10)  : 2 codes vouchers Licence 1 An
+      // - 12 mois (b2c_pro_20)  : 3 codes vouchers Licence À Vie (aligné sur la Licence À Vie 1+3)
       if (isOrderVoucher) {
-        const giftNoteTag = `gift_1y:${payment.id}`;
-        const { data: existingGift } = await admin
+        const cartItems = Array.isArray(meta.cart_items)
+          ? (meta.cart_items as Array<{ code?: string }>)
+          : [];
+        const has12m =
+          meta.plan_code === "b2c_pro_20" ||
+          cartItems.some((i) => i?.code === "b2c_pro_20") ||
+          /12\s*(mois|month|m|mes|monat|meses|maand)/i.test(packLabel || "");
+        const has6m =
+          !has12m &&
+          (meta.plan_code === "b2c_home_10" ||
+            cartItems.some((i) => i?.code === "b2c_home_10") ||
+            /6\s*(mois|month|m|mes|monat|meses|maand)/i.test(packLabel || ""));
+        const giftCount = has12m ? 3 : has6m ? 2 : 1;
+        const giftPlan: "1y" | "lifetime" = has12m ? "lifetime" : "1y";
+        const giftNoteTag = has12m
+          ? `gift_vip_3x_lt:${payment.id}`
+          : has6m
+            ? `gift_vip_2x_1y:${payment.id}`
+            : `gift_1y:${payment.id}`;
+
+        const { data: existingGifts } = await admin
           .from("vouchers")
           .select("code")
-          .eq("note", giftNoteTag)
-          .maybeSingle();
-        if (existingGift?.code) {
-          giftVoucherCode = existingGift.code;
+          .eq("note", giftNoteTag);
+
+        if (existingGifts && existingGifts.length > 0) {
+          giftVoucherCode = existingGifts.map((v) => v.code).join(" · ");
         } else {
-          const { data: insertedGift } = await admin
+          const rows = Array.from({ length: giftCount }, () => ({
+            code: generateVoucherCode("APAZ"),
+            app_id: "apazplayer",
+            plan: giftPlan,
+            note: giftNoteTag,
+          }));
+          const { data: insertedGifts } = await admin
             .from("vouchers")
-            .insert({
-              code: generateVoucherCode("APAZ"),
-              app_id: "apazplayer",
-              plan: "1y",
-              note: giftNoteTag,
-            })
-            .select("code")
-            .single();
-          if (insertedGift?.code) {
-            giftVoucherCode = insertedGift.code;
+            .insert(rows)
+            .select("code");
+          if (insertedGifts && insertedGifts.length > 0) {
+            giftVoucherCode = insertedGifts.map((v) => v.code).join(" · ");
           }
         }
       }
@@ -832,28 +1386,24 @@ export async function fulfillCompletedPayment(params: {
             })
           );
         } else {
+          const vouchersEmail = buildMultiDeviceVouchersEmail({
+            lang: orderLang,
+            countryCode: device.country_code,
+            voucherCodes: generatedVoucherCodes,
+            packLabel,
+            macAddress: device.mac_address,
+          });
           emailTasks.push(
             sendSupportEmail({
               to: contactEmail,
-              subject: `Vos ${generatedVoucherCodes.length} codes d'activation ApazPlayer — ${packLabel || "Pack Multi-Appareils"}`,
-              badge: "PACK MULTI-APPAREILS",
-              headline: `Vos ${generatedVoucherCodes.length} codes d'activation À Vie`,
+              lang: vouchersEmail.locale,
+              subject: vouchersEmail.subject,
+              badge: vouchersEmail.badge,
+              headline: vouchersEmail.headline,
               includeSignature: true,
-              ctaLabel: "Ouvrir mon Portail ApazPlayer",
+              ctaLabel: vouchersEmail.ctaLabel,
               ctaUrl: "https://panel.apazplayer.com/portal",
-              text: [
-                "Merci pour votre commande ApazPlayer !",
-                "",
-                `Offre : ${packLabel || "Pack Multi-Appareils"}`,
-                `1er appareil activé (MAC) : ${device.mac_address}`,
-                "",
-                `Voici vos ${generatedVoucherCodes.length} codes d'activation À Vie (utilisables sur Android, Fire Stick, Windows, Samsung, LG et PS5) :`,
-                "",
-                ...generatedVoucherCodes.map((code, idx) => `${idx + 1}. ${code}`),
-                "",
-                "Comment les utiliser :",
-                "Connectez chaque nouvel appareil sur https://panel.apazplayer.com/portal avec son adresse MAC et sa clé, puis saisissez simplement l'un des codes ci-dessus dans « Code d'activation ».",
-              ].join("\n"),
+              text: vouchersEmail.text,
             }).catch((err) => {
               console.error("[fulfillment] multi-device vouchers email failed:", err);
             })
@@ -867,34 +1417,20 @@ export async function fulfillCompletedPayment(params: {
       try {
         const memberCode = deriveDeviceMemberCode(device.mac_address);
         const isLifetime = payment.kind === "b2c_lifetime";
-        const keysBlock =
-          generatedVoucherCodes.length > 0
-            ? [
-                "",
-                `🔑 Vos ${generatedVoucherCodes.length} clé${generatedVoucherCodes.length > 1 ? "s" : ""} bonus multi-appareils (Windows, Android, Android TV, PS5, Smart TV…) :`,
-                ...generatedVoucherCodes.map((code, idx) => `${idx + 1}. ${code}`),
-              ]
-            : [];
-        const vipPerkLine = isLifetime
-          ? "🎁 Avantage discret Membre À Vie : votre accès privé au Catalogue Pass VIP est débloqué et un bonus VIP de bienvenue vous attend — répondez simplement à ce message pour l'activer !"
-          : "🎁 Avantage discret Membre : votre accès privé au Catalogue Pass VIP est désormais débloqué (avec un essai VIP Flash 24h offert directement depuis votre Espace Membre).";
+        const memberMsg = buildLicenseActivatedMemberMessage({
+          lang: orderLang,
+          countryCode: device.country_code,
+          isLifetime,
+          voucherCodes: generatedVoucherCodes,
+          contactName,
+        });
         await postVipThreadMessage(admin, {
           deviceId: device.id,
           macAddress: device.mac_address,
           memberCode,
           email: contactEmail || "",
-          subject: isLifetime
-            ? "Licence À Vie activée + 3 clés offertes"
-            : "Licence 1 An activée + 1 clé offerte",
-          body: [
-            `Bonjour${contactName ? ` ${contactName}` : ""} 👋`,
-            "",
-            `Merci ! Votre ${isLifetime ? "Licence À Vie" : "Licence 1 An"} ApazPlayer est maintenant active sur cet appareil.`,
-            "✅ Playlists illimitées + ajout local (Mode Privé) débloqués.",
-            ...keysBlock,
-            "",
-            vipPerkLine,
-          ].join("\n"),
+          subject: memberMsg.subject,
+          body: memberMsg.body,
           category: "activation",
         });
       } catch (msgErr) {

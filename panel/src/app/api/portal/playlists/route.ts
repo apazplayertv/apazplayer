@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { syncAccountPlaylistsFromDevice } from "@/lib/account-sync";
 import { getPortalDevice, writeAuditLog } from "@/lib/auth";
 import { computeEffectiveLicense, encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
 import { getMaxPlaylistsForStatus } from "@/lib/free-offer";
@@ -112,6 +113,12 @@ export async function POST(request: Request) {
     .from("devices")
     .update({ playlists_version: device.playlists_version + 1 })
     .eq("id", device.id);
+
+  try {
+    await syncAccountPlaylistsFromDevice(admin, device.id);
+  } catch {
+    // Fallback silencieux pour ne jamais bloquer l'ajout de playlist
+  }
 
   await writeAuditLog({
     actorRole: "b2c_device",

@@ -241,18 +241,18 @@ export function AdminDailyBrief({
 
   return (
     <section
-      className="admin-fade-up relative overflow-hidden rounded-[28px] border border-white/[0.1] bg-gradient-to-br from-[#0b172c]/80 via-[#071021]/78 to-[#091529]/80 p-5 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
+      className="admin-fade-up admin-surface-card relative overflow-hidden rounded-[28px] border border-white/[0.1] p-5 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
       style={{ animationDelay: "130ms" }}
     >
-      <div className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-[#7dede5]/45 to-transparent" />
-      <div className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-[#40baff]/10 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-16 -left-16 h-44 w-44 rounded-full bg-[#7dede5]/8 blur-3xl" />
+      <div className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-[var(--mint)]/50 to-transparent" />
+      <div className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-[var(--sky)]/14 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-16 -left-16 h-44 w-44 rounded-full bg-[var(--mint)]/10 blur-3xl" />
       {/* Header */}
       <div className="relative flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="relative flex h-2.5 w-2.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#7dede5] opacity-70" />
-            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#7dede5] shadow-[0_0_10px_#7dede5]" />
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--mint)] opacity-70" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[var(--mint)] shadow-[0_0_10px_var(--mint)]" />
           </span>
           <h2 className="text-xs font-semibold tracking-wide text-white">
             Actualité du jour
@@ -282,7 +282,7 @@ export function AdminDailyBrief({
                 onClick={() => setWindowMode(opt.id)}
                 className={`rounded-full px-2.5 py-0.5 font-medium transition-all duration-200 ${
                   windowMode === opt.id
-                    ? "bg-gradient-to-r from-[#40baff]/30 to-[#7dede5]/25 text-white shadow-[0_0_12px_-3px_rgba(125,237,229,0.55)]"
+                    ? "bg-gradient-to-r from-[var(--sky)]/30 to-[var(--mint)]/25 text-white shadow-[0_0_12px_-3px_var(--nav-glow-2)]"
                     : "text-[#8e9bb5] hover:text-white"
                 }`}
               >
@@ -295,7 +295,7 @@ export function AdminDailyBrief({
             type="button"
             onClick={() => setCollapsed((v) => !v)}
             title={collapsed ? "Déplier le résumé" : "Réduire le résumé"}
-            className="rounded-xl border border-white/[0.08] bg-white/[0.04] p-1.5 text-[#8e9bb5] transition hover:border-[#7dede5]/35 hover:bg-white/[0.08] hover:text-white"
+            className="rounded-xl border border-white/[0.08] bg-white/[0.04] p-1.5 text-[#8e9bb5] transition hover:border-[var(--mint)]/35 hover:bg-white/[0.08] hover:text-white"
           >
             {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
           </button>
@@ -312,11 +312,11 @@ export function AdminDailyBrief({
               onClick={() =>
                 onAction({ type: windowMode === "7d" ? "filter_7d" : "filter_24h" })
               }
-              className="admin-glass-card group rounded-2xl border border-white/[0.08] bg-black/30 p-3.5 text-left hover:border-[#40baff]/40 hover:bg-[#40baff]/[0.06]"
+              className="admin-glass-card group rounded-2xl border border-white/[0.08] bg-black/30 p-3.5 text-left hover:border-[var(--sky)]/40 hover:bg-[var(--sky)]/[0.06]"
             >
               <div className="flex items-center justify-between text-[11px] font-medium text-[#9fb2cc]">
                 <span>Nouveaux appareils</span>
-                <Tv className="h-3.5 w-3.5 text-[#40baff] transition-transform duration-200 group-hover:scale-110" />
+                <Tv className="h-3.5 w-3.5 text-[var(--sky)] transition-transform duration-200 group-hover:scale-110" />
               </div>
               <div className="mt-1.5 text-xl font-bold tracking-tight text-white tabular-nums">
                 +{brief.newDevicesCount}
@@ -336,11 +336,11 @@ export function AdminDailyBrief({
               onClick={() =>
                 onAction({ type: windowMode === "7d" ? "filter_7d" : "filter_24h" })
               }
-              className="admin-glass-card group rounded-2xl border border-white/[0.08] bg-black/30 p-3.5 text-left hover:border-[#7dede5]/40 hover:bg-[#7dede5]/[0.06]"
+              className="admin-glass-card group rounded-2xl border border-white/[0.08] bg-black/30 p-3.5 text-left hover:border-[var(--mint)]/40 hover:bg-[var(--mint)]/[0.06]"
             >
               <div className="flex items-center justify-between text-[11px] font-medium text-[#9fb2cc]">
                 <span>Appareils actifs</span>
-                <Activity className="h-3.5 w-3.5 text-[#7dede5] transition-transform duration-200 group-hover:scale-110" />
+                <Activity className="h-3.5 w-3.5 text-[var(--mint)] transition-transform duration-200 group-hover:scale-110" />
               </div>
               <div className="mt-1.5 text-xl font-bold tracking-tight text-white tabular-nums">
                 {brief.activeCount}
@@ -400,13 +400,13 @@ export function AdminDailyBrief({
               onClick={() => onAction({ type: "tab_vip" })}
               className={`admin-glass-card group rounded-2xl border p-3.5 text-left ${
                 brief.vipLoginsCount > 0
-                  ? "border-[#7dede5]/25 bg-[#7dede5]/[0.06] hover:border-[#7dede5]/45 hover:bg-[#7dede5]/[0.1]"
-                  : "border-white/[0.08] bg-black/30 hover:border-[#7dede5]/35 hover:bg-[#7dede5]/[0.05]"
+                  ? "border-[var(--mint)]/25 bg-[var(--mint)]/[0.06] hover:border-[var(--mint)]/45 hover:bg-[var(--mint)]/[0.1]"
+                  : "border-white/[0.08] bg-black/30 hover:border-[var(--mint)]/35 hover:bg-[var(--mint)]/[0.05]"
               }`}
             >
               <div className="flex items-center justify-between text-[11px] font-medium text-[#9fb2cc]">
                 <span>Espace membre</span>
-                <KeyRound className="h-3.5 w-3.5 text-[#7dede5] transition-transform duration-200 group-hover:scale-110" />
+                <KeyRound className="h-3.5 w-3.5 text-[var(--mint)] transition-transform duration-200 group-hover:scale-110" />
               </div>
               <div className="mt-1.5 text-xl font-bold tracking-tight text-white tabular-nums">
                 {brief.vipLoginsCount}
@@ -483,7 +483,7 @@ export function AdminDailyBrief({
               {brief.countries.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="inline-flex items-center gap-1 font-semibold text-[#8e9bb5]">
-                    <Globe2 className="h-3.5 w-3.5 text-[#7dede5]" />
+                    <Globe2 className="h-3.5 w-3.5 text-[var(--mint)]" />
                     Pays ({brief.countries.length}) :
                   </span>
                   {brief.countries.slice(0, 12).map(([cc, count]) => (
@@ -491,11 +491,11 @@ export function AdminDailyBrief({
                       key={cc}
                       type="button"
                       onClick={() => onAction({ type: "filter_country", value: cc })}
-                      className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-[#c5d9e8] transition hover:border-[#7dede5]/50 hover:text-white"
+                      className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-[#c5d9e8] transition hover:border-[var(--mint)]/50 hover:text-white"
                     >
                       <CountryFlag code={cc} width={15} />
                       <span>{cc}</span>
-                      <span className="text-[#7dede5]">{count}</span>
+                      <span className="text-[var(--mint)]">{count}</span>
                     </button>
                   ))}
                   {brief.countries.length > 12 && (
@@ -514,7 +514,7 @@ export function AdminDailyBrief({
                       key={ver}
                       type="button"
                       onClick={() => onAction({ type: "filter_version", value: ver })}
-                      className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-[#7dede5] transition hover:border-[#7dede5]/50 hover:bg-white/10"
+                      className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-[var(--mint)] transition hover:border-[var(--mint)]/50 hover:bg-white/10"
                     >
                       v{ver} <span className="text-[#8e9bb5]">({count})</span>
                     </button>

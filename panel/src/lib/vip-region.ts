@@ -1,6 +1,47 @@
 import { getClientIp } from "./rate-limit";
 
 const DEFAULT_BLOCKED_COUNTRIES: string[] = [];
+
+/**
+ * Previously blocked countries recovered from history so the admin panel
+ * can re-block or unblock them in one click from the VIP visibility banner.
+ */
+export const VIP_RECENT_BLOCKED_COUNTRY_PRESETS: ReadonlyArray<{ code: string; label: string }> = [
+  { code: "FR", label: "France" },
+  { code: "IT", label: "Italie" },
+  { code: "GR", label: "Grèce" },
+  { code: "GB", label: "Royaume-Uni" },
+  { code: "ES", label: "Espagne" },
+  { code: "SG", label: "Singapour" },
+  { code: "KR", label: "Corée du Sud" },
+];
+
+export const VIP_LEGACY_BLOCKED_COUNTRY_PRESETS: ReadonlyArray<{ code: string; label: string }> = [
+  { code: "DE", label: "Allemagne" },
+  { code: "BE", label: "Belgique" },
+  { code: "CH", label: "Suisse" },
+  { code: "NL", label: "Pays-Bas" },
+];
+
+export const VIP_ALL_COUNTRY_LABELS: Record<string, string> = Object.fromEntries(
+  [...VIP_RECENT_BLOCKED_COUNTRY_PRESETS, ...VIP_LEGACY_BLOCKED_COUNTRY_PRESETS].map((c) => [
+    c.code,
+    c.label,
+  ])
+);
+
+export function normalizeCountryCodes(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const cc = item.trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(cc)) {
+      seen.add(cc);
+    }
+  }
+  return Array.from(seen).sort();
+}
 const DEFAULT_ALLOWED_IPS = [
   "81.65.167.41",
   "2a02:8434:b2c0:fa01:2d04:7e9e:ea00:cd2a",
@@ -137,6 +178,7 @@ export function isVipRegionBlocked(params: {
   deviceCountry?: string | null;
   sessionCode?: string | null;
   macAddress?: string | null;
+  blockedCountries?: string[] | Set<string> | null;
 }): boolean {
   if (params.sessionCode === "MASTER") return false;
   if (process.env.NODE_ENV === "development") return false;
@@ -148,7 +190,12 @@ export function isVipRegionBlocked(params: {
   }
   if (isIpAllowed(params.request)) return false;
 
-  const blocked = getBlockedCountries();
+  const blocked =
+    params.blockedCountries !== undefined && params.blockedCountries !== null
+      ? params.blockedCountries instanceof Set
+        ? params.blockedCountries
+        : new Set(normalizeCountryCodes(params.blockedCountries))
+      : getBlockedCountries();
   if (blocked.size === 0) return false;
 
   const reqCountry = params.request ? getRequestCountry(params.request) : null;

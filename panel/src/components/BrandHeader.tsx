@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Crown, LogOut, Menu, Pin, PinOff, Shield, Tv, Users, X } from "lucide-react";
+import { Crown, HelpCircle, LogOut, Menu, Pin, PinOff, Shield, Tv, Users, X } from "lucide-react";
 import { LanguageSwitcher, usePanelI18n } from "@/components/PanelI18nProvider";
 import type { PanelLang } from "@/lib/i18n";
 
@@ -13,6 +13,7 @@ const HEADER_COPY: Record<
   PanelLang,
   {
     portal: string;
+    member: string;
     support: string;
     reseller: string;
     admin: string;
@@ -25,8 +26,9 @@ const HEADER_COPY: Record<
   }
 > = {
   fr: {
-    portal: "Portail Client",
-    support: "Mon Compte",
+    portal: "Activer",
+    member: "Membre",
+    support: "Support",
     reseller: "Revendeurs",
     admin: "Super-Admin",
     logout: "Déconnexion",
@@ -37,8 +39,9 @@ const HEADER_COPY: Record<
     close: "Fermer",
   },
   en: {
-    portal: "Client Portal",
-    support: "My Account",
+    portal: "Activate",
+    member: "Member",
+    support: "Support",
     reseller: "Resellers",
     admin: "Super-Admin",
     logout: "Sign out",
@@ -49,8 +52,9 @@ const HEADER_COPY: Record<
     close: "Close",
   },
   es: {
-    portal: "Portal Cliente",
-    support: "Mi Cuenta",
+    portal: "Activar",
+    member: "Miembro",
+    support: "Soporte",
     reseller: "Revendedores",
     admin: "Super-Admin",
     logout: "Cerrar sesión",
@@ -61,8 +65,9 @@ const HEADER_COPY: Record<
     close: "Cerrar",
   },
   pt: {
-    portal: "Portal Cliente",
-    support: "Minha Conta",
+    portal: "Ativar",
+    member: "Membro",
+    support: "Suporte",
     reseller: "Revendedores",
     admin: "Super-Admin",
     logout: "Sair",
@@ -73,8 +78,9 @@ const HEADER_COPY: Record<
     close: "Fechar",
   },
   ar: {
-    portal: "بوابة العميل",
-    support: "حسابي",
+    portal: "تفعيل",
+    member: "العضو",
+    support: "الدعم",
     reseller: "الموزعون",
     admin: "الإدارة",
     logout: "تسجيل الخروج",
@@ -85,8 +91,9 @@ const HEADER_COPY: Record<
     close: "إغلاق",
   },
   ja: {
-    portal: "クライアントポータル",
-    support: "マイアカウント",
+    portal: "有効化",
+    member: "メンバー",
+    support: "サポート",
     reseller: "販売代理店",
     admin: "管理者",
     logout: "ログアウト",
@@ -97,8 +104,9 @@ const HEADER_COPY: Record<
     close: "閉じる",
   },
   zh: {
-    portal: "客户门户",
-    support: "我的账户",
+    portal: "激活",
+    member: "会员",
+    support: "支持",
     reseller: "经销商",
     admin: "超级管理员",
     logout: "退出登录",
@@ -109,8 +117,9 @@ const HEADER_COPY: Record<
     close: "关闭",
   },
   ru: {
-    portal: "Клиентский портал",
-    support: "Мой аккаунт",
+    portal: "Активация",
+    member: "Кабинет",
+    support: "Поддержка",
     reseller: "Реселлерам",
     admin: "Супер-админ",
     logout: "Выйти",
@@ -121,8 +130,9 @@ const HEADER_COPY: Record<
     close: "Закрыть",
   },
   de: {
-    portal: "Kundenportal",
-    support: "Mein Konto",
+    portal: "Aktivieren",
+    member: "Mitglied",
+    support: "Support",
     reseller: "Wiederverkäufer",
     admin: "Super-Admin",
     logout: "Abmelden",
@@ -133,8 +143,9 @@ const HEADER_COPY: Record<
     close: "Schließen",
   },
   it: {
-    portal: "Portale Clienti",
-    support: "Il mio Account",
+    portal: "Attiva",
+    member: "Membro",
+    support: "Supporto",
     reseller: "Rivenditori",
     admin: "Super-Admin",
     logout: "Disconnetti",
@@ -145,8 +156,9 @@ const HEADER_COPY: Record<
     close: "Chiudi",
   },
   nl: {
-    portal: "Klantportaal",
-    support: "Mijn Account",
+    portal: "Activeren",
+    member: "Lid",
+    support: "Support",
     reseller: "Resellers",
     admin: "Super-Admin",
     logout: "Uitloggen",
@@ -178,7 +190,9 @@ export function BrandHeader({
   const { lang } = usePanelI18n();
   const copy = HEADER_COPY[lang] || HEADER_COPY.fr;
   const isAdminRoute = pathname.startsWith("/admin");
+  const logoSrc = isAdminRoute ? "/apaz-bird-gold.svg" : "/apaz-bird.svg";
   const langSuffix = `?lang=${lang}`;
+  const memberHref = `/vip${langSuffix}`;
   const supportHref = `/support${langSuffix}`;
 
   const [hiddenOnMobile, setHiddenOnMobile] = useState(false);
@@ -394,7 +408,7 @@ export function BrandHeader({
             onClick={() => setMobileMenuOpen(false)}
             className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-bold tracking-tight"
           >
-            <img src="/apaz-bird.svg" alt="ApazPlayer" className="h-5 w-6 shrink-0" />
+            <img src={logoSrc} alt="ApazPlayer" className="h-5 w-6 shrink-0" />
             <span dir="ltr">
               <span className="font-extrabold text-white">Apaz</span>
               <span className="font-normal text-[#c5d9e8]">Player</span>
@@ -434,19 +448,31 @@ export function BrandHeader({
                 <span>{copy.portal}</span>
               </Link>
               <Link
-                href={supportHref}
+                href={memberHref}
                 onClick={() => setMobileMenuOpen(false)}
                 className={`inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
-                  pathname.startsWith("/support") || pathname.startsWith("/vip")
+                  pathname.startsWith("/vip")
                     ? "border-white/20 bg-white/14 text-white"
                     : "border-white/[0.08] bg-white/[0.04] text-[#c5d9e8]"
                 }`}
               >
                 <Crown className="h-3.5 w-3.5 shrink-0 text-amber-300/90" />
-                <span>{copy.support}</span>
+                <span>{copy.member}</span>
                 <span className="rounded-full border border-amber-300/25 bg-amber-300/10 px-1.5 py-0.5 text-[8px] font-bold uppercase leading-none tracking-wider text-amber-200/90">
                   VIP
                 </span>
+              </Link>
+              <Link
+                href={supportHref}
+                onClick={() => setMobileMenuOpen(false)}
+                className={`${mobileNavLinkClass(pathname.startsWith("/support"))} min-h-[42px] justify-center rounded-xl border ${
+                  pathname.startsWith("/support")
+                    ? "border-white/20 bg-white/14 text-white"
+                    : "border-white/[0.08] bg-white/[0.04] text-[#c5d9e8]"
+                }`}
+              >
+                <HelpCircle className="h-4 w-4 shrink-0" />
+                <span>{copy.support}</span>
               </Link>
               <Link
                 href={`/reseller${langSuffix}`}
@@ -513,12 +539,18 @@ export function BrandHeader({
             href={`/${langSuffix}`}
             className="flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-bold tracking-tight sm:gap-2.5"
           >
-            <img src="/apaz-bird.svg" alt="ApazPlayer" className="h-6 w-7 shrink-0" />
+            <img src={logoSrc} alt="ApazPlayer" className="h-6 w-7 shrink-0" />
             <span dir="ltr">
               <span className="font-extrabold text-white">Apaz</span>
               <span className="font-normal text-[#c5d9e8]">Player</span>
             </span>
-            <span className="hidden rounded-full border border-[#7dede5]/25 bg-[#7dede5]/[0.08] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#7dede5] xl:inline-block">
+            <span
+              className={`hidden rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider xl:inline-block ${
+                isAdminRoute
+                  ? "border-[#f5d070]/30 bg-[#f5d070]/[0.08] text-[#f5d070]"
+                  : "border-[#7dede5]/25 bg-[#7dede5]/[0.08] text-[#7dede5]"
+              }`}
+            >
               Panel
             </span>
           </Link>
@@ -533,18 +565,22 @@ export function BrandHeader({
               <span>{copy.portal}</span>
             </Link>
             <Link
-              href={supportHref}
+              href={memberHref}
               className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium transition lg:px-3 ${
-                pathname.startsWith("/support") || pathname.startsWith("/vip")
+                pathname.startsWith("/vip")
                   ? "bg-white/[0.12] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
                   : "text-[#9fb0c8] hover:bg-white/[0.06] hover:text-white"
               }`}
             >
               <Crown className="h-3.5 w-3.5 shrink-0 text-amber-300/85" />
-              <span>{copy.support}</span>
+              <span>{copy.member}</span>
               <span className="rounded-full border border-amber-300/25 bg-amber-300/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-wider text-amber-200/90">
                 VIP
               </span>
+            </Link>
+            <Link href={supportHref} className={desktopNavLinkClass(pathname.startsWith("/support"))}>
+              <HelpCircle className="h-3.5 w-3.5 shrink-0" />
+              <span>{copy.support}</span>
             </Link>
             <Link
               href={`/reseller${langSuffix}`}

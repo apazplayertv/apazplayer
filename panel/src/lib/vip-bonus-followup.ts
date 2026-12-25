@@ -6,10 +6,11 @@ import { BONUS_HOURS, expireElapsedBonuses, isMissingBonusTable } from "@/lib/vi
 import {
   postBonusFollowupVipMessage,
   postBonusNudgeVipMessage,
+  postPassEndingSoonVipMessage,
   sendBonusEmail,
 } from "@/lib/vip-bonus-email";
 import { inferVipPassPlan, resolveVipPassMaps } from "@/lib/vip-pass";
-import { normalizeMailLocale } from "@/lib/welcome-email";
+import { normalizeMailLocale, resolveWelcomeLocale } from "@/lib/welcome-email";
 import {
   AUTO_ENDING_MAX_REMAINING_HOURS,
   AUTO_FOLLOWUP_LOOKBACK_HOURS,
@@ -43,9 +44,8 @@ export interface FollowupRunSummary {
   failed: number;
 }
 
-function inferLocaleFromCountry(countryCode?: string | null): "fr" | "en" {
-  const code = String(countryCode || "").trim().toUpperCase();
-  return code && FRANCOPHONE_COUNTRIES.has(code) ? "fr" : "en";
+function inferLocaleFromCountry(countryCode?: string | null) {
+  return resolveWelcomeLocale(countryCode);
 }
 
 async function isAlreadyHandledInDb(
@@ -84,7 +84,7 @@ export async function processExpiredVip24hFollowups(
   const nowIso = now.toISOString();
   const lookbackHours = options?.lookbackHours ?? AUTO_FOLLOWUP_LOOKBACK_HOURS;
   const cutoffIso = new Date(nowMs - lookbackHours * 3_600_000).toISOString();
-  const manualAuditCutoffIso = new Date(nowMs - (lookbackHours + 48) * 3_600_000).toISOString();
+  const manualAuditCutoffIso = new Date(nowMs - (lookbackHours + 72) * 3_600_000).toISOString();
 
   const summary: FollowupRunSummary = {
     checked_claims: 0,
@@ -295,9 +295,9 @@ export async function processExpiredVip24hFollowups(
     });
   }
 
-  const manualCandidates: Array<{ deviceId: string; mac: string; expiresAt: string }> = [];
+  const manualCandidates: Array<{ deviceId: string; mac: string; expiresAt: string; durationHours: number }> = [];
   for (const [deviceId, entry] of latestManualByDevice.entries()) {
-    if (entry.plan !== "24h") continue;
+    if (entry.plan !== "24h" && entry.plan !== "48h") continue;
     if (entry.source === "vip_bonus") continue; // Déjà géré via vip_bonus_claims
     if (entry.createdAt && entry.createdAt < manualAuditCutoffIso) continue;
     if (!entry.expiresAt) continue;
@@ -314,7 +314,12 @@ export async function processExpiredVip24hFollowups(
       continue;
     }
 
-    manualCandidates.push({ deviceId, mac: entry.mac, expiresAt: entry.expiresAt });
+    manualCandidates.push({
+      deviceId,
+      mac: entry.mac,
+      expiresAt: entry.expiresAt,
+      durationHours: entry.plan === "48h" ? 48 : BONUS_HOURS,
+    });
   }
 
   summary.checked_manual = manualCandidates.length;
@@ -357,7 +362,7 @@ export async function processExpiredVip24hFollowups(
         email: contact.email || "",
         name: contact.name || "",
         lang: locale,
-        durationHours: BONUS_HOURS,
+        durationHours: cand.durationHours,
       })
         .then((res) => {
           vipMessageSent = res.sent;
@@ -376,7 +381,7 @@ export async function processExpiredVip24hFollowups(
           name: contact.name || "",
           lang: locale,
           memberCode,
-          durationHours: BONUS_HOURS,
+          durationHours: cand.durationHours,
         }).catch((err) => {
           emailSent = false;
           console.error("[vip-bonus-followup] manual email failed for device", devRow.id, err);
@@ -1088,6 +1093,145 @@ export async function processEndingSoonVip24hAlerts(
       summary.sent += 1;
     } catch (err) {
       console.error("[vip-bonus-ending] email failed for claim", claim.id, err);
+      summary.failed += 1;
+    }
+  }
+
+  // 2. Pass VIP 48 h attribués manuellement (message chaleureux dans la messagerie VIP + e-mail avant expiration, à H-4)
+  const manualEndingCutoffIso = new Date(nowMs - 72 * 3_600_000).toISOString();
+  const seenManualDevice = new Set<string>();
+  const manualEndingCandidates: Array<{
+    deviceId: string;
+    mac: string;
+    activatedAt: string;
+    expiresAt: string;
+  }> = [];
+
+  for (const row of passAuditsRes.data || []) {
+    if (row.action !== "admin.device.set_vip_pass" || !row.target_id) continue;
+    if (seenManualDevice.has(row.target_id)) continue;
+    seenManualDevice.add(row.target_id);
+    const meta = (row.metadata || {}) as Record<string, unknown>;
+    const rawPlan = typeof meta.plan === "string" ? meta.plan : "";
+    const inferredPlan =
+      rawPlan === "none" ? "none" : inferVipPassPlan(rawPlan) || inferVipPassPlan(meta.label) || "";
+    if (inferredPlan !== "48h") continue;
+    if (row.created_at && row.created_at < manualEndingCutoffIso) continue;
+    const expiresAt = typeof meta.expires_at === "string" && meta.expires_at ? meta.expires_at : null;
+    if (!expiresAt) continue;
+
+    if (
+      !isEndingSoonDue({
+        activatedAt: row.created_at,
+        endsAt: expiresAt,
+        alertedAtMs: alertedAtByTarget.get(row.target_id),
+        nowMs,
+        maxRemainingHours: 4,
+      })
+    ) {
+      continue;
+    }
+
+    manualEndingCandidates.push({
+      deviceId: row.target_id,
+      mac: typeof meta.mac === "string" ? meta.mac.trim().toUpperCase() : "",
+      activatedAt: row.created_at || nowIso,
+      expiresAt,
+    });
+  }
+
+  for (const cand of manualEndingCandidates) {
+    const activePass =
+      vipPassMaps.byDeviceId.get(cand.deviceId) ||
+      (cand.mac ? vipPassMaps.byMac.get(cand.mac) : undefined);
+    if (hasActiveLongerVipPass(activePass)) {
+      summary.skipped_upgraded += 1;
+      continue;
+    }
+
+    const { data: devRow } = await admin
+      .from("devices")
+      .select("id, mac_address, country_code, note, contact_name, contact_email, contact_phone")
+      .eq("id", cand.deviceId)
+      .maybeSingle();
+    if (!devRow) continue;
+
+    const contact = extractDeviceContact(devRow as unknown as Record<string, unknown>);
+    const macNorm = devRow.mac_address ? String(devRow.mac_address).trim().toUpperCase() : cand.mac;
+    const memberCode = macNorm ? deriveDeviceMemberCode(macNorm) : "";
+    const locale = resolveWelcomeLocale(devRow.country_code);
+    const endsAtDate = Number.isFinite(Date.parse(cand.expiresAt)) ? new Date(cand.expiresAt) : null;
+
+    let emailSent = false;
+    let vipMessageSent = false;
+    let ticketId: string | null = null;
+
+    const tasks: Promise<unknown>[] = [
+      postPassEndingSoonVipMessage(admin, {
+        deviceId: devRow.id,
+        macAddress: macNorm || null,
+        memberCode,
+        email: contact.email || "",
+        name: contact.name || "",
+        lang: locale,
+        endsAt: endsAtDate,
+        durationHours: 48,
+      })
+        .then((res) => {
+          vipMessageSent = res.sent;
+          ticketId = res.ticketId;
+        })
+        .catch((err) => {
+          console.error("[vip-bonus-ending] manual 48h VIP message failed for device", devRow.id, err);
+        }),
+    ];
+
+    if (contact.email) {
+      tasks.push(
+        sendBonusEmail({
+          kind: "ending",
+          to: contact.email,
+          name: contact.name || "",
+          lang: locale,
+          endsAt: endsAtDate,
+          memberCode,
+          durationHours: 48,
+        })
+          .then(() => {
+            emailSent = true;
+          })
+          .catch((err) => {
+            console.error("[vip-bonus-ending] manual 48h email failed for device", devRow.id, err);
+          })
+      );
+    }
+
+    await Promise.all(tasks);
+
+    if (vipMessageSent || emailSent) {
+      await writeAuditLog({
+        actorId: null,
+        actorRole: "system",
+        action: "vip.pass24h_ending_sent",
+        targetType: "device",
+        targetId: devRow.id,
+        metadata: {
+          ends_at: cand.expiresAt,
+          member_code: memberCode,
+          mac: macNorm || null,
+          lang: locale,
+          plan: "48h",
+          email_sent: emailSent,
+          vip_message_sent: vipMessageSent,
+          ticket_id: ticketId,
+          auto: true,
+          manual_pass: true,
+          trigger: "ending_4h",
+          ...(options?.executionId ? { execution_id: options.executionId } : {}),
+        },
+      });
+      summary.sent += 1;
+    } else {
       summary.failed += 1;
     }
   }

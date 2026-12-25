@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { computeEffectiveLicense } from "@/lib/crypto";
+import { fetchLatestAppVersions, resolveDeviceVersionStatus } from "@/lib/app-version";
 import { extractDeviceContact } from "@/lib/device-contact";
 import { canDeviceClaimFreeYear, hasDeviceClaimedFreeOffer } from "@/lib/free-offer";
 import { createSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
@@ -14,7 +15,9 @@ import { buildBonusState, type BonusStatePayload } from "@/lib/vip-bonus";
 import { findDeviceByMemberCode } from "@/lib/vip-device";
 import { getExternalVoucherState, type ExternalVoucherState } from "@/lib/vip-external-voucher";
 import { resolveVipPassMaps, type VipPassInfo } from "@/lib/vip-pass";
+import { getVipPassesVisibilityState } from "@/lib/vip-visibility";
 import { getRequestCountry, isVipRegionBlocked } from "@/lib/vip-region";
+import { getClientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -100,7 +103,7 @@ export async function GET(request: Request) {
     const d = rawDevice as unknown as DeviceRow;
     const eff = computeEffectiveLicense(d, new Date());
 
-    const [plRes, payRes, tktRes, bonusRes, mfaRes, extVoucherRes, passAuditsRes] = await Promise.all([
+    const [plRes, payRes, tktRes, bonusRes, mfaRes, extVoucherRes, passAuditsRes, latestVersions] = await Promise.all([
       admin.from("device_playlists").select("id", { count: "exact", head: true }).eq("device_id", d.id),
       admin
         .from("payments")
@@ -123,6 +126,7 @@ export async function GET(request: Request) {
         .in("action", ["vip.stripe_paid", "boutique.order_paid", "admin.device.set_vip_pass"])
         .order("created_at", { ascending: false })
         .limit(50),
+      fetchLatestAppVersions(),
     ]);
     bonusState = bonusRes;
     externalVoucherState = extVoucherRes;
@@ -240,6 +244,111 @@ export async function GET(request: Request) {
       }
     }
 
+    // Cross-device automation: if this device is not yet permanently activated,
+    // surface unredeemed vouchers belonging to the same client's sibling devices
+    // (matched via verified contact_email OR exact same browser IP+User-Agent within 24h).
+    if (eff.status === "trial" || eff.status === "expired") {
+      try {
+        const siblingIds = new Set<string>();
+        const siblingMemberCodes = new Set<string>();
+
+        if (savedContact.email) {
+          const { data: emailSiblings } = await admin
+            .from("devices")
+            .select("id, mac_address, member_code")
+            .ilike("contact_email", savedContact.email)
+            .neq("id", d.id)
+            .limit(10);
+          for (const sib of emailSiblings || []) {
+            if (sib.id) siblingIds.add(String(sib.id));
+            const code =
+              (typeof sib.member_code === "string" && sib.member_code.trim().toUpperCase()) ||
+              (sib.mac_address ? deriveDeviceMemberCode(String(sib.mac_address)) : "");
+            if (/^APZ-[A-Z2-9]{6}$/.test(code)) siblingMemberCodes.add(code);
+          }
+        }
+
+        const reqIp = getClientIp(request);
+        const reqUa = (request.headers.get("user-agent") || "").trim();
+        if (reqIp && reqIp !== "unknown" && reqUa.length >= 20) {
+          const sinceIso = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+          const { data: recentLogins } = await admin
+            .from("audit_logs")
+            .select("target_id, metadata")
+            .eq("action", "vip.member_login")
+            .eq("ip_address", reqIp)
+            .gte("created_at", sinceIso)
+            .limit(20);
+          for (const log of recentLogins || []) {
+            const meta = (log.metadata || {}) as Record<string, unknown>;
+            if (typeof meta.user_agent !== "string" || meta.user_agent.trim() !== reqUa) continue;
+            const tid = typeof log.target_id === "string" ? log.target_id : "";
+            if (tid && tid !== d.id) siblingIds.add(tid);
+            const code = typeof meta.code === "string" ? meta.code.trim().toUpperCase() : "";
+            if (/^APZ-[A-Z2-9]{6}$/.test(code) && code !== resolvedMemberCode) {
+              siblingMemberCodes.add(code);
+            }
+          }
+        }
+
+        const sibVoucherQueries: Array<
+          PromiseLike<{
+            data: Array<{ code: string; plan: string; redeemed_at: string | null; created_at: string }> | null;
+          }>
+        > = [];
+        for (const sibCode of Array.from(siblingMemberCodes).slice(0, 5)) {
+          sibVoucherQueries.push(
+            admin
+              .from("vouchers")
+              .select("code, plan, redeemed_at, created_at")
+              .is("redeemed_at", null)
+              .ilike("note", `%${sibCode}%`)
+              .order("created_at", { ascending: false })
+              .limit(10)
+          );
+        }
+        if (siblingIds.size > 0) {
+          const { data: sibPays } = await admin
+            .from("payments")
+            .select("id")
+            .in("device_id", Array.from(siblingIds).slice(0, 5))
+            .eq("status", "completed")
+            .order("created_at", { ascending: false })
+            .limit(15);
+          const sibNoteTags = (sibPays || []).flatMap((p) => [`pack:${p.id}`, `gift_1y:${p.id}`]);
+          if (sibNoteTags.length > 0) {
+            sibVoucherQueries.push(
+              admin
+                .from("vouchers")
+                .select("code, plan, redeemed_at, created_at")
+                .is("redeemed_at", null)
+                .in("note", sibNoteTags)
+                .order("created_at", { ascending: false })
+                .limit(10)
+            );
+          }
+        }
+
+        if (sibVoucherQueries.length > 0) {
+          const sibResults = await Promise.all(sibVoucherQueries);
+          for (const res of sibResults) {
+            for (const r of res.data || []) {
+              if (!r.redeemed_at && !voucherByCode.has(r.code)) {
+                voucherByCode.set(r.code, {
+                  code: r.code,
+                  plan: r.plan,
+                  redeemed_at: null,
+                  created_at: r.created_at,
+                });
+              }
+            }
+          }
+        }
+      } catch {
+        // Non-blocking best-effort helper for multi-device clients
+      }
+    }
+
     packVouchers = Array.from(voucherByCode.values()).sort(
       (a, b) => Date.parse(b.created_at || "") - Date.parse(a.created_at || "")
     );
@@ -279,12 +388,15 @@ export async function GET(request: Request) {
     }
 
     const portalUrl = "/portal";
+    const versionStatus = resolveDeviceVersionStatus(d.platform, d.app_version, latestVersions);
 
     deviceInfo = {
       id: d.id,
       mac_address: d.mac_address,
       platform: d.platform,
       app_version: d.app_version,
+      latest_version: versionStatus.latest_version,
+      update_available: versionStatus.update_available,
       country_code: (typeof d.country_code === "string" && d.country_code.trim()) || null,
       effective_status: eff.status,
       days_remaining: eff.daysRemaining,
@@ -316,6 +428,7 @@ export async function GET(request: Request) {
     phone: savedContact.phone || null,
   };
 
+  const vipVisibility = await getVipPassesVisibilityState(admin);
   const deviceCountry =
     deviceInfo && typeof deviceInfo.country_code === "string" ? deviceInfo.country_code : null;
   const vipRegionBlocked = isVipRegionBlocked({
@@ -325,21 +438,23 @@ export async function GET(request: Request) {
     macAddress:
       (deviceInfo && typeof deviceInfo.mac_address === "string" ? deviceInfo.mac_address : null) ||
       session.macAddress,
+    blockedCountries: vipVisibility.blocked_countries,
   });
 
+  const vipPassesVisible = vipVisibility.visible;
   const cookieUnlocked = await hasVipBoutiqueAccess(session);
   const hasBonusClaim = Boolean(bonusState?.claim);
   const hasExternalVoucher = Boolean(externalVoucherState?.claimed);
   const hasVipOrder = vipOrders.length > 0;
   const hasVipPass = Boolean(activeVipPass);
   const hasProfileName = Boolean(contact.name && contact.name.trim().length >= 2);
-  // Private VIP Club gate: existing buyers, members who already set a nickname, or unlocked sessions go straight through.
-  // New members first unlock their VIP Club with a quick nickname + 1-tap avatar (+ optional photo) and Turnstile anti-bot check.
-  const boutiqueUnlocked =
-    !vipRegionBlocked &&
-    (cookieUnlocked || hasVipPass || hasVipOrder || hasProfileName || session.code === "MASTER");
+  // VIP Passes are shown directly without the extra Club Privé / Turnstile gate (region block + global admin toggle enforced).
+  const boutiqueUnlocked = !vipRegionBlocked && vipPassesVisible;
   void hasBonusClaim;
   void hasExternalVoucher;
+  void hasVipPass;
+  void hasVipOrder;
+  void hasProfileName;
 
   if (boutiqueUnlocked && !cookieUnlocked && session.code !== "MASTER") {
     const mac =
@@ -386,6 +501,7 @@ export async function GET(request: Request) {
     bonus: bonusState,
     external_voucher: externalVoucherState,
     boutique_unlocked: boutiqueUnlocked,
+    vip_passes_visible: vipPassesVisible,
     vip_region_blocked: vipRegionBlocked,
     mfa_enabled: mfaEnabled,
   });

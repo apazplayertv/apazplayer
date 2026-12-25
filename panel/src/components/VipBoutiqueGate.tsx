@@ -1,10 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Lock, ShieldCheck, Sparkles, X } from "lucide-react";
+import React, { useState } from "react";
+import { Loader2, Lock, Sparkles, X } from "lucide-react";
 import type { PanelLang } from "@/lib/i18n";
-
-const TURNSTILE_SITE_KEY = (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "").trim();
 
 function FunkyAvatarIcon({ id, className = "h-7 w-7" }: { id: string; className?: string }) {
   switch (id) {
@@ -208,10 +206,10 @@ const COPY: Record<PanelLang, GateCopy> = {
   fr: {
     badge: "CLUB PRIVÉ",
     title: "Choisissez votre avatar",
-    sub: "1 clic pour débloquer vos Passes VIP.",
+    sub: "1 clic pour débloquer vos Pass VIP.",
     captchaLabel: "Vérification rapide",
     captchaLoading: "Vérification…",
-    submitBtn: "Débloquer mes Passes VIP",
+    submitBtn: "Débloquer mes Pass VIP",
     submitting: "Ouverture…",
     cancelBtn: "Fermer",
     errCaptcha: "Validez la vérification anti-robot.",
@@ -361,87 +359,12 @@ export function VipBoutiqueGate({
 }) {
   const c = COPY[lang] || COPY.fr;
   const defaultAvatar = "fox";
-  const [captchaToken, setCaptchaToken] = useState("");
-  const [turnstileReady, setTurnstileReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const widgetIdRef = useRef<string | null>(null);
-
-  const resetTurnstile = useCallback(() => {
-    setCaptchaToken("");
-    if (window.turnstile && widgetIdRef.current) {
-      try {
-        window.turnstile.reset(widgetIdRef.current);
-      } catch {
-        // ignore
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!TURNSTILE_SITE_KEY) {
-      setTurnstileReady(true);
-      return;
-    }
-    if (window.turnstile) {
-      setTurnstileReady(true);
-      return;
-    }
-    const existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
-    if (existing) {
-      const check = window.setInterval(() => {
-        if (window.turnstile) {
-          setTurnstileReady(true);
-          window.clearInterval(check);
-        }
-      }, 150);
-      return () => window.clearInterval(check);
-    }
-    const script = document.createElement("script");
-    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    script.async = true;
-    script.defer = true;
-    script.onload = () => setTurnstileReady(true);
-    document.head.appendChild(script);
-  }, []);
-
-  useEffect(() => {
-    if (!TURNSTILE_SITE_KEY || !turnstileReady) return;
-    const container = containerRef.current;
-    if (!container || !window.turnstile || widgetIdRef.current) return;
-
-    const widgetId = window.turnstile.render(container, {
-      sitekey: TURNSTILE_SITE_KEY,
-      theme: "dark",
-      callback: (token: string) => {
-        setCaptchaToken(token);
-        setError(null);
-      },
-      "expired-callback": () => setCaptchaToken(""),
-      "error-callback": () => setCaptchaToken(""),
-    });
-    widgetIdRef.current = widgetId;
-
-    return () => {
-      if (widgetIdRef.current && window.turnstile) {
-        try {
-          window.turnstile.remove(widgetIdRef.current);
-        } catch {
-          // ignore
-        }
-      }
-      widgetIdRef.current = null;
-    };
-  }, [turnstileReady]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (TURNSTILE_SITE_KEY && !captchaToken) {
-      setError(c.errCaptcha);
-      return;
-    }
 
     setBusy(true);
     setError(null);
@@ -454,13 +377,11 @@ export function VipBoutiqueGate({
           avatar: defaultAvatar,
           email: defaultEmail?.trim() || undefined,
           phone: defaultPhone?.trim() || undefined,
-          captcha_token: captchaToken || "dev-bypass",
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(json.error || c.errGeneric);
-        resetTurnstile();
         return;
       }
       onUnlocked({
@@ -471,7 +392,6 @@ export function VipBoutiqueGate({
       });
     } catch {
       setError(c.errGeneric);
-      resetTurnstile();
     } finally {
       setBusy(false);
     }
@@ -497,22 +417,7 @@ export function VipBoutiqueGate({
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="relative mt-5 flex flex-col items-center space-y-5">
-        {/* Cloudflare Turnstile anti-bot check */}
-        {TURNSTILE_SITE_KEY && (
-          <div className="flex flex-col items-center space-y-1">
-            <div className="min-h-[65px]">
-              {!turnstileReady && (
-                <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-xs text-[#8e9bb5]">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-300" />
-                  <span>{c.captchaLoading}</span>
-                </div>
-              )}
-              <div ref={containerRef} />
-            </div>
-          </div>
-        )}
-
+      <form onSubmit={handleSubmit} className="relative mt-5 flex flex-col items-center space-y-4">
         {error && (
           <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-200">
             {error}
@@ -521,17 +426,12 @@ export function VipBoutiqueGate({
 
         <button
           type="submit"
-          disabled={busy || (Boolean(TURNSTILE_SITE_KEY) && !captchaToken)}
+          disabled={busy}
           className="inline-flex w-full max-w-xs items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-200 to-amber-300 px-6 py-3.5 text-sm font-bold text-[#0a0d14] shadow-[0_10px_28px_-10px_rgba(251,191,36,0.45)] transition hover:scale-[1.01] hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
           <span>{busy ? c.submitting : c.submitBtn}</span>
         </button>
-
-        <p className="inline-flex items-center gap-1.5 text-[11px] text-[#6e7e99]">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400/80" />
-          <span>{c.captchaLabel}</span>
-        </p>
       </form>
     </div>
   );

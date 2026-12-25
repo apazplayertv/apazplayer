@@ -25,11 +25,13 @@ interface ChatCopy {
   subject: (hours: number) => string;
   followupSubject: string;
   nudgeSubject: (hours: number) => string;
+  endingSubject: (hours: number) => string;
   received: (name: string, hours: number) => string;
   activated: (name: string, endLabel: string, hours: number) => string;
   extended: (name: string, endLabel: string, hours: number) => string;
   followup: (name: string, hours: number) => string;
   nudge: (name: string, endLabel: string, hours: number) => string;
+  ending: (name: string, endLabel: string, hours: number) => string;
 }
 
 const CHAT_COPY: Record<MailLocale, ChatCopy> = {
@@ -38,6 +40,7 @@ const CHAT_COPY: Record<MailLocale, ChatCopy> = {
     subject: (h) => `Pass VIP ${h} h activé`,
     followupSubject: "Votre avis sur votre Pass VIP",
     nudgeSubject: (h) => `Votre Pass VIP ${h} h est actif et vous attend`,
+    endingSubject: (h) => `Votre Pass VIP ${h} h arrive bientôt à expiration`,
     received: (n, h) =>
       `${n ? `Bonjour ${n}` : "Bonjour"} 👋\n\nMerci pour votre confiance ! Votre demande de Pass VIP offert de ${h} heures a bien été prise en compte.\n\nNotre équipe s'en occupe personnellement très vite et vous préviendra ici ainsi que par e-mail dès qu'il sera actif (le décompte démarre uniquement à l'activation).\n\nVous pouvez nous écrire directement dans cette conversation si vous avez la moindre question !`,
     activated: (n, e, h) =>
@@ -48,12 +51,15 @@ const CHAT_COPY: Record<MailLocale, ChatCopy> = {
       `${n ? `Bonjour ${n}` : "Bonjour"} 👋\n\nVotre Pass VIP offert de ${h} heures vient de se terminer.\n\nComment s'est passée votre utilisation ? Est-ce que tout fonctionne bien sur votre appareil ?\nSi l'expérience vous a plu, vous pouvez dès maintenant passer sur un Pass VIP (3, 6 ou 12 mois) depuis votre espace membre.\n\nRépondez-nous directement ici si vous avez la moindre question, on vous répond vite !`,
     nudge: (n, e, h) =>
       `${n ? `Bonjour ${n}` : "Bonjour"} 👋\n\nUn petit message rapide : votre Pass VIP de ${h} heures est bien actif${e ? ` (jusqu'au ${e})` : ""}, mais nous avons remarqué que vous n'avez pas encore ouvert ApazPlayer depuis l'activation !\n\nCe serait dommage de le laisser passer : ouvrez ou actualisez simplement l'application pour en profiter. Et si vous rencontrez un souci ou avez besoin d'un coup de main, répondez-nous directement ici !`,
+    ending: (n, e, h) =>
+      `${n ? `Bonjour ${n}` : "Bonjour"} 👋\n\nPetit message d'attention : votre Pass VIP de ${h} heures se termine bientôt${e ? ` (le ${e})` : ""}.\n\nOn espère vraiment que vous en profitez bien et que tout tourne parfaitement sur votre appareil ! Si vous avez envie de continuer l'aventure avec nous, vous pouvez choisir un Pass VIP (3, 6 ou 12 mois) directement depuis votre espace membre.\n\nDites-nous simplement ici si vous avez la moindre question ou si vous voulez qu'on vous aide à choisir la formule qui vous convient le mieux !`,
   },
   en: {
     receivedSubject: (h) => `${h}h VIP Pass reserved`,
     subject: (h) => `${h}h VIP Pass active`,
     followupSubject: "How was your VIP Pass?",
     nudgeSubject: (h) => `Your ${h}h VIP Pass is active and waiting for you`,
+    endingSubject: (h) => `Your ${h}h VIP Pass is ending soon`,
     received: (n, h) =>
       `${n ? `Hello ${n}` : "Hello"} 👋\n\nThank you for your trust! Your free ${h}-hour VIP Pass request has been received.\n\nOur team is taking care of it personally right away and will notify you right here and by email as soon as it's active (the countdown only starts upon activation).\n\nFeel free to reply directly in this conversation if you have any questions!`,
     activated: (n, e, h) =>
@@ -64,12 +70,15 @@ const CHAT_COPY: Record<MailLocale, ChatCopy> = {
       `${n ? `Hello ${n}` : "Hello"} 👋\n\nYour free ${h}-hour VIP Pass has just ended.\n\nHow has your experience been so far? Is everything working smoothly on your device?\nIf you enjoyed it, you can now continue with a 3, 6, or 12-month VIP Pass right from your member area.\n\nJust reply right here if you have any questions — we'll get right back to you!`,
     nudge: (n, e, h) =>
       `${n ? `Hello ${n}` : "Hello"} 👋\n\nQuick reminder: your ${h}-hour VIP Pass is active${e ? ` (until ${e})` : ""}, and we noticed you haven't opened ApazPlayer yet since activation!\n\nDon't miss out — simply open or refresh the app to enjoy it right away. If you need any help getting connected, just reply right here!`,
+    ending: (n, e, h) =>
+      `${n ? `Hello ${n}` : "Hello"} 👋\n\nJust a quick heads-up: your ${h}-hour VIP Pass will be ending soon${e ? ` (${e})` : ""}.\n\nWe hope you're really enjoying it and that everything is running smoothly on your device! If you'd like to continue the adventure with us, you can pick a 3, 6, or 12-month VIP Pass right from your member area.\n\nReply right here anytime if you have any questions or would like help choosing the best option for you!`,
   },
   es: {
     receivedSubject: (h) => `Pase VIP ${h} h reservado`,
     subject: (h) => `Pase VIP ${h} h activado`,
     followupSubject: "¿Qué tal tu Pase VIP?",
     nudgeSubject: (h) => `Tu Pase VIP de ${h} h está activo y te espera`,
+    endingSubject: (h) => `Tu Pase VIP de ${h} h termina pronto`,
     received: (n, h) =>
       `${n ? `Hola ${n}` : "Hola"} 👋\n\n¡Gracias por tu confianza! Tu solicitud de Pase VIP gratuito de ${h} horas ha sido registrada.\n\nNuestro equipo se encarga personalmente muy pronto y te avisará aquí mismo y por correo electrónico en cuanto esté activo (la cuenta atrás empieza solo al activarlo).\n\nPuedes escribirnos directamente en esta conversación si tienes cualquier duda.`,
     activated: (n, e, h) =>
@@ -80,12 +89,15 @@ const CHAT_COPY: Record<MailLocale, ChatCopy> = {
       `${n ? `Hola ${n}` : "Hola"} 👋\n\nTu Pase VIP gratuito de ${h} horas acaba de terminar.\n\n¿Qué tal ha sido tu experiencia? ¿Todo funciona bien en tu dispositivo?\nSi te ha gustado, ya puedes continuar con un Pase VIP de 3, 6 o 12 meses desde tu espacio miembro.\n\nRespóndenos directamente aquí si tienes cualquier duda.`,
     nudge: (n, e, h) =>
       `${n ? `Hola ${n}` : "Hola"} 👋\n\nUn recordatorio rápido: tu Pase VIP de ${h} horas ya está activo${e ? ` (hasta el ${e})` : ""}, pero hemos visto que aún no has abierto ApazPlayer desde la activación.\n\n¡Sería una pena perdérselo! Solo abre o actualiza la aplicación para disfrutarlo. Si tienes cualquier problema, respóndenos directamente aquí.`,
+    ending: (n, e, h) =>
+      `${n ? `Hola ${n}` : "Hola"} 👋\n\nUn pequeño aviso con cariño: tu Pase VIP de ${h} horas termina pronto${e ? ` (el ${e})` : ""}.\n\n¡Esperamos que lo estés disfrutando mucho y que todo funcione perfecto en tu dispositivo! Si te apetece continuar la aventura con nosotros, puedes elegir un Pase VIP de 3, 6 o 12 meses desde tu espacio miembro.\n\nRespóndenos directamente aquí si tienes cualquier duda o si quieres que te ayudemos a elegir la mejor opción.`,
   },
   pt: {
     receivedSubject: (h) => `Passe VIP ${h} h reservado`,
     subject: (h) => `Passe VIP ${h} h ativado`,
-    followupSubject: "Como foi seu Passe VIP 24 h?",
+    followupSubject: "Como foi seu Passe VIP?",
     nudgeSubject: (h) => `Seu Passe VIP de ${h} h está ativo e esperando por você`,
+    endingSubject: (h) => `Seu Passe VIP de ${h} h termina em breve`,
     received: (n, h) =>
       `${n ? `Olá ${n}` : "Olá"} 👋\n\nObrigado pela confiança! Seu pedido de Passe VIP gratuito de ${h} horas foi recebido.\n\nNossa equipe está cuidando disso pessoalmente e avisará você por aqui e por e-mail assim que estiver ativo (a contagem começa somente na ativação).\n\nVocê pode nos responder diretamente nesta conversa se tiver qualquer dúvida!`,
     activated: (n, e, h) =>
@@ -96,12 +108,15 @@ const CHAT_COPY: Record<MailLocale, ChatCopy> = {
       `${n ? `Olá ${n}` : "Olá"} 👋\n\nSeu Passe VIP gratuito de ${h} horas acabou de terminar.\n\nComo foi sua experiência? Tudo funcionou bem no seu dispositivo?\nSe você gostou, já pode continuar com um Passe VIP de 3, 6 ou 12 meses diretamente pelo seu espaço VIP.\n\nResponda diretamente aqui se tiver qualquer dúvida!`,
     nudge: (n, e, h) =>
       `${n ? `Olá ${n}` : "Olá"} 👋\n\nUm lembrete rápido: seu Passe VIP de ${h} horas está ativo${e ? ` (até ${e})` : ""}, mas notamos que você ainda não abriu o ApazPlayer desde a ativação!\n\nAbra ou atualize o aplicativo agora para aproveitar. Se precisar de ajuda para conectar, responda diretamente aqui!`,
+    ending: (n, e, h) =>
+      `${n ? `Olá ${n}` : "Olá"} 👋\n\nSó um aviso rápido: seu Passe VIP de ${h} horas termina em breve${e ? ` (${e})` : ""}.\n\nEsperamos que você esteja aproveitando bastante e que tudo funcione perfeitamente no seu dispositivo! Se quiser continuar a jornada com a gente, pode escolher um Passe VIP de 3, 6 ou 12 meses direto no seu espaço VIP.\n\nResponda aqui mesmo se tiver qualquer dúvida ou precisar de ajuda!`,
   },
   ar: {
     receivedSubject: (h) => `تم حجز بطاقة VIP لمدة ${h} ساعة`,
     subject: (h) => `تم تفعيل بطاقة VIP لمدة ${h} ساعة`,
     followupSubject: "كيف كانت تجربتك مع بطاقة VIP؟",
     nudgeSubject: (h) => `بطاقة VIP لمدة ${h} ساعة نشطة وبانتظارك`,
+    endingSubject: (h) => `بطاقة VIP لمدة ${h} ساعة تنتهي قريباً`,
     received: (n, h) =>
       `${n ? `مرحباً ${n}` : "مرحباً"} 👋\n\nشكراً لثقتك! تم استلام طلبك لبطاقة VIP المجانية لمدة ${h} ساعة بنجاح.\n\nفريقنا يتولى التفعيل شخصياً قريباً جداً وسيُعلمك هنا وعبر البريد الإلكتروني فور تفعيلها (يبدأ العد التنازلي عند التفعيل فقط).\n\nيمكنك مراسلتنا مباشرة في هذه المحادثة إذا كان لديك أي استفسار!`,
     activated: (n, e, h) =>
@@ -112,12 +127,15 @@ const CHAT_COPY: Record<MailLocale, ChatCopy> = {
       `${n ? `مرحباً ${n}` : "مرحباً"} 👋\n\nانتهت بطاقة VIP المجانية لمدة ${h} ساعة للتو.\n\nكيف كانت تجربتك مع التطبيق؟ هل كل شيء يعمل بشكل جيد على جهازك؟\nإذا أعجبتك التجربة، يمكنك الآن المتابعة ببطاقة VIP لمدة 3 أو 6 أو 12 شهراً مباشرة من مساحتك الخاصة.\n\nرد علينا مباشرة هنا إذا كان لديك أي استفسار!`,
     nudge: (n, e, h) =>
       `${n ? `مرحباً ${n}` : "مرحباً"} 👋\n\nتذكير سريع: بطاقة VIP لمدة ${h} ساعة نشطة حالياً${e ? ` (حتى ${e})` : ""}، لكننا لاحظنا أنك لم تفتح ApazPlayer بعد منذ التفعيل!\n\nافتح أو حدّث التطبيق الآن للاستفادة منها. وإذا واجهت أي مشكلة أو احتجت لمساعدة، رد علينا مباشرة هنا!`,
+    ending: (n, e, h) =>
+      `${n ? `مرحباً ${n}` : "مرحباً"} 👋\n\nتنبيه لطيف: بطاقة VIP لمدة ${h} ساعة ستنتهي قريباً${e ? ` (${e})` : ""}.\n\nنأمل أن تكون مستمتعاً بالتجربة وأن كل شيء يعمل بسلاسة على جهازك! إذا رغبت في مواصلة التجربة معنا، يمكنك اختيار بطاقة VIP لمدة 3 أو 6 أو 12 شهراً مباشرة من مساحتك الخاصة.\n\nرد علينا هنا في أي وقت إذا كان لديك أي سؤال!`,
   },
   ja: {
     receivedSubject: (h) => `${h}時間VIPパス予約完了`,
     subject: (h) => `${h}時間VIPパス有効化`,
-    followupSubject: "24時間VIPパスはいかがでしたか？",
+    followupSubject: "VIPパスはいかがでしたか？",
     nudgeSubject: (h) => `${h}時間VIPパスが有効です`,
+    endingSubject: (h) => `${h}時間VIPパスはまもなく終了します`,
     received: (n, h) =>
       `${n ? `${n} 様` : "こんにちは"} 👋\n\nご利用ありがとうございます！${h}時間の無料VIPパスのご申請を受け付けました。\n\n担当チームが速やかに有効化を進め、完了次第こちらのメッセージおよびメールでお知らせいたします（カウントダウンは有効化後から開始されます）。\n\nご不明な点があれば、このままお気軽にご返信ください！`,
     activated: (n, e, h) =>
@@ -128,12 +146,15 @@ const CHAT_COPY: Record<MailLocale, ChatCopy> = {
       `${n ? `${n} 様` : "こんにちは"} 👋\n\n${h}時間の無料VIPパスが終了しました。\n\nご利用はいかがでしたか？端末での動作に問題はありませんでしたか？\n気に入っていただけましたら、メンバーエリアから3・6・12ヶ月のVIPパスで継続いただけます。ご質問があればお気軽にご返信ください！`,
     nudge: (n, e, h) =>
       `${n ? `${n} 様` : "こんにちは"} 👋\n\n${h}時間VIPパスは現在有効${e ? `（${e}まで）` : ""}ですが、有効化後にまだApazPlayerを起動されていないようです。\n\nぜひアプリを開く（または更新する）だけでお試しください！接続でお困りのことがあれば、このままお気軽にご返信ください。`,
+    ending: (n, e, h) =>
+      `${n ? `${n} 様` : "こんにちは"} 👋\n\nご利用中の${h}時間VIPパスがまもなく終了します${e ? `（${e}まで）` : ""}。\n\nお楽しみいただけていますでしょうか？引き続きご利用をご希望の場合は、メンバーエリアから3・6・12ヶ月のVIPパスをお選びいただけます。\n\nご質問があればいつでもお気軽にご返信ください！`,
   },
   zh: {
     receivedSubject: (h) => `${h}小时 VIP 通行证已预留`,
     subject: (h) => `${h}小时 VIP 通行证已激活`,
-    followupSubject: "您的 24 小时 VIP 通行证体验如何？",
+    followupSubject: "您的 VIP 通行证体验如何？",
     nudgeSubject: (h) => `您的 ${h} 小时 VIP 通行证已激活，快来体验吧`,
+    endingSubject: (h) => `您的 ${h} 小时 VIP 通行证即将到期`,
     received: (n, h) =>
       `${n ? `${n}，您好` : "您好"} 👋\n\n感谢您的信任！您的 ${h} 小时免费 VIP 通行证申请已收到。\n\n我们的团队正在尽快亲自为您处理，激活后会立即在这里和通过邮件通知您（倒计时仅在激活后开始）。\n\n如有任何问题，欢迎随时直接在此回复我们！`,
     activated: (n, e, h) =>
@@ -144,12 +165,15 @@ const CHAT_COPY: Record<MailLocale, ChatCopy> = {
       `${n ? `${n}，您好` : "您好"} 👋\n\n您的 ${h} 小时免费 VIP 通行证刚刚结束。\n\n请问您的使用体验如何？设备上是否一切正常？\n如果您满意本次体验，现在即可在会员专区选择 3、6 或 12 个月 VIP 通行证继续使用。如有任何问题，欢迎直接在这里回复我们！`,
     nudge: (n, e, h) =>
       `${n ? `${n}，您好` : "您好"} 👋\n\n温馨提醒：您的 ${h} 小时 VIP 通行证已激活${e ? `（有效期至 ${e}）` : ""}，但我们注意到您激活后还没有打开 ApazPlayer！\n\n别错过哦，只需打开或刷新应用即可立即使用。如遇到任何问题，欢迎直接在这里回复我们！`,
+    ending: (n, e, h) =>
+      `${n ? `${n}，您好` : "您好"} 👋\n\n贴心提醒：您的 ${h} 小时 VIP 通行证即将到期${e ? `（${e}）` : ""}。\n\n希望您体验愉快，设备一切运行顺畅！如果您想继续与我们同行，可随时在会员专区选择 3、6 或 12 个月 VIP 通行证。\n\n如有任何疑问或需要推荐方案，欢迎直接在这里回复我们！`,
   },
   ru: {
     receivedSubject: (h) => `VIP-пропуск на ${h} ч зарезервирован`,
     subject: (h) => `VIP-пропуск на ${h} ч активирован`,
-    followupSubject: "Как прошёл ваш VIP-пропуск на 24 ч?",
+    followupSubject: "Как прошёл ваш VIP-пропуск?",
     nudgeSubject: (h) => `Ваш VIP-пропуск на ${h} ч активен и ждёт вас`,
+    endingSubject: (h) => `Ваш VIP-пропуск на ${h} ч скоро завершится`,
     received: (n, h) =>
       `${n ? `Здравствуйте, ${n}` : "Здравствуйте"} 👋\n\nСпасибо за доверие! Ваша заявка на бесплатный VIP-пропуск на ${h} часов принята.\n\nНаша команда уже занимается активацией и сообщит вам прямо здесь и по e-mail, как только всё будет готово (отсчёт начнётся только с момента активации).\n\nЕсли у вас есть вопросы, смело отвечайте прямо в этом чате!`,
     activated: (n, e, h) =>
@@ -160,12 +184,15 @@ const CHAT_COPY: Record<MailLocale, ChatCopy> = {
       `${n ? `Здравствуйте, ${n}` : "Здравствуйте"} 👋\n\nВаш бесплатный VIP-пропуск на ${h} часов только что завершился.\n\nКак ваши впечатления от использования? Всё ли стабильно работает на вашем устройстве?\nЕсли вам понравилось, вы можете перейти на VIP-пропуск на 3, 6 или 12 месяцев прямо в личном кабинете. Напишите нам здесь, если есть вопросы!`,
     nudge: (n, e, h) =>
       `${n ? `Здравствуйте, ${n}` : "Здравствуйте"} 👋\n\nНебольшое напоминание: ваш VIP-пропуск на ${h} часов уже активен${e ? ` (до ${e})` : ""}, но мы заметили, что вы ещё не открывали ApazPlayer после активации!\n\nПросто откройте или обновите приложение, чтобы воспользоваться им. Если нужна помощь с подключением — напишите нам прямо здесь!`,
+    ending: (n, e, h) =>
+      `${n ? `Здравствуйте, ${n}` : "Здравствуйте"} 👋\n\nТёплое напоминание: ваш VIP-пропуск на ${h} часов скоро завершится${e ? ` (${e})` : ""}.\n\nНадеемся, вам всё нравится и на вашем устройстве всё работает отлично! Если хотите продолжить с нами, вы можете выбрать VIP-пропуск на 3, 6 или 12 месяцев прямо в личном кабинете.\n\nНапишите нам прямо здесь, если есть любые вопросы!`,
   },
   de: {
     receivedSubject: (h) => `VIP-Pass ${h} Std. reserviert`,
     subject: (h) => `VIP-Pass ${h} Std. aktiviert`,
-    followupSubject: "Wie hat dir dein 24-Std.-VIP-Pass gefallen?",
+    followupSubject: "Wie hat dir dein VIP-Pass gefallen?",
     nudgeSubject: (h) => `Dein ${h}-Std.-VIP-Pass ist aktiv und wartet auf dich`,
+    endingSubject: (h) => `Dein ${h}-Std.-VIP-Pass läuft bald ab`,
     received: (n, h) =>
       `${n ? `Hallo ${n}` : "Hallo"} 👋\n\nVielen Dank für dein Vertrauen! Deine Anfrage für den kostenlosen ${h}-Stunden-VIP-Pass ist eingegangen.\n\nUnser Team kümmert sich sehr bald persönlich darum und benachrichtigt dich hier sowie per E-Mail, sobald er aktiv ist (der Countdown startet erst bei der Aktivierung).\n\nDu kannst uns jederzeit direkt in dieser Unterhaltung schreiben, wenn du Fragen hast!`,
     activated: (n, e, h) =>
@@ -176,12 +203,15 @@ const CHAT_COPY: Record<MailLocale, ChatCopy> = {
       `${n ? `Hallo ${n}` : "Hallo"} 👋\n\nDein kostenloser ${h}-Stunden-VIP-Pass ist soeben abgelaufen.\n\nWie war deine Erfahrung? Läuft alles einwandfrei auf deinem Gerät?\nWenn es dir gefallen hat, kannst du jetzt direkt in deinem Mitgliederbereich mit einem VIP-Pass (3, 6 oder 12 Monate) weitermachen.\n\nAntworte uns einfach direkt hier bei Fragen — wir melden uns schnell!`,
     nudge: (n, e, h) =>
       `${n ? `Hallo ${n}` : "Hallo"} 👋\n\nKurze Erinnerung: Dein ${h}-Stunden-VIP-Pass ist aktiv${e ? ` (bis ${e})` : ""}, aber wir haben bemerkt, dass du ApazPlayer seit der Aktivierung noch nicht geöffnet hast!\n\nWäre schade drum: Öffne oder aktualisiere einfach die App, um ihn zu nutzen. Falls du Hilfe brauchst, antworte uns direkt hier!`,
+    ending: (n, e, h) =>
+      `${n ? `Hallo ${n}` : "Hallo"} 👋\n\nKurzer freundlicher Hinweis: Dein ${h}-Stunden-VIP-Pass läuft bald ab${e ? ` (${e})` : ""}.\n\nWir hoffen, du genießt ihn sehr und alles läuft einwandfrei auf deinem Gerät! Wenn du weiter mit uns durchstarten möchtest, kannst du direkt in deinem Mitgliederbereich einen VIP-Pass (3, 6 oder 12 Monate) wählen.\n\nAntworte uns einfach hier, falls du Fragen hast oder Hilfe bei der Auswahl möchtest!`,
   },
   it: {
     receivedSubject: (h) => `Pass VIP ${h} h prenotato`,
     subject: (h) => `Pass VIP ${h} h attivato`,
-    followupSubject: "Com'è andato il tuo Pass VIP 24 h?",
+    followupSubject: "Com'è andato il tuo Pass VIP?",
     nudgeSubject: (h) => `Il tuo Pass VIP da ${h} h è attivo e ti aspetta`,
+    endingSubject: (h) => `Il tuo Pass VIP da ${h} h sta per scadere`,
     received: (n, h) =>
       `${n ? `Ciao ${n}` : "Ciao"} 👋\n\nGrazie per la fiducia! La tua richiesta per il Pass VIP gratuito da ${h} ore è stata registrata.\n\nIl nostro team se ne occuperà personalmente a breve e ti avviserà qui e via email appena sarà attivo (il conto alla rovescia parte solo all'attivazione).\n\nPuoi scriverci direttamente in questa conversazione per qualsiasi domanda!`,
     activated: (n, e, h) =>
@@ -192,12 +222,15 @@ const CHAT_COPY: Record<MailLocale, ChatCopy> = {
       `${n ? `Ciao ${n}` : "Ciao"} 👋\n\nIl tuo Pass VIP gratuito da ${h} ore è appena terminato.\n\nCom'è stata la tua esperienza? Funziona tutto bene sul tuo dispositivo?\nSe ti è piaciuto, puoi ora passare a un Pass VIP da 3, 6 o 12 mesi direttamente dalla tua area riservata.\n\nRispondici direttamente qui per qualsiasi domanda, ti risponderemo subito!`,
     nudge: (n, e, h) =>
       `${n ? `Ciao ${n}` : "Ciao"} 👋\n\nUn piccolo promemoria: il tuo Pass VIP da ${h} ore è attivo${e ? ` (fino al ${e})` : ""}, ma abbiamo notato che non hai ancora aperto ApazPlayer dopo l'attivazione!\n\nSarebbe un peccato perderlo: apri o aggiorna semplicemente l'app per approfittarne subito. Se hai bisogno di aiuto, rispondici direttamente qui!`,
+    ending: (n, e, h) =>
+      `${n ? `Ciao ${n}` : "Ciao"} 👋\n\nUn piccolo avviso per te: il tuo Pass VIP da ${h} ore sta per terminare${e ? ` (${e})` : ""}.\n\nSperiamo che ti stia trovando benissimo e che tutto funzioni perfettamente sul tuo dispositivo! Se vuoi continuare l'avventura con noi, puoi scegliere un Pass VIP da 3, 6 o 12 mesi direttamente dalla tua area riservata.\n\nRispondici qui per qualsiasi domanda o consiglio!`,
   },
   nl: {
     receivedSubject: (h) => `VIP-pas ${h} uur gereserveerd`,
     subject: (h) => `VIP-pas ${h} uur geactiveerd`,
-    followupSubject: "Hoe beviel je 24-uurs VIP-pas?",
+    followupSubject: "Hoe beviel je VIP-pas?",
     nudgeSubject: (h) => `Je VIP-pas van ${h} uur is actief en wacht op je`,
+    endingSubject: (h) => `Je VIP-pas van ${h} uur verloopt binnenkort`,
     received: (n, h) =>
       `${n ? `Hallo ${n}` : "Hallo"} 👋\n\nBedankt voor je vertrouwen! Je aanvraag voor de gratis VIP-pas van ${h} uur is ontvangen.\n\nOns team regelt het persoonlijk zeer binnenkort en laat het je hier en per e-mail weten zodra hij actief is (de teller start pas bij activering).\n\nJe kunt ons altijd rechtstreeks in dit gesprek schrijven als je vragen hebt!`,
     activated: (n, e, h) =>
@@ -208,6 +241,8 @@ const CHAT_COPY: Record<MailLocale, ChatCopy> = {
       `${n ? `Hallo ${n}` : "Hallo"} 👋\n\nJe gratis VIP-pas van ${h} uur is zojuist afgelopen.\n\nHoe was je ervaring? Werkt alles naar wens op je apparaat?\nAls het je beviel, kun je nu direct doorgaan met een VIP-pas van 3, 6 of 12 maanden vanuit je VIP-omgeving.\n\nAntwoord direct hier als je vragen hebt — we reageren snel!`,
     nudge: (n, e, h) =>
       `${n ? `Hallo ${n}` : "Hallo"} 👋\n\nKorte herinnering: je VIP-pas van ${h} uur is actief${e ? ` (tot ${e})` : ""}, maar we zagen dat je ApazPlayer nog niet hebt geopend sinds de activering!\n\nZonde om te laten liggen: open of vernieuw gewoon de app om meteen te kijken. Hulp nodig? Antwoord direct hier!`,
+    ending: (n, e, h) =>
+      `${n ? `Hallo ${n}` : "Hallo"} 👋\n\nKort vriendelijk berichtje: je VIP-pas van ${h} uur loopt binnenkort af${e ? ` (${e})` : ""}.\n\nWe hopen dat je er echt van geniet en dat alles soepel werkt op je apparaat! Wil je het avontuur met ons voortzetten? Kies dan direct een VIP-pas van 3, 6 of 12 maanden in je VIP-omgeving.\n\nAntwoord direct hier als je vragen hebt!`,
   },
 };
 
@@ -679,5 +714,45 @@ export async function postBonusNudgeVipMessage(
     subject: copy.nudgeSubject(hours),
     body: copy.nudge(cleanName, endLabel, hours),
     category: "activation",
+  });
+}
+
+/**
+ * Poste un message chaleureux avant expiration d'un Pass VIP 24 h / 48 h dans la messagerie VIP
+ * pour prendre des nouvelles et proposer de continuer l'aventure avec un autre Pass VIP.
+ */
+export async function postPassEndingSoonVipMessage(
+  admin: SupabaseClient,
+  params: {
+    deviceId?: string | null;
+    macAddress?: string | null;
+    memberCode: string;
+    email: string;
+    name: string;
+    lang: MailLocale;
+    endsAt?: Date | null;
+    durationHours?: number;
+  }
+): Promise<{ sent: boolean; ticketId: string | null }> {
+  const lang: MailLocale = resolveChatLocale(params.lang);
+  const copy = CHAT_COPY[lang];
+  const hours = params.durationHours && params.durationHours > 0 ? params.durationHours : 48;
+  const endLabel = params.endsAt
+    ? params.endsAt.toLocaleString(lang === "fr" ? "fr-FR" : lang, {
+        dateStyle: "long",
+        timeStyle: "short",
+        timeZone: "Europe/Paris",
+      })
+    : "";
+  const cleanName = (params.name || "").trim();
+
+  return postVipThreadMessage(admin, {
+    deviceId: params.deviceId,
+    macAddress: params.macAddress,
+    memberCode: params.memberCode,
+    email: params.email,
+    subject: copy.endingSubject(hours),
+    body: copy.ending(cleanName, endLabel, hours),
+    category: "support",
   });
 }

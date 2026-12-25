@@ -24,7 +24,7 @@ export const VIP_ASSISTANT_UI: Record<
       "Je n'ai pas la réponse exacte — cliquez sur « Ticket Support » juste au-dessus pour écrire directement à notre équipe, on vous répond dans la journée !",
     chips: [
       { label: "Formules 3, 6 et 12 mois", query: "formules 3 mois 6 mois 1 an sans engagement" },
-      { label: "Tarifs Passes VIP", query: "tarifs prix 3 mois 6 mois 1 an" },
+      { label: "Tarifs Pass VIP", query: "tarifs prix 3 mois 6 mois 1 an" },
       { label: "Délai d'activation", query: "delai temps activation combien" },
       { label: "Chaînes & Netflix/VOD", query: "chaines netflix disney vod inclus" },
       { label: "Appareils & Installation", query: "appareils compatibles installation mac" },
@@ -197,7 +197,7 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
   {
     keywords: ["essai", "24h", "gratuit", "test", "trial", "free", "prueba", "gratis", "teste", "تجربة", "مجانا", "1 mois", "1 month", "1 mes", "engagement", "commitment", "1个月", "试用", "无合约", "套餐", "1 месяц", "тест", "пробный", "без обязательств", "тарифы"],
     reply: {
-      fr: "Nous ne proposons plus d'essai 24 h : nos Passes VIP sont disponibles en 3 mois, 6 mois ou 1 an, en paiement unique sans engagement ni renouvellement automatique. Rien n'est débité avant l'activation par notre équipe (7j/7) et vous bénéficiez d'une garantie 14 jours.",
+      fr: "Nous ne proposons plus d'essai 24 h : nos Pass VIP sont disponibles en 3 mois, 6 mois ou 1 an, en paiement unique sans engagement ni renouvellement automatique. Rien n'est débité avant l'activation par notre équipe (7j/7) et vous bénéficiez d'une garantie 14 jours.",
       en: "We no longer offer a 24h trial: our VIP Passes are available in 3, 6, or 12-month plans as a one-time payment with no commitment or auto-renewal. Nothing is charged before our team activates your Pass (7/7), and every Pass includes a 14-day guarantee.",
       es: "Ya no ofrecemos prueba de 24 h: nuestros Pases VIP están disponibles en 3, 6 o 12 meses en pago único sin compromiso ni renovación automática. No se cobra nada antes de la activación (7/7) e incluyen garantía de 14 días.",
       pt: "Não oferecemos mais teste de 24 h: os nossos Passes VIP estão disponíveis em 3, 6 ou 12 meses em pagamento único sem fidelização nem renovação automática. Nada é cobrado antes da ativação (7/7) e incluem garantia de 14 dias.",
@@ -213,7 +213,7 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
   {
     keywords: ["prix", "tarif", "combien", "cout", "3 mois", "6 mois", "1 an", "monde", "world", "international", "price", "cost", "precio", "preco", "اسعار", "سعر", "料金", "価格", "ワールド", "价格", "费用", "全球", "3个月", "6个月", "1年", "цена", "стоимость", "мир", "3 месяца", "6 месяцев", "1 год"],
     reply: {
-      fr: "Nos Passes VIP sont en paiement unique, zéro renouvellement automatique : 3 mois, 6 mois ou 1 an. Tous les tarifs exacts s'affichent directement dans la section Pass VIP de votre espace membre.",
+      fr: "Nos Pass VIP sont en paiement unique, zéro renouvellement automatique : 3 mois, 6 mois ou 1 an. Tous les tarifs exacts s'affichent directement dans la section Pass VIP de votre espace membre.",
       en: "All our VIP Passes are one-time payments with zero auto-renewal: 3 months, 6 months, or 1 year. Exact pricing is displayed directly in the VIP Pass section of your member area.",
       es: "Todos nuestros Pases VIP son de pago único sin renovación automática: 3, 6 o 12 meses. Los precios exactos aparecen directamente en la sección Pase VIP de tu espacio miembro.",
       pt: "Todos os nossos Passes VIP são de pagamento único sem renovação automática: 3, 6 ou 12 meses. Os preços exatos aparecem diretamente na secção Passe VIP da sua área de membro.",

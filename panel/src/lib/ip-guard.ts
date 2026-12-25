@@ -79,18 +79,18 @@ export const DEFAULT_IP_GUARD_SETTINGS: IpGuardSettings = {
   enabled: true,
   mode: "block",
   block_bogon: true,
-  block_datacenter: true,
-  block_proxy: true,
+  block_datacenter: false,
+  block_proxy: false,
   block_tor: true,
-  block_vpn: true,
-  block_abuser: true,
+  block_vpn: false,
+  block_abuser: false,
   block_crawler: true,
   block_government: true,
   block_business: false,
   block_education: false,
   allowed_countries: [],
   fail_open: true,
-  protect_handshake: true,
+  protect_handshake: false,
   cache_ttl_hours: 24,
   rate_limit_max: 60,
   rate_limit_window_sec: 60,
@@ -629,13 +629,15 @@ async function maybeAutoBanIpOrSubnet(params: {
   try {
     const admin = createSupabaseAdmin();
 
-    // 1. Escalade auto sur récidive d'une même IP
+    // 1. Escalade auto sur récidive d'une même IP (rate_limit uniquement pour éviter les faux positifs clients/VPN/CGNAT)
+    if (params.reason !== "rate_limit_exceeded") return;
+
     const ipSinceIso = new Date(now - AUTO_BAN_IP_WINDOW_MIN * 60_000).toISOString();
     const { count: ipHits } = await admin
       .from("ip_guard_events")
       .select("id", { count: "exact", head: true })
       .eq("ip", params.ip)
-      .in("action", ["block", "would_block", "rate_limited"])
+      .eq("action", "rate_limited")
       .gte("created_at", ipSinceIso);
 
     if ((ipHits || 0) >= AUTO_BAN_IP_THRESHOLD) {
@@ -643,55 +645,14 @@ async function maybeAutoBanIpOrSubnet(params: {
         {
           kind: "block_ip",
           value: params.ip,
-          note: `AUTO: récidive (${ipHits} alertes/${AUTO_BAN_IP_WINDOW_MIN}min) — ${params.reason}`.slice(0, 140),
-          created_by: "auto-guard",
-        },
-        { onConflict: "kind,value", ignoreDuplicates: true }
-      );
-      invalidateIpGuardConfigCache();
-      return;
-    }
-
-    // 2. Auto-ban de rafale sur un même sous-réseau IPv4 /24 (ex: proxies résidentiels / scanners)
-    const subnet24 = getIpv4Subnet24(params.ip);
-    if (!subnet24) return;
-    if (subnetOverlapsAllowlist(subnet24, params.allowRules)) return;
-    if (params.blockRules.some((r) => r.value === subnet24)) return;
-
-    const subnetCooldownKey = `sub:${subnet24}`;
-    const subCdUntil = autoBanCheckCooldown.get(subnetCooldownKey);
-    if (subCdUntil && now < subCdUntil) return;
-    autoBanCheckCooldown.set(subnetCooldownKey, now + AUTO_BAN_COOLDOWN_MS);
-
-    const subnetPrefix = subnet24.replace(/\.0\/24$/, ".");
-    const subnetSinceIso = new Date(now - AUTO_BAN_SUBNET_WINDOW_MIN * 60_000).toISOString();
-    const { data: subnetRows } = await admin
-      .from("ip_guard_events")
-      .select("ip")
-      .like("ip", `${subnetPrefix}%`)
-      .in("action", ["block", "would_block", "rate_limited"])
-      .gte("created_at", subnetSinceIso)
-      .limit(100);
-
-    const distinctIps = new Set(
-      (subnetRows || [])
-        .map((r) => String(r.ip || ""))
-        .filter((candidate) => candidate.startsWith(subnetPrefix))
-    );
-    distinctIps.add(params.ip);
-
-    if (distinctIps.size >= AUTO_BAN_SUBNET_THRESHOLD) {
-      await admin.from("ip_guard_rules").upsert(
-        {
-          kind: "block_ip",
-          value: subnet24,
-          note: `AUTO: rafale /24 (${distinctIps.size} IP en ${AUTO_BAN_SUBNET_WINDOW_MIN}min)`.slice(0, 140),
+          note: `AUTO: flood rate-limit (${ipHits} alertes/${AUTO_BAN_IP_WINDOW_MIN}min)`.slice(0, 140),
           created_by: "auto-guard",
         },
         { onConflict: "kind,value", ignoreDuplicates: true }
       );
       invalidateIpGuardConfigCache();
     }
+    // Pas d'auto-ban de sous-réseau /24 : les FAI mobiles/CGNAT partagent les /24 entre de nombreux clients légitimes.
   } catch {
     // Auto-ban must never break request handling
   }

@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { BrandHeader } from "@/components/BrandHeader";
+import { SupportHoursBanner } from "@/components/SupportHoursBanner";
 import { usePanelI18n } from "@/components/PanelI18nProvider";
 import type { PanelLang } from "@/lib/i18n";
 
@@ -40,8 +41,8 @@ interface SupportCopy {
 const SUPPORT_COPY: Record<PanelLang, SupportCopy> = {
   fr: {
     status: "Support en ligne",
-    title: "Mon Compte & Support",
-    subtitle: "Accédez à votre espace membre ou contactez notre équipe.",
+    title: "Support ApazPlayer",
+    subtitle: "Besoin d'aide ? Contactez notre équipe ou accédez à votre Espace Membre.",
     vipTitle: "Espace Membre VIP",
     vipSubtitle: "Saisissez le code affiché dans les paramètres de votre application.",
     vipPlaceholder: "APZ-XXXXXX",
@@ -72,8 +73,8 @@ const SUPPORT_COPY: Record<PanelLang, SupportCopy> = {
   },
   en: {
     status: "Support online",
-    title: "Account & Support",
-    subtitle: "Access your member area or reach our team.",
+    title: "ApazPlayer Support",
+    subtitle: "Need help? Contact our team or open your Member Area.",
     vipTitle: "VIP Member Area",
     vipSubtitle: "Enter the personal code shown in your app settings.",
     vipPlaceholder: "APZ-XXXXXX",
@@ -425,6 +426,9 @@ export default function SupportPage() {
           <p className="mt-3 text-base font-normal text-[#8e9bb5] sm:text-lg">
             {copy.subtitle}
           </p>
+          <div className="mt-6 text-start">
+            <SupportHoursBanner lang={lang} />
+          </div>
         </section>
 
         {/* VIP Member Access — Clean Frosted Surface */}

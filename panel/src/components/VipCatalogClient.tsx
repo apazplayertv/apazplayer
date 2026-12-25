@@ -286,10 +286,47 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
   }, []);
 
   const [activeTab, setActiveTab] = useState<"home" | "activation" | "messages">("home");
+  const [vipPassRevealedByChat, setVipPassRevealedByChat] = useState(false);
+  const [openAiSignal, setOpenAiSignal] = useState(0);
+  const [vipIntroMode, setVipIntroMode] = useState(false);
+  const hasAutoScrolledToVipPassRef = useRef(false);
   const [activationVoucherDraft, setActivationVoucherDraft] = useState<string | null>(null);
   const [externalVoucherOpenSignal, setExternalVoucherOpenSignal] = useState(0);
   const [messageDraft, setMessageDraft] = useState<{ subject: string; body: string } | null>(null);
   const [memberMe, setMemberMe] = useState<MemberMePayload | null>(null);
+  const canShowVipPasses = Boolean(
+    memberMe?.boutique_unlocked &&
+      !memberMe?.vip_region_blocked &&
+      memberMe?.vip_passes_visible !== false &&
+      (memberMe?.code === "MASTER" ||
+        memberMe?.device?.effective_status === "active_1y" ||
+        memberMe?.device?.effective_status === "active_lifetime" ||
+        memberMe?.device?.free_offer_claimed)
+  );
+  useEffect(() => {
+    if (!memberMe?.code) return;
+    if (!canShowVipPasses) {
+      setVipPassRevealedByChat(false);
+      return;
+    }
+    try {
+      const saved = window.localStorage.getItem(`apaz_vip_unlocked_${memberMe.code}`);
+      if (saved === "1") {
+        setVipPassRevealedByChat(true);
+        hasAutoScrolledToVipPassRef.current = true;
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [memberMe?.code, canShowVipPasses]);
+  const scrollToVipPassSection = useCallback(() => {
+    // Allow React to mount #member-boutique-section on first reveal, then scroll smoothly to its top (first pass).
+    window.setTimeout(() => {
+      document
+        .getElementById("member-boutique-section")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 180);
+  }, []);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [seenActivationCodes, setSeenActivationCodes] = useState<number>(0);
 
@@ -571,6 +608,32 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
     };
   }, [authenticated, turnstileReady]);
 
+  const stripeReturnTrackedRef = useRef(false);
+
+  // Track Stripe Checkout return (?canceled=1 or ?paid=1) once per load
+  useEffect(() => {
+    if (stripeReturnTrackedRef.current) return;
+    stripeReturnTrackedRef.current = true;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("canceled") === "1") {
+        trackVipEvent({
+          event_name: "checkout_canceled",
+          category: "commerce",
+          label: "stripe_return_canceled",
+        });
+      } else if (params.get("paid") === "1") {
+        trackVipEvent({
+          event_name: "checkout_paid",
+          category: "commerce",
+          label: "stripe_return_paid",
+        });
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+  }, []);
+
   // Auto-submit magic link (?code=APZ-XXXXXX) once Turnstile passes
   useEffect(() => {
     if (!pendingMagicCode || authenticated || magicAutoSubmittedRef.current) return;
@@ -590,6 +653,11 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.authenticated) {
+          trackVipEvent({
+            event_name: "vip_login_success",
+            category: "auth",
+            label: "qr_magic",
+          });
           setAuthenticated(true);
           setMfaPendingCode(null);
           setMfaTotp("");
@@ -1045,6 +1113,16 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
             onOpenCatalogue={handleOpenCatalogue}
             onDeviceLinked={() => setSessionVersion((v) => v + 1)}
             externalVoucherOpenSignal={externalVoucherOpenSignal}
+            onInterceptBoutiqueOpen={
+              canShowVipPasses
+                ? undefined
+                : () => {
+                    setVipIntroMode(true);
+                    setOpenAiSignal((n) => n + 1);
+                    setActiveTab("messages");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }
+            }
             onOpenActivation={(voucherCode) => {
               if (voucherCode) setActivationVoucherDraft(voucherCode);
               setActiveTab("activation");
@@ -1091,16 +1169,28 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
         )}
 
         {activeTab === "messages" && (
+          <>
           <MemberMessagesTab
             key={`messages:${memberMe?.code || "loading"}`}
             lang={lang}
-            boutiqueUnlocked={Boolean(
-              memberMe?.boutique_unlocked &&
-                !memberMe?.vip_region_blocked &&
-                (memberMe?.code === "MASTER" ||
-                  memberMe?.device?.effective_status === "active_1y" ||
-                  memberMe?.device?.effective_status === "active_lifetime")
-            )}
+            boutiqueUnlocked={canShowVipPasses}
+            openAiSignal={openAiSignal}
+            vipIntroMode={vipIntroMode}
+            onRevealVipPass={() => {
+              if (!canShowVipPasses) return;
+              setVipPassRevealedByChat(true);
+              if (memberMe?.code) {
+                try {
+                  window.localStorage.setItem(`apaz_vip_unlocked_${memberMe.code}`, "1");
+                } catch {
+                  // ignore storage errors
+                }
+              }
+              if (!hasAutoScrolledToVipPassRef.current) {
+                hasAutoScrolledToVipPassRef.current = true;
+                scrollToVipPassSection();
+              }
+            }}
             defaultName={memberMe?.contact?.name || ""}
             defaultEmail={memberMe?.contact?.email || memberMe?.customer_email || ""}
             defaultPhone={memberMe?.contact?.phone || ""}
@@ -1123,6 +1213,32 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
               );
             }}
           />
+          {canShowVipPasses && vipPassRevealedByChat && (
+            <div className="mt-5 scroll-mt-8">
+              <MemberHomeTab
+                key={`vip-pass-inline:${memberMe?.code || "loading"}`}
+                lang={lang}
+                me={memberMe}
+                cartItems={cartItems}
+                onAddToCart={addToCart}
+                onOpenCart={() => setCartOpen(true)}
+                onOpenCatalogue={handleOpenCatalogue}
+                onDeviceLinked={() => setSessionVersion((v) => v + 1)}
+                externalVoucherOpenSignal={externalVoucherOpenSignal}
+                onlyBoutiqueSection
+                onOpenActivation={(voucherCode) => {
+                  if (voucherCode) setActivationVoucherDraft(voucherCode);
+                  setActiveTab("activation");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                onOpenMessages={(draft) => {
+                  if (draft) setMessageDraft(draft);
+                  setActiveTab("messages");
+                }}
+              />
+            </div>
+          )}
+          </>
         )}
       </main>
 

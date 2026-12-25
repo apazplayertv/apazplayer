@@ -13,7 +13,11 @@ import {
   type MessageAttachment,
 } from "@/lib/support-attachments";
 import { normalizeLang, type PanelLang } from "@/lib/i18n";
-import { runSupportAi, type SupportAiHistoryItem } from "@/lib/support-ai-engine";
+import {
+  resolveConversationLang,
+  runSupportAi,
+  type SupportAiHistoryItem,
+} from "@/lib/support-ai-engine";
 import { getVipSession } from "@/lib/vip-auth";
 import { sendAdminTelegramAlert } from "@/lib/telegram";
 import { translateToFrenchIfNeeded } from "@/lib/telegram-translate";
@@ -321,7 +325,19 @@ export async function POST(request: Request) {
 
     // Sub-case 1A: Explicit handoff from AI assistant to human team
     if (body.escalate_to_human) {
-      const noteText = ESCALATED_NOTE_TEXT[reqLang] || ESCALATED_NOTE_TEXT.fr;
+      const escHistory: SupportAiHistoryItem[] = threadMsgs
+        .slice(-10)
+        .map((m) => ({
+          role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
+          content: stripAiMarkers(parseMessageAttachments(m.body).text).text,
+        }))
+        .filter((h) => h.content.length > 0);
+      const effectiveEscLang = resolveConversationLang({
+        history: escHistory,
+        threadSubject: ticket.subject,
+        fallbackLang: reqLang,
+      });
+      const noteText = ESCALATED_NOTE_TEXT[effectiveEscLang] || ESCALATED_NOTE_TEXT.en;
       const { data: escMsg } = await admin
         .from("support_messages")
         .insert({
@@ -435,6 +451,7 @@ export async function POST(request: Request) {
         lang: reqLang,
         history,
         vipSession: session,
+        threadSubject: ticket.subject,
       });
 
       const nowIso = new Date().toISOString();
@@ -452,16 +469,48 @@ export async function POST(request: Request) {
         .from("support_tickets")
         .update({
           status: "open",
-          unread_by_admin: false,
+          unread_by_admin: aiResult.should_escalate,
           unread_by_user: false,
           updated_at: nowIso,
         })
         .eq("id", ticket.id);
 
+      if (aiResult.should_escalate) {
+        const preview = message.length > 300 ? `${message.slice(0, 297)}...` : message;
+        const tr = await translateToFrenchIfNeeded(message).catch(() => null);
+        const msgLines =
+          tr && !tr.isFrench && tr.frenchText
+            ? [
+                `🌐 Langue : ${tr.detectedLang.toUpperCase()} (traduit auto)`,
+                `🇫🇷 ${tr.frenchText.length > 320 ? `${tr.frenchText.slice(0, 317)}...` : tr.frenchText}`,
+                `Original : ${preview}`,
+              ]
+            : [preview];
+
+        await sendAdminTelegramAlert({
+          title: `🤖➡️🙋 IA SUGGESTION DE RELAIS · ${ticket.ticket_code}`,
+          lines: [
+            `Membre : ${session.code}`,
+            ticket.mac_address ? `MAC : ${ticket.mac_address}` : null,
+            ticket.subject ? `Objet : ${ticket.subject}` : null,
+            "",
+            ...msgLines,
+            "",
+            `Réponse IA envoyée : ${aiResult.reply.length > 220 ? `${aiResult.reply.slice(0, 217)}...` : aiResult.reply}`,
+          ],
+          ctaLabel: "Prendre le relais dans Admin",
+          ctaUrl: "https://panel.apazplayer.com/admin",
+          silent: false,
+        }).catch((err) => {
+          console.error("[vip/messages] ai-escalation telegram alert failed:", err);
+        });
+      }
+
       return NextResponse.json({
         ok: true,
         ai_handled: true,
         should_escalate: aiResult.should_escalate,
+        show_vip_pass_panel: aiResult.show_vip_pass_panel,
         message: inserted,
         ai_message: aiInserted || null,
       });

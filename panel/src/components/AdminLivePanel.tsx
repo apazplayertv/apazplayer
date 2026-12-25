@@ -45,6 +45,8 @@ interface LiveDeviceEntry {
   is_playing: boolean;
   active_source_type: "xtream" | "m3u" | "portal" | null;
   inferred_source_type: "xtream" | "m3u" | "portal" | null;
+  active_playlist_id?: string | null;
+  active_playlist_name?: string | null;
   online_via: "heartbeat" | "handshake";
   last_active_at: string;
   seconds_ago: number;
@@ -182,8 +184,9 @@ function getStateMeta(d: LiveDeviceEntry): {
     };
   }
   if (d.live_state === "playing_vod") {
+    const isPs5 = (d.platform || "").toLowerCase() === "ps5";
     return {
-      label: "Film",
+      label: isPs5 ? "Film / Série" : "Film",
       dot: "bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.85)] animate-pulse",
       badge: "border-cyan-400/35 bg-cyan-500/15 text-cyan-200",
       icon: "vod",
@@ -884,6 +887,14 @@ export function AdminLivePanel({
                             </span>
                           )}
                         </span>
+                        {d.active_playlist_name && (
+                          <div
+                            className="mt-1 max-w-[160px] truncate text-[11px] font-medium text-[#cbd5e1]"
+                            title={d.active_playlist_name}
+                          >
+                            {d.active_playlist_name}
+                          </div>
+                        )}
                       </td>
 
                       <td className="px-4 py-3">

@@ -26,7 +26,24 @@ export function InteractivePortalBg() {
     const maxNodes = isMobile ? 22 : 52;
     const minNodes = isMobile ? 14 : 26;
     const count = Math.min(maxNodes, Math.max(minNodes, Math.floor((width * height) / 30000)));
-    const colors = ["#7dede5", "#40baff", "#4870f4", "#c8f4ff"];
+    const readThemePalette = () => {
+      const styles = getComputedStyle(document.documentElement);
+      const v = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
+      return {
+        colors: [
+          v("--bg-node-1", "#7dede5"),
+          v("--bg-node-2", "#40baff"),
+          v("--bg-node-3", "#4870f4"),
+          v("--bg-node-4", "#c8f4ff"),
+        ],
+        glow1: v("--bg-glow-1", "rgba(64, 186, 255, 0.16)"),
+        glow2: v("--bg-glow-2", "rgba(125, 237, 229, 0.07)"),
+        lineRgb: v("--bg-line-rgb", "64, 186, 255"),
+        cursorLineRgb: v("--bg-cursor-line-rgb", "125, 237, 229"),
+      };
+    };
+
+    let theme = readThemePalette();
 
     const nodes = Array.from({ length: count }, (_, i) => ({
       x: Math.random() * width,
@@ -34,8 +51,15 @@ export function InteractivePortalBg() {
       vx: (Math.random() - 0.5) * 0.38,
       vy: (Math.random() - 0.5) * 0.38,
       r: 1.4 + Math.random() * 1.9,
-      color: colors[i % colors.length],
+      color: theme.colors[i % theme.colors.length],
     }));
+
+    const onThemeChange = () => {
+      theme = readThemePalette();
+      for (let i = 0; i < nodes.length; i++) {
+        nodes[i].color = theme.colors[i % theme.colors.length];
+      }
+    };
 
     const onResize = () => {
       width = canvas.width = window.innerWidth;
@@ -53,6 +77,7 @@ export function InteractivePortalBg() {
     window.addEventListener("resize", onResize);
     window.addEventListener("mousemove", onMove, { passive: true });
     window.addEventListener("mouseleave", onLeave);
+    window.addEventListener("apaz-admin-theme-change", onThemeChange);
 
     const tick = () => {
       if (document.hidden) {
@@ -64,8 +89,8 @@ export function InteractivePortalBg() {
       // Cursor aurora glow
       if (mouse.active) {
         const grad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 260);
-        grad.addColorStop(0, "rgba(64, 186, 255, 0.16)");
-        grad.addColorStop(0.45, "rgba(125, 237, 229, 0.07)");
+        grad.addColorStop(0, theme.glow1);
+        grad.addColorStop(0.45, theme.glow2);
         grad.addColorStop(1, "rgba(2, 5, 13, 0)");
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, width, height);
@@ -88,7 +113,7 @@ export function InteractivePortalBg() {
             ctx.beginPath();
             ctx.moveTo(n.x, n.y);
             ctx.lineTo(mouse.x, mouse.y);
-            ctx.strokeStyle = `rgba(125, 237, 229, ${(1 - dist / 170) * 0.28})`;
+            ctx.strokeStyle = `rgba(${theme.cursorLineRgb}, ${(1 - dist / 170) * 0.28})`;
             ctx.lineWidth = 1;
             ctx.stroke();
           }
@@ -101,7 +126,7 @@ export function InteractivePortalBg() {
             ctx.beginPath();
             ctx.moveTo(n.x, n.y);
             ctx.lineTo(m.x, m.y);
-            ctx.strokeStyle = `rgba(64, 186, 255, ${(1 - d / 130) * 0.14})`;
+            ctx.strokeStyle = `rgba(${theme.lineRgb}, ${(1 - d / 130) * 0.14})`;
             ctx.lineWidth = 0.8;
             ctx.stroke();
           }
@@ -132,6 +157,7 @@ export function InteractivePortalBg() {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseleave", onLeave);
+      window.removeEventListener("apaz-admin-theme-change", onThemeChange);
     };
   }, []);
 
@@ -139,7 +165,7 @@ export function InteractivePortalBg() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 opacity-90"
+      className="apaz-portal-canvas pointer-events-none fixed inset-0 z-0 opacity-90 transition-opacity duration-500"
     />
   );
 }

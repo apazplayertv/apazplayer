@@ -14,6 +14,25 @@
   --blue: #4884ff;
   --indigo: #4870f4;
   --grad: linear-gradient(120deg, #c8f4ff 0%, #7dede5 28%, #40baff 62%, #4870f4 100%);
+  --aurora-a: rgba(42, 107, 255, 0.48);
+  --aurora-b: rgba(125, 237, 229, 0.34);
+  --aurora-opacity: 0.42;
+  --nav-bg-top: rgba(14, 24, 44, 0.78);
+  --nav-bg-bottom: rgba(7, 13, 26, 0.72);
+  --nav-pill-bg: linear-gradient(135deg, rgba(64, 186, 255, 0.22) 0%, rgba(125, 237, 229, 0.16) 52%, rgba(72, 112, 244, 0.24) 100%);
+  --nav-pill-border: rgba(125, 237, 229, 0.34);
+  --nav-glow-1: rgba(64, 186, 255, 0.45);
+  --nav-glow-2: rgba(125, 237, 229, 0.55);
+  --card-bg: rgba(12, 21, 38, 0.72);
+  --card-hover-shadow: rgba(64, 186, 255, 0.36);
+  --btn-text: #02101f;
+  --btn-shadow: rgba(64, 186, 255, 0.65);
+  --btn-shadow-hover: rgba(64, 186, 255, 0.85);
+  --input-bg: rgba(5, 11, 24, 0.85);
+  --input-focus-ring: rgba(64, 186, 255, 0.18);
+  --scroll-hover: rgba(125, 237, 229, 0.48);
+  --accent-1-rgb: 125, 237, 229;
+  --accent-2-rgb: 64, 186, 255;
 }
 
 html {
@@ -48,7 +67,8 @@ body {
   position: absolute;
   border-radius: 9999px;
   filter: blur(120px);
-  opacity: 0.42;
+  opacity: var(--aurora-opacity, 0.42);
+  transition: opacity 0.45s ease, background 0.45s ease;
 }
 
 .aurora-bg::before {
@@ -56,7 +76,7 @@ body {
   height: 55vw;
   left: -16vw;
   top: -22vw;
-  background: radial-gradient(circle, rgba(42, 107, 255, 0.48), transparent 65%);
+  background: radial-gradient(circle, var(--aurora-a), transparent 65%);
   animation: auroraDriftA 22s ease-in-out infinite alternate;
 }
 
@@ -65,8 +85,16 @@ body {
   height: 48vw;
   right: -14vw;
   bottom: -18vw;
-  background: radial-gradient(circle, rgba(125, 237, 229, 0.34), transparent 65%);
+  background: radial-gradient(circle, var(--aurora-b), transparent 65%);
   animation: auroraDriftB 26s ease-in-out infinite alternate;
+}
+
+html[data-admin-theme] body {
+  transition: background-color 0.35s ease, color 0.35s ease;
+}
+
+html[data-admin-particles="off"] .apaz-portal-canvas {
+  opacity: 0 !important;
 }
 
 @keyframes auroraDriftA {
@@ -121,7 +149,7 @@ body {
 }
 
 .glass-card {
-  background: rgba(12, 21, 38, 0.72);
+  background: var(--card-bg);
   border: 1px solid var(--line);
   backdrop-filter: saturate(160%) blur(20px);
   -webkit-backdrop-filter: saturate(160%) blur(20px);
@@ -129,15 +157,15 @@ body {
 
 .btn-apaz {
   background: var(--grad);
-  color: #02101f;
+  color: var(--btn-text);
   font-weight: 700;
-  box-shadow: 0 10px 30px -10px rgba(64, 186, 255, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  box-shadow: 0 10px 30px -10px var(--btn-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.55);
   transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
 }
 
 .btn-apaz:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 14px 36px -10px rgba(64, 186, 255, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  box-shadow: 0 14px 36px -10px var(--btn-shadow-hover), inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
 .btn-apaz:disabled {
@@ -146,7 +174,7 @@ body {
 }
 
 .input-apaz {
-  background: rgba(5, 11, 24, 0.85);
+  background: var(--input-bg);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: var(--text);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -155,7 +183,7 @@ body {
 .input-apaz:focus {
   outline: none;
   border-color: var(--sky);
-  box-shadow: 0 0 0 3px rgba(64, 186, 255, 0.18);
+  box-shadow: 0 0 0 3px var(--input-focus-ring);
 }
 
 .mac-mono {
@@ -259,12 +287,12 @@ body {
   0%, 100% {
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      0 0 18px -4px rgba(64, 186, 255, 0.45);
+      0 0 18px -4px var(--nav-glow-1);
   }
   50% {
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.28),
-      0 0 24px -3px rgba(125, 237, 229, 0.55);
+      0 0 24px -3px var(--nav-glow-2);
   }
 }
 
@@ -273,10 +301,11 @@ body {
 }
 
 .admin-nav-bar {
-  background: linear-gradient(180deg, rgba(14, 24, 44, 0.78) 0%, rgba(7, 13, 26, 0.72) 100%);
+  background: linear-gradient(180deg, var(--nav-bg-top) 0%, var(--nav-bg-bottom) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     0 16px 40px -20px rgba(0, 0, 0, 0.75);
+  transition: background 0.35s ease;
 }
 
 .no-scrollbar {
@@ -308,7 +337,7 @@ body {
 }
 
 .admin-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(125, 237, 229, 0.48);
+  background: var(--scroll-hover);
 }
 
 .admin-nav-scroll {
@@ -327,8 +356,8 @@ body {
 }
 
 .admin-nav-pill-active {
-  background: linear-gradient(135deg, rgba(64, 186, 255, 0.22) 0%, rgba(125, 237, 229, 0.16) 52%, rgba(72, 112, 244, 0.24) 100%);
-  border: 1px solid rgba(125, 237, 229, 0.34);
+  background: var(--nav-pill-bg);
+  border: 1px solid var(--nav-pill-border);
   animation: adminNavGlow 4.5s ease-in-out infinite;
 }
 
@@ -340,6 +369,40 @@ body {
     border-color 0.32s ease,
     box-shadow 0.32s ease,
     background-color 0.32s ease;
+}
+
+.admin-surface-card {
+  background: linear-gradient(
+    135deg,
+    var(--nav-bg-top) 0%,
+    var(--card-bg) 52%,
+    var(--nav-bg-bottom) 100%
+  );
+  transition:
+    background 0.35s ease,
+    border-color 0.32s ease,
+    box-shadow 0.32s ease,
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.admin-surface-strip {
+  background: linear-gradient(
+    90deg,
+    var(--nav-bg-top) 0%,
+    var(--card-bg) 50%,
+    var(--nav-bg-top) 100%
+  );
+  transition: background 0.35s ease, border-color 0.32s ease;
+}
+
+.admin-surface-live {
+  background: linear-gradient(
+    90deg,
+    rgba(16, 185, 129, 0.12) 0%,
+    var(--card-bg) 55%,
+    rgba(var(--accent-1-rgb), 0.12) 100%
+  );
+  transition: background 0.35s ease, border-color 0.32s ease;
 }
 
 .admin-glass-card::before {
@@ -361,7 +424,7 @@ body {
 .admin-glass-card:hover {
   transform: translateY(-3px);
   box-shadow:
-    0 22px 50px -24px rgba(64, 186, 255, 0.36),
+    0 22px 50px -24px var(--card-hover-shadow),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
@@ -672,6 +735,120 @@ body {
   will-change: transform, opacity;
 }
 
+@keyframes vipGoldSheen {
+  0%, 100% {
+    transform: translateX(-110%) skewX(-18deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.9;
+  }
+  42% {
+    transform: translateX(130%) skewX(-18deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(130%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes vipGoldGlint {
+  0%, 62%, 100% {
+    opacity: 0;
+    transform: scale(0.4) rotate(0deg);
+  }
+  72% {
+    opacity: 0.95;
+    transform: scale(1) rotate(12deg);
+  }
+  82% {
+    opacity: 0;
+    transform: scale(0.35) rotate(24deg);
+  }
+}
+
+.vip-gold-sheen {
+  animation: vipGoldSheen 5.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.vip-gold-glint {
+  animation: vipGoldGlint 5.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.vip-gold-glint-2 {
+  animation: vipGoldGlint 5.6s ease-in-out 2.7s infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+@keyframes apazHeroBirdFloat {
+  0%, 100% {
+    transform: translate3d(0, 2px, 0) rotate(-2deg);
+  }
+  50% {
+    transform: translate3d(3px, -6px, 0) rotate(3deg);
+  }
+}
+
+.apaz-hero-bird-float {
+  animation: apazHeroBirdFloat 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes apazLogoGlowShift {
+  0%, 100% {
+    background-position: 0% 50%;
+    opacity: 0.58;
+  }
+  50% {
+    background-position: 100% 50%;
+    opacity: 0.92;
+  }
+}
+
+.apaz-cta-halo {
+  position: relative;
+  display: inline-flex;
+  border-radius: 9999px;
+  padding: 1.5px;
+}
+
+.apaz-cta-halo::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 9999px;
+  background: linear-gradient(95deg, #7dede5, #40baff, #4870f4, #7dede5);
+  background-size: 260% 100%;
+  filter: blur(7px);
+  animation: apazLogoGlowShift 4.5s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.apaz-cta-halo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: linear-gradient(95deg, rgba(125, 237, 229, 0.9), rgba(64, 186, 255, 0.85), rgba(72, 112, 244, 0.9), rgba(125, 237, 229, 0.9));
+  background-size: 260% 100%;
+  animation: apazLogoGlowShift 4.5s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.apaz-cta-halo > button {
+  position: relative;
+  z-index: 1;
+}
+
 /* ApazPlayer Bird Loader (fill + takeoff flight + progress bar) */
 @keyframes apazBirdFlight {
   0% {
@@ -918,6 +1095,8 @@ body {
   .vip-side-bar-left, .vip-side-bar-right,
   .vip-side-aura-left, .vip-side-aura-right,
   .vip-glass-sweep, .vip-sparkle-star, .vip-btn-sheen,
+  .vip-gold-sheen, .vip-gold-glint, .vip-gold-glint-2, .apaz-hero-bird-float,
+  .apaz-cta-halo::before, .apaz-cta-halo::after,
   .apaz-loader-bird, .apaz-loader-fill, .apaz-loader-wing,
   .apaz-loader-halo, .apaz-loader-ring, .apaz-loader-ring-2,
   .apaz-loader-bar, .apaz-loader-trail,

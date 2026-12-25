@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   Gamepad2,
+  Laptop,
   Monitor,
   Share2,
   Smartphone,
@@ -23,10 +24,11 @@ export const DOWNLOAD_URLS = {
   android: "https://apazplayer.com/api/download?target=android",
   windows: "https://apazplayer.com/api/download?target=windows",
   windowsPortable: "https://apazplayer.com/api/download?target=windows-portable",
+  mac: "https://apazplayer.com/api/download?target=mac",
+  macZip: "https://apazplayer.com/api/download?target=mac-zip",
   linux: "https://apazplayer.com/api/download?target=linux",
   linuxAppImage: "https://apazplayer.com/api/download?target=linux-appimage",
   ps5: "https://apazplayer.com/api/download?target=ps5",
-  ps5Pkg: "https://apazplayer.com/api/download?target=ps5-pkg",
 } as const;
 
 type CopyPack = {
@@ -54,7 +56,6 @@ type CopyPack = {
   ps5Title: string;
   ps5Sub: string;
   ps5Btn: string;
-  ps5Pkg: string;
   autoLatest: string;
   openBtn: string;
   closeBtn: string;
@@ -90,7 +91,6 @@ const COPY: Record<PanelLang, CopyPack> = {
     ps5Title: "PlayStation 5",
     ps5Sub: "PS5 compatible (Homebrew) · Archive officielle prête à installer.",
     ps5Btn: "Télécharger (.zip)",
-    ps5Pkg: "Format .pkg",
     autoLatest: "Toujours la dernière version",
     openBtn: "Ouvrir",
     closeBtn: "Réduire",
@@ -98,6 +98,7 @@ const COPY: Record<PanelLang, CopyPack> = {
       "📺 Installer ApazPlayer (dernière version officielle) :",
       `• Android TV / Firestick / Google TV : Installez l'app Downloader puis tapez le code ${DOWNLOADER_CODE} (ou le lien complet ${DOWNLOADER_AFTV_URL} / ${APK_SHORT_URL})`,
       `• Windows : ${DOWNLOAD_URLS.windows}`,
+      `• macOS (Apple Silicon M1–M4) : ${DOWNLOAD_URLS.mac}`,
       `• PlayStation 5 (Homebrew) : ${DOWNLOAD_URLS.ps5}`,
     ].join("\n"),
   },
@@ -129,7 +130,6 @@ const COPY: Record<PanelLang, CopyPack> = {
     ps5Title: "PlayStation 5",
     ps5Sub: "Compatible PS5 (Homebrew) · Official release package.",
     ps5Btn: "Download (.zip)",
-    ps5Pkg: ".pkg format",
     autoLatest: "Always latest release",
     openBtn: "Open",
     closeBtn: "Collapse",
@@ -137,6 +137,7 @@ const COPY: Record<PanelLang, CopyPack> = {
       "📺 Install ApazPlayer (latest official release):",
       `• Android TV / Firestick / Google TV: Open Downloader and enter code ${DOWNLOADER_CODE} (or full link ${DOWNLOADER_AFTV_URL} / ${APK_SHORT_URL})`,
       `• Windows: ${DOWNLOAD_URLS.windows}`,
+      `• macOS (Apple Silicon M1–M4): ${DOWNLOAD_URLS.mac}`,
       `• PlayStation 5 (Homebrew): ${DOWNLOAD_URLS.ps5}`,
     ].join("\n"),
   },
@@ -168,7 +169,6 @@ const COPY: Record<PanelLang, CopyPack> = {
     ps5Title: "PlayStation 5",
     ps5Sub: "PS5 compatible (Homebrew) · Paquete oficial.",
     ps5Btn: "Descargar (.zip)",
-    ps5Pkg: "Formato .pkg",
     autoLatest: "Siempre última versión",
     openBtn: "Abrir",
     closeBtn: "Contraer",
@@ -207,7 +207,6 @@ const COPY: Record<PanelLang, CopyPack> = {
     ps5Title: "PlayStation 5",
     ps5Sub: "PS5 compatível (Homebrew) · Pacote oficial.",
     ps5Btn: "Baixar (.zip)",
-    ps5Pkg: "Formato .pkg",
     autoLatest: "Sempre a versão mais recente",
     openBtn: "Abrir",
     closeBtn: "Recolher",
@@ -245,7 +244,6 @@ const COPY: Record<PanelLang, CopyPack> = {
     ps5Title: "PlayStation 5",
     ps5Sub: "PS5 المتوافقة (Homebrew) · الحزمة الرسمية.",
     ps5Btn: "تحميل (.zip)",
-    ps5Pkg: "صيغة .pkg",
     autoLatest: "دائمًا أحدث إصدار",
     openBtn: "فتح",
     closeBtn: "طي",
@@ -283,7 +281,6 @@ const COPY: Record<PanelLang, CopyPack> = {
     ps5Title: "PlayStation 5",
     ps5Sub: "対応 PS5 (Homebrew) · 公式パッケージ。",
     ps5Btn: "ダウンロード (.zip)",
-    ps5Pkg: ".pkg 形式",
     autoLatest: "常に最新版",
     openBtn: "開く",
     closeBtn: "閉じる",
@@ -320,7 +317,6 @@ const COPY: Record<PanelLang, CopyPack> = {
     ps5Title: "PlayStation 5",
     ps5Sub: "兼容 PS5 (Homebrew) · 官方安装包。",
     ps5Btn: "下载 (.zip)",
-    ps5Pkg: ".pkg 格式",
     autoLatest: "自动最新正式版",
     openBtn: "展开",
     closeBtn: "收起",
@@ -358,7 +354,6 @@ const COPY: Record<PanelLang, CopyPack> = {
     ps5Title: "PlayStation 5",
     ps5Sub: "Совместимая PS5 (Homebrew) · Официальный пакет.",
     ps5Btn: "Скачать (.zip)",
-    ps5Pkg: "Формат .pkg",
     autoLatest: "Всегда последняя версия",
     openBtn: "Открыть",
     closeBtn: "Свернуть",
@@ -397,7 +392,6 @@ const COPY: Record<PanelLang, CopyPack> = {
     ps5Title: "PlayStation 5",
     ps5Sub: "Kompatible PS5 (Homebrew) · Offizielles Release-Paket.",
     ps5Btn: "Herunterladen (.zip)",
-    ps5Pkg: ".pkg-Format",
     autoLatest: "Immer die neueste Version",
     openBtn: "Öffnen",
     closeBtn: "Zusammenklappen",
@@ -436,7 +430,6 @@ const COPY: Record<PanelLang, CopyPack> = {
     ps5Title: "PlayStation 5",
     ps5Sub: "PS5 compatibile (Homebrew) · Pacchetto di rilascio ufficiale.",
     ps5Btn: "Scarica (.zip)",
-    ps5Pkg: ".pkg formato",
     autoLatest: "Sempre l'ultima versione",
     openBtn: "Apri",
     closeBtn: "Riduci",
@@ -475,7 +468,6 @@ const COPY: Record<PanelLang, CopyPack> = {
     ps5Title: "PlayStation 5",
     ps5Sub: "Compatibele PS5 (Homebrew) · Officiële releasepakket.",
     ps5Btn: "Downloaden (.zip)",
-    ps5Pkg: ".pkg-formaat",
     autoLatest: "Altijd de nieuwste versie",
     openBtn: "Openen",
     closeBtn: "Samenvouwen",
@@ -531,6 +523,38 @@ function Ps5Watermark() {
       <path d="M88 12c5 24 9 58 9 96H85c0-33-3-65-8-90l11-6Z" />
       <path d="M65 20h10v88H65z" opacity="0.65" />
       <path d="M22 76c2-11 9-17 19-17h6c4 0 7 2 9 4h-1c-4 1-7 4-8 8l-3 15c-1 6-6 10-12 10-7 0-12-6-10-14l0-6Zm96 0c-2-11-9-17-19-17h-6c-4 0-7 2-9 4h1c4 1 7 4 8 8l3 15c1 6 6 10 12 10 7 0 12-6 10-14l0-6Z" opacity="0.85" />
+    </svg>
+  );
+}
+
+function MacWatermark() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 100 100"
+      className="pointer-events-none absolute -bottom-4 -right-3 h-32 w-32 select-none text-slate-300 opacity-[0.07] transition-opacity duration-300 group-hover:opacity-[0.12]"
+      fill="currentColor"
+    >
+      <rect x="18" y="20" width="64" height="44" rx="5" fill="none" stroke="currentColor" strokeWidth="7" />
+      <path d="M8 72h84l-6 8H14l-6-8Z" />
+    </svg>
+  );
+}
+
+function LinuxWatermark() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 100 100"
+      className="pointer-events-none absolute -bottom-4 -right-3 h-32 w-32 select-none text-amber-300 opacity-[0.07] transition-opacity duration-300 group-hover:opacity-[0.12]"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M24 30 48 50 24 70" />
+      <path d="M54 70h24" />
     </svg>
   );
 }
@@ -602,7 +626,7 @@ export function AppDownloadsSection({
                 </span>
               </div>
               <p className="mt-0.5 truncate text-xs text-[#8e9bb5]">
-                Android TV · Windows · Linux · PlayStation 5
+                Android TV · Windows · macOS · Linux · PlayStation 5
               </p>
             </div>
           </div>
@@ -735,12 +759,12 @@ export function AppDownloadsSection({
         </div>
       </div>
 
-      {/* Primary Platform Cards with subtle background watermarks */}
-      <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {/* Primary Platform Cards with aligned actions and subtle watermarks */}
+      <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {/* Android & Android TV */}
-        <div className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-emerald-500/[0.06] via-black/30 to-black/40 p-5 transition hover:border-emerald-400/25 hover:bg-black/40">
+        <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-emerald-500/[0.06] via-black/30 to-black/40 p-5 transition hover:border-emerald-400/25 hover:bg-black/40">
           <AndroidWatermark />
-          <div className="relative z-10">
+          <div className="relative z-10 flex-1">
             <div className="flex items-center justify-between gap-2">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-400/10 text-emerald-300">
                 <Smartphone className="h-5 w-5" />
@@ -749,7 +773,7 @@ export function AppDownloadsSection({
                 APK
               </span>
             </div>
-            <h3 className="mt-3.5 text-base font-semibold text-white">
+            <h3 className="mt-3.5 text-[15px] font-semibold leading-snug text-white">
               {c.androidTitle}
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">
@@ -757,39 +781,53 @@ export function AppDownloadsSection({
             </p>
           </div>
 
-          <div className="relative z-10 mt-5 flex items-center gap-2">
-            <a
-              href={DOWNLOAD_URLS.android}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackVipEvent({ event_name: "app_download_click", category: "download", label: "android" })}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-white px-3.5 py-2.5 text-xs font-semibold text-[#060911] transition hover:bg-white/90"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span>{c.androidBtn}</span>
-            </a>
-            {resellerMode && (
-              <button
-                type="button"
-                onClick={() => copyText("link-android", DOWNLOADER_AFTV_URL)}
-                title={c.copyLink}
-                aria-label={c.copyLink}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white transition hover:bg-white/[0.12]"
+          <div className="relative z-10 mt-6 flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <a
+                href={DOWNLOAD_URLS.android}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackVipEvent({ event_name: "app_download_click", category: "download", label: "android" })}
+                className="flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-white px-3 text-xs font-semibold text-[#060911] transition hover:bg-white/90"
               >
-                {copiedKey === "link-android" ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-300" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-              </button>
-            )}
+                <Download className="h-3.5 w-3.5 shrink-0" />
+                <span>{c.androidBtn}</span>
+              </a>
+              {resellerMode && (
+                <button
+                  type="button"
+                  onClick={() => copyText("link-android", DOWNLOADER_AFTV_URL)}
+                  title={c.copyLink}
+                  aria-label={c.copyLink}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white transition hover:bg-white/[0.12]"
+                >
+                  {copiedKey === "link-android" ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-300" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => copyText("downloader-code", DOWNLOADER_CODE)}
+              className="flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-[#b4c3d8] transition hover:border-emerald-400/30 hover:bg-emerald-500/[0.08] hover:text-emerald-200"
+            >
+              {copiedKey === "downloader-code" ? (
+                <Check className="h-3 w-3 shrink-0 text-emerald-300" />
+              ) : (
+                <Copy className="h-3 w-3 shrink-0 opacity-70" />
+              )}
+              <span>Downloader {DOWNLOADER_CODE}</span>
+            </button>
           </div>
         </div>
 
         {/* Windows */}
-        <div className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-sky-500/[0.06] via-black/30 to-black/40 p-5 transition hover:border-sky-400/25 hover:bg-black/40">
+        <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-sky-500/[0.06] via-black/30 to-black/40 p-5 transition hover:border-sky-400/25 hover:bg-black/40">
           <WindowsWatermark />
-          <div className="relative z-10">
+          <div className="relative z-10 flex-1">
             <div className="flex items-center justify-between gap-2">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/25 bg-sky-400/10 text-sky-300">
                 <Monitor className="h-5 w-5" />
@@ -798,7 +836,7 @@ export function AppDownloadsSection({
                 x64
               </span>
             </div>
-            <h3 className="mt-3.5 text-base font-semibold text-white">
+            <h3 className="mt-3.5 text-[15px] font-semibold leading-snug text-white">
               {c.windowsTitle}
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">
@@ -806,17 +844,17 @@ export function AppDownloadsSection({
             </p>
           </div>
 
-          <div className="relative z-10 mt-5 space-y-2">
+          <div className="relative z-10 mt-6 flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <a
                 href={DOWNLOAD_URLS.windows}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => trackVipEvent({ event_name: "app_download_click", category: "download", label: "windows" })}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.14]"
+                className="flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/15 bg-white/[0.08] px-3 text-xs font-semibold text-white transition hover:bg-white/[0.14]"
               >
-                <Download className="h-3.5 w-3.5" />
-                <span>{c.windowsBtn}</span>
+                <Download className="h-3.5 w-3.5 shrink-0" />
+                <span>{lang === "fr" ? "Télécharger (.exe)" : "Download (.exe)"}</span>
               </a>
               {resellerMode && (
                 <button
@@ -824,7 +862,7 @@ export function AppDownloadsSection({
                   onClick={() => copyText("link-windows", DOWNLOAD_URLS.windows)}
                   title={c.copyLink}
                   aria-label={c.copyLink}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white transition hover:bg-white/[0.12]"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white transition hover:bg-white/[0.12]"
                 >
                   {copiedKey === "link-windows" ? (
                     <Check className="h-3.5 w-3.5 text-emerald-300" />
@@ -839,17 +877,18 @@ export function AppDownloadsSection({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackVipEvent({ event_name: "app_download_click", category: "download", label: "windows_portable" })}
-              className="block text-center text-[11px] font-medium text-[#8e9bb5] transition hover:text-white"
+              className="flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-[#b4c3d8] transition hover:border-sky-400/30 hover:bg-sky-500/[0.08] hover:text-white"
             >
-              {c.windowsPortable}
+              <Download className="h-3 w-3 shrink-0 opacity-70" />
+              <span>{c.windowsPortable}</span>
             </a>
           </div>
         </div>
 
         {/* PlayStation 5 */}
-        <div className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-indigo-500/[0.07] via-black/30 to-black/40 p-5 transition hover:border-indigo-400/25 hover:bg-black/40">
+        <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-indigo-500/[0.07] via-black/30 to-black/40 p-5 transition hover:border-indigo-400/25 hover:bg-black/40">
           <Ps5Watermark />
-          <div className="relative z-10">
+          <div className="relative z-10 flex-1">
             <div className="flex items-center justify-between gap-2">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-400/25 bg-indigo-400/10 text-indigo-300">
                 <Gamepad2 className="h-5 w-5" />
@@ -858,7 +897,7 @@ export function AppDownloadsSection({
                 PS5
               </span>
             </div>
-            <h3 className="mt-3.5 text-base font-semibold text-white">
+            <h3 className="mt-3.5 text-[15px] font-semibold leading-snug text-white">
               {c.ps5Title}
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">
@@ -866,16 +905,16 @@ export function AppDownloadsSection({
             </p>
           </div>
 
-          <div className="relative z-10 mt-5 space-y-2">
+          <div className="relative z-10 mt-6 flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <a
                 href={DOWNLOAD_URLS.ps5}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => trackVipEvent({ event_name: "app_download_click", category: "download", label: "ps5" })}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.14]"
+                className="flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/15 bg-white/[0.08] px-3 text-xs font-semibold text-white transition hover:bg-white/[0.14]"
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5 shrink-0" />
                 <span>{c.ps5Btn}</span>
               </a>
               {resellerMode && (
@@ -884,7 +923,7 @@ export function AppDownloadsSection({
                   onClick={() => copyText("link-ps5", DOWNLOAD_URLS.ps5)}
                   title={c.copyLink}
                   aria-label={c.copyLink}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white transition hover:bg-white/[0.12]"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white transition hover:bg-white/[0.12]"
                 >
                   {copiedKey === "link-ps5" ? (
                     <Check className="h-3.5 w-3.5 text-emerald-300" />
@@ -894,21 +933,79 @@ export function AppDownloadsSection({
                 </button>
               )}
             </div>
+            <div className="flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 text-[11px] font-medium text-[#8e9bb5]">
+              <span>Prospero Store</span>
+            </div>
+          </div>
+        </div>
+
+        {/* macOS (Apple Silicon) */}
+        <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-slate-300/[0.07] via-black/30 to-black/40 p-5 transition hover:border-white/25 hover:bg-black/40">
+          <MacWatermark />
+          <div className="relative z-10 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-slate-200">
+                <Laptop className="h-5 w-5" />
+              </div>
+              <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-200">
+                M1–M4
+              </span>
+            </div>
+            <h3 className="mt-3.5 text-[15px] font-semibold leading-snug text-white">
+              macOS
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">
+              {lang === "fr"
+                ? "MacBook & macOS 14+ (Apple Silicon M1–M4) · Installateur .dmg natif."
+                : "MacBook & macOS 14+ (Apple Silicon M1–M4) · Native .dmg installer."}
+            </p>
+          </div>
+
+          <div className="relative z-10 mt-6 flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <a
+                href={DOWNLOAD_URLS.mac}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackVipEvent({ event_name: "app_download_click", category: "download", label: "mac" })}
+                className="flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/15 bg-white/[0.08] px-3 text-xs font-semibold text-white transition hover:bg-white/[0.14]"
+              >
+                <Download className="h-3.5 w-3.5 shrink-0" />
+                <span>{lang === "fr" ? "Télécharger (.dmg)" : "Download (.dmg)"}</span>
+              </a>
+              {resellerMode && (
+                <button
+                  type="button"
+                  onClick={() => copyText("link-mac", DOWNLOAD_URLS.mac)}
+                  title={c.copyLink}
+                  aria-label={c.copyLink}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white transition hover:bg-white/[0.12]"
+                >
+                  {copiedKey === "link-mac" ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-300" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              )}
+            </div>
             <a
-              href={DOWNLOAD_URLS.ps5Pkg}
+              href={DOWNLOAD_URLS.macZip}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => trackVipEvent({ event_name: "app_download_click", category: "download", label: "ps5_pkg" })}
-              className="block text-center text-[11px] font-medium text-[#8e9bb5] transition hover:text-white"
+              onClick={() => trackVipEvent({ event_name: "app_download_click", category: "download", label: "mac_zip" })}
+              className="flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-[#b4c3d8] transition hover:border-white/30 hover:bg-white/[0.08] hover:text-white"
             >
-              {c.ps5Pkg}
+              <Download className="h-3 w-3 shrink-0 opacity-70" />
+              <span>{lang === "fr" ? "Archive portable (.zip)" : "Portable (.zip)"}</span>
             </a>
           </div>
         </div>
 
         {/* Linux */}
-        <div className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-amber-500/[0.06] via-black/30 to-black/40 p-5 transition hover:border-amber-400/25 hover:bg-black/40">
-          <div className="relative z-10">
+        <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-amber-500/[0.06] via-black/30 to-black/40 p-5 transition hover:border-amber-400/25 hover:bg-black/40">
+          <LinuxWatermark />
+          <div className="relative z-10 flex-1">
             <div className="flex items-center justify-between gap-2">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/25 bg-amber-400/10 text-amber-300">
                 <Terminal className="h-5 w-5" />
@@ -917,7 +1014,7 @@ export function AppDownloadsSection({
                 x64
               </span>
             </div>
-            <h3 className="mt-3.5 text-base font-semibold text-white">
+            <h3 className="mt-3.5 text-[15px] font-semibold leading-snug text-white">
               Linux
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">
@@ -927,16 +1024,16 @@ export function AppDownloadsSection({
             </p>
           </div>
 
-          <div className="relative z-10 mt-5 space-y-2">
+          <div className="relative z-10 mt-6 flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <a
                 href={DOWNLOAD_URLS.linux}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => trackVipEvent({ event_name: "app_download_click", category: "download", label: "linux" })}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.14]"
+                className="flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/15 bg-white/[0.08] px-3 text-xs font-semibold text-white transition hover:bg-white/[0.14]"
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5 shrink-0" />
                 <span>{lang === "fr" ? "Télécharger (.deb)" : "Download (.deb)"}</span>
               </a>
               {resellerMode && (
@@ -945,7 +1042,7 @@ export function AppDownloadsSection({
                   onClick={() => copyText("link-linux", DOWNLOAD_URLS.linux)}
                   title={c.copyLink}
                   aria-label={c.copyLink}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white transition hover:bg-white/[0.12]"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white transition hover:bg-white/[0.12]"
                 >
                   {copiedKey === "link-linux" ? (
                     <Check className="h-3.5 w-3.5 text-emerald-300" />
@@ -960,9 +1057,10 @@ export function AppDownloadsSection({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackVipEvent({ event_name: "app_download_click", category: "download", label: "linux_appimage" })}
-              className="block text-center text-[11px] font-medium text-[#8e9bb5] transition hover:text-white"
+              className="flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-[#b4c3d8] transition hover:border-amber-400/30 hover:bg-amber-500/[0.08] hover:text-white"
             >
-              AppImage (x64)
+              <Download className="h-3 w-3 shrink-0 opacity-70" />
+              <span>AppImage (x64)</span>
             </a>
           </div>
         </div>

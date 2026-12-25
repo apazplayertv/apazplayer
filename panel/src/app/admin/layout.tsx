@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Apaz Admin",
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+  },
   manifest: "/manifest-admin.webmanifest",
   appleWebApp: {
     capable: true,

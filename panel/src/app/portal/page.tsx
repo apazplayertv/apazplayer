@@ -12,6 +12,7 @@ import {
   KeyRound,
   Link2,
   Lock,
+  Mail,
   Pencil,
   Plus,
   RefreshCw,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import { BrandHeader } from "@/components/BrandHeader";
 import { usePanelI18n } from "@/components/PanelI18nProvider";
+import type { PanelLang } from "@/lib/i18n";
 import { PayPalMeModal, type PayPalMeSession } from "@/components/PayPalMeModal";
 import { getLicenseImagePath } from "@/lib/portal-packs";
 import { normalizePlaylistUrl } from "@/lib/playlist-url";
@@ -34,6 +36,239 @@ import {
   formatPrice,
   StatusBadge,
 } from "@/components/StatusBadge";
+
+const PORTAL_CHECKOUT_COPY: Record<
+  PanelLang,
+  {
+    sectionTitle: string;
+    methodsLabel: string;
+    methodsList: string;
+    emailHint: string;
+    emailPh: string;
+    activeBadge: string;
+    oneTime: string;
+    already1y: string;
+    stripeBusy: string;
+    stripePay: string;
+    paypalBusy: string;
+    paypalPay: string;
+    instantNote: string;
+    voucherTitle: string;
+    voucherDesc: string;
+    voucherBusy: string;
+    voucherBtn: string;
+  }
+> = {
+  fr: {
+    sectionTitle: "Activer votre licence (optionnel pendant l'essai)",
+    methodsLabel: "Moyens de paiement acceptés :",
+    methodsList: "Carte bancaire · Apple Pay · Link · PayPal",
+    emailHint: "Paiement unique sécurisé via Stripe (sans abonnement). E-mail optionnel pour recevoir votre reçu :",
+    emailPh: "votre@email.com (optionnel)",
+    activeBadge: "Active",
+    oneTime: "paiement unique",
+    already1y: "Licence 1 An déjà active",
+    stripeBusy: "Redirection Stripe…",
+    stripePay: "Payer (Carte · PayPal · Apple Pay)",
+    paypalBusy: "Redirection PayPal…",
+    paypalPay: "Payer avec PayPal",
+    instantNote: "Activation instantanée · Lecteur logiciel uniquement",
+    voucherTitle: "Code d'activation",
+    voucherDesc: "Vous disposez d'un code prépayé (Voucher) remis par un revendeur ou partenaire ?",
+    voucherBusy: "Validation…",
+    voucherBtn: "Activer mon code",
+  },
+  en: {
+    sectionTitle: "Activate your license (optional during trial)",
+    methodsLabel: "Accepted payment methods:",
+    methodsList: "Card · Apple Pay · Google Pay · Link · PayPal",
+    emailHint: "Secure one-time payment via Stripe (no subscription). Optional email for your receipt:",
+    emailPh: "you@email.com (optional)",
+    activeBadge: "Active",
+    oneTime: "one-time payment",
+    already1y: "1-Year license already active",
+    stripeBusy: "Redirecting to Stripe…",
+    stripePay: "Pay (Card · PayPal · Apple Pay)",
+    paypalBusy: "Redirecting to PayPal…",
+    paypalPay: "Pay with PayPal",
+    instantNote: "Instant activation · Software media player only",
+    voucherTitle: "Activation code",
+    voucherDesc: "Do you have a prepaid voucher code from a reseller or partner?",
+    voucherBusy: "Validating…",
+    voucherBtn: "Activate my code",
+  },
+  es: {
+    sectionTitle: "Activar tu licencia (opcional durante la prueba)",
+    methodsLabel: "Métodos de pago aceptados:",
+    methodsList: "Tarjeta · Apple Pay · Google Pay · Link · PayPal",
+    emailHint: "Pago único seguro vía Stripe (sin suscripción). Correo opcional para recibir tu recibo:",
+    emailPh: "tu@email.com (opcional)",
+    activeBadge: "Activa",
+    oneTime: "pago único",
+    already1y: "Licencia de 1 año ya activa",
+    stripeBusy: "Redirigiendo a Stripe…",
+    stripePay: "Pagar (Tarjeta · PayPal · Apple Pay)",
+    paypalBusy: "Redirigiendo a PayPal…",
+    paypalPay: "Pagar con PayPal",
+    instantNote: "Activación instantánea · Solo reproductor de software",
+    voucherTitle: "Código de activación",
+    voucherDesc: "¿Tienes un código prepago (Voucher) de un revendedor o socio?",
+    voucherBusy: "Validando…",
+    voucherBtn: "Activar mi código",
+  },
+  pt: {
+    sectionTitle: "Ativar sua licença (opcional durante o teste)",
+    methodsLabel: "Métodos de pagamento aceitos:",
+    methodsList: "Cartão · Apple Pay · Google Pay · Link · PayPal",
+    emailHint: "Pagamento único seguro via Stripe (sem assinatura). E-mail opcional para seu recibo:",
+    emailPh: "voce@email.com (opcional)",
+    activeBadge: "Ativa",
+    oneTime: "pagamento único",
+    already1y: "Licença de 1 ano já ativa",
+    stripeBusy: "Redirecionando para Stripe…",
+    stripePay: "Pagar (Cartão · PayPal · Apple Pay)",
+    paypalBusy: "Redirecionando para PayPal…",
+    paypalPay: "Pagar com PayPal",
+    instantNote: "Ativação instantânea · Apenas player de software",
+    voucherTitle: "Código de ativação",
+    voucherDesc: "Você tem um código pré-pago (Voucher) de um revendedor ou parceiro?",
+    voucherBusy: "Validando…",
+    voucherBtn: "Ativar meu código",
+  },
+  ar: {
+    sectionTitle: "تفعيل الترخيص (اختياري خلال التجربة)",
+    methodsLabel: "طرق الدفع المقبولة:",
+    methodsList: "بطاقة بنكية · Apple Pay · Google Pay · Link · PayPal",
+    emailHint: "دفع آمن لمرة واحدة عبر Stripe (بدون اشتراك). بريد إلكتروني اختياري لإرسال الإيصال:",
+    emailPh: "you@email.com (اختياري)",
+    activeBadge: "مفعّل",
+    oneTime: "دفعة واحدة",
+    already1y: "ترخيص السنة مفعّل بالفعل",
+    stripeBusy: "جاري التحويل إلى Stripe…",
+    stripePay: "ادفع (بطاقة · PayPal · Apple Pay)",
+    paypalBusy: "جاري التحويل إلى PayPal…",
+    paypalPay: "الدفع عبر PayPal",
+    instantNote: "تفعيل فوري · مشغل وسائط برمجي فقط",
+    voucherTitle: "رمز التفعيل",
+    voucherDesc: "هل لديك رمز مسبق الدفع (Voucher) من موزع أو شريك؟",
+    voucherBusy: "جاري التحقق…",
+    voucherBtn: "تفعيل الرمز",
+  },
+  ja: {
+    sectionTitle: "ライセンスを有効化（試用期間中は任意）",
+    methodsLabel: "ご利用可能なお支払い方法：",
+    methodsList: "カード · Apple Pay · Google Pay · Link · PayPal",
+    emailHint: "Stripeによる安全な買い切り決済（サブスクなし）。領収書送付用メール（任意）：",
+    emailPh: "you@email.com（任意）",
+    activeBadge: "有効",
+    oneTime: "1回払い",
+    already1y: "1年ライセンスは既に有効です",
+    stripeBusy: "Stripeへ移動中…",
+    stripePay: "支払う（カード · PayPal · Apple Pay）",
+    paypalBusy: "PayPalへ移動中…",
+    paypalPay: "PayPalで支払う",
+    instantNote: "即時有効化 · ソフトウェアプレイヤー専用",
+    voucherTitle: "アクティベーションコード",
+    voucherDesc: "販売店やパートナーから受け取ったプリペイドコード（バウチャー）をお持ちですか？",
+    voucherBusy: "確認中…",
+    voucherBtn: "コードを有効化",
+  },
+  zh: {
+    sectionTitle: "激活您的许可证（试用期内可选）",
+    methodsLabel: "支持的支付方式：",
+    methodsList: "银行卡 · Apple Pay · Google Pay · Link · PayPal",
+    emailHint: "通过 Stripe 安全一次性付款（无订阅）。可选填写邮箱以接收收据：",
+    emailPh: "you@email.com（选填）",
+    activeBadge: "已激活",
+    oneTime: "一次性付款",
+    already1y: "1年期许可证已激活",
+    stripeBusy: "正在跳转至 Stripe…",
+    stripePay: "支付（银行卡 · PayPal · Apple Pay）",
+    paypalBusy: "正在跳转至 PayPal…",
+    paypalPay: "使用 PayPal 支付",
+    instantNote: "即时激活 · 仅提供软件播放器",
+    voucherTitle: "激活码",
+    voucherDesc: "您是否拥有经销商或合作伙伴提供的预付激活码（Voucher）？",
+    voucherBusy: "验证中…",
+    voucherBtn: "激活我的代码",
+  },
+  ru: {
+    sectionTitle: "Активация лицензии (необязательно во время триала)",
+    methodsLabel: "Доступные способы оплаты:",
+    methodsList: "Карта · Apple Pay · Google Pay · Link · PayPal",
+    emailHint: "Безопасный разовый платёж через Stripe (без подписки). E-mail для чека (необязательно):",
+    emailPh: "you@email.com (необязательно)",
+    activeBadge: "Активна",
+    oneTime: "разовый платёж",
+    already1y: "Лицензия на 1 год уже активна",
+    stripeBusy: "Переход к Stripe…",
+    stripePay: "Оплатить (Карта · PayPal · Apple Pay)",
+    paypalBusy: "Переход к PayPal…",
+    paypalPay: "Оплатить через PayPal",
+    instantNote: "Мгновенная активация · Только программный плеер",
+    voucherTitle: "Код активации",
+    voucherDesc: "У вас есть предоплаченный код (Voucher) от реселлера или партнёра?",
+    voucherBusy: "Проверка…",
+    voucherBtn: "Активировать код",
+  },
+  de: {
+    sectionTitle: "Lizenz aktivieren (während der Testphase optional)",
+    methodsLabel: "Akzeptierte Zahlungsmethoden:",
+    methodsList: "Karte · Apple Pay · Google Pay · Link · PayPal",
+    emailHint: "Sichere Einmalzahlung über Stripe (kein Abo). Optionale E-Mail für deinen Beleg:",
+    emailPh: "du@email.com (optional)",
+    activeBadge: "Aktiv",
+    oneTime: "Einmalzahlung",
+    already1y: "1-Jahres-Lizenz bereits aktiv",
+    stripeBusy: "Weiterleitung zu Stripe…",
+    stripePay: "Bezahlen (Karte · PayPal · Apple Pay)",
+    paypalBusy: "Weiterleitung zu PayPal…",
+    paypalPay: "Mit PayPal bezahlen",
+    instantNote: "Sofortige Aktivierung · Nur Software-Player",
+    voucherTitle: "Aktivierungscode",
+    voucherDesc: "Hast du einen Prepaid-Code (Voucher) von einem Händler oder Partner?",
+    voucherBusy: "Wird geprüft…",
+    voucherBtn: "Code aktivieren",
+  },
+  it: {
+    sectionTitle: "Attiva la tua licenza (opzionale durante la prova)",
+    methodsLabel: "Metodi di pagamento accettati:",
+    methodsList: "Carta · Apple Pay · Google Pay · Link · PayPal",
+    emailHint: "Pagamento unico sicuro tramite Stripe (senza abbonamento). Email opzionale per la ricevuta:",
+    emailPh: "tu@email.com (opzionale)",
+    activeBadge: "Attiva",
+    oneTime: "pagamento unico",
+    already1y: "Licenza 1 Anno già attiva",
+    stripeBusy: "Reindirizzamento a Stripe…",
+    stripePay: "Paga (Carta · PayPal · Apple Pay)",
+    paypalBusy: "Reindirizzamento a PayPal…",
+    paypalPay: "Paga con PayPal",
+    instantNote: "Attivazione istantanea · Solo lettore software",
+    voucherTitle: "Codice di attivazione",
+    voucherDesc: "Hai un codice prepagato (Voucher) fornito da un rivenditore o partner?",
+    voucherBusy: "Convalida…",
+    voucherBtn: "Attiva il mio codice",
+  },
+  nl: {
+    sectionTitle: "Activeer je licentie (optioneel tijdens proefperiode)",
+    methodsLabel: "Geaccepteerde betaalmethoden:",
+    methodsList: "Kaart · Apple Pay · Google Pay · Link · PayPal",
+    emailHint: "Veilige eenmalige betaling via Stripe (geen abonnement). Optionele e-mail voor je bon:",
+    emailPh: "jij@email.com (optioneel)",
+    activeBadge: "Actief",
+    oneTime: "eenmalige betaling",
+    already1y: "1-jaars licentie al actief",
+    stripeBusy: "Doorverwijzen naar Stripe…",
+    stripePay: "Betalen (Kaart · PayPal · Apple Pay)",
+    paypalBusy: "Doorverwijzen naar PayPal…",
+    paypalPay: "Betalen met PayPal",
+    instantNote: "Directe activatie · Alleen softwaremediaspeler",
+    voucherTitle: "Activatiecode",
+    voucherDesc: "Heb je een prepaid code (Voucher) van een reseller of partner?",
+    voucherBusy: "Valideren…",
+    voucherBtn: "Activeer mijn code",
+  },
+};
 
 interface PortalData {
   authenticated: boolean;
@@ -84,6 +319,7 @@ interface PortalData {
 function PortalContent() {
   const searchParams = useSearchParams();
   const { lang } = usePanelI18n();
+  const checkoutT = PORTAL_CHECKOUT_COPY[lang] || PORTAL_CHECKOUT_COPY.fr;
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<PortalData | null>(null);
   const [macInput, setMacInput] = useState("");
@@ -116,6 +352,7 @@ function PortalContent() {
 
   // Checkout / Key regen state
   const [checkoutBusy, setCheckoutBusy] = useState<string | null>(null);
+  const [checkoutEmail, setCheckoutEmail] = useState("");
   const [paypalMeSession, setPaypalMeSession] = useState<PayPalMeSession | null>(null);
   const [newGeneratedKey, setNewGeneratedKey] = useState<string | null>(null);
 
@@ -354,10 +591,16 @@ function PortalContent() {
     setCheckoutBusy(`${planCode}:${provider}`);
     setBanner(null);
     try {
+      const trimmedEmail = checkoutEmail.trim();
       const res = await fetch("/api/portal/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan_code: planCode, provider, lang }),
+        body: JSON.stringify({
+          plan_code: planCode,
+          provider,
+          lang,
+          ...(trimmedEmail ? { contact: { email: trimmedEmail } } : {}),
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -681,10 +924,33 @@ function PortalContent() {
             {device.status === "trial" && (
               <div className="px-1">
                 <h2 className="text-base font-semibold tracking-tight text-white">
-                  Activer votre licence (optionnel pendant l&apos;essai)
+                  {checkoutT.sectionTitle}
                 </h2>
               </div>
             )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.025] px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium text-[#c5d9e8]">
+                  {checkoutT.methodsLabel}{" "}
+                  <strong className="text-white">{checkoutT.methodsList}</strong>
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#8e9bb5]">
+                  {checkoutT.emailHint}
+                </p>
+              </div>
+              <div className="relative w-full sm:w-64">
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7dede5]/75" />
+                <input
+                  type="email"
+                  value={checkoutEmail}
+                  onChange={(e) => setCheckoutEmail(e.target.value)}
+                  placeholder={checkoutT.emailPh}
+                  autoComplete="email"
+                  className="input-apaz w-full rounded-xl py-2 pl-9 pr-3 text-xs"
+                />
+              </div>
+            </div>
 
           <section className="grid gap-4 lg:grid-cols-3">
             {plans.map((plan) => {
@@ -718,7 +984,7 @@ function PortalContent() {
                       {is1yAlreadyActive ? (
                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
                           <ShieldCheck className="h-3 w-3" />
-                          Active
+                          {checkoutT.activeBadge}
                         </span>
                       ) : (
                         <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-[#c5d9e8]">
@@ -729,13 +995,13 @@ function PortalContent() {
                     <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">{plan.description}</p>
                     <div className="mt-5 flex items-baseline gap-2">
                       <span className="text-3xl font-semibold tracking-tight text-white">
-                        {formatPrice(plan.price_cents, plan.currency)}
+                        {formatPrice(plan.price_cents, plan.currency, lang)}
                       </span>
                       <span className="text-sm text-[#6e7e99] line-through">
                         {isLifetime ? "15,99 €" : "9,99 €"}
                       </span>
                       <span className="text-xs text-[#8e9bb5]">
-                        paiement unique
+                        {checkoutT.oneTime}
                       </span>
                     </div>
                   </div>
@@ -744,7 +1010,7 @@ function PortalContent() {
                     {is1yAlreadyActive ? (
                       <div className="flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/15 py-3 text-sm font-semibold text-emerald-200">
                         <ShieldCheck className="h-4 w-4 text-emerald-300" />
-                        Licence 1 An déjà active
+                        {checkoutT.already1y}
                       </div>
                     ) : (
                     <>
@@ -756,8 +1022,8 @@ function PortalContent() {
                     >
                       <CreditCard className="h-4 w-4" />
                       {checkoutBusy === `${plan.code}:stripe`
-                        ? "Redirection Stripe…"
-                        : "Payer (Carte · PayPal · Apple Pay)"}
+                        ? checkoutT.stripeBusy
+                        : checkoutT.stripePay}
                     </button>
                     {providers.paypal && (
                       <button
@@ -767,13 +1033,13 @@ function PortalContent() {
                         className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/12 bg-white/[0.04] py-2.5 text-sm font-medium text-white transition hover:bg-white/[0.09] disabled:opacity-40"
                       >
                         {checkoutBusy === `${plan.code}:paypal`
-                          ? "Redirection PayPal…"
-                          : "Payer avec PayPal"}
+                          ? checkoutT.paypalBusy
+                          : checkoutT.paypalPay}
                       </button>
                     )}
                     {providers.stripe && (
                       <p className="text-center text-[11px] text-[#6e7e99]">
-                        Activation instantanée · Lecteur logiciel uniquement
+                        {checkoutT.instantNote}
                       </p>
                     )}
                     {!providers.stripe && !providers.paypal && (
@@ -794,9 +1060,9 @@ function PortalContent() {
                 <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white/[0.07] text-white/90">
                   <Ticket className="h-4.5 w-4.5" />
                 </div>
-                <h2 className="text-base font-semibold tracking-tight text-white">Code d&apos;activation</h2>
+                <h2 className="text-base font-semibold tracking-tight text-white">{checkoutT.voucherTitle}</h2>
                 <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">
-                  Vous disposez d&apos;un code prépayé (Voucher) remis par un revendeur ou partenaire ?
+                  {checkoutT.voucherDesc}
                 </p>
               </div>
               <form onSubmit={handleRedeemVoucher} className="mt-6 space-y-2.5">
@@ -814,7 +1080,7 @@ function PortalContent() {
                   disabled={voucherBusy}
                   className="w-full rounded-2xl border border-white/15 bg-white/[0.08] py-3 text-sm font-semibold text-white transition hover:bg-white/[0.14] disabled:opacity-50"
                 >
-                  {voucherBusy ? "Validation…" : "Activer mon code"}
+                  {voucherBusy ? checkoutT.voucherBusy : checkoutT.voucherBtn}
                 </button>
               </form>
             </div>

@@ -25,16 +25,47 @@ export async function GET(
   const admin = createSupabaseAdmin();
 
   const baseSelect =
-    "id, app_id, mac_address, platform, app_version, country_code, city, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, transfer_count, playlists_version, last_seen_at, created_at";
+    "id, app_id, mac_address, platform, app_version, country_code, city, last_ip, device_model, handshake_count, local_sources_count, local_xtream_count, local_m3u_count, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, managed_by_reseller_id, note, transfer_count, playlists_version, last_seen_at, created_at";
+  const activitySelect =
+    "last_heartbeat_at, live_state, active_source_type, active_playlist_id, active_playlist_name, live_session_started_at, last_browsing_at, last_live_at, last_vod_at, last_series_at, last_playback_at, last_playback_source_type";
+  let activityColumnsReady = true;
   let { data: rawDevice, error: devErr } = await admin
     .from("devices")
-    .select(`${baseSelect}, contact_email, contact_name, contact_phone, contact_updated_at`)
+    .select(`${baseSelect}, contact_email, contact_name, contact_phone, contact_updated_at, ${activitySelect}`)
     .eq("id", id)
     .maybeSingle();
-  if (devErr && /contact_/i.test(devErr.message || "")) {
-    const retry = await admin.from("devices").select(baseSelect).eq("id", id).maybeSingle();
-    rawDevice = retry.data as typeof rawDevice;
-    devErr = retry.error;
+  if (
+    devErr &&
+    /contact_|last_heartbeat_at|live_state|active_source_type|active_playlist|live_session_started_at|last_browsing_at|last_live_at|last_vod_at|last_series_at|last_playback/i.test(
+      devErr.message || ""
+    )
+  ) {
+    activityColumnsReady = false;
+    const retryWithContact = await admin
+      .from("devices")
+      .select(
+        `${baseSelect}, contact_email, contact_name, contact_phone, contact_updated_at, last_heartbeat_at, live_state, active_source_type, live_session_started_at`
+      )
+      .eq("id", id)
+      .maybeSingle();
+    if (!retryWithContact.error) {
+      rawDevice = retryWithContact.data as typeof rawDevice;
+      devErr = null;
+    } else {
+      const retryContactOnly = await admin
+        .from("devices")
+        .select(`${baseSelect}, contact_email, contact_name, contact_phone, contact_updated_at`)
+        .eq("id", id)
+        .maybeSingle();
+      if (!retryContactOnly.error) {
+        rawDevice = retryContactOnly.data as typeof rawDevice;
+        devErr = null;
+      } else {
+        const retryBase = await admin.from("devices").select(baseSelect).eq("id", id).maybeSingle();
+        rawDevice = retryBase.data as typeof rawDevice;
+        devErr = retryBase.error;
+      }
+    }
   }
 
   if (devErr) {
@@ -50,7 +81,8 @@ export async function GET(
   const d = rawDevice as unknown as DeviceRow;
   const eff = computeEffectiveLicense(d, new Date());
 
-  const [playlistsRes, paymentsByDeviceRes, ticketsByMacRes] = await Promise.all([
+  const [playlistsRes, paymentsByDeviceRes, ticketsByMacRes, activityHistoryRes] =
+    await Promise.all([
     admin
       .from("device_playlists")
       .select("id, name, type, host_preview, is_locked_by_reseller, sort_order, created_at")
@@ -73,9 +105,17 @@ export async function GET(
           .order("updated_at", { ascending: false })
           .limit(10)
       : Promise.resolve({ data: [] }),
+    admin
+      .from("device_activity_history")
+      .select("id, live_state, source_type, playlist_name, started_at, ended_at")
+      .eq("device_id", d.id)
+      .order("started_at", { ascending: false })
+      .limit(25),
   ]);
 
   const playlists = playlistsRes.data || [];
+  const activityHistoryReady = !activityHistoryRes.error;
+  const activityHistory = activityHistoryReady ? activityHistoryRes.data || [] : [];
   const payments = paymentsByDeviceRes.data || [];
   const memberContact = extractDeviceContact(rawDevice as unknown as Record<string, unknown>);
   const customerEmail =
@@ -279,6 +319,158 @@ export async function GET(
         }
       : null);
 
+  // Resolve related devices belonging to the same client for clear admin visibility
+  interface RelatedDeviceItem {
+    id: string;
+    mac_address: string;
+    member_code: string | null;
+    platform: string;
+    app_version: string;
+    effective_status: string;
+    playlists_count: number;
+    local_sources_count: number;
+    contact_email: string | null;
+    last_seen_at: string;
+    match_reasons: string[];
+  }
+  let relatedDevices: RelatedDeviceItem[] = [];
+  try {
+    const reasonMap = new Map<string, Set<string>>();
+    const addReason = (devId: string, reason: string) => {
+      if (!devId || devId === d.id) return;
+      const set = reasonMap.get(devId) || new Set<string>();
+      set.add(reason);
+      reasonMap.set(devId, set);
+    };
+
+    const currentLastIp = typeof d.last_ip === "string" && d.last_ip.trim() ? d.last_ip.trim() : null;
+    const loginIpsAndUas = new Map<string, Set<string>>();
+    for (const login of vipMemberLoginsRes.data || []) {
+      const ip = typeof login.ip_address === "string" ? login.ip_address.trim() : "";
+      const meta = (login.metadata || {}) as Record<string, unknown>;
+      if (meta.admin_preview) continue;
+      const ua = typeof meta.user_agent === "string" ? meta.user_agent.trim() : "";
+      if (ip && ua.length >= 20) {
+        const uas = loginIpsAndUas.get(ip) || new Set<string>();
+        uas.add(ua);
+        loginIpsAndUas.set(ip, uas);
+      }
+    }
+
+    const [accountLinkRes, emailSibsRes, ipSibsRes] = await Promise.all([
+      admin
+        .from("account_devices")
+        .select("account_id")
+        .eq("device_id", d.id)
+        .maybeSingle(),
+      customerEmail
+        ? admin
+            .from("devices")
+            .select("id")
+            .ilike("contact_email", customerEmail)
+            .neq("id", d.id)
+            .limit(15)
+        : Promise.resolve({ data: [] as Array<{ id: string }> }),
+      currentLastIp
+        ? admin
+            .from("devices")
+            .select("id")
+            .eq("last_ip", currentLastIp)
+            .neq("id", d.id)
+            .limit(15)
+        : Promise.resolve({ data: [] as Array<{ id: string }> }),
+    ]);
+
+    if (accountLinkRes.data?.account_id) {
+      const { data: linkedPeers } = await admin
+        .from("account_devices")
+        .select("device_id")
+        .eq("account_id", accountLinkRes.data.account_id)
+        .neq("device_id", d.id);
+      for (const p of linkedPeers || []) {
+        addReason(String(p.device_id || ""), "Compte lié");
+      }
+    }
+
+    for (const s of emailSibsRes.data || []) {
+      addReason(String(s.id || ""), "Même e-mail");
+    }
+
+    for (const s of ipSibsRes.data || []) {
+      addReason(String(s.id || ""), "Même IP");
+    }
+
+    const loginIps = Array.from(loginIpsAndUas.keys()).slice(0, 5);
+    if (loginIps.length > 0) {
+      const sinceIso = new Date(Date.now() - 30 * 24 * 60 * 60_000).toISOString();
+      const { data: peerLogins } = await admin
+        .from("audit_logs")
+        .select("target_id, ip_address, metadata")
+        .eq("action", "vip.member_login")
+        .in("ip_address", loginIps)
+        .gte("created_at", sinceIso)
+        .neq("target_id", d.id)
+        .limit(60);
+
+      for (const pl of peerLogins || []) {
+        const ip = typeof pl.ip_address === "string" ? pl.ip_address.trim() : "";
+        const meta = (pl.metadata || {}) as Record<string, unknown>;
+        if (meta.admin_preview) continue;
+        const ua = typeof meta.user_agent === "string" ? meta.user_agent.trim() : "";
+        if (ip && ua && loginIpsAndUas.get(ip)?.has(ua)) {
+          addReason(String(pl.target_id || ""), "Même téléphone /vip");
+        }
+      }
+    }
+
+    const relatedIds = Array.from(reasonMap.keys()).slice(0, 12);
+    if (relatedIds.length > 0) {
+      const [relDevsRes, relPlsRes] = await Promise.all([
+        admin
+          .from("devices")
+          .select(
+            "id, mac_address, member_code, platform, app_version, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, local_sources_count, contact_email, last_seen_at"
+          )
+          .in("id", relatedIds),
+        admin
+          .from("device_playlists")
+          .select("device_id")
+          .in("device_id", relatedIds),
+      ]);
+
+      const plCounts = new Map<string, number>();
+      for (const row of relPlsRes.data || []) {
+        plCounts.set(row.device_id, (plCounts.get(row.device_id) || 0) + 1);
+      }
+
+      const now = new Date();
+      relatedDevices = ((relDevsRes.data || []) as Array<Record<string, unknown>>)
+        .map((row) => {
+          const rd = row as unknown as DeviceRow;
+          const rEff = computeEffectiveLicense(rd, now);
+          const reasons = Array.from(reasonMap.get(rd.id) || []);
+          return {
+            id: rd.id,
+            mac_address: rd.mac_address,
+            member_code:
+              (typeof row.member_code === "string" && row.member_code) ||
+              (rd.mac_address ? deriveDeviceMemberCode(rd.mac_address) : null),
+            platform: rd.platform,
+            app_version: rd.app_version,
+            effective_status: rEff.status,
+            playlists_count: plCounts.get(rd.id) || 0,
+            local_sources_count: Number(rd.local_sources_count || 0),
+            contact_email: typeof row.contact_email === "string" ? row.contact_email : null,
+            last_seen_at: rd.last_seen_at,
+            match_reasons: reasons,
+          };
+        })
+        .sort((a, b) => (b.last_seen_at || "").localeCompare(a.last_seen_at || ""));
+    }
+  } catch {
+    relatedDevices = [];
+  }
+
   return NextResponse.json({
     device: {
       ...d,
@@ -308,6 +500,7 @@ export async function GET(
     vip_codes: vipCodes,
     vip_bonus: vipBonus,
     vip_mfa_enabled: vipMfaEnabled,
+    related_devices: relatedDevices,
     comms: {
       welcome_sent_at: welcomeSentAt,
       vip_invite_sent_at: vipInviteSentAt,
@@ -318,5 +511,46 @@ export async function GET(
       login_count: vipLoginCount,
       last_login_at: vipLastLoginAt,
     },
+    activity: (() => {
+      const latestPlaylistAt =
+        playlists.length > 0
+          ? playlists
+              .map((p) => p.created_at)
+              .filter((x): x is string => typeof x === "string" && x.length > 0)
+              .sort((a, b) => b.localeCompare(a))[0] || null
+          : null;
+      const latestPlaylistMs = latestPlaylistAt ? Date.parse(latestPlaylistAt) : 0;
+      const lastLiveAt = d.last_live_at || (d.live_state === "playing_live" ? d.last_heartbeat_at || null : null);
+      const lastVodAt = d.last_vod_at || (d.live_state === "playing_vod" ? d.last_heartbeat_at || null : null);
+      const lastSeriesAt = d.last_series_at || (d.live_state === "playing_series" ? d.last_heartbeat_at || null : null);
+      const lastBrowsingAt = d.last_browsing_at || (d.live_state === "browsing" ? d.last_heartbeat_at || null : null);
+      const playbackCandidates = [lastLiveAt, lastVodAt, lastSeriesAt, d.last_playback_at || null]
+        .filter((x): x is string => typeof x === "string" && x.length > 0)
+        .sort((a, b) => b.localeCompare(a));
+      const lastPlaybackAt = playbackCandidates[0] || null;
+      const lastPlaybackMs = lastPlaybackAt ? Date.parse(lastPlaybackAt) : 0;
+      const lastBrowsingMs = lastBrowsingAt ? Date.parse(lastBrowsingAt) : 0;
+      return {
+        live_state: d.live_state || null,
+        last_heartbeat_at: d.last_heartbeat_at || null,
+        active_source_type: d.active_source_type || null,
+        active_playlist_name: d.active_playlist_name || null,
+        last_browsing_at: lastBrowsingAt,
+        last_live_at: lastLiveAt,
+        last_vod_at: lastVodAt,
+        last_series_at: lastSeriesAt,
+        last_playback_at: lastPlaybackAt,
+        last_playback_source_type: d.last_playback_source_type || null,
+        latest_playlist_at: latestPlaylistAt,
+        has_playback_after_playlist: Boolean(
+          latestPlaylistMs > 0 && lastPlaybackMs >= latestPlaylistMs
+        ),
+        has_browsing_after_playlist: Boolean(
+          latestPlaylistMs > 0 && lastBrowsingMs >= latestPlaylistMs
+        ),
+        history: activityHistory,
+        migration_ready: activityColumnsReady && activityHistoryReady,
+      };
+    })(),
   });
 }

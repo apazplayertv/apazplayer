@@ -5,13 +5,18 @@ import { stripContactFromNote } from "@/lib/device-contact";
 import { formatVipPassShort, type VipPassInfo, type VipPassPlan } from "@/lib/vip-pass";
 import { CountryFlag } from "@/components/CountryFlag";
 import {
+  Activity,
   AlertCircle,
   Ban,
   Check,
   CheckCircle2,
+  ChevronDown,
+  Clock,
+  Compass,
   Copy,
   CreditCard,
   ExternalLink,
+  Film,
   Gift,
   KeyRound,
   ListVideo,
@@ -69,6 +74,10 @@ interface PortalPlaylistItem {
   created_at: string;
 }
 
+type PlaylistCredentials =
+  | { type: "m3u"; url: string }
+  | { type: "xtream"; server: string; username: string; password: string };
+
 interface ProfilePaymentItem {
   id: string;
   provider: string;
@@ -104,6 +113,106 @@ interface ProfileVipActivity {
   last_login_at: string | null;
 }
 
+interface ActivityHistoryItem {
+  id: string;
+  live_state: "idle" | "browsing" | "playing_live" | "playing_vod" | "playing_series";
+  source_type: "xtream" | "m3u" | "portal" | null;
+  playlist_name: string | null;
+  started_at: string;
+  ended_at: string;
+}
+
+interface ProfileActivitySummary {
+  live_state: "idle" | "browsing" | "playing_live" | "playing_vod" | "playing_series" | null;
+  last_heartbeat_at: string | null;
+  active_source_type: "xtream" | "m3u" | "portal" | null;
+  active_playlist_name: string | null;
+  last_browsing_at: string | null;
+  last_live_at: string | null;
+  last_vod_at: string | null;
+  last_series_at: string | null;
+  last_playback_at: string | null;
+  last_playback_source_type: "xtream" | "m3u" | "portal" | null;
+  latest_playlist_at: string | null;
+  has_playback_after_playlist: boolean;
+  has_browsing_after_playlist: boolean;
+  history: ActivityHistoryItem[];
+  migration_ready: boolean;
+}
+
+function formatDurationCompact(startedAt: string, endedAt: string): string {
+  const s = Date.parse(startedAt);
+  const e = Date.parse(endedAt);
+  if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) return "< 1 min";
+  const sec = Math.round((e - s) / 1000);
+  if (sec < 60) return `${sec} s`;
+  const min = Math.round(sec / 60);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const rem = min % 60;
+  return rem > 0 ? `${h} h ${rem}` : `${h} h`;
+}
+
+function formatSourceShort(src: "xtream" | "m3u" | "portal" | null | undefined): string | null {
+  if (src === "xtream") return "Xtream";
+  if (src === "m3u") return "M3U";
+  if (src === "portal") return "Portail";
+  return null;
+}
+
+function getActivityStateMeta(
+  state: ActivityHistoryItem["live_state"],
+  isPs5: boolean
+): { label: string; dot: string; badge: string } {
+  if (state === "playing_live") {
+    return {
+      label: "TV en direct",
+      dot: "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]",
+      badge: "text-emerald-200",
+    };
+  }
+  if (state === "playing_vod") {
+    return {
+      label: isPs5 ? "Film / Série" : "Film",
+      dot: "bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.65)]",
+      badge: "text-cyan-200",
+    };
+  }
+  if (state === "playing_series") {
+    return {
+      label: "Série",
+      dot: "bg-violet-400 shadow-[0_0_6px_rgba(167,139,250,0.65)]",
+      badge: "text-violet-200",
+    };
+  }
+  if (state === "browsing") {
+    return {
+      label: "Navigation",
+      dot: "bg-amber-300/90",
+      badge: "text-amber-100",
+    };
+  }
+  return {
+    label: "Veille",
+    dot: "bg-white/30",
+    badge: "text-white/60",
+  };
+}
+
+interface RelatedDeviceItem {
+  id: string;
+  mac_address: string;
+  member_code: string | null;
+  platform: string;
+  app_version: string;
+  effective_status: string;
+  playlists_count: number;
+  local_sources_count: number;
+  contact_email: string | null;
+  last_seen_at: string;
+  match_reasons: string[];
+}
+
 interface ProfileVipBonus {
   id: string;
   mac_address: string;
@@ -135,6 +244,7 @@ interface AdminDeviceDrawerProps {
 
 const VIP_PASS_OPTIONS: Array<{ value: VipPassPlan | "none"; label: string }> = [
   { value: "none", label: "Off" },
+  { value: "48h", label: "48 h" },
   { value: "1m", label: "1 mois" },
   { value: "3m", label: "3 mois" },
   { value: "6m", label: "6 mois" },
@@ -215,8 +325,19 @@ export function AdminDeviceDrawer({
     phone: string | null;
   }>({ email: null, name: null, phone: null });
   const [playlists, setPlaylists] = useState<PortalPlaylistItem[]>([]);
+  const [expandedPlaylistId, setExpandedPlaylistId] = useState<string | null>(null);
+  const [playlistCreds, setPlaylistCreds] = useState<Record<string, PlaylistCredentials>>({});
+  const [loadingPlaylistId, setLoadingPlaylistId] = useState<string | null>(null);
+  const [playlistCredError, setPlaylistCredError] = useState<Record<string, string>>({});
+  const [copiedCredKey, setCopiedCredKey] = useState<string | null>(null);
   const [payments, setPayments] = useState<ProfilePaymentItem[]>([]);
   const [tickets, setTickets] = useState<ProfileTicketItem[]>([]);
+  const [relatedDevices, setRelatedDevices] = useState<RelatedDeviceItem[]>([]);
+  const [linkingPeerId, setLinkingPeerId] = useState<string | null>(null);
+  const [linkSyncNotice, setLinkSyncNotice] = useState<{
+    tone: "ok" | "err";
+    text: string;
+  } | null>(null);
   const [comms, setComms] = useState<ProfileComms>({
     welcome_sent_at: null,
     vip_invite_sent_at: null,
@@ -225,6 +346,8 @@ export function AdminDeviceDrawer({
     login_count: 0,
     last_login_at: null,
   });
+  const [activitySummary, setActivitySummary] = useState<ProfileActivitySummary | null>(null);
+  const [showAllActivityHistory, setShowAllActivityHistory] = useState(false);
   const [vipBonus, setVipBonus] = useState<ProfileVipBonus | null>(null);
   const [vipMfaEnabled, setVipMfaEnabled] = useState(false);
   const [bonusBusy, setBonusBusy] = useState<string | null>(null);
@@ -292,8 +415,10 @@ export function AdminDeviceDrawer({
       setPlaylists(Array.isArray(json.playlists) ? json.playlists : []);
       setPayments(Array.isArray(json.payments) ? json.payments : []);
       setTickets(Array.isArray(json.tickets) ? json.tickets : []);
+      setRelatedDevices(Array.isArray(json.related_devices) ? json.related_devices : []);
       setComms(json.comms || { welcome_sent_at: null, vip_invite_sent_at: null });
       setVipActivity(json.vip_activity || { login_count: 0, last_login_at: null });
+      setActivitySummary(json.activity || null);
       setVipBonus(json.vip_bonus || null);
       setVipMfaEnabled(Boolean(json.vip_mfa_enabled));
     } catch {
@@ -326,10 +451,20 @@ export function AdminDeviceDrawer({
     setCustomerEmail(null);
     setMemberContact({ email: null, name: null, phone: null });
     setPlaylists([]);
+    setExpandedPlaylistId(null);
+    setPlaylistCreds({});
+    setLoadingPlaylistId(null);
+    setPlaylistCredError({});
+    setCopiedCredKey(null);
     setPayments([]);
     setTickets([]);
+    setRelatedDevices([]);
+    setLinkingPeerId(null);
+    setLinkSyncNotice(null);
     setComms({ welcome_sent_at: null, vip_invite_sent_at: null });
     setVipActivity({ login_count: 0, last_login_at: null });
+    setActivitySummary(null);
+    setShowAllActivityHistory(false);
     setVipBonus(null);
     setVipMfaEnabled(false);
     setNoteInput(stripContactFromNote(initialDevice?.note || ""));
@@ -630,6 +765,54 @@ export function AdminDeviceDrawer({
     }
   }
 
+  async function handleTogglePlaylist(playlistId: string) {
+    if (!device) return;
+    if (expandedPlaylistId === playlistId) {
+      setExpandedPlaylistId(null);
+      return;
+    }
+    setExpandedPlaylistId(playlistId);
+    if (playlistCreds[playlistId] || loadingPlaylistId === playlistId) {
+      return;
+    }
+    setLoadingPlaylistId(playlistId);
+    setPlaylistCredError((prev) => {
+      const next = { ...prev };
+      delete next[playlistId];
+      return next;
+    });
+    try {
+      const res = await fetch(`/api/admin/devices/${device.id}/playlists/${playlistId}`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.credentials) {
+        setPlaylistCredError((prev) => ({
+          ...prev,
+          [playlistId]: json.error || "Impossible de charger les identifiants.",
+        }));
+      } else {
+        setPlaylistCreds((prev) => ({
+          ...prev,
+          [playlistId]: json.credentials as PlaylistCredentials,
+        }));
+      }
+    } catch {
+      setPlaylistCredError((prev) => ({
+        ...prev,
+        [playlistId]: "Erreur réseau lors du chargement.",
+      }));
+    } finally {
+      setLoadingPlaylistId((cur) => (cur === playlistId ? null : cur));
+    }
+  }
+
+  function handleCopyCred(key: string, value: string) {
+    navigator.clipboard.writeText(value).catch(() => {});
+    setCopiedCredKey(key);
+    window.setTimeout(() => {
+      setCopiedCredKey((cur) => (cur === key ? null : cur));
+    }, 1500);
+  }
+
   async function handleDeletePlaylist(playlistId: string, name: string) {
     if (!device) return;
     if (!confirm(`Supprimer la playlist « ${name} » de cet appareil ?`)) return;
@@ -664,7 +847,8 @@ export function AdminDeviceDrawer({
     : "—";
 
   const portalCount = playlists.length;
-  const localCount = device ? Number(device.local_sources_count || 0) : 0;
+  const rawLocalCount = device ? Number(device.local_sources_count || 0) : 0;
+  const localCount = Math.max(0, rawLocalCount - portalCount);
   const totalSources = portalCount + localCount;
   const latestB2cPayment = payments.find(
     (p) =>
@@ -996,6 +1180,229 @@ export function AdminDeviceDrawer({
                   );
                 })()}
 
+                {/* Activity Validation Summary + State-Transition History */}
+                {activitySummary &&
+                  (() => {
+                    const isPs5Device = (device.platform || "").toLowerCase() === "ps5";
+                    const latestVodOrSeriesAt = [
+                      activitySummary.last_vod_at,
+                      activitySummary.last_series_at,
+                    ]
+                      .filter((x): x is string => Boolean(x))
+                      .sort((a, b) => b.localeCompare(a))[0] || null;
+
+                    const summaryTiles = isPs5Device
+                      ? [
+                          {
+                            key: "live",
+                            label: "TV en direct",
+                            at: activitySummary.last_live_at,
+                            icon: Activity,
+                            activeClass: "border-emerald-400/25 bg-emerald-500/[0.08] text-emerald-200",
+                            dotClass: "bg-emerald-400",
+                          },
+                          {
+                            key: "vod_series",
+                            label: "Film / Série",
+                            at: latestVodOrSeriesAt,
+                            icon: Film,
+                            activeClass: "border-cyan-400/25 bg-cyan-500/[0.08] text-cyan-200",
+                            dotClass: "bg-cyan-400",
+                          },
+                          {
+                            key: "browsing",
+                            label: "Navigation",
+                            at: activitySummary.last_browsing_at,
+                            icon: Compass,
+                            activeClass: "border-amber-300/20 bg-amber-400/[0.06] text-amber-100",
+                            dotClass: "bg-amber-300",
+                          },
+                        ]
+                      : [
+                          {
+                            key: "live",
+                            label: "TV en direct",
+                            at: activitySummary.last_live_at,
+                            icon: Activity,
+                            activeClass: "border-emerald-400/25 bg-emerald-500/[0.08] text-emerald-200",
+                            dotClass: "bg-emerald-400",
+                          },
+                          {
+                            key: "vod",
+                            label: "Films",
+                            at: activitySummary.last_vod_at,
+                            icon: Film,
+                            activeClass: "border-cyan-400/25 bg-cyan-500/[0.08] text-cyan-200",
+                            dotClass: "bg-cyan-400",
+                          },
+                          {
+                            key: "series",
+                            label: "Séries",
+                            at: activitySummary.last_series_at,
+                            icon: Tv,
+                            activeClass: "border-violet-400/25 bg-violet-500/[0.08] text-violet-200",
+                            dotClass: "bg-violet-400",
+                          },
+                          {
+                            key: "browsing",
+                            label: "Navigation",
+                            at: activitySummary.last_browsing_at,
+                            icon: Compass,
+                            activeClass: "border-amber-300/20 bg-amber-400/[0.06] text-amber-100",
+                            dotClass: "bg-amber-300",
+                          },
+                        ];
+
+                    const hasAnyPlaylist = totalSources > 0 || Boolean(activitySummary.latest_playlist_at);
+                    const validationBadge = activitySummary.has_playback_after_playlist
+                      ? {
+                          label: "Lecture validée",
+                          cls: "border-emerald-400/30 bg-emerald-500/15 text-emerald-300",
+                          ok: true,
+                        }
+                      : activitySummary.last_playback_at
+                        ? {
+                            label: "Lecture confirmée",
+                            cls: "border-emerald-400/25 bg-emerald-500/10 text-emerald-200",
+                            ok: true,
+                          }
+                        : hasAnyPlaylist &&
+                            (activitySummary.has_browsing_after_playlist ||
+                              activitySummary.last_browsing_at)
+                          ? {
+                              label: "Navigation seule",
+                              cls: "border-amber-300/30 bg-amber-400/10 text-amber-200",
+                              ok: false,
+                            }
+                          : {
+                              label: "Aucune lecture",
+                              cls: "border-white/[0.1] bg-white/[0.04] text-[#8e9bb5]",
+                              ok: false,
+                            };
+
+                    const visibleHistory = showAllActivityHistory
+                      ? activitySummary.history
+                      : activitySummary.history.slice(0, 8);
+
+                    return (
+                      <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                            <Clock className="h-3.5 w-3.5 text-[#7dede5]" />
+                            <span>Historique d&apos;activité</span>
+                          </div>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${validationBadge.cls}`}
+                          >
+                            {validationBadge.ok && <CheckCircle2 className="h-3 w-3" />}
+                            {validationBadge.label}
+                          </span>
+                        </div>
+
+                        {/* Option 1: Per-category last seen tiles */}
+                        <div
+                          className={`grid gap-2 ${
+                            isPs5Device ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4"
+                          }`}
+                        >
+                          {summaryTiles.map((tile) => {
+                            const Icon = tile.icon;
+                            return (
+                              <div
+                                key={tile.key}
+                                className={`rounded-xl border px-2.5 py-2 transition ${
+                                  tile.at
+                                    ? tile.activeClass
+                                    : "border-white/[0.06] bg-black/20 text-[#7d8ca6]"
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <Icon className="h-3 w-3 shrink-0 opacity-85" />
+                                  <span
+                                    className={`h-1.5 w-1.5 rounded-full ${
+                                      tile.at ? tile.dotClass : "bg-white/15"
+                                    }`}
+                                  />
+                                </div>
+                                <div className="mt-1 truncate text-[10px] font-medium opacity-90">
+                                  {tile.label}
+                                </div>
+                                <div
+                                  className="mt-0.5 truncate text-[10px] font-semibold"
+                                  title={tile.at ? formatDateTimeFr(tile.at) : "Aucune trace"}
+                                >
+                                  {tile.at ? formatRelativeSeen(tile.at) : "—"}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Option 2: Compact state-transition timeline */}
+                        {visibleHistory.length > 0 ? (
+                          <div className="space-y-1.5">
+                            <div className="divide-y divide-white/[0.05] overflow-hidden rounded-xl border border-white/[0.06] bg-black/25">
+                              {visibleHistory.map((item) => {
+                                const meta = getActivityStateMeta(item.live_state, isPs5Device);
+                                const srcLabel = formatSourceShort(item.source_type);
+                                return (
+                                  <div
+                                    key={item.id}
+                                    className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px]"
+                                  >
+                                    <div className="flex min-w-0 items-center gap-2">
+                                      <span
+                                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dot}`}
+                                      />
+                                      <span className={`truncate font-medium ${meta.badge}`}>
+                                        {meta.label}
+                                      </span>
+                                      {srcLabel && (
+                                        <span className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-[#9db0ce]">
+                                          {srcLabel}
+                                        </span>
+                                      )}
+                                      {item.playlist_name && (
+                                        <span className="hidden truncate text-[10px] text-[#7d8ca6] sm:inline">
+                                          {item.playlist_name}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-2 text-[10px] text-[#8e9bb5]">
+                                      <span className="rounded bg-white/[0.04] px-1.5 py-0.5 font-mono text-[9.5px] text-[#b4c5dc]">
+                                        {formatDurationCompact(item.started_at, item.ended_at)}
+                                      </span>
+                                      <span title={formatDateTimeFr(item.started_at)}>
+                                        {formatRelativeSeen(item.ended_at || item.started_at)}
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            {activitySummary.history.length > 8 && (
+                              <button
+                                type="button"
+                                onClick={() => setShowAllActivityHistory((v) => !v)}
+                                className="w-full rounded-lg border border-white/[0.06] bg-white/[0.02] py-1 text-[10px] font-medium text-[#8e9bb5] transition hover:bg-white/[0.06] hover:text-white"
+                              >
+                                {showAllActivityHistory
+                                  ? "Réduire l'historique"
+                                  : `Voir les ${activitySummary.history.length} transitions`}
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="rounded-xl border border-dashed border-white/[0.08] bg-black/20 px-3 py-2 text-center text-[10.5px] text-[#7d8ca6]">
+                            {activitySummary.migration_ready
+                              ? "Les prochaines navigations et lectures apparaîtront automatiquement ici."
+                              : "En attente d'activation de la migration SQL 032 dans Supabase."}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                 {/* Discreet Manual Pass VIP Segmented Control (Apple iOS style) */}
                 <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
                   <div className="flex items-center justify-between gap-2">
@@ -1033,7 +1440,7 @@ export function AdminDeviceDrawer({
                   <div
                     role="group"
                     aria-label="Sélection du Pass VIP"
-                    className="mt-3 grid grid-cols-5 gap-1 rounded-xl bg-black/35 p-1 ring-1 ring-white/[0.06]"
+                    className="mt-3 grid grid-cols-6 gap-1 rounded-xl bg-black/35 p-1 ring-1 ring-white/[0.06]"
                   >
                     {VIP_PASS_OPTIONS.map((opt) => {
                       const currentVal = activeVipPassPlan ?? "none";
@@ -1137,6 +1544,160 @@ export function AdminDeviceDrawer({
                     </div>
                   </div>
                 </div>
+
+                {/* Related Devices (same client correlation) */}
+                {relatedDevices.length > 0 && (
+                  <div className="space-y-2.5 rounded-2xl border border-cyan-400/20 bg-cyan-500/[0.05] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                        <Tv className="h-3.5 w-3.5 text-[#7dede5]" />
+                        <span>Même client · Autres appareils ({relatedDevices.length})</span>
+                      </div>
+                    </div>
+                    {linkSyncNotice && (
+                      <div
+                        className={`rounded-xl border px-3 py-2 text-[11px] ${
+                          linkSyncNotice.tone === "ok"
+                            ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
+                            : "border-red-400/30 bg-red-500/10 text-red-200"
+                        }`}
+                      >
+                        {linkSyncNotice.text}
+                      </div>
+                    )}
+                    <div className="space-y-2">
+                      {relatedDevices.map((rel) => {
+                        const isLinked = rel.match_reasons.includes("Compte lié");
+                        const isBusy = linkingPeerId === rel.id;
+                        return (
+                          <div
+                            key={rel.id}
+                            className="rounded-xl border border-white/[0.08] bg-black/25 px-3 py-2.5 text-[11px]"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-semibold uppercase text-white">
+                                  {rel.platform.replace(/_/g, " ")}
+                                </span>
+                                {rel.app_version && (
+                                  <span className="rounded bg-white/[0.07] px-1.5 py-0.5 text-[10px] text-slate-300">
+                                    v{rel.app_version}
+                                  </span>
+                                )}
+                                {rel.member_code && (
+                                  <span className="font-mono text-[10px] text-[#7dede5]">
+                                    {rel.member_code}
+                                  </span>
+                                )}
+                              </div>
+                              <StatusBadge status={rel.effective_status} />
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-300">
+                              <span className="font-mono text-slate-400">{rel.mac_address}</span>
+                              <span>·</span>
+                              <span>
+                                {rel.playlists_count} playlist{rel.playlists_count > 1 ? "s" : ""} / {rel.local_sources_count} source{rel.local_sources_count > 1 ? "s" : ""}
+                              </span>
+                              {rel.contact_email && (
+                                <>
+                                  <span>·</span>
+                                  <span className="text-cyan-200">{rel.contact_email}</span>
+                                </>
+                              )}
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap gap-1">
+                                {rel.match_reasons.map((reason) => (
+                                  <span
+                                    key={reason}
+                                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                                      reason === "Compte lié"
+                                        ? "border-emerald-400/35 bg-emerald-400/15 text-emerald-200"
+                                        : "border-cyan-400/25 bg-cyan-400/10 text-cyan-200"
+                                    }`}
+                                  >
+                                    {reason}
+                                  </span>
+                                ))}
+                              </div>
+                              {isLinked ? (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-200">
+                                  <Check className="h-3 w-3" />
+                                  Sync ON
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={async () => {
+                                    if (!device) return;
+                                    setLinkingPeerId(rel.id);
+                                    setLinkSyncNotice(null);
+                                    try {
+                                      const res = await fetch(
+                                        `/api/admin/devices/${device.id}/link-sync`,
+                                        {
+                                          method: "POST",
+                                          headers: { "Content-Type": "application/json" },
+                                          body: JSON.stringify({
+                                            peer_device_id: rel.id,
+                                            notify_client: true,
+                                          }),
+                                        }
+                                      );
+                                      const json = (await res.json().catch(() => ({}))) as {
+                                        ok?: boolean;
+                                        error?: string;
+                                        synced_playlists?: number;
+                                        ticket_code?: string | null;
+                                      };
+                                      if (!res.ok || !json.ok) {
+                                        setLinkSyncNotice({
+                                          tone: "err",
+                                          text: json.error || "Impossible de lier et synchroniser.",
+                                        });
+                                        return;
+                                      }
+                                      const plTxt =
+                                        typeof json.synced_playlists === "number" &&
+                                        json.synced_playlists > 0
+                                          ? `${json.synced_playlists} playlist(s) synchronisée(s)`
+                                          : "Appareils liés";
+                                      const msgTxt = json.ticket_code
+                                        ? ` · Message envoyé (${json.ticket_code})`
+                                        : "";
+                                      setLinkSyncNotice({
+                                        tone: "ok",
+                                        text: `${plTxt}${msgTxt}.`,
+                                      });
+                                      await loadProfile(device.id);
+                                      onDeviceUpdated?.();
+                                    } catch {
+                                      setLinkSyncNotice({
+                                        tone: "err",
+                                        text: "Erreur réseau lors de la liaison.",
+                                      });
+                                    } finally {
+                                      setLinkingPeerId(null);
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-full border border-cyan-300/35 bg-cyan-400/20 px-2.5 py-1 text-[10px] font-semibold text-cyan-100 transition hover:bg-cyan-400/30 disabled:opacity-60"
+                                >
+                                  {isBusy ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <Plus className="h-3 w-3" />
+                                  )}
+                                  Lier &amp; synchroniser
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Payments & Customer Follow-up */}
                 {(payments.length > 0 || tickets.length > 0) && (
@@ -1579,40 +2140,145 @@ export function AdminDeviceDrawer({
                     </div>
                   ) : (
                     <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-black/25">
-                      {playlists.map((pl) => (
-                        <div
-                          key={pl.id}
-                          className="flex items-center justify-between gap-2 px-3.5 py-2.5"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="truncate text-xs font-semibold text-white">
-                                {pl.name}
-                              </span>
-                              <span className="rounded bg-[#40baff]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#7dede5]">
-                                {pl.type}
-                              </span>
-                              {pl.is_locked_by_reseller && (
-                                <span title="Verrouillée côté client">
-                                  <Lock className="h-3 w-3 text-amber-300" />
-                                </span>
-                              )}
+                      {playlists.map((pl) => {
+                        const isExpanded = expandedPlaylistId === pl.id;
+                        const creds = playlistCreds[pl.id];
+                        const isLoadingCred = loadingPlaylistId === pl.id;
+                        const credErr = playlistCredError[pl.id];
+                        return (
+                          <div key={pl.id} className="transition">
+                            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePlaylist(pl.id)}
+                                className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                                title={
+                                  isExpanded
+                                    ? "Masquer les identifiants"
+                                    : "Voir les identifiants (admin)"
+                                }
+                              >
+                                <ChevronDown
+                                  className={`h-3.5 w-3.5 shrink-0 text-[#8e9bb5] transition-transform ${
+                                    isExpanded ? "rotate-180 text-[#7dede5]" : ""
+                                  }`}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="truncate text-xs font-semibold text-white">
+                                      {pl.name}
+                                    </span>
+                                    <span className="rounded bg-[#40baff]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#7dede5]">
+                                      {pl.type}
+                                    </span>
+                                    {pl.is_locked_by_reseller && (
+                                      <span title="Verrouillée côté client — cliquer pour voir les identifiants">
+                                        <Lock className="h-3 w-3 text-amber-300" />
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="truncate text-[11px] text-[#8e9bb5]">
+                                    {pl.host_preview}
+                                  </div>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={plBusy}
+                                onClick={() => handleDeletePlaylist(pl.id, pl.name)}
+                                title="Supprimer cette playlist"
+                                className="shrink-0 rounded-full p-1.5 text-rose-300/80 transition hover:bg-rose-500/15 hover:text-rose-200 disabled:opacity-40"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
                             </div>
-                            <div className="truncate text-[11px] text-[#8e9bb5]">
-                              {pl.host_preview}
-                            </div>
+
+                            {isExpanded && (
+                              <div className="border-t border-white/[0.06] bg-white/[0.02] px-3.5 py-3">
+                                {isLoadingCred ? (
+                                  <div className="flex items-center gap-2 text-[11px] text-[#8e9bb5]">
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7dede5]" />
+                                    Chargement des identifiants…
+                                  </div>
+                                ) : credErr ? (
+                                  <div className="text-[11px] text-rose-300">{credErr}</div>
+                                ) : creds ? (
+                                  <div className="space-y-2">
+                                    {creds.type === "xtream" ? (
+                                      <>
+                                        {[
+                                          { label: "Serveur", field: "server", value: creds.server },
+                                          { label: "Utilisateur", field: "user", value: creds.username },
+                                          { label: "Mot de passe", field: "pass", value: creds.password },
+                                        ].map(({ label, field, value }) => {
+                                          const cKey = `${pl.id}-${field}`;
+                                          const isCopied = copiedCredKey === cKey;
+                                          return (
+                                            <div
+                                              key={field}
+                                              className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-black/30 px-2.5 py-1.5"
+                                            >
+                                              <div className="min-w-0 flex-1">
+                                                <div className="text-[9px] font-medium uppercase tracking-wider text-[#8e9bb5]">
+                                                  {label}
+                                                </div>
+                                                <div className="select-all truncate font-mono text-[11px] text-white">
+                                                  {value}
+                                                </div>
+                                              </div>
+                                              <button
+                                                type="button"
+                                                onClick={() => handleCopyCred(cKey, value)}
+                                                title={`Copier ${label.toLowerCase()}`}
+                                                className="shrink-0 rounded-md p-1 text-[#8e9bb5] transition hover:bg-white/[0.08] hover:text-white"
+                                              >
+                                                {isCopied ? (
+                                                  <Check className="h-3.5 w-3.5 text-emerald-300" />
+                                                ) : (
+                                                  <Copy className="h-3.5 w-3.5" />
+                                                )}
+                                              </button>
+                                            </div>
+                                          );
+                                        })}
+                                      </>
+                                    ) : (
+                                      <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-black/30 px-2.5 py-1.5">
+                                        <div className="min-w-0 flex-1">
+                                          <div className="text-[9px] font-medium uppercase tracking-wider text-[#8e9bb5]">
+                                            URL M3U
+                                          </div>
+                                          <div className="select-all break-all font-mono text-[11px] text-white">
+                                            {creds.url}
+                                          </div>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleCopyCred(`${pl.id}-url`, creds.url)}
+                                          title="Copier l'URL M3U"
+                                          className="shrink-0 rounded-md p-1 text-[#8e9bb5] transition hover:bg-white/[0.08] hover:text-white"
+                                        >
+                                          {copiedCredKey === `${pl.id}-url` ? (
+                                            <Check className="h-3.5 w-3.5 text-emerald-300" />
+                                          ) : (
+                                            <Copy className="h-3.5 w-3.5" />
+                                          )}
+                                        </button>
+                                      </div>
+                                    )}
+                                    {pl.is_locked_by_reseller && (
+                                      <div className="flex items-center gap-1.5 pt-0.5 text-[10px] text-amber-300/80">
+                                        <Lock className="h-3 w-3 shrink-0" />
+                                        <span>Verrouillée côté client — visible uniquement ici (admin).</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : null}
+                              </div>
+                            )}
                           </div>
-                          <button
-                            type="button"
-                            disabled={plBusy}
-                            onClick={() => handleDeletePlaylist(pl.id, pl.name)}
-                            title="Supprimer cette playlist"
-                            className="rounded-full p-1.5 text-rose-300/80 transition hover:bg-rose-500/15 hover:text-rose-200 disabled:opacity-40"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

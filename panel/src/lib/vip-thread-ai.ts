@@ -1,5 +1,5 @@
 /**
- * In-thread AI assistant helpers for automated VIP trial (+7 days) messaging threads.
+ * In-thread AI assistant helpers for automated VIP trial (+7 days / +1 free month) messaging threads.
  * Uses inline metadata markers inside `support_messages.body` (same pattern as
  * `[[ATTACHMENT:...]]` in `support-attachments.ts`) so no schema migration is required.
  */
@@ -9,7 +9,7 @@ export const AI_ESCALATE_MARKER = "[[AI_ESCALATE]]";
 export const ESCALATED_TO_HUMAN_MARKER = "[[ESCALATED_TO_HUMAN]]";
 
 const AUTO_TRIAL_SUBJECT_RE =
-  /(\+7\s*(jours|free\s*days|d[ií]as|dias|أيام|日間|天|бесплатных|gratis-tage|giorni|gratis\s*dagen))/i;
+  /(\+7\s*(jours|free\s*days|d[ií]as|dias|أيام|日間|天|бесплатных|gratis-tage|giorni|gratis\s*dagen)|\+1\s*(mois|free\s*trial\s*month|free\s*month|month|mes|m[eê]s|شهر|ヶ月|个月|месяц|monat|mese|maand)|1\s*(free\s*trial\s*month|free\s*month|mois\s*d['’]essai|mois\s*offert))/i;
 
 export interface ParsedAiMarkers {
   text: string;

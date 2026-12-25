@@ -22,6 +22,15 @@ export function formatDateFr(iso: string | null | undefined, lang = "fr"): strin
   }).format(new Date(iso));
 }
 
+export function formatDateTimeFr(iso: string | null | undefined, lang = "fr"): string {
+  if (!iso) return "—";
+  const locale = LOCALE_MAP[lang] || "fr-FR";
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(iso));
+}
+
 export function formatMacInput(raw: string): string {
   const hex = raw.toUpperCase().replace(/[^0-9A-F]/g, "").slice(0, 12);
   return hex.match(/.{1,2}/g)?.join(":") ?? "";

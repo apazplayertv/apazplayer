@@ -6,6 +6,7 @@ import { deriveDeviceMemberCode } from "@/lib/vip-auth";
 import { postVipThreadMessage } from "@/lib/vip-bonus-email";
 import { resolveVipPassMaps } from "@/lib/vip-pass";
 import { isVipRegionBlocked } from "@/lib/vip-region";
+import { getVipPassesVisibilityState } from "@/lib/vip-visibility";
 
 const FRANCOPHONE_COUNTRIES = new Set(["FR", "BE", "CH", "LU", "MC", "MA", "DZ", "TN"]);
 const J2_MIN_AGE_MS = 48 * 3_600_000; // 48h after activating +1 free month
@@ -70,8 +71,9 @@ export async function processFreeMonthFollowups(
     summary.checked = devices.length;
 
     const deviceIds = devices.map((d) => String(d.id));
-    const [claimAuditsRes, sentAuditsRes, playlistsRes, passAuditsRes, paymentsRes] =
+    const [vipVisibility, claimAuditsRes, sentAuditsRes, playlistsRes, passAuditsRes, paymentsRes] =
       await Promise.all([
+        getVipPassesVisibilityState(admin),
         admin
           .from("audit_logs")
           .select("target_id, created_at")
@@ -145,6 +147,7 @@ export async function processFreeMonthFollowups(
           deviceCountry: d.country_code as string | null,
           sessionCode: memberCode,
           macAddress: mac,
+          blockedCountries: vipVisibility.blocked_countries,
         })
       ) {
         summary.skipped++;
@@ -175,7 +178,7 @@ export async function processFreeMonthFollowups(
                 : "Your free month ends soon",
             body:
               locale === "fr"
-                ? `${name ? `Bonjour ${name}` : "Bonjour"},\n\nPetit rappel : votre mois d'essai offert se termine le ${endLabel}.\n\nPour continuer sans coupure, activez votre Licence 1 An / À vie ou découvrez nos Passes VIP clé en main (3, 6 ou 12 mois) depuis l'onglet Accueil.\n\nBesoin d'aide ? Répondez simplement ici.`
+                ? `${name ? `Bonjour ${name}` : "Bonjour"},\n\nPetit rappel : votre mois d'essai offert se termine le ${endLabel}.\n\nPour continuer sans coupure, activez votre Licence 1 An / À vie ou découvrez nos Pass VIP clé en main (3, 6 ou 12 mois) depuis l'onglet Accueil.\n\nBesoin d'aide ? Répondez simplement ici.`
                 : `${name ? `Hi ${name}` : "Hi"},\n\nQuick reminder: your free trial month ends on ${endLabel}.\n\nTo keep watching without interruption, activate a 1-Year / Lifetime License or explore our turnkey VIP Passes (3, 6, or 12 months) on the Home tab.\n\nNeed help? Just reply right here.`,
             category: "activation",
           });
@@ -213,7 +216,7 @@ export async function processFreeMonthFollowups(
                 : "Need help getting started?",
             body:
               locale === "fr"
-                ? `${name ? `Bonjour ${name}` : "Bonjour"},\n\nVous avez activé votre mois offert mais aucune playlist n'est encore ajoutée.\n\nAjoutez votre lien M3U / Xtream depuis l'onglet Accueil — ou, si vous n'en avez pas encore, nos Passes VIP clé en main (3, 6 ou 12 mois) sont ouverts dans votre espace (0 € débité avant validation · cumulables après votre mois offert).\n\nUne question ? Répondez ici.`
+                ? `${name ? `Bonjour ${name}` : "Bonjour"},\n\nVous avez activé votre mois offert mais aucune playlist n'est encore ajoutée.\n\nAjoutez votre lien M3U / Xtream depuis l'onglet Accueil — ou, si vous n'en avez pas encore, nos Pass VIP clé en main (3, 6 ou 12 mois) sont ouverts dans votre espace (0 € débité avant validation · cumulables après votre mois offert).\n\nUne question ? Répondez ici.`
                 : `${name ? `Hi ${name}` : "Hi"},\n\nYou activated your free month, and no playlist is added yet.\n\nAdd your M3U / Xtream link on the Home tab — or if you don't have one yet, our turnkey VIP Passes (3, 6, or 12 months) are open in your Member Area (€0 charged before activation · starts after your free month).\n\nAny question? Just reply here.`,
             category: "activation",
           });

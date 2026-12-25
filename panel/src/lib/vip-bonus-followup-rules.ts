@@ -102,7 +102,7 @@ export function isMidPassNudgeDue(params: {
   return true;
 }
 
-/** Retourne true si l'appareil dispose déjà d'un Pass VIP longue durée actif (3m / 6m / 12m). */
+/** Retourne true si l'appareil dispose déjà d'un Pass VIP longue durée actif (1m / 3m / 6m / 12m). */
 export function hasActiveLongerVipPass(pass: { plan: string } | null | undefined): boolean {
-  return Boolean(pass && pass.plan !== "24h");
+  return Boolean(pass && pass.plan !== "24h" && pass.plan !== "48h");
 }

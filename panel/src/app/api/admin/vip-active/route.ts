@@ -59,10 +59,11 @@ function isOnlineNow(lastSeenAt: string | null | undefined, nowMs: number): bool
 
 const TIER_ORDER: Record<ActiveVipTier, number> = {
   "24h": 0,
-  "1m": 1,
-  "3m": 2,
-  "6m": 3,
-  "12m": 4,
+  "48h": 1,
+  "1m": 2,
+  "3m": 3,
+  "6m": 4,
+  "12m": 5,
 };
 
 export async function GET() {
@@ -294,7 +295,7 @@ export async function GET() {
       city: dev?.city || null,
       activated_at: info.activated_at,
       expires_at: info.expires_at,
-      duration_hours: null,
+      duration_hours: info.plan === "48h" ? 48 : null,
       last_seen_at: dev?.last_seen_at || null,
       online_now: isOnlineNow(dev?.last_seen_at, nowMs),
       vip_last_login_at: vipLastSeen,
@@ -373,6 +374,7 @@ export async function GET() {
   const counts = {
     total: items.length,
     "24h": 0,
+    "48h": 0,
     "1m": 0,
     "3m": 0,
     "6m": 0,

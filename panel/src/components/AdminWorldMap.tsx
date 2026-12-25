@@ -372,6 +372,22 @@ export function AdminWorldMap({
   }, [isFullscreen]);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const viewportRef = useRef<Viewport>(viewport);
+  viewportRef.current = viewport;
+  const activePointersRef = useRef<Map<number, { clientX: number; clientY: number }>>(new Map());
+  const pinchRef = useRef<{
+    active: boolean;
+    startDist: number;
+    startScale: number;
+    worldX: number;
+    worldY: number;
+  }>({
+    active: false,
+    startDist: 0,
+    startScale: 1,
+    worldX: 0,
+    worldY: 0,
+  });
   const dragRef = useRef<{
     active: boolean;
     moved: boolean;
@@ -615,23 +631,100 @@ export function AdminWorldMap({
     return () => svg.removeEventListener("wheel", onNativeWheel);
   }, [zoomAt]);
 
+  function clientToSvg(clientX: number, clientY: number, rect: DOMRect) {
+    return {
+      x: ((clientX - rect.left) / rect.width) * MAP_WIDTH,
+      y: ((clientY - rect.top) / rect.height) * MAP_HEIGHT,
+    };
+  }
+
+  function startPinchFromPointers() {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const pts = Array.from(activePointersRef.current.values());
+    if (pts.length < 2) return;
+    const [p1, p2] = pts;
+    const dist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+    if (dist < 1) return;
+    const rect = svg.getBoundingClientRect();
+    const mid = clientToSvg((p1.clientX + p2.clientX) / 2, (p1.clientY + p2.clientY) / 2, rect);
+    const vp = viewportRef.current;
+    pinchRef.current = {
+      active: true,
+      startDist: dist,
+      startScale: vp.scale,
+      worldX: (mid.x - vp.tx) / vp.scale,
+      worldY: (mid.y - vp.ty) / vp.scale,
+    };
+    dragRef.current.active = false;
+    dragRef.current.moved = true;
+    setIsDragging(true);
+    setHoveredClusterKey(null);
+  }
+
   function handlePointerDown(e: React.PointerEvent<SVGSVGElement>) {
-    dragRef.current.moved = false;
-    dragRef.current.captured = false;
-    if (e.button !== 0 || viewport.scale <= 1) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+
+    const pointers = activePointersRef.current;
+    if (pointers.size === 0) {
+      dragRef.current.moved = false;
+      dragRef.current.captured = false;
+    }
+    pointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+
+    if (pointers.size >= 2) {
+      if (e.pointerType !== "mouse") {
+        for (const pid of pointers.keys()) {
+          try {
+            e.currentTarget.setPointerCapture(pid);
+          } catch {
+            // ignore
+          }
+        }
+      }
+      startPinchFromPointers();
+      return;
+    }
+
+    const vp = viewportRef.current;
+    if (vp.scale <= 1) return;
     dragRef.current = {
       active: true,
       moved: false,
       captured: false,
       startClientX: e.clientX,
       startClientY: e.clientY,
-      startTx: viewport.tx,
-      startTy: viewport.ty,
+      startTx: vp.tx,
+      startTy: vp.ty,
     };
   }
 
   function handlePointerMove(e: React.PointerEvent<SVGSVGElement>) {
-    if (!dragRef.current.active || !svgRef.current) return;
+    const svg = svgRef.current;
+    if (!svg) return;
+    const pointers = activePointersRef.current;
+    if (pointers.has(e.pointerId)) {
+      pointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    }
+
+    // Two-finger pinch-to-zoom + pan
+    if (pinchRef.current.active && pointers.size >= 2) {
+      const [p1, p2] = Array.from(pointers.values());
+      const dist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+      if (dist < 1 || pinchRef.current.startDist < 1) return;
+      const rect = svg.getBoundingClientRect();
+      const mid = clientToSvg((p1.clientX + p2.clientX) / 2, (p1.clientY + p2.clientY) / 2, rect);
+      const nextScale = Math.max(
+        MIN_SCALE,
+        Math.min(MAX_SCALE, pinchRef.current.startScale * (dist / pinchRef.current.startDist))
+      );
+      const nextTx = mid.x - pinchRef.current.worldX * nextScale;
+      const nextTy = mid.y - pinchRef.current.worldY * nextScale;
+      setViewport(clampViewport(nextScale, nextTx, nextTy));
+      return;
+    }
+
+    if (!dragRef.current.active) return;
     const clientDx = e.clientX - dragRef.current.startClientX;
     const clientDy = e.clientY - dragRef.current.startClientY;
     if (!dragRef.current.moved) {
@@ -647,7 +740,7 @@ export function AdminWorldMap({
         }
       }
     }
-    const rect = svgRef.current.getBoundingClientRect();
+    const rect = svg.getBoundingClientRect();
     const dx = (clientDx / rect.width) * MAP_WIDTH;
     const dy = (clientDy / rect.height) * MAP_HEIGHT;
     setViewport((prev) =>
@@ -656,17 +749,49 @@ export function AdminWorldMap({
   }
 
   function handlePointerUp(e: React.PointerEvent<SVGSVGElement>) {
+    const pointers = activePointersRef.current;
+    pointers.delete(e.pointerId);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+
+    // If transitioning from pinch (2+ fingers) down to 1 finger, re-anchor pan smoothly
+    if (pinchRef.current.active) {
+      if (pointers.size >= 2) {
+        startPinchFromPointers();
+        return;
+      }
+      pinchRef.current.active = false;
+      if (pointers.size === 1) {
+        const remaining = Array.from(pointers.values())[0];
+        const vp = viewportRef.current;
+        if (vp.scale > 1) {
+          dragRef.current = {
+            active: true,
+            moved: true,
+            captured: false,
+            startClientX: remaining.clientX,
+            startClientY: remaining.clientY,
+            startTx: vp.tx,
+            startTy: vp.ty,
+          };
+          return;
+        }
+      }
+      dragRef.current.active = false;
+      dragRef.current.captured = false;
+      setIsDragging(false);
+      return;
+    }
+
     if (!dragRef.current.active) return;
     dragRef.current.active = false;
+    dragRef.current.captured = false;
     if (isDragging) setIsDragging(false);
-    if (dragRef.current.captured) {
-      dragRef.current.captured = false;
-      try {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      } catch {
-        // ignore
-      }
-    }
   }
 
   function handleCountryClick(cc: string | null) {
@@ -850,7 +975,7 @@ export function AdminWorldMap({
             <button
               type="button"
               onClick={() => setHideBlockedCountries((v) => !v)}
-              title="Masquer les pays géobloqués pour les Passes VIP"
+              title="Masquer les pays géobloqués pour les Pass VIP"
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ${
                 hideBlockedCountries
                   ? "border-rose-400/55 bg-rose-500/20 text-rose-100 shadow-[0_0_12px_rgba(244,63,94,0.28)]"

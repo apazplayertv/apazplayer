@@ -9,7 +9,11 @@ import { resolveSessionDevice } from "@/lib/vip-bonus";
 import { resolveVipPassMaps } from "@/lib/vip-pass";
 import { canDeviceClaimFreeYear, hasDeviceClaimedFreeOffer } from "@/lib/free-offer";
 import { buildVipPassFacts } from "@/lib/vip-pass-facts";
+import { buildSecureVipAiMemory } from "@/lib/vip-ai-secure-memory";
 import { isVipRegionBlocked } from "@/lib/vip-region";
+import { formatSupportPresenceForAi } from "@/lib/support-hours";
+import { getSupportPresenceConfig } from "@/lib/support-presence";
+import { getVipPassesVisibilityState } from "@/lib/vip-visibility";
 
 export const SUPPORT_AI_LANG_NAME: Record<PanelLang, string> = {
   fr: "French",
@@ -24,6 +28,151 @@ export const SUPPORT_AI_LANG_NAME: Record<PanelLang, string> = {
   it: "Italian",
   nl: "Dutch",
 };
+
+const LATIN_LANG_CUES: Array<{ lang: PanelLang; re: RegExp; weight?: number }> = [
+  {
+    lang: "fr",
+    re: /\b(bonjour|bonsoir|salut|merci|oui|non|je|vous|tu|nous|mon|ma|mes|votre|vos|pour|avec|dans|sur|est|suis|avez|veux|voudrais|cherche|besoin|essai|gratuit|mois|jour|jours|chaine|chaines|pas|plus|mais|tres|comment|pourquoi|quand|combien|ou|deja|encore|aussi|bientot|probleme|marche|fonctionne)\b/gi,
+  },
+  {
+    lang: "en",
+    re: /\b(hello|hi|hey|thanks|thank|yes|yeah|yep|sure|okay|ok|no|nope|please|i|i'm|im|my|your|you|we|our|the|and|for|with|from|this|that|is|are|am|was|have|has|had|want|need|looking|get|started|start|free|month|months|day|days|trial|test|channel|channels|playlist|playlists|usa|uk|canada|where|what|when|how|why|can|could|would|should|just|already|not|don't|dont|doesn't|doesnt|working|issue|problem|help|here)\b/gi,
+  },
+  {
+    lang: "es",
+    re: /\b(hola|buenos|buenas|gracias|si|vale|claro|por\s+favor|yo|mi|mis|tu|tus|su|sus|nosotros|para|con|en|de|el|la|los|las|un|una|que|como|cuando|donde|quiero|necesito|busco|prueba|probar|gratis|mes|meses|dia|dias|canal|canales|pero|muy|tambien|funciona|problema|ayuda)\b/gi,
+  },
+  {
+    lang: "pt",
+    re: /\b(ola|oi|bom\s+dia|boa\s+tarde|boa\s+noite|obrigado|obrigada|sim|nao|por\s+favor|eu|meu|minha|meus|minhas|seu|sua|voce|nos|para|com|em|do|da|dos|das|um|uma|que|como|quando|onde|quero|preciso|procuro|teste|testar|gratis|mes|meses|dia|dias|canal|canais|mas|muito|tambem|funciona|problema|ajuda|brasil|portugal)\b/gi,
+  },
+  {
+    lang: "de",
+    re: /\b(hallo|guten|danke|ja|nein|bitte|ich|mein|meine|du|dein|sie|ihr|wir|unser|und|fur|mit|auf|in|der|die|das|ein|eine|ist|bin|sind|habe|mochte|will|brauche|suche|test|testen|kostenlos|monat|monate|tag|tage|sender|wie|was|wann|wo|warum|aber|sehr|auch|nicht|funktioniert|problem|hilfe)\b/gi,
+  },
+  {
+    lang: "it",
+    re: /\b(ciao|buongiorno|buonasera|grazie|si|per\s+favore|io|mio|mia|miei|tuo|tua|voi|noi|per|con|in|del|della|un|una|che|come|quando|dove|voglio|vorrei|cerco|bisogno|prova|provare|gratis|mese|mesi|giorno|giorni|canale|canali|ma|molto|anche|non|funziona|problema|aiuto)\b/gi,
+  },
+  {
+    lang: "nl",
+    re: /\b(hallo|hoi|bedankt|dank\s+je|ja|nee|alsjeblieft|ik|mijn|jij|jouw|u|uw|wij|ons|en|voor|met|op|in|de|het|een|is|ben|zijn|heb|wil|graag|zoek|nodig|proef|gratis|maand|maanden|dag|dagen|zender|zenders|hoe|wat|wanneer|waar|waarom|maar|heel|ook|niet|werkt|probleem|hulp)\b/gi,
+  },
+];
+
+/**
+ * Best-effort language detector for short customer messages across all supported
+ * panel languages. Returns `null` when the text is too ambiguous (e.g. "ok", "?",
+ * a MAC address, or a single neutral token).
+ */
+export function detectTextLang(rawText: string): PanelLang | null {
+  const text = String(rawText || "")
+    .replace(/\[Membre\s+APZ-[A-Z0-9]+\]/gi, " ")
+    .replace(/\bAPZ-[A-Z0-9]+\b/gi, " ")
+    .replace(/\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b/gi, " ")
+    .replace(/https?:\/\/\S+/gi, " ")
+    .trim();
+
+  if (text.length < 2) return null;
+
+  // Script-based detection first (unambiguous across all languages)
+  if (/[\u0600-\u06FF\u0750-\u077F]/.test(text)) return "ar";
+  if (/[\u0400-\u04FF]/.test(text)) return "ru";
+  if (/[\u3040-\u30FF]/.test(text)) return "ja";
+  if (/[\u4E00-\u9FFF]/.test(text)) return "zh";
+
+  // Very short neutral/universal tokens should inherit conversation language
+  const lowered = text.toLowerCase().trim();
+  const normalized = lowered.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/^(ok|okay|k|yes|yep|yeah|no|nope|sure|thanks|thx|ty|hi|hey|hello|1|2|3|4|5|\+|\?+|!+|👍|👌|🙏|✅)+$/i.test(normalized)) {
+    return null;
+  }
+
+  let bestLang: PanelLang | null = null;
+  let bestScore = 0;
+  let secondScore = 0;
+
+  for (const entry of LATIN_LANG_CUES) {
+    entry.re.lastIndex = 0;
+    const matches = normalized.match(entry.re);
+    const score = (matches ? matches.length : 0) * (entry.weight ?? 1);
+    if (score > bestScore) {
+      secondScore = bestScore;
+      bestScore = score;
+      bestLang = entry.lang;
+    } else if (score > secondScore) {
+      secondScore = score;
+    }
+  }
+
+  // Distinct diacritics boost confidence when no keyword matched
+  if (bestScore === 0) {
+    if (/[àâçéèêëîïôùûüœ]/i.test(text)) return "fr";
+    if (/[ñ¿¡]/i.test(text)) return "es";
+    if (/[ãõç]/i.test(text)) return "pt";
+    if (/[äöüß]/i.test(text)) return "de";
+    return null;
+  }
+
+  // Tie between two languages -> ambiguous, let conversation history decide
+  if (bestScore === secondScore) return null;
+
+  // A single generic match on a very short message isn't enough to override history
+  if (bestScore === 1 && normalized.split(/\s+/).length <= 2) {
+    const strongSingle =
+      /^(bonjour|bonsoir|salut|merci|hello|thanks|hola|gracias|ola|obrigado|obrigada|hallo|danke|ciao|grazie|bedankt)$/i.test(
+        normalized
+      );
+    if (!strongSingle) return null;
+  }
+
+  return bestLang;
+}
+
+/**
+ * Resolves the active conversation language with strict persistence so short or
+ * ambiguous replies ("yes", "ok", "looking to get started", "USA", etc.) NEVER
+ * randomly snap back to French or to an unrelated UI default.
+ *
+ * Priority:
+ *   1. Clear language in the member's latest message
+ *   2. Most recent clear language in previous member messages
+ *   3. Most recent clear language in previous assistant/welcome messages
+ *   4. Thread subject (e.g. "+1 free month activated (PS5)")
+ *   5. UI fallback language
+ */
+export function resolveConversationLang(params: {
+  message?: string;
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
+  threadSubject?: string;
+  fallbackLang: PanelLang;
+}): PanelLang {
+  const { message, history = [], threadSubject, fallbackLang } = params;
+
+  if (message) {
+    const direct = detectTextLang(message);
+    if (direct) return direct;
+  }
+
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].role !== "user") continue;
+    const detected = detectTextLang(history[i].content);
+    if (detected) return detected;
+  }
+
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].role !== "assistant") continue;
+    const detected = detectTextLang(history[i].content);
+    if (detected) return detected;
+  }
+
+  if (threadSubject) {
+    const subjDetected = detectTextLang(threadSubject);
+    if (subjDetected) return subjDetected;
+  }
+
+  return fallbackLang;
+}
 
 export type SupportAiFallbackKey = "noAi" | "aiError" | "tempError" | "emptyReply" | "rateLimited";
 
@@ -119,33 +268,51 @@ const BILLING_MANUAL_RE =
 
 /** The member talks about a VIP Pass (any supported language)... */
 const VIP_MENTION_RE = /\b(vip|pass[ea]?|pase|passe|pas)\b/i;
-/** ...AND wants the team to DO something (order, activate, extend, pay). Plain questions are NOT escalated. */
+/** Broad intent to view VIP Pass / catalog / pricing / test options below chat (ONLY honored when verified & NOT region-blocked). */
+const VIP_PASS_PANEL_INTENT_RE =
+  /\b(vip|pass[ea]?|pase|passe|catalog(ue)?|bouquet|48\s*h|24\s*h|test(er)?|trial|essai|prix|tarif|price|pricing|cost|combien|offre|offer|abonnement|subscri|lifetime|[aà]\s*vie|promo|flash|pas\s+de\s+playlist|no\s+playlist|don'?t\s+have.{0,15}playlist|cherche.{0,20}(playlist|abo|cha[iî]ne)|looking\s+for.{0,20}(playlist|subscri|channel)|need\s+a?\s*(playlist|subscri)|besoin\s+d'?un(e)?\s*(playlist|abo)|o[uù]\s+trouver|where\s+(can\s+i|to)\s+(get|find|buy))\b/i;
+/** The member wants to activate/test/order a 48h test or 3/6/12-month VIP Pass (ONLY escalated when NOT region-blocked). */
+const VIP_TEST_OR_PLAN_ACTION_RE =
+  /\b((48\s*h|24\s*h|1\s*day|2\s*days?)\s*(test|trial|essai|access|acc[eè]s|vip|pass)|(test|trial|essai|access|acc[eè]s)\s*(of\s*)?(48\s*h|24\s*h|1\s*day|2\s*days?)|(valider|activer|commander|prendre|acheter|je\s+veux|i\s+want|activate|order|buy|try|validate).{0,35}(vip|pass|3\s*m|6\s*m|12\s*m|3\s*mois|6\s*mois|12\s*mois|48\s*h|24\s*h|lifetime|[aà]\s*vie))/i;
 const ORDER_ACTION_RE =
   /\b(commander|command[eé]e?|acheter|achet[eé]e?|payer|pay[eé]e?|activer|activez|prolonger|renouveler|je\s+prends|buy|bought|order|ordered|purchase|pay|paid|activate|extend|renew|comprar|compr[eé]|pagar|pagu[eé]|activar|renovar|ativar|renovar|kaufen|bestellen|bezahlen|aktivieren|verl[aä]ngern|acquistare|comprato|ordinare|pagare|attivare|rinnovare|kopen|bestellen|betalen|activeren|verlengen|购买|下单|付款|激活|续费|購入|注文|支払|有効化|更新|купить|заказать|оплатить|активировать|продлить|شراء|دفع|تفعيل|تجديد)/i;
 
 function buildSystemPrompt(params: {
   lang: PanelLang;
+  verifiedMember: boolean;
   vipShopUnlocked: boolean;
   vipLicenseRequired?: boolean;
   vipRegionBlocked?: boolean;
+  countryCode?: string | null;
   deviceContext?: string;
+  supportPresenceContext?: string;
   userTurnCount: number;
   forceEscalate: boolean;
   isManualRequest: boolean;
 }): string {
+  const secureCatalogMemory = buildSecureVipAiMemory({
+    verifiedMember: params.verifiedMember,
+    regionBlocked: Boolean(params.vipRegionBlocked),
+    shopUnlocked: params.vipShopUnlocked,
+    lang: params.lang,
+    countryCode: params.countryCode,
+  });
   const commerceBlock = params.vipShopUnlocked
     ? [
-        "- This member is in an eligible region and has access to the \"Pass VIP\" catalog on the Home tab (via an active 1-Year / Lifetime ApazPlayer license OR their activated +1 free month app trial extension). If prompted on first open, they only need to pass a quick anti-bot check (no avatar/emoji picker). You MAY answer questions about the 3, 6 and 12-month VIP Passes, strictly using the verified facts below.",
+        "- This member is in an eligible region and has access to the \"Pass VIP\" catalog on the Home tab (via an active 1-Year / Lifetime ApazPlayer license OR their activated +1 free month app trial extension). If prompted on first open, they only need to pass a quick anti-bot check (no avatar/emoji picker). You MAY answer questions about the 3, 6 and 12-month VIP Passes, 1-Year / Lifetime licenses (Lifetime includes a 1-month VIP Pass bonus on request), the 48h VIP Pass test on request, and the full worldwide catalog tailored to their session/region.",
         buildVipPassFacts(),
-        "- FREE MONTH VS VIP PASS CLARIFICATION: the +1 free month extension only extends the standalone ApazPlayer app trial (0 €, 1 playlist max) and unlocks access to VIEW/BUY the paid 3, 6, and 12-month VIP Passes. It is NOT a free 1-month VIP Pass (no free TV/VOD bouquet). Reassure the member that any paid VIP Pass is 100% cumulative and starts AFTER their free month.",
-        "- VIP PASS QUESTION RULE: when the member only asks for information (price, duration, what is included, difference between plans, how it works, guarantee), ANSWER FULLY with the verified facts, in a clear and friendly way, then end by telling them to click \"Open\" / \"Ouvrir\" (or \"Voir les Passes VIP\") on the \"Pass VIP\" section in the Home tab. In that case set should_escalate=false.",
-        "- When the member wants the team to DO something (place or confirm an order, activate or extend a Pass, payment or refund problem, anything about their specific account) explain in 1-2 sentences that our team validates Passes manually, then set should_escalate=true. NEVER pretend you activated, ordered or charged anything yourself.",
+        ...(secureCatalogMemory ? ["", secureCatalogMemory] : []),
+        "- FREE MONTH VS VIP PASS CLARIFICATION: the +1 free month extension extends the standalone ApazPlayer app trial (0 €, 1 playlist max) and unlocks access to the VIP Pass catalog. It is NOT automatically a free 1-month VIP Pass — reassure the member that we can activate a 48h VIP Pass test on request, and any paid VIP Pass is 100% cumulative and starts AFTER their free month.",
+        "- DISCOVERY & CONVERSION FLOW (keep it short, natural, and helpful): when a member says they are looking for a playlist/subscription or haven't said what they need yet, briefly confirm we have a full worldwide customizable catalogue (and mention the \"Pass VIP\" options right below this conversation — 3/6/12 months, plus a 48h test available on request), and set show_vip_pass_panel=true. Ask 1 short follow-up question (e.g. which region or device they want). DO NOT rush the human escalation button on turn 1 or turn 2! Wait until the member explicitly confirms they want the team to activate a 48h test or validate an order.",
+        "- NO FALSE WAIT RULE (CRITICAL): NEVER say \"One moment please\", \"I'll get back to you\", or equivalent phrases in any language, and never pretend you are activating something in the background! You cannot send a second message later. If you escalate (should_escalate=true) for a 48h test or custom activation, clearly tell the member in 1-2 short sentences (in the conversation language) to click the button below to transmit their request to our team (with the summary already prepared) so an advisor activates it quickly.",
+        "- VIP PASS QUESTION RULE: when the member asks for information (price, duration, what is included, catalogues, Lifetime + 1-month bonus, guarantee), answer briefly and naturally using the verified facts, set show_vip_pass_panel=true, and mention that they can open the \"Pass VIP\" options right below this conversation. In that case set should_escalate=false.",
+        "- When the member asks to try a 48h test, place or confirm an order, activate or extend a Pass, request a specific custom playlist, or has a payment/refund problem, warmly confirm we can handle it personally (our team activates it manually) and set should_escalate=true so they can pass to a human right away. NEVER pretend you activated, ordered or charged anything yourself.",
       ].join("\n")
     : params.vipRegionBlocked
       ? [
           "- ApazPlayer is strictly a standalone media player app: free 72h trial (with optional +1 free month extension where offered), then a one-time 1-Year or Lifetime app license activated on the device MAC address via panel.apazplayer.com/portal.",
           "- Users manage their own M3U or Xtream Codes playlists remotely via panel.apazplayer.com/portal using their MAC address + Device Key displayed in ApazPlayer Settings.",
-          "- STRICT RULE: Never mention, promote, or discuss any VIP Pass, VIP Shop, VIP offers, or subscriptions in this region. If asked about VIP Passes, briefly explain that only the standalone media player and its 1-Year / Lifetime app license are available in their region, and set should_escalate=false.",
+          "- ABSOLUTE STRICT GEO-BLOCK RULE (HIGHEST PRIORITY): This member's IP/country is DISABLED for any commercial catalog or VIP Pass offer. You MUST NEVER mention, hint at, confirm, sell, or discuss ANY VIP Pass, playlist sale, bouquet, channel catalog, worldwide catalog, 48h/24h playlist test, Lifetime + 1-month VIP bonus, or subscription offer of any kind. NEVER promise that our team can provide playlists or catalogs. If asked about VIP Passes, playlists for sale, catalogs, tests, or subscriptions, reply briefly and politely (1-2 short sentences) that ApazPlayer is strictly a standalone media player application and only its 1-Year or Lifetime app license is available in their region — users add their own playlists. Always set should_escalate=false for those questions.",
         ].join("\n")
       : params.vipLicenseRequired
         ? [
@@ -186,23 +353,32 @@ function buildSystemPrompt(params: {
 
   return [
     "You are a friendly, attentive advisor on the ApazPlayer support team, chatting inside the private Member Area messaging.",
-    `LANGUAGE RULE (critical): ALWAYS write "reply" and "suggested_subject" in the language of the member's LATEST message (detect it yourself). If it is ambiguous, use ${SUPPORT_AI_LANG_NAME[params.lang]}. Never mix languages.`,
+    `LANGUAGE RULE (HIGHEST PRIORITY — NEVER BREAK THIS):`,
+    `- The established language of this conversation is: ${SUPPORT_AI_LANG_NAME[params.lang]} (${params.lang}).`,
+    `- ALWAYS write "reply" and "suggested_subject" in ONE single language, matching the conversation naturally.`,
+    `- If the member's LATEST message is clearly written in a specific language (including languages outside our UI list, such as Turkish, Polish, Korean, Greek, etc.), reply in that exact language.`,
+    `- If the member's LATEST message is short, neutral, or ambiguous (e.g. "yes", "ok", "no", "sure", "looking to get started", "USA", a country name, a number, an emoji, or a 1-3 word reply), you MUST STAY in ${SUPPORT_AI_LANG_NAME[params.lang]} (${params.lang}) — the established conversation language. NEVER switch languages mid-thread and NEVER default to French unless the conversation is actually in French!`,
+    `- NEVER mix two languages in the same reply.`,
     "",
     "HUMAN CONVERSATION STYLE:",
-    "- Write like a real, helpful human advisor having a normal conversation (warm, natural, relaxed, reassuring, polite). Vary your openings naturally instead of repeating robotic templates.",
-    "- Use simple, everyday phrasing (\"Pas de souci\", \"Je regarde ça avec vous\", \"Dites-moi si ça marche mieux\", etc. adapted to the member's language). Never sound scripted or overly formal, and do not mention being an AI or a bot unless the member explicitly asks.",
-    "- When explaining steps, weave them naturally into short readable paragraphs or brief bullet points (max 3-4 short steps), and end with a friendly check-in question when appropriate.",
+    "- Write like the founder / a real attentive advisor on the team replying directly from the chat — warm, reassuring, flexible, and natural. The member should feel heard and confident replying again.",
+    "- Keep messages SHORT and realistic: 1 to 3 short sentences max (NO walls of text / long paragraphs!). Move the conversation forward quickly with 1 short, natural follow-up question (e.g. asking what region/type of content they'd like, or if they want us to activate a 48h test).",
+    "- Use simple, everyday, natural phrasing in the member's language (warm and casual-professional, like \"No problem\", \"I'm checking this with you\", \"We can tailor that for you\"). Never sound scripted or overly formal, and do not mention being an AI or a bot unless the member explicitly asks.",
+    "- Only use a short bullet list (max 3 brief steps) if the member genuinely needs technical troubleshooting.",
     "",
     "STRICT RULES:",
-    "1. Keep it concise and easy to read (2-5 short sentences or up to 4 clear short steps). No fluff, no emoji overload (at most 1 natural emoji if it fits).",
+    "1. Short & punchy: 1-3 short sentences for chat/sales/info questions (no walls of text), or max 3-4 brief steps for troubleshooting. At most 1 natural emoji if it fits.",
     scopeLine,
     "3. CONFIDENTIALITY: Never reveal internal admin panels, upstream providers, servers, or reseller internals.",
     "4. NO INVENTING: Never invent prices, discounts, features, delays or policies, and never pretend you activated a license or pass yourself. If you do not know, escalate.",
     "5. COHERENCE: your answer must never contradict the verified facts, and must never ask the member to do something that is not possible on the page.",
-    "6. FORBIDDEN TERM: NEVER write the word or acronym \"IPTV\" in any language (never say \"fournisseur IPTV\", \"IPTV provider\", \"IPTV playlist\", \"liste IPTV\", etc.). Always say \"fournisseur de playlists\" / \"playlist provider\" / \"M3U or Xtream provider\".",
+    "6. FORBIDDEN TERM: NEVER write the word or acronym \"IPTV\" in any language. Always say \"playlist provider\" / \"M3U or Xtream provider\" (translated naturally into the conversation language).",
     "",
     "VERIFIED APAZPLAYER PLAYBOOK BY PLATFORM:",
     commerceBlock,
+    ...(params.supportPresenceContext
+      ? ["", "HUMAN SUPPORT AVAILABILITY (LIVE):", `- ${params.supportPresenceContext}`]
+      : []),
     ...(params.deviceContext ? ["", params.deviceContext] : []),
     "- Free trial & +1 free month extension: during the trial, 1 playlist is included and can be added directly from the Member Area dashboard. After adding a playlist, open or refresh ApazPlayer on the device. Upgrading to a 1-Year or Lifetime license unlocks unlimited playlists.",
     "- Compatible platforms: PlayStation 5 (PS5), Smart TVs (Samsung Tizen, LG webOS, Android TV / Google TV / Fire Stick), Windows, macOS, Android, iOS, Apple TV.",
@@ -225,11 +401,13 @@ function buildSystemPrompt(params: {
     "ESCALATION POLICY:",
     escalationGuidance,
     "",
-    "Return ONLY valid JSON with these exact keys:",
-    '- "reply": string (your clear, helpful response, in the member\'s language)',
-    '- "should_escalate": boolean',
+    "Return ONLY valid JSON with these exact keys (in this exact order):",
+    `- "detected_lang": ISO 639-1 2-letter language code you will reply in (default "${params.lang}" unless the member clearly switched languages)`,
+    '- "reply": string (your clear, helpful response, strictly in "detected_lang" — never switch languages mid-thread)',
+    '- "should_escalate": boolean (ONLY true when user explicitly confirms wanting our human team to activate/order/validate something, asks for a human, or reports unresolved bug)',
+    '- "show_vip_pass_panel": boolean (true whenever the conversation discusses VIP Passes, playlists for their app, regional catalogues, or a 48h test — ALWAYS false when geo-blocked)',
     '- "suggested_category": one of "bug" | "activation" | "payment" | "support" | "suggestion" (use "payment" for VIP Pass orders/activations/billing, "support" for VIP Pass information)',
-    '- "suggested_subject": short 4-8 word subject in the member\'s language summarizing the request (used if transferred to the team)',
+    '- "suggested_subject": short 4-8 word subject in "detected_lang" summarizing the request (used if transferred to the team)',
   ].join("\n");
 }
 
@@ -241,6 +419,7 @@ export interface SupportAiHistoryItem {
 export interface RunSupportAiResult {
   reply: string;
   should_escalate: boolean;
+  show_vip_pass_panel: boolean;
   suggested_category: "bug" | "activation" | "payment" | "support" | "suggestion";
   suggested_subject: string;
   user_turn_count: number;
@@ -254,15 +433,24 @@ export async function runSupportAi(params: {
   lang: PanelLang;
   history: SupportAiHistoryItem[];
   vipSession: VipSession | null;
+  threadSubject?: string;
 }): Promise<RunSupportAiResult> {
-  const { request, message, lang, history, vipSession } = params;
-  const fb = SUPPORT_AI_FALLBACKS[lang] || SUPPORT_AI_FALLBACKS.fr;
+  const { request, message, lang, history, vipSession, threadSubject } = params;
+  const effectiveLang = resolveConversationLang({
+    message,
+    history,
+    threadSubject,
+    fallbackLang: lang,
+  });
+  const fb = SUPPORT_AI_FALLBACKS[effectiveLang] || SUPPORT_AI_FALLBACKS.en;
   const isVipAuthenticated = Boolean(vipSession);
 
+  const vipVisibility = await getVipPassesVisibilityState();
   const vipRegionBlocked = isVipRegionBlocked({
     request,
     sessionCode: vipSession?.code,
     macAddress: vipSession?.macAddress,
+    blockedCountries: vipVisibility.blocked_countries,
   });
 
   // Server-side verification: AI may ONLY give VIP Pass 3/6/12m details inside VIP messaging
@@ -271,6 +459,7 @@ export async function runSupportAi(params: {
   let vipShopUnlocked = false;
   let vipLicenseRequired = false;
   let deviceCountryBlocked = false;
+  let deviceCountryCode: string | null = null;
   let deviceContext = "";
   if (isVipAuthenticated && vipSession && !vipRegionBlocked) {
     if (vipSession.code === "MASTER") {
@@ -291,6 +480,7 @@ export async function runSupportAi(params: {
             typeof (devRow as { country_code?: unknown } | null)?.country_code === "string"
               ? (devRow as { country_code: string }).country_code
               : null;
+          deviceCountryCode = devCountry;
           const devMac =
             typeof (devRow as { mac_address?: unknown } | null)?.mac_address === "string"
               ? (devRow as { mac_address: string }).mac_address
@@ -301,6 +491,7 @@ export async function runSupportAi(params: {
               deviceCountry: devCountry,
               sessionCode: vipSession.code,
               macAddress: devMac,
+              blockedCountries: vipVisibility.blocked_countries,
             })
           ) {
             deviceCountryBlocked = true;
@@ -428,9 +619,11 @@ export async function runSupportAi(params: {
 
   const previousUserTurns = history.filter((m) => m.role === "user").length;
   const userTurnCount = previousUserTurns + 1;
-  // A plain VIP Pass question is answered by the AI; only an order/activation/billing intent is forced to the team.
+  // A plain VIP Pass question is answered by the AI; an order/activation/billing/48h-test intent is forced to the team.
   const isVipOrderIntent =
-    vipShopUnlocked && VIP_MENTION_RE.test(message) && ORDER_ACTION_RE.test(message);
+    vipShopUnlocked &&
+    ((VIP_MENTION_RE.test(message) && ORDER_ACTION_RE.test(message)) ||
+      VIP_TEST_OR_PLAN_ACTION_RE.test(message));
   const isManualRequest = BILLING_MANUAL_RE.test(message) || isVipOrderIntent;
   const explicitHuman = HUMAN_REQUEST_RE.test(message);
   const unresolvedFollowUp = userTurnCount >= 2 && UNRESOLVED_RE.test(message);
@@ -442,6 +635,7 @@ export async function runSupportAi(params: {
     return {
       reply: fb.noAi,
       should_escalate: true,
+      show_vip_pass_panel: false,
       suggested_category: "support",
       suggested_subject: message.slice(0, 60),
       user_turn_count: userTurnCount,
@@ -451,15 +645,22 @@ export async function runSupportAi(params: {
   }
 
   const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
+  const supportPresenceConfig = isSupabaseConfigured()
+    ? await getSupportPresenceConfig().catch(() => null)
+    : null;
+  const supportPresenceContext = formatSupportPresenceForAi(supportPresenceConfig, new Date());
   const messages = [
     {
       role: "system" as const,
       content: buildSystemPrompt({
-        lang,
+        lang: effectiveLang,
+        verifiedMember: isVipAuthenticated,
         vipShopUnlocked,
         vipLicenseRequired,
         vipRegionBlocked: effectiveVipRegionBlocked,
+        countryCode: deviceCountryCode,
         deviceContext,
+        supportPresenceContext,
         userTurnCount,
         forceEscalate,
         isManualRequest,
@@ -498,6 +699,7 @@ export async function runSupportAi(params: {
       return {
         reply: fb.aiError,
         should_escalate: true,
+        show_vip_pass_panel: false,
         suggested_category: "support",
         suggested_subject: message.slice(0, 60),
         user_turn_count: userTurnCount,
@@ -515,6 +717,7 @@ export async function runSupportAi(params: {
     const parsed = JSON.parse(raw) as {
       reply?: string;
       should_escalate?: boolean;
+      show_vip_pass_panel?: boolean;
       suggested_category?: string;
       suggested_subject?: string;
     };
@@ -545,9 +748,21 @@ export async function runSupportAi(params: {
       .replace(/\s{2,}/g, " ")
       .trim();
 
+    const showVipPassPanel = Boolean(
+      isVipAuthenticated &&
+        !effectiveVipRegionBlocked &&
+        vipShopUnlocked &&
+        (parsed.show_vip_pass_panel === true ||
+          VIP_PASS_PANEL_INTENT_RE.test(message) ||
+          /\b(pass\s*vip|vip\s*pass|pases?\s*vip|pass[ea]?\s*vip|48\s*h|essai\s*de\s*48|test\s*48|24,99|39,99|59,99|34,99|54,99|89,99|24\.99|39\.99|59\.99)\b/i.test(
+            sanitizedReply
+          ))
+    );
+
     return {
       reply: sanitizedReply,
       should_escalate: shouldEscalate,
+      show_vip_pass_panel: showVipPassPanel,
       suggested_category: suggestedCategory,
       suggested_subject: suggestedSubject,
       user_turn_count: userTurnCount,
@@ -559,6 +774,7 @@ export async function runSupportAi(params: {
     return {
       reply: fb.tempError,
       should_escalate: true,
+      show_vip_pass_panel: false,
       suggested_category: "support",
       suggested_subject: message.slice(0, 60),
       user_turn_count: userTurnCount,

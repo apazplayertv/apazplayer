@@ -21,6 +21,8 @@ const HeartbeatSchema = z
       .enum(["idle", "browsing", "playing_live", "playing_vod", "playing_series"])
       .optional(),
     source_type: z.enum(["xtream", "m3u", "portal"]).nullable().optional(),
+    playlist_id: z.string().trim().min(1).max(64).nullable().optional(),
+    playlist_name: z.string().trim().min(1).max(64).nullable().optional(),
     platform: z
       .enum([
         "windows",
@@ -45,6 +47,29 @@ function isMissingHeartbeatColumnError(message: string | undefined): boolean {
   return /last_heartbeat_at|live_state|active_source_type|live_session_started_at/i.test(
     message || ""
   );
+}
+
+function isMissingActivePlaylistColumnError(message: string | undefined): boolean {
+  return /active_playlist_id|active_playlist_name/i.test(message || "");
+}
+
+function isMissingActivityColumnError(message: string | undefined): boolean {
+  return /last_browsing_at|last_live_at|last_vod_at|last_series_at|last_playback_at|last_playback_source_type/i.test(
+    message || ""
+  );
+}
+
+const MAX_HISTORY_PER_DEVICE = 30;
+
+function sanitizePlaylistLabel(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const cleaned = value.replace(/[\r\n\t]+/g, " ").trim().slice(0, 64);
+  if (!cleaned) return null;
+  // Never store URLs or credentials even if a client accidentally passes one
+  if (/^https?:\/\//i.test(cleaned) || /username=|password=/i.test(cleaned)) {
+    return null;
+  }
+  return cleaned;
 }
 
 /**
@@ -164,22 +189,80 @@ export async function POST(request: Request) {
       ? device.live_session_started_at
       : nowIso;
 
-  const liveUpdates: Record<string, unknown> = {
+  const nextState = body?.state ?? device.live_state ?? "browsing";
+  const nextSourceType =
+    body?.source_type !== undefined
+      ? body.source_type
+      : device.active_source_type ?? null;
+  const nextPlaylistId =
+    body?.playlist_id !== undefined
+      ? body.playlist_id
+      : device.active_playlist_id ?? null;
+  const nextPlaylistName =
+    body?.playlist_name !== undefined
+      ? sanitizePlaylistLabel(body.playlist_name)
+      : device.active_playlist_name ?? null;
+
+  const baseLiveUpdates: Record<string, unknown> = {
     ...baseUpdates,
     last_heartbeat_at: nowIso,
-    live_state: body?.state ?? device.live_state ?? "browsing",
-    active_source_type:
-      body?.source_type !== undefined
-        ? body.source_type
-        : device.active_source_type ?? null,
+    live_state: nextState,
+    active_source_type: nextSourceType,
     live_session_started_at: sessionStartedAt,
   };
 
+  const playlistUpdates: Record<string, unknown> = {
+    ...baseLiveUpdates,
+    active_playlist_id: nextPlaylistId,
+    active_playlist_name: nextPlaylistName,
+  };
+
+  // Option 1: Per-state validation timestamps (zero URLs/credentials/titles)
+  const activityTimestampUpdates: Record<string, unknown> = {};
+  if (nextState === "browsing") {
+    activityTimestampUpdates.last_browsing_at = nowIso;
+  } else if (nextState === "playing_live") {
+    activityTimestampUpdates.last_live_at = nowIso;
+    activityTimestampUpdates.last_playback_at = nowIso;
+    if (nextSourceType) activityTimestampUpdates.last_playback_source_type = nextSourceType;
+  } else if (nextState === "playing_vod") {
+    activityTimestampUpdates.last_vod_at = nowIso;
+    activityTimestampUpdates.last_playback_at = nowIso;
+    if (nextSourceType) activityTimestampUpdates.last_playback_source_type = nextSourceType;
+  } else if (nextState === "playing_series") {
+    activityTimestampUpdates.last_series_at = nowIso;
+    activityTimestampUpdates.last_playback_at = nowIso;
+    if (nextSourceType) activityTimestampUpdates.last_playback_source_type = nextSourceType;
+  }
+
+  const fullUpdates: Record<string, unknown> = {
+    ...playlistUpdates,
+    ...activityTimestampUpdates,
+  };
+
   let mode: "heartbeat" | "fallback_last_seen" = "heartbeat";
-  const { error: updateErr } = await admin
+  let { error: updateErr } = await admin
     .from("devices")
-    .update(liveUpdates)
+    .update(fullUpdates)
     .eq("id", device.id);
+
+  if (updateErr && isMissingActivityColumnError(updateErr.message)) {
+    // Migration 032 not yet applied — fall back cleanly to migration 031 fields
+    const retry = await admin
+      .from("devices")
+      .update(playlistUpdates)
+      .eq("id", device.id);
+    updateErr = retry.error;
+  }
+
+  if (updateErr && isMissingActivePlaylistColumnError(updateErr.message)) {
+    // Migration 031 not yet applied — fall back cleanly to migration 026 fields
+    const retry = await admin
+      .from("devices")
+      .update(baseLiveUpdates)
+      .eq("id", device.id);
+    updateErr = retry.error;
+  }
 
   if (updateErr) {
     if (isMissingHeartbeatColumnError(updateErr.message)) {
@@ -191,6 +274,67 @@ export async function POST(request: Request) {
         { error: "Impossible d'enregistrer le heartbeat." },
         { status: 500 }
       );
+    }
+  }
+
+  // Option 2: Compact state-transition history (best-effort, never fails heartbeat)
+  if (mode === "heartbeat") {
+    try {
+      const { data: latestRow, error: latestErr } = await admin
+        .from("device_activity_history")
+        .select("id, live_state, source_type, playlist_name, started_at, ended_at")
+        .eq("device_id", device.id)
+        .order("started_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!latestErr) {
+        const latestEndMs = latestRow?.ended_at ? Date.parse(latestRow.ended_at) : 0;
+        const canExtend =
+          Boolean(latestRow) &&
+          Number.isFinite(latestEndMs) &&
+          latestEndMs > 0 &&
+          nowMs - latestEndMs <= SESSION_GAP_RESET_MS &&
+          latestRow?.live_state === nextState &&
+          (latestRow?.source_type ?? null) === (nextSourceType ?? null);
+
+        if (canExtend && latestRow) {
+          const extendPayload: Record<string, unknown> = { ended_at: nowIso };
+          if (nextPlaylistName && !latestRow.playlist_name) {
+            extendPayload.playlist_name = nextPlaylistName;
+          }
+          await admin
+            .from("device_activity_history")
+            .update(extendPayload)
+            .eq("id", latestRow.id);
+        } else {
+          await admin.from("device_activity_history").insert({
+            device_id: device.id,
+            live_state: nextState,
+            source_type: nextSourceType,
+            playlist_name: nextPlaylistName,
+            started_at: nowIso,
+            ended_at: nowIso,
+          });
+
+          // Light retention: keep latest MAX_HISTORY_PER_DEVICE entries per device
+          const { data: overflowRows } = await admin
+            .from("device_activity_history")
+            .select("id")
+            .eq("device_id", device.id)
+            .order("started_at", { ascending: false })
+            .range(MAX_HISTORY_PER_DEVICE, MAX_HISTORY_PER_DEVICE + 20);
+          const overflowIds = (overflowRows || []).map((r) => r.id).filter(Boolean);
+          if (overflowIds.length > 0) {
+            await admin
+              .from("device_activity_history")
+              .delete()
+              .in("id", overflowIds);
+          }
+        }
+      }
+    } catch {
+      // Table not yet created or transient error — ignore cleanly
     }
   }
 

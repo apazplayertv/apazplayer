@@ -35,9 +35,9 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     successSub: (dateStr) =>
       `Valable jusqu'au ${dateStr}. Ajoutez votre playlist ci-dessous.`,
     successVipHint:
-      "Catalogue des Passes VIP débloqué (cumulable après votre mois offert).",
+      "Catalogue des Pass VIP débloqué (cumulable après votre mois offert).",
     successPlaylistCta: "Ajouter ma playlist",
-    successCta: "Découvrir les Passes VIP",
+    successCta: "Découvrir les Pass VIP",
     errorGeneric: "Impossible d'activer votre mois offert pour le moment.",
     errorNetwork: "Erreur réseau. Veuillez réessayer.",
     hoursLeft: (h) => `${h}h restantes`,
@@ -379,49 +379,112 @@ export function VipFreeYearCard({
   return (
     <section
       id="free-offer-hero-section"
-      className="order-0 relative overflow-hidden rounded-[26px] border border-cyan-300/25 bg-gradient-to-r from-cyan-400/[0.09] via-[#081526]/85 to-emerald-400/[0.08] px-6 py-5 text-center shadow-[0_20px_55px_-28px_rgba(64,186,255,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl sm:px-7 sm:py-5 sm:text-left"
+      className="order-0 group relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-gradient-to-b from-[#0d1422]/95 via-[#090e18]/98 to-[#070b12] px-6 py-8 text-center shadow-[0_24px_60px_-28px_rgba(0,0,0,0.85)] backdrop-blur-2xl sm:px-8 sm:py-9"
     >
-      {/* Subtle luminous aurora glows */}
+      {/* Ultra-subtle top hairline */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-10 -top-12 h-36 w-52 animate-[pulse_5s_ease-in-out_infinite] rounded-full bg-cyan-400/20 blur-3xl"
+        className="pointer-events-none absolute inset-x-14 top-0 h-px bg-gradient-to-r from-transparent via-cyan-300/40 to-transparent"
       />
+      {/* Discreet ambient glow behind the soaring bird */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-14 -right-8 h-36 w-52 animate-[pulse_6s_ease-in-out_1.2s_infinite] rounded-full bg-emerald-400/18 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#7dede5]/55 to-transparent"
+        className="pointer-events-none absolute left-1/2 top-[38%] h-36 w-36 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-400/[0.11] blur-3xl transition duration-700 group-hover:scale-110 group-hover:bg-cyan-300/[0.16]"
       />
 
-      <div className="relative flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col items-center gap-1.5 sm:items-start">
-          <h2 className="bg-gradient-to-r from-white via-[#d6f5ff] to-[#a7f3d0] bg-clip-text text-lg font-semibold leading-snug tracking-tight text-transparent sm:text-xl">
-            {c.heroTitle(platLabel)}
-          </h2>
-          {!isExpired && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#9ed8e8]">
-              <Clock className="h-3 w-3 text-[#7dede5]" />
-              <span>{remainingLabel}</span>
-            </span>
-          )}
-          {error && (
-            <p className="mt-1 w-full rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-100">
-              {error}
-            </p>
-          )}
+      <div className="relative flex flex-col items-center">
+        {/* Signature ApazPlayer bird-play logo: gently soaring & shimmering */}
+        <div className="apaz-hero-bird-float relative mb-4 flex h-16 w-20 items-center justify-center">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 72 64"
+            fill="none"
+            className="h-14 w-16 drop-shadow-[0_10px_24px_rgba(64,186,255,0.28)]"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="freeBirdWing" x1="5" y1="7" x2="39" y2="40" gradientUnits="userSpaceOnUse">
+                <stop stopColor="#D6F8FF" />
+                <stop offset="1" stopColor="#4884FF" />
+              </linearGradient>
+              <linearGradient id="freeBirdBody" x1="62" y1="22" x2="17" y2="55" gradientUnits="userSpaceOnUse">
+                <stop stopColor="#7DEDE5" />
+                <stop offset="0.48" stopColor="#40BAFF" />
+                <stop offset="1" stopColor="#4870F4" />
+              </linearGradient>
+              <linearGradient id="freeBirdShine" x1="0" y1="0" x2="26" y2="0" gradientUnits="userSpaceOnUse">
+                <stop stopColor="#FFFFFF" stopOpacity="0" />
+                <stop offset="0.5" stopColor="#F0FDFF" stopOpacity="0.92" />
+                <stop stopColor="#FFFFFF" stopOpacity="0" />
+              </linearGradient>
+              <mask id="freeBirdPlayMask">
+                <path fill="white" d="M0 0h72v64H0z" />
+                <path fill="black" d="m35 32 10 5-10 5z" />
+              </mask>
+              <mask id="freeBirdShapeMask">
+                <path d="M5 7c15 2 29 10 37 22L28 38C25 24 13 18 5 7Z" fill="white" />
+                <path d="m5 27 24 9-8 8C14 40 9 34 5 27Z" fill="white" />
+                <path d="m12 57 14-21 10-6 5-7c4-6 12-6 16 1l10 5-12 3c-4 10-15 17-30 18L12 57Z" fill="white" mask="url(#freeBirdPlayMask)" />
+              </mask>
+            </defs>
+
+            <path d="M5 7c15 2 29 10 37 22L28 38C25 24 13 18 5 7Z" fill="url(#freeBirdWing)" />
+            <path d="m5 27 24 9-8 8C14 40 9 34 5 27Z" fill="#427CEB" />
+            <path d="m12 57 14-21 10-6 5-7c4-6 12-6 16 1l10 5-12 3c-4 10-15 17-30 18L12 57Z" fill="url(#freeBirdBody)" mask="url(#freeBirdPlayMask)" />
+
+            <g mask="url(#freeBirdShapeMask)">
+              <rect
+                x="0"
+                y="0"
+                width="28"
+                height="68"
+                fill="url(#freeBirdShine)"
+                className="vip-gold-sheen"
+              />
+            </g>
+
+            {/* Discreet twinkling glints */}
+            <path
+              d="M55 15L56.1 18.4L59.5 19.5L56.1 20.6L55 24L53.9 20.6L50.5 19.5L53.9 18.4L55 15Z"
+              fill="#E0F7FF"
+              className="vip-gold-glint"
+            />
+            <path
+              d="M14 10L14.7 12.1L16.8 12.8L14.7 13.5L14 15.6L13.3 13.5L11.2 12.8L13.3 12.1L14 10Z"
+              fill="#A5F3FC"
+              className="vip-gold-glint-2"
+            />
+          </svg>
         </div>
 
-        <button
-          type="button"
-          onClick={handleClaim}
-          disabled={busy}
-          className="inline-flex w-full max-w-xs shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#7dede5] via-[#63d2ff] to-[#6ee7b7] px-6 py-2.5 text-xs font-semibold text-[#03131d] shadow-[0_0_26px_-6px_rgba(125,237,229,0.58)] ring-1 ring-white/30 transition hover:scale-[1.015] hover:shadow-[0_0_32px_-4px_rgba(125,237,229,0.75)] hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:text-sm"
-        >
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-          <span>{busy ? c.activating : c.cta}</span>
-        </button>
+        <h2 className="text-lg font-semibold leading-snug tracking-tight text-white sm:text-xl">
+          {c.heroTitle(platLabel)}
+        </h2>
+
+        {!isExpired && (
+          <span className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#8e9bb5]">
+            <Clock className="h-3 w-3 text-[#7dede5]/85" />
+            <span>{remainingLabel}</span>
+          </span>
+        )}
+
+        {error && (
+          <p className="mt-3 w-full max-w-sm rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-100">
+            {error}
+          </p>
+        )}
+
+        <div className="apaz-cta-halo mt-5 w-full max-w-[260px] sm:w-auto">
+          <button
+            type="button"
+            onClick={handleClaim}
+            disabled={busy}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-2.5 text-xs font-semibold text-[#060911] transition hover:bg-white/95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:text-sm"
+          >
+            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            <span>{busy ? c.activating : c.cta}</span>
+          </button>
+        </div>
       </div>
     </section>
   );

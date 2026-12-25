@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { syncAccountPlaylistsFromDevice } from "@/lib/account-sync";
+import { getAccountLinkForDevice, syncAccountPlaylistsFromDevice } from "@/lib/account-sync";
 import { writeAuditLog } from "@/lib/auth";
 import { decryptJson, encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
 import {
@@ -88,12 +88,26 @@ export async function PATCH(
   let body: z.infer<typeof PlaylistUpdateSchema>;
   try {
     body = PlaylistUpdateSchema.parse(await request.json());
-  } catch {
+  } catch (err) {
+    const issues = err instanceof z.ZodError ? err.issues : [];
+    const errorFields = Array.from(
+      new Set(
+        issues
+          .map((i) => String(i.path[0] ?? "").trim())
+          .filter(Boolean)
+      )
+    );
+    const issueCodes = Array.from(new Set(issues.map((i) => i.code)));
+    const firstField = errorFields[0] || null;
+    const fieldHint =
+      errorFields.length > 0 ? ` (${errorFields.join(", ")})` : "";
     return NextResponse.json(
       {
-        error:
-          "Invalid playlist details. Please check the URL (http:// or https://) and required fields.",
+        error: `Invalid playlist details${fieldHint}. Please check the URL (http:// or https://) and required fields.`,
         error_code: "invalid_playlist_input",
+        error_field: firstField,
+        error_fields: errorFields,
+        issue_codes: issueCodes,
       },
       { status: 400 }
     );
@@ -121,8 +135,11 @@ export async function PATCH(
       if (!normalized || normalized.length > 4096 || !isValidHttpUrl(normalized)) {
         return NextResponse.json(
           {
-            error: "Invalid playlist details. Please check the URL (http:// or https://).",
+            error: "Invalid playlist details (url). Please check the URL (http:// or https://).",
             error_code: "invalid_playlist_input",
+            error_field: "url",
+            error_fields: ["url"],
+            issue_codes: ["custom"],
           },
           { status: 400 }
         );
@@ -134,6 +151,9 @@ export async function PATCH(
         {
           error: "Playlist URL is required.",
           error_code: "invalid_playlist_input",
+          error_field: "url",
+          error_fields: ["url"],
+          issue_codes: ["too_small"],
         },
         { status: 400 }
       );
@@ -245,10 +265,77 @@ export async function DELETE(
     .maybeSingle();
 
   if (!existing) {
-    return NextResponse.json(
-      { error: "Playlist not found.", error_code: "playlist_not_found" },
-      { status: 404 }
-    );
+    // Fallback : suppression directe d'une playlist partagée dans account_playlists
+    const link = await getAccountLinkForDevice(admin, device.id);
+    if (!link) {
+      return NextResponse.json(
+        { error: "Playlist not found.", error_code: "playlist_not_found" },
+        { status: 404 }
+      );
+    }
+    const { data: syncedRow } = await admin
+      .from("account_playlists")
+      .select("id, is_locked_by_reseller")
+      .eq("id", id)
+      .eq("account_id", link.account_id)
+      .is("deleted_at", null)
+      .maybeSingle();
+
+    if (!syncedRow) {
+      return NextResponse.json(
+        { error: "Playlist not found.", error_code: "playlist_not_found" },
+        { status: 404 }
+      );
+    }
+    if (syncedRow.is_locked_by_reseller) {
+      return NextResponse.json(
+        {
+          error: "This playlist is locked by your reseller.",
+          error_code: "reseller_locked",
+        },
+        { status: 403 }
+      );
+    }
+
+    await admin
+      .from("account_playlists")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("account_id", link.account_id);
+
+    const { data: account } = await admin
+      .from("apaz_accounts")
+      .select("playlists_version")
+      .eq("id", link.account_id)
+      .maybeSingle();
+    const nextVersion = Number(account?.playlists_version || device.playlists_version || 0) + 1;
+    await admin
+      .from("apaz_accounts")
+      .update({ playlists_version: nextVersion, updated_at: new Date().toISOString() })
+      .eq("id", link.account_id);
+
+    const { data: peers } = await admin
+      .from("account_devices")
+      .select("device_id")
+      .eq("account_id", link.account_id)
+      .eq("sync_enabled", true);
+    const peerIds = (peers || []).map((p) => p.device_id);
+    if (peerIds.length > 0) {
+      await admin
+        .from("devices")
+        .update({ playlists_version: nextVersion })
+        .in("id", peerIds);
+    }
+
+    await writeAuditLog({
+      actorRole: "b2c_device",
+      action: "vip.playlist.delete_synced",
+      targetType: "device",
+      targetId: device.id,
+      metadata: { playlist_id: id, account_id: link.account_id },
+    });
+
+    return NextResponse.json({ ok: true });
   }
   if (existing.is_locked_by_reseller) {
     return NextResponse.json(

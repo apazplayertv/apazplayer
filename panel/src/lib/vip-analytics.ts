@@ -189,11 +189,7 @@ export function startVipSessionTracker(initialLabel = "vip_panel"): () => void {
   const HEARTBEAT_MS = 120_000;
   let visibleSince: number | null = document.visibilityState === "visible" ? Date.now() : null;
   let totalActiveMs = 0;
-
-  const getCurrentActiveMs = () => {
-    const now = Date.now();
-    return visibleSince !== null ? totalActiveMs + Math.max(0, now - visibleSince) : totalActiveMs;
-  };
+  let lastSentEndMs = -1;
 
   const pauseAndSend = (eventName: "session_heartbeat" | "session_end", beacon: boolean) => {
     const now = Date.now();
@@ -202,6 +198,13 @@ export function startVipSessionTracker(initialLabel = "vip_panel"): () => void {
       visibleSince = document.visibilityState === "visible" ? now : null;
     }
     if (totalActiveMs < 1000) return;
+    if (eventName === "session_end") {
+      // Deduplicate visibilitychange(hidden) + pagehide + unmount firing back-to-back
+      if (lastSentEndMs >= 0 && Math.abs(totalActiveMs - lastSentEndMs) < 500) {
+        return;
+      }
+      lastSentEndMs = totalActiveMs;
+    }
     trackVipEvent({
       event_name: eventName,
       category: "session",
@@ -271,16 +274,7 @@ export function startVipSessionTracker(initialLabel = "vip_panel"): () => void {
     window.clearInterval(intervalId);
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("pagehide", onPageHide);
-    const active = getCurrentActiveMs();
-    if (active >= 1000) {
-      trackVipEvent({
-        event_name: "session_end",
-        category: "session",
-        label: initialLabel,
-        duration_ms: active,
-      });
-      flushVipAnalytics(true);
-    }
+    pauseAndSend("session_end", true);
     sessionTrackerStop = null;
   };
 

@@ -357,12 +357,15 @@ const COPY: Record<PanelLang, TriageCopy> = {
 export function VipAiTriagePanel({
   lang,
   boutiqueUnlocked = false,
+  vipIntroMode = false,
   isFullscreen = false,
   headerAction,
   onEscalate,
+  onRevealVipPass,
 }: {
   lang: PanelLang;
   boutiqueUnlocked?: boolean;
+  vipIntroMode?: boolean;
   isFullscreen?: boolean;
   headerAction?: React.ReactNode;
   onEscalate: (payload: {
@@ -371,14 +374,38 @@ export function VipAiTriagePanel({
     body: string;
     aiContext?: string;
   }) => void;
+  onRevealVipPass?: () => void;
 }) {
   const c = COPY[lang] || COPY.fr;
+  const vipWelcome =
+    lang === "fr"
+      ? "Bonjour ! Vous vous intéressez aux Pass VIP ? Dites-moi ce que vous recherchez (région, durée ou test 48h), et je vous débloque les options juste en dessous !"
+      : lang === "es"
+        ? "¡Hola! ¿Te interesan los Pases VIP? Dime qué buscas (región, duración o prueba de 48h) y te desbloqueo las opciones justo abajo."
+        : lang === "pt"
+          ? "Olá! Tem interesse nos Passes VIP? Diga-me o que procura (região, duração ou teste de 48h) e eu libero as opções logo abaixo!"
+          : lang === "de"
+            ? "Hallo! Interessierst du dich für die VIP-Pässe? Sag mir kurz, was du suchst (Region, Laufzeit oder 48h-Test), und ich schalte die Optionen direkt unten frei!"
+            : lang === "it"
+              ? "Ciao! Ti interessano i Pass VIP? Dimmi cosa cerchi (regione, durata o prova 48h) e ti sblocco le opzioni qui sotto!"
+              : lang === "nl"
+                ? "Hallo! Interesse in de VIP-passen? Vertel me wat je zoekt (regio, duur of 48u-test) en ik open de opties hieronder!"
+                : lang === "ar"
+                  ? "مرحباً! هل تهمك باقات VIP؟ أخبرني بما تبحث عنه (المنطقة، المدة أو تجربة 48 ساعة) وسأفتح لك الخيارات بالأسفل مباشرة!"
+                  : lang === "ja"
+                    ? "こんにちは！VIPパスにご興味がありますか？ご希望（地域・期間・48時間テストなど）を教えていただければ、すぐ下にプランを表示します！"
+                    : lang === "zh"
+                      ? "您好！您对 VIP 通行证感兴趣吗？告诉我您的需求（地区、时长或 48 小时测试），我马上在下方为您解锁选项！"
+                      : lang === "ru"
+                        ? "Здравствуйте! Интересуют VIP-пропуска? Напишите, что вы ищете (регион, срок или тест на 48ч), и я открою варианты прямо ниже!"
+                        : "Hi! Interested in our VIP Passes? Tell me what you're looking for (region, duration, or a 48h test), and I'll unlock the options right below!";
+  const activeWelcome = vipIntroMode && boutiqueUnlocked ? vipWelcome : c.welcome;
   const uid = useId().replace(/:/g, "");
   const wingGradId = `apaz-chat-wing-${uid}`;
   const bodyGradId = `apaz-chat-body-${uid}`;
   const playMaskId = `apaz-chat-play-${uid}`;
   const [messages, setMessages] = useState<TriageMsg[]>([
-    { id: "welcome", role: "assistant", content: c.welcome },
+    { id: "welcome", role: "assistant", content: activeWelcome },
   ]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -392,11 +419,11 @@ export function VipAiTriagePanel({
   useEffect(() => {
     setMessages((prev) => {
       if (prev.length === 1 && prev[0].id === "welcome") {
-        return [{ id: "welcome", role: "assistant", content: c.welcome }];
+        return [{ id: "welcome", role: "assistant", content: activeWelcome }];
       }
       return prev;
     });
-  }, [c.welcome]);
+  }, [activeWelcome]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -451,6 +478,9 @@ export function VipAiTriagePanel({
       if (data.should_escalate || res.status === 429) {
         setEscalationReady(true);
       }
+      if (data.show_vip_pass_panel && boutiqueUnlocked) {
+        onRevealVipPass?.();
+      }
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -463,6 +493,7 @@ export function VipAiTriagePanel({
   }
 
   function handleTransfer() {
+    const userMessages = messages.filter((m) => m.id !== "welcome" && m.role === "user");
     const convo = messages
       .filter((m) => m.id !== "welcome")
       .slice(-8)
@@ -472,12 +503,23 @@ export function VipAiTriagePanel({
         return `${label}: ${snippet}${m.content.trim().length > (m.role === "user" ? 300 : 200) ? "…" : ""}`;
       })
       .filter(Boolean);
+
+    // Pre-fill a concise, editable summary so the member can validate & send in 1 click without retyping.
+    const compactBullets = userMessages
+      .slice(-4)
+      .map((m) => {
+        const snippet = m.content.trim().replace(/\s+/g, " ");
+        return `• ${snippet.slice(0, 140)}${snippet.length > 140 ? "…" : ""}`;
+      });
+    const prefillBody =
+      compactBullets.length > 0
+        ? `${c.transferIntro}\n${compactBullets.join("\n")}\n\n${c.transferAiNote}`
+        : "";
+
     onEscalate({
       subject: suggestedSubject || c.title,
       category: suggestedCategory,
-      // Keep the user's message box completely empty so they can write their own message cleanly;
-      // pass the previous chat context separately (hidden from the user, sent only to the admin alert).
-      body: "",
+      body: prefillBody,
       aiContext: convo.join("\n").slice(0, 1500),
     });
   }

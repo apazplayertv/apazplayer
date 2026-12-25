@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, Headphones, LifeBuoy, MessageCircle, Plus, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { usePanelI18n } from "@/components/PanelI18nProvider";
+import { SupportHoursBanner } from "@/components/SupportHoursBanner";
 import type { PanelLang } from "@/lib/i18n";
 import { VIP_ASSISTANT_UI, findVipAssistantAnswer } from "@/lib/vip-assistant-qa";
 
@@ -1440,6 +1441,8 @@ export function SupportChatWidget() {
               </div>
             )}
           </div>
+
+          <SupportHoursBanner lang={lang} compact />
 
           {/* MODE 1: INSTANT ASSISTANT */}
           {mode === "assistant" && (

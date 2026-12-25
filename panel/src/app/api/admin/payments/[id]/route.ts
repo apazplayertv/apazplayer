@@ -5,7 +5,7 @@ import { fulfillCompletedPayment } from "@/lib/payments/fulfillment";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 
 const ActionSchema = z.object({
-  action: z.enum(["approve", "reject"]),
+  action: z.enum(["approve", "reject", "refund"]),
 });
 
 export async function POST(
@@ -39,6 +39,60 @@ export async function POST(
   if (!payment) {
     return NextResponse.json({ error: "Paiement introuvable." }, { status: 404 });
   }
+
+  if (body.action === "refund") {
+    if (payment.status !== "completed") {
+      return NextResponse.json(
+        { error: `Seul un paiement validé peut être marqué remboursé (statut : ${payment.status}).` },
+        { status: 409 }
+      );
+    }
+
+    const prevMeta =
+      payment.metadata && typeof payment.metadata === "object"
+        ? (payment.metadata as Record<string, unknown>)
+        : {};
+    const nowIso = new Date().toISOString();
+
+    const { error: refErr } = await admin
+      .from("payments")
+      .update({
+        status: "refunded",
+        metadata: {
+          ...prevMeta,
+          manual_refund: true,
+          refunded_at: nowIso,
+          refunded_by: auth.profile.id,
+        },
+      })
+      .eq("id", payment.id)
+      .eq("status", "completed");
+
+    if (refErr) {
+      return NextResponse.json(
+        { error: "Impossible de marquer ce paiement comme remboursé." },
+        { status: 500 }
+      );
+    }
+
+    await writeAuditLog({
+      actorId: auth.profile.id,
+      actorRole: "super_admin",
+      action: "payment.manual_refund",
+      targetType: "payment",
+      targetId: payment.id,
+      metadata: {
+        amount_cents: payment.amount_cents,
+        kind: payment.kind,
+        device_id: payment.device_id,
+        reseller_id: payment.reseller_id,
+        mac_address: typeof prevMeta.mac_address === "string" ? prevMeta.mac_address : null,
+      },
+    });
+
+    return NextResponse.json({ ok: true, refunded: true });
+  }
+
   if (payment.status !== "pending") {
     return NextResponse.json(
       { error: `Ce paiement n'est plus en attente (statut : ${payment.status}).` },

@@ -4,7 +4,7 @@ import { getVipSession } from "@/lib/vip-auth";
 export const runtime = "nodejs";
 
 const RETIRED_MSG =
-  "L'essai gratuit 24 h n'est plus proposé. Découvrez nos Passes VIP 3, 6 et 12 mois (0 € débité avant activation, garantie 14 jours).";
+  "L'essai gratuit 24 h n'est plus proposé. Découvrez nos Pass VIP 3, 6 et 12 mois (0 € débité avant activation, garantie 14 jours).";
 
 export async function GET() {
   const session = await getVipSession();

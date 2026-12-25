@@ -147,6 +147,8 @@ const EVENT_LABELS: Record<string, string> = {
   refund_request_click: "Clic demande remboursement",
   cart_add: "Ajout panier",
   checkout_click: "Clic checkout / paiement",
+  checkout_canceled: "Retour Stripe annulé",
+  checkout_paid: "Retour Stripe payé / validé",
   boutique_open: "Boutique Pass VIP ouverte",
   boutique_close: "Boutique Pass VIP fermée",
   boutique_unlock: "Boutique Pass VIP déverrouillée",

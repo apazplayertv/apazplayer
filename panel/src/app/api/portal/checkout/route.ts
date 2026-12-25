@@ -8,7 +8,12 @@ import {
   getPayPalMeHandle,
   getPayPalMode,
 } from "@/lib/payments/paypal";
-import { createStripeCheckout, type StripeCheckoutLineItem } from "@/lib/payments/stripe";
+import {
+  createStripeCheckout,
+  expireStripeCheckoutSession,
+  retrieveStripeCheckoutSession,
+  type StripeCheckoutLineItem,
+} from "@/lib/payments/stripe";
 import { getPortalMultiPack, type PortalPlanCode } from "@/lib/portal-packs";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import { normalizeLang } from "@/lib/i18n";
@@ -211,6 +216,72 @@ export async function POST(request: Request) {
     body.lang || request.headers.get("accept-language")?.split(",")[0] || "fr"
   );
 
+  // Deduplicate Stripe Checkout sessions: reuse an identical open session for this device,
+  // or expire/close stale pending Stripe sessions so the admin panel stays clean.
+  if (body.provider === "stripe") {
+    const requestedPlanCode = licenseCode || cartSummary[0].code;
+    const { data: existingPending } = await admin
+      .from("payments")
+      .select("id, provider_order_id, kind, amount_cents, currency, customer_email, metadata, created_at")
+      .eq("device_id", device.id)
+      .eq("provider", "stripe")
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(5);
+
+    for (const prev of existingPending || []) {
+      const prevOrderId = typeof prev.provider_order_id === "string" ? prev.provider_order_id : "";
+      const prevMeta = (prev.metadata && typeof prev.metadata === "object"
+        ? prev.metadata
+        : {}) as Record<string, unknown>;
+      const prevPlanCode = typeof prevMeta.plan_code === "string" ? prevMeta.plan_code : null;
+      const isSameCart =
+        prevPlanCode === requestedPlanCode &&
+        prev.amount_cents === totalCents &&
+        (prev.currency || "EUR").toUpperCase() === currency.toUpperCase() &&
+        (prev.customer_email || null) === (cleanContact.email || null);
+
+      if (prevOrderId.startsWith("cs_")) {
+        try {
+          const insp = await retrieveStripeCheckoutSession(prevOrderId);
+          const expiresMs = insp.expiresAt ? Date.parse(insp.expiresAt) : 0;
+          const hasEnoughTimeLeft = expiresMs - Date.now() > 5 * 60 * 1000;
+          if (
+            isSameCart &&
+            insp.status === "open" &&
+            insp.paymentStatus === "unpaid" &&
+            !insp.paymentIntentId &&
+            insp.url &&
+            hasEnoughTimeLeft
+          ) {
+            return NextResponse.json({ checkout_url: insp.url, reused: true });
+          }
+
+          if (insp.status === "open") {
+            await expireStripeCheckoutSession(prevOrderId);
+          }
+          await admin
+            .from("payments")
+            .update({
+              status: "failed",
+              metadata: {
+                ...prevMeta,
+                expire_reason:
+                  insp.status === "expired"
+                    ? "checkout_session_expired"
+                    : "replaced_by_new_checkout",
+                expired_at: new Date().toISOString(),
+              },
+            })
+            .eq("id", prev.id)
+            .eq("status", "pending");
+        } catch (err) {
+          console.error("[portal/checkout] failed to inspect/expire previous stripe session:", err);
+        }
+      }
+    }
+  }
+
   const { data: payment, error: payErr } = await admin
     .from("payments")
     .insert({
@@ -261,6 +332,7 @@ export async function POST(request: Request) {
         amountCents: totalCents,
         currency,
         customerEmail: cleanContact.email || undefined,
+        locale: clientLang,
         successUrl: `${baseUrl}/api/portal/stripe-return?session_id={CHECKOUT_SESSION_ID}`,
         cancelUrl: `${baseUrl}/portal?payment=cancelled`,
         metadata: {
