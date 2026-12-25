@@ -1,5 +1,5 @@
-import {cp,mkdir,readFile,writeFile,rm,chmod,readdir} from 'node:fs/promises';
-import {join,resolve} from 'node:path';
+import {cp,mkdir,readFile,writeFile,rm,chmod,readdir,lstat,readlink,realpath} from 'node:fs/promises';
+import {join,resolve,dirname,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {transform} from 'esbuild';
@@ -51,6 +51,32 @@ await minifyDir(design);
 await mkdir(join(runtime,'mpv'),{recursive:true});
 await cp(mpv,join(runtime,'mpv/mpv'));await chmod(join(runtime,'mpv/mpv'),0o755);
 run('dylibbundler',['-od','-b','-x',join(runtime,'mpv/mpv'),'-d',join(runtime,'mpv/lib'),'-p','@executable_path/lib/']);
+// Audit and fix symlinks outside .framework bundles so codesign --verify --deep --strict passes.
+async function fixSymlinks(dir,root){
+ for(const entry of await readdir(dir,{withFileTypes:true})){
+  const full=join(dir,entry.name);
+  const st=await lstat(full);
+  if(st.isDirectory()){await fixSymlinks(full,root);continue;}
+  if(!st.isSymbolicLink())continue;
+  const target=await readlink(full);
+  const rel=relative(root,full);
+  const inFramework=rel.includes('.framework/');
+  let resolved;
+  try{resolved=await realpath(full);}catch{resolved=null;}
+  const badOutside=!resolved||target.startsWith('/')||(!inFramework&&(target.includes('.framework')||target.includes('..')));
+  const escapesRoot=resolved&&relative(root,resolved).startsWith('..');
+  if(badOutside||escapesRoot){
+   console.log(`[symlink-fix] ${rel} -> ${target}`+(resolved?` (materializing from ${resolved})`:' (broken, removing)'));
+   await rm(full,{force:true});
+   if(resolved){
+    run('ditto',[resolved,full]);
+   }
+  }else{
+   console.log(`[symlink-ok] ${rel} -> ${target}`);
+  }
+ }
+}
+await fixSymlinks(runtime,runtime);
 await cp(join(project,'desktop/player-menu.lua'),join(runtime,'player-menu.lua'));
 await cp(join(project,'desktop/apaz-osc.lua'),join(runtime,'apaz-osc.lua'));
 await writeFile(join(runtime,'input.conf'),'ESC set fullscreen no\nF11 cycle fullscreen\nf cycle fullscreen\nq quit\nCLOSE_WIN quit\nMBTN_LEFT cycle pause\nMBTN_LEFT_DBL cycle fullscreen\nPGUP script-message apaz-next\nPGDWN script-message apaz-prev\nb script-message apaz-last\n');
