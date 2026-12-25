@@ -1,7 +1,8 @@
-import {cp,mkdir,readFile,writeFile,rm,chmod} from 'node:fs/promises';
+import {cp,mkdir,readFile,writeFile,rm,chmod,readdir} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
+import {transform} from 'esbuild';
 import {chromium} from '@playwright/test';
 const project=resolve(fileURLToPath(new URL('../..',import.meta.url)));
 const runtime=join(project,'desktop/runtime'),tools=join(project,'.tooling/mac');
@@ -26,13 +27,28 @@ let html=await readFile(join(design,'index.html'),'utf8');
 html=html.replace('  <script src="vendor/hls.min.js"></script>','  <script src="i18n.js"></script>').replace('MAQUETTE INTERACTIVE · CONTENUS FICTIFS','APAZPLAYER MAC · VOS CONTENUS');
 await writeFile(join(design,'index.html'),html);
 await cp(join(project,'desktop/native-player.js'),join(design,'player.js'));
-await cp(join(project,'desktop/i18n.js'),join(design,'i18n.js'));
+const pkgVersion=JSON.parse(await readFile(join(project,'package.json'),'utf8')).version;
+let i18nSrc=await readFile(join(project,'desktop/i18n.js'),'utf8');
+i18nSrc=i18nSrc.replace(/const PROMPT_VERSION='[^']+';/,`const PROMPT_VERSION='${pkgVersion}';`);
+await writeFile(join(design,'i18n.js'),i18nSrc);
+async function minifyDir(dir){
+ for(const entry of await readdir(dir,{withFileTypes:true})){
+  const full=join(dir,entry.name);
+  if(entry.isDirectory()){if(entry.name!=='vendor')await minifyDir(full);continue;}
+  const loader=entry.name.endsWith('.js')?'js':entry.name.endsWith('.css')?'css':null;
+  if(!loader)continue;
+  const src=await readFile(full,'utf8');
+  const out=await transform(src,{loader,minify:true,legalComments:'none'});
+  await writeFile(full,out.code,'utf8');
+ }
+}
+await minifyDir(design);
 await mkdir(join(runtime,'mpv'),{recursive:true});
 await cp(mpv,join(runtime,'mpv/mpv'));await chmod(join(runtime,'mpv/mpv'),0o755);
 run('dylibbundler',['-od','-b','-x',join(runtime,'mpv/mpv'),'-d',join(runtime,'mpv/lib'),'-p','@executable_path/lib/']);
 await cp(join(project,'desktop/player-menu.lua'),join(runtime,'player-menu.lua'));
 await cp(join(project,'desktop/apaz-osc.lua'),join(runtime,'apaz-osc.lua'));
-await writeFile(join(runtime,'input.conf'),'ESC set fullscreen no\nF11 cycle fullscreen\nf cycle fullscreen\nq quit\nCLOSE_WIN quit\n');
+await writeFile(join(runtime,'input.conf'),'ESC set fullscreen no\nF11 cycle fullscreen\nf cycle fullscreen\nq quit\nCLOSE_WIN quit\nMBTN_LEFT cycle pause\nMBTN_LEFT_DBL cycle fullscreen\nPGUP script-message apaz-next\nPGDWN script-message apaz-prev\nb script-message apaz-last\n');
 await cp(join(project,'desktop/licenses'),join(runtime,'licenses'),{recursive:true});
 const components=JSON.parse(output('brew',['info','--json=v2','--installed'])).formulae;
 await writeFile(join(runtime,'mac-components.json'),JSON.stringify(components,null,2));
