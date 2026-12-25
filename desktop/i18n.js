@@ -7,9 +7,9 @@
  const CHOSEN_KEY='apaz-lang-chosen-v1';
  const PROMPT_VER_KEY='apaz-lang-prompt-ver-v1';
  const PROMPT_VERSION='1.0.10';
- const supported=['fr','en','es','pt','ar','ja'];
- const LOCALES={fr:'fr-FR',en:'en-GB',es:'es-ES',pt:'pt-PT',ar:'ar-SA',ja:'ja-JP'};
- const LANGUAGES=[['fr','Français'],['en','English'],['es','Español'],['pt','Português'],['ar','العربية'],['ja','日本語']];
+ const supported=['fr','en','es','pt','ar','ja','zh','ru','de','it','nl'];
+ const LOCALES={fr:'fr-FR',en:'en-GB',es:'es-ES',pt:'pt-PT',ar:'ar-SA',ja:'ja-JP',zh:'zh-CN',ru:'ru-RU',de:'de-DE',it:'it-IT',nl:'nl-NL'};
+ const LANGUAGES=[['fr','Français'],['en','English'],['es','Español'],['pt','Português'],['ar','العربية'],['ja','日本語'],['zh','中文'],['ru','Русский'],['de','Deutsch'],['it','Italiano'],['nl','Nederlands']];
  const read=k=>{try{return localStorage.getItem(k);}catch{return null;}};
  const write=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
  const system=()=>{
@@ -18,7 +18,7 @@
  };
  const stored=read(KEY);
  const lang=supported.includes(stored)?stored:system();
- const needsLanguageChoice=!read(CHOSEN_KEY)||read(PROMPT_VER_KEY)!==PROMPT_VERSION;
+ const needsLanguageChoice=!read(CHOSEN_KEY)&&!supported.includes(stored);
  const NUM='[\\d\\s.,\\u202f\\u00a0]+';
  const one=n=>String(n).replace(/[^\d]/g,'')==='1';
 
@@ -277,9 +277,149 @@
   'Serveur d’activation injoignable. Vérifiez votre connexion Internet.':'アクティベーションサーバーに接続できません。インターネット接続をご確認ください。'
  };
 
- const DICTS={en:D_EN,es:D_ES,pt:D_PT,ar:D_AR,ja:D_JA};
+ const D_ZH={
+  'Accueil':'首页','Films':'电影','Séries':'剧集','Ma liste':'我的片单','Sources':'播放源','Paramètres':'设置','TV en direct':'电视直播',
+  'Catégories':'分类','Rechercher':'搜索','Fermer':'关闭','Annuler':'取消','Actualiser':'刷新','Retirer':'移除','Réessayer':'重试',
+  'Ajouter une source':'添加播放源','+ Ajouter une source':'+ 添加播放源','QR Code · Smartphone / Licence':'二维码 · 手机 / 许可','+ Ajouter ma première source':'+ 添加首个播放源',
+  'Ajouter ma source':'添加播放源','Gérer mes sources':'管理播放源','Voir mes sources':'查看播放源','Vos sources':'您的播放源',
+  'Mon espace':'我的空间','Votre espace':'您的空间','Aucune source':'无播放源','Aucune source connectée':'未连接任何播放源',
+  'Playlist M3U':'M3U 播放列表','Compte Xtream':'Xtream 账号','Nom de la source':'播放源名称','Adresse du serveur':'服务器地址',
+  'Nom d’utilisateur':'用户名','Mot de passe':'密码','Vérifier et ajouter':'验证并添加','Adresse de la playlist M3U':'M3U 播放列表地址',
+  'Toutes les chaînes':'全部频道','Vos chaînes':'您的频道','Mes chaînes favorites':'收藏频道','Rechercher une chaîne':'搜索频道',
+  'Rechercher un titre':'搜索标题','Toutes les catégories':'全部分类','Catégorie':'分类','Trier':'排序','En direct':'直播',
+  '▶ Regarder':'▶ 观看','▶ Lire le film':'▶ 播放电影','Reprendre':'继续','Reprendre la lecture':'继续观看','Recommencer':'重新播放',
+  'Découvrir':'发现','Favoris':'收藏','Vos favoris':'您的收藏','+ Ma liste':'+ 加入片单','✓ Dans Ma liste':'✓ 已在片单中',
+  'Personnalisez ApazPlayer':'个性化 ApazPlayer','Couleur du thème':'主题颜色','Votre lecture':'播放设置','Langue de l’application':'应用语言',
+  'Langue audio préférée':'首选音频语言','Sous-titres préférés':'首选字幕语言','Désactivés':'关闭','Automatique':'自动',
+  'Enchaîner automatiquement l’épisode suivant':'自动播放下一集','Version et mises à jour':'版本与更新','Version installée':'已安装版本',
+  'Naviguer':'导航','Entrée':'确认','Choisir':'选择','Échap':'返回','Retour':'返回','Guide TV':'节目单','Programme':'节目单',
+  'Tous':'全部','Film':'电影','Série':'剧集','SÉRIE':'剧集','À la une':'精选','Voir la fiche':'查看详情','On reprend ?':'继续观看？',
+  'Votre prochain moment est ici':'下一个精彩就在这里','Le direct à portée de main':'直播触手可及','Toutes les chaînes →':'全部频道 →',
+  'À découvrir':'推荐','En cours':'正在播放','Ensuite':'接下来','Source active':'当前播放源','Ordre du fournisseur':'服务商顺序','Nom A–Z':'名称 A–Z',
+  '← Précédent':'← 上一页','Suivant →':'下一页 →','Confidentialité':'隐私','Licences des composants':'组件许可',
+  'Appareil suspendu':'设备已停用','Votre période d’essai gratuit est terminée':'免费试用期已结束',
+  'Activation & Portail ApazPlayer':'ApazPlayer 激活与门户',
+  'LICENCE À VIE':'终身许可','LICENCE 1 AN':'1年许可','ESSAI 14 JOURS':'14天试用','ACTIVATION REQUISE':'需要激活',
+  'Scannez avec votre téléphone':'用手机扫描','ADRESSE MAC':'MAC 地址','DEVICE KEY':'设备密钥','Portail :':'门户：',
+  'Continuer l’essai':'继续试用','Vérification…':'验证中…','Activer maintenant':'立即激活',
+  'Serveur d’activation injoignable. Vérifiez votre connexion Internet.':'无法连接激活服务器，请检查网络连接。'
+ };
+
+ const D_RU={
+  'Accueil':'Главная','Films':'Фильмы','Séries':'Сериалы','Ma liste':'Мой список','Sources':'Источники','Paramètres':'Настройки','TV en direct':'ТВ онлайн',
+  'Catégories':'Категории','Rechercher':'Поиск','Fermer':'Закрыть','Annuler':'Отмена','Actualiser':'Обновить','Retirer':'Удалить','Réessayer':'Повторить',
+  'Ajouter une source':'Добавить источник','+ Ajouter une source':'+ Добавить источник','QR Code · Smartphone / Licence':'QR-код · Телефон / Лицензия','+ Ajouter ma première source':'+ Добавить первый источник',
+  'Ajouter ma source':'Добавить источник','Gérer mes sources':'Управление источниками','Voir mes sources':'Мои источники','Vos sources':'Ваши источники',
+  'Mon espace':'Моё пространство','Votre espace':'Ваше пространство','Aucune source':'Нет источника','Aucune source connectée':'Источники не подключены',
+  'Playlist M3U':'Плейлист M3U','Compte Xtream':'Аккаунт Xtream','Nom de la source':'Название источника','Adresse du serveur':'Адрес сервера',
+  'Nom d’utilisateur':'Имя пользователя','Mot de passe':'Пароль','Vérifier et ajouter':'Проверить и добавить','Adresse de la playlist M3U':'URL плейлиста M3U',
+  'Toutes les chaînes':'Все каналы','Vos chaînes':'Ваши каналы','Mes chaînes favorites':'Избранные каналы','Rechercher une chaîne':'Поиск канала',
+  'Rechercher un titre':'Поиск по названию','Toutes les catégories':'Все категории','Catégorie':'Категория','Trier':'Сортировка','En direct':'В эфире',
+  '▶ Regarder':'▶ Смотреть','▶ Lire le film':'▶ Смотреть фильм','Reprendre':'Продолжить','Reprendre la lecture':'Продолжить просмотр','Recommencer':'Сначала',
+  'Découvrir':'Обзор','Favoris':'Избранное','Vos favoris':'Ваше избранное','+ Ma liste':'+ В мой список','✓ Dans Ma liste':'✓ В списке',
+  'Personnalisez ApazPlayer':'Настройка ApazPlayer','Couleur du thème':'Цвет темы','Votre lecture':'Воспроизведение','Langue de l’application':'Язык приложения',
+  'Langue audio préférée':'Язык аудио','Sous-titres préférés':'Язык субтитров','Désactivés':'Выкл.','Automatique':'Авто',
+  'Enchaîner automatiquement l’épisode suivant':'Автопереход к следующей серии','Version et mises à jour':'Версия и обновления','Version installée':'Установленная версия',
+  'Naviguer':'Навигация','Entrée':'Ввод','Choisir':'Выбрать','Échap':'Назад','Retour':'Назад','Guide TV':'Телегид','Programme':'Программа',
+  'Tous':'Все','Film':'Фильм','Série':'Сериал','SÉRIE':'СЕРИАЛ','À la une':'Популярное','Voir la fiche':'Подробнее','On reprend ?':'Продолжим?',
+  'Votre prochain moment est ici':'Ваш следующий выбор здесь','Le direct à portée de main':'Прямой эфир под рукой','Toutes les chaînes →':'Все каналы →',
+  'À découvrir':'Рекомендации','En cours':'Сейчас','Ensuite':'Далее','Source active':'Активный источник','Ordre du fournisseur':'Порядок провайдера','Nom A–Z':'Имя А–Я',
+  '← Précédent':'← Назад','Suivant →':'Далее →','Confidentialité':'Конфиденциальность','Licences des composants':'Лицензии',
+  'Appareil suspendu':'Устройство заблокировано','Votre période d’essai gratuit est terminée':'Бесплатный пробный период завершён',
+  'Activation & Portail ApazPlayer':'Активация и портал ApazPlayer',
+  'LICENCE À VIE':'ПОЖИЗНЕННАЯ','LICENCE 1 AN':'НА 1 ГОД','ESSAI 14 JOURS':'ТЕСТ 14 ДНЕЙ','ACTIVATION REQUISE':'НУЖНА АКТИВАЦИЯ',
+  'Scannez avec votre téléphone':'Сканируйте телефоном','ADRESSE MAC':'MAC-АДРЕС','DEVICE KEY':'КЛЮЧ УСТРОЙСТВА','Portail :':'Портал:',
+  'Continuer l’essai':'Продолжить тест','Vérification…':'Проверка…','Activer maintenant':'Активировать',
+  'Serveur d’activation injoignable. Vérifiez votre connexion Internet.':'Сервер активации недоступен. Проверьте подключение.'
+ };
+
+ const D_DE={
+  'Accueil':'Start','Films':'Filme','Séries':'Serien','Ma liste':'Meine Liste','Sources':'Quellen','Paramètres':'Einstellungen','TV en direct':'Live-TV',
+  'Catégories':'Kategorien','Rechercher':'Suche','Fermer':'Schließen','Annuler':'Abbrechen','Actualiser':'Aktualisieren','Retirer':'Entfernen','Réessayer':'Erneut versuchen',
+  'Ajouter une source':'Quelle hinzufügen','+ Ajouter une source':'+ Quelle hinzufügen','QR Code · Smartphone / Licence':'QR-Code · Handy / Lizenz','+ Ajouter ma première source':'+ Erste Quelle hinzufügen',
+  'Ajouter ma source':'Quelle hinzufügen','Gérer mes sources':'Quellen verwalten','Voir mes sources':'Quellen anzeigen','Vos sources':'Ihre Quellen',
+  'Mon espace':'Mein Bereich','Votre espace':'Ihr Bereich','Aucune source':'Keine Quelle','Aucune source connectée':'Keine Quelle verbunden',
+  'Playlist M3U':'M3U-Playlist','Compte Xtream':'Xtream-Konto','Nom de la source':'Quellenname','Adresse du serveur':'Serveradresse',
+  'Nom d’utilisateur':'Benutzername','Mot de passe':'Passwort','Vérifier et ajouter':'Prüfen & hinzufügen','Adresse de la playlist M3U':'M3U-Playlist-URL',
+  'Toutes les chaînes':'Alle Sender','Vos chaînes':'Ihre Sender','Mes chaînes favorites':'Lieblingssender','Rechercher une chaîne':'Sender suchen',
+  'Rechercher un titre':'Titel suchen','Toutes les catégories':'Alle Kategorien','Catégorie':'Kategorie','Trier':'Sortieren','En direct':'Live',
+  '▶ Regarder':'▶ Ansehen','▶ Lire le film':'▶ Film abspielen','Reprendre':'Fortsetzen','Reprendre la lecture':'Weitersehen','Recommencer':'Von vorn',
+  'Découvrir':'Entdecken','Favoris':'Favoriten','Vos favoris':'Ihre Favoriten','+ Ma liste':'+ Meine Liste','✓ Dans Ma liste':'✓ Auf meiner Liste',
+  'Personnalisez ApazPlayer':'ApazPlayer anpassen','Couleur du thème':'Designfarbe','Votre lecture':'Wiedergabe','Langue de l’application':'App-Sprache',
+  'Langue audio préférée':'Bevorzugte Audiosprache','Sous-titres préférés':'Bevorzugte Untertitel','Désactivés':'Aus','Automatique':'Automatisch',
+  'Enchaîner automatiquement l’épisode suivant':'Nächste Folge automatisch abspielen','Version et mises à jour':'Version & Updates','Version installée':'Installierte Version',
+  'Naviguer':'Navigieren','Entrée':'OK','Choisir':'Wählen','Échap':'Zurück','Retour':'Zurück','Guide TV':'TV-Guide','Programme':'Programm',
+  'Tous':'Alle','Film':'Film','Série':'Serie','SÉRIE':'SERIE','À la une':'Empfohlen','Voir la fiche':'Details','On reprend ?':'Weitersehen?',
+  'Votre prochain moment est ici':'Ihr nächster Favorit ist hier','Le direct à portée de main':'Live-TV griffbereit','Toutes les chaînes →':'Alle Sender →',
+  'À découvrir':'Entdecken','En cours':'Läuft','Ensuite':'Danach','Source active':'Aktive Quelle','Ordre du fournisseur':'Anbieterreihenfolge','Nom A–Z':'Name A–Z',
+  '← Précédent':'← Zurück','Suivant →':'Weiter →','Confidentialité':'Datenschutz','Licences des composants':'Lizenzen',
+  'Appareil suspendu':'Gerät gesperrt','Votre période d’essai gratuit est terminée':'Ihre kostenlose Testphase ist abgelaufen',
+  'Activation & Portail ApazPlayer':'ApazPlayer Aktivierung & Portal',
+  'LICENCE À VIE':'LEBENSLANG','LICENCE 1 AN':'1 JAHR','ESSAI 14 JOURS':'14 TAGE TEST','ACTIVATION REQUISE':'AKTIVIERUNG NÖTIG',
+  'Scannez avec votre téléphone':'Mit dem Handy scannen','ADRESSE MAC':'MAC-ADRESSE','DEVICE KEY':'GERÄTESCHLÜSSEL','Portail :':'Portal:',
+  'Continuer l’essai':'Test fortsetzen','Vérification…':'Prüfung…','Activer maintenant':'Jetzt aktivieren',
+  'Serveur d’activation injoignable. Vérifiez votre connexion Internet.':'Aktivierungsserver nicht erreichbar. Bitte Verbindung prüfen.'
+ };
+
+ const D_IT={
+  'Accueil':'Home','Films':'Film','Séries':'Serie','Ma liste':'La mia lista','Sources':'Fonti','Paramètres':'Impostazioni','TV en direct':'TV in diretta',
+  'Catégories':'Categorie','Rechercher':'Cerca','Fermer':'Chiudi','Annuler':'Annulla','Actualiser':'Aggiorna','Retirer':'Rimuovi','Réessayer':'Riprova',
+  'Ajouter une source':'Aggiungi fonte','+ Ajouter une source':'+ Aggiungi fonte','QR Code · Smartphone / Licence':'QR Code · Telefono / Licenza','+ Ajouter ma première source':'+ Aggiungi prima fonte',
+  'Ajouter ma source':'Aggiungi fonte','Gérer mes sources':'Gestisci fonti','Voir mes sources':'Vedi fonti','Vos sources':'Le tue fonti',
+  'Mon espace':'Il mio spazio','Votre espace':'Il tuo spazio','Aucune source':'Nessuna fonte','Aucune source connectée':'Nessuna fonte collegata',
+  'Playlist M3U':'Playlist M3U','Compte Xtream':'Account Xtream','Nom de la source':'Nome fonte','Adresse du serveur':'Indirizzo server',
+  'Nom d’utilisateur':'Nome utente','Mot de passe':'Password','Vérifier et ajouter':'Verifica e aggiungi','Adresse de la playlist M3U':'URL playlist M3U',
+  'Toutes les chaînes':'Tutti i canali','Vos chaînes':'I tuoi canali','Mes chaînes favorites':'Canali preferiti','Rechercher une chaîne':'Cerca canale',
+  'Rechercher un titre':'Cerca titolo','Toutes les catégories':'Tutte le categorie','Catégorie':'Categoria','Trier':'Ordina','En direct':'In diretta',
+  '▶ Regarder':'▶ Guarda','▶ Lire le film':'▶ Riproduci film','Reprendre':'Riprendi','Reprendre la lecture':'Continua a guardare','Recommencer':'Dall’inizio',
+  'Découvrir':'Scopri','Favoris':'Preferiti','Vos favoris':'I tuoi preferiti','+ Ma liste':'+ La mia lista','✓ Dans Ma liste':'✓ Nella lista',
+  'Personnalisez ApazPlayer':'Personalizza ApazPlayer','Couleur du thème':'Colore tema','Votre lecture':'Riproduzione','Langue de l’application':'Lingua app',
+  'Langue audio préférée':'Lingua audio preferita','Sous-titres préférés':'Sottotitoli preferiti','Désactivés':'Disattivati','Automatique':'Automatico',
+  'Enchaîner automatiquement l’épisode suivant':'Riproduci automaticamente il prossimo episodio','Version et mises à jour':'Versione e aggiornamenti','Version installée':'Versione installata',
+  'Naviguer':'Naviga','Entrée':'OK','Choisir':'Scegli','Échap':'Indietro','Retour':'Indietro','Guide TV':'Guida TV','Programme':'Programma',
+  'Tous':'Tutti','Film':'Film','Série':'Serie','SÉRIE':'SERIE','À la une':'In evidenza','Voir la fiche':'Dettagli','On reprend ?':'Riprendiamo?',
+  'Votre prochain moment est ici':'Il tuo prossimo preferito è qui','Le direct à portée de main':'La diretta a portata di mano','Toutes les chaînes →':'Tutti i canali →',
+  'À découvrir':'Da scoprire','En cours':'In onda','Ensuite':'Dopo','Source active':'Fonte attiva','Ordre du fournisseur':'Ordine fornitore','Nom A–Z':'Nome A–Z',
+  '← Précédent':'← Precedente','Suivant →':'Successivo →','Confidentialité':'Privacy','Licences des composants':'Licenze',
+  'Appareil suspendu':'Dispositivo sospeso','Votre période d’essai gratuit est terminée':'Il tuo periodo di prova è terminato',
+  'Activation & Portail ApazPlayer':'Attivazione e portale ApazPlayer',
+  'LICENCE À VIE':'A VITA','LICENCE 1 AN':'1 ANNO','ESSAI 14 JOURS':'PROVA 14 GIORNI','ACTIVATION REQUISE':'ATTIVAZIONE RICHIESTA',
+  'Scannez avec votre téléphone':'Scansiona col telefono','ADRESSE MAC':'INDIRIZZO MAC','DEVICE KEY':'CHIAVE DISPOSITIVO','Portail :':'Portale:',
+  'Continuer l’essai':'Continua prova','Vérification…':'Verifica…','Activer maintenant':'Attiva ora',
+  'Serveur d’activation injoignable. Vérifiez votre connexion Internet.':'Server di attivazione non raggiungibile. Controlla la connessione.'
+ };
+
+ const D_NL={
+  'Accueil':'Home','Films':'Films','Séries':'Series','Ma liste':'Mijn lijst','Sources':'Bronnen','Paramètres':'Instellingen','TV en direct':'Live TV',
+  'Catégories':'Categorieën','Rechercher':'Zoeken','Fermer':'Sluiten','Annuler':'Annuleren','Actualiser':'Vernieuwen','Retirer':'Verwijderen','Réessayer':'Opnieuw',
+  'Ajouter une source':'Bron toevoegen','+ Ajouter une source':'+ Bron toevoegen','QR Code · Smartphone / Licence':'QR-code · Telefoon / Licentie','+ Ajouter ma première source':'+ Eerste bron toevoegen',
+  'Ajouter ma source':'Bron toevoegen','Gérer mes sources':'Bronnen beheren','Voir mes sources':'Bronnen bekijken','Vos sources':'Uw bronnen',
+  'Mon espace':'Mijn ruimte','Votre espace':'Uw ruimte','Aucune source':'Geen bron','Aucune source connectée':'Geen bron verbonden',
+  'Playlist M3U':'M3U-afspeellijst','Compte Xtream':'Xtream-account','Nom de la source':'Bronnaam','Adresse du serveur':'Serveradres',
+  'Nom d’utilisateur':'Gebruikersnaam','Mot de passe':'Wachtwoord','Vérifier et ajouter':'Controleren & toevoegen','Adresse de la playlist M3U':'M3U-afspeellijst-URL',
+  'Toutes les chaînes':'Alle zenders','Vos chaînes':'Uw zenders','Mes chaînes favorites':'Favoriete zenders','Rechercher une chaîne':'Zender zoeken',
+  'Rechercher un titre':'Titel zoeken','Toutes les catégories':'Alle categorieën','Catégorie':'Categorie','Trier':'Sorteren','En direct':'Live',
+  '▶ Regarder':'▶ Kijken','▶ Lire le film':'▶ Film afspelen','Reprendre':'Hervatten','Reprendre la lecture':'Verder kijken','Recommencer':'Opnieuw',
+  'Découvrir':'Ontdekken','Favoris':'Favorieten','Vos favoris':'Uw favorieten','+ Ma liste':'+ Mijn lijst','✓ Dans Ma liste':'✓ Op mijn lijst',
+  'Personnalisez ApazPlayer':'ApazPlayer aanpassen','Couleur du thème':'Themakleur','Votre lecture':'Afspelen','Langue de l’application':'App-taal',
+  'Langue audio préférée':'Voorkeurstaal audio','Sous-titres préférés':'Voorkeur ondertitels','Désactivés':'Uit','Automatique':'Automatisch',
+  'Enchaîner automatiquement l’épisode suivant':'Volgende aflevering automatisch afspelen','Version et mises à jour':'Versie en updates','Version installée':'Geïnstalleerde versie',
+  'Naviguer':'Navigeren','Entrée':'OK','Choisir':'Kiezen','Échap':'Terug','Retour':'Terug','Guide TV':'TV-gids','Programme':'Programma',
+  'Tous':'Alle','Film':'Film','Série':'Serie','SÉRIE':'SERIE','À la une':'Uitgelicht','Voir la fiche':'Details','On reprend ?':'Verder kijken?',
+  'Votre prochain moment est ici':'Uw volgende favoriet is hier','Le direct à portée de main':'Live TV binnen handbereik','Toutes les chaînes →':'Alle zenders →',
+  'À découvrir':'Ontdekken','En cours':'Nu op TV','Ensuite':'Straks','Source active':'Actieve bron','Ordre du fournisseur':'Providervolgorde','Nom A–Z':'Naam A–Z',
+  '← Précédent':'← Vorige','Suivant →':'Volgende →','Confidentialité':'Privacy','Licences des composants':'Licenties',
+  'Appareil suspendu':'Apparaat geschorst','Votre période d’essai gratuit est terminée':'Uw gratis proefperiode is afgelopen',
+  'Activation & Portail ApazPlayer':'ApazPlayer Activatie & Portaal',
+  'LICENCE À VIE':'LEVENSLANG','LICENCE 1 AN':'1 JAAR','ESSAI 14 JOURS':'14 DAGEN PROEF','ACTIVATION REQUISE':'ACTIVATIE VEREIST',
+  'Scannez avec votre téléphone':'Scan met uw telefoon','ADRESSE MAC':'MAC-ADRES','DEVICE KEY':'APPARAATSLEUTEL','Portail :':'Portaal:',
+  'Continuer l’essai':'Proef voortzetten','Vérification…':'Controleren…','Activer maintenant':'Nu activeren',
+  'Serveur d’activation injoignable. Vérifiez votre connexion Internet.':'Activatieserver niet bereikbaar. Controleer uw internetverbinding.'
+ };
+
+ const DICTS={en:D_EN,es:D_ES,pt:D_PT,ar:D_AR,ja:D_JA,zh:D_ZH,ru:D_RU,de:D_DE,it:D_IT,nl:D_NL};
  const D=DICTS[lang]||null;
- const THEMES={en:{'Océan':'Ocean','Violet':'Purple','Coucher de soleil':'Sunset','Forêt':'Forest','Rose':'Pink'},es:{'Océan':'Océano','Violet':'Violeta','Coucher de soleil':'Atardecer','Forêt':'Bosque','Rose':'Rosa'},pt:{'Océan':'Oceano','Violet':'Roxo','Coucher de soleil':'Pôr do sol','Forêt':'Floresta','Rose':'Rosa'},ar:{'Océan':'محيط','Violet':'بنفسجي','Coucher de soleil':'غروب','Forêt':'غابة','Rose':'وردي'},ja:{'Océan':'オーシャン','Violet':'バイオレット','Coucher de soleil':'サンセット','Forêt':'フォレスト','Rose':'ローズ'}}[lang]||{};
+ const THEMES={en:{'Océan':'Ocean','Violet':'Purple','Coucher de soleil':'Sunset','Forêt':'Forest','Rose':'Pink'},es:{'Océan':'Océano','Violet':'Violeta','Coucher de soleil':'Atardecer','Forêt':'Bosque','Rose':'Rosa'},pt:{'Océan':'Oceano','Violet':'Roxo','Coucher de soleil':'Pôr do sol','Forêt':'Floresta','Rose':'Rosa'},ar:{'Océan':'محيط','Violet':'بنفسجي','Coucher de soleil':'غروب','Forêt':'غابة','Rose':'وردي'},ja:{'Océan':'オーシャン','Violet':'バイオレット','Coucher de soleil':'サンセット','Forêt':'フォレスト','Rose':'ローズ'},zh:{'Océan':'海洋','Violet':'紫色','Coucher de soleil':'日落','Forêt':'森林','Rose':'粉色'},ru:{'Océan':'Океан','Violet':'Фиолетовый','Coucher de soleil':'Закат','Forêt':'Лес','Rose':'Розовый'},de:{'Océan':'Ozean','Violet':'Violett','Coucher de soleil':'Sonnenuntergang','Forêt':'Wald','Rose':'Rosa'},it:{'Océan':'Oceano','Violet':'Viola','Coucher de soleil':'Tramonto','Forêt':'Foresta','Rose':'Rosa'},nl:{'Océan':'Oceaan','Violet':'Paars','Coucher de soleil':'Zonsondergang','Forêt':'Bos','Rose':'Roze'}}[lang]||{};
  const plural=(n,a,b)=>one(n)?a:b;
  const R_EN=[
   [new RegExp('^('+NUM+') résultats?$'),(m,n)=>n+' '+plural(n,'result','results')],
