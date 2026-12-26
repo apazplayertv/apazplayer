@@ -25,6 +25,7 @@ import {
   type CartEntry,
 } from "@/components/PortalCartDrawer";
 import { VipCatalogueModal } from "@/components/VipCatalogueModal";
+import { VipCatalogueInline } from "@/components/VipCatalogueInline";
 import { VipActivationTab } from "@/components/VipActivationTab";
 import { VipChristmasSnow } from "@/components/VipChristmasSnow";
 import { VipMfaModal } from "@/components/VipMfaModal";
@@ -320,11 +321,11 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
     }
   }, [memberMe?.code, canShowVipPasses]);
   const scrollToVipPassSection = useCallback(() => {
-    // Allow React to mount #member-boutique-section on first reveal, then scroll smoothly to its top (first pass).
     window.setTimeout(() => {
-      document
-        .getElementById("member-boutique-section")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const target =
+        document.getElementById("vip-messages-catalogue") ||
+        document.getElementById("member-boutique-section");
+      target?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 180);
   }, []);
   const [unreadMessages, setUnreadMessages] = useState(0);
@@ -1213,28 +1214,15 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
               );
             }}
           />
-          {canShowVipPasses && vipPassRevealedByChat && (
+          {canShowVipPasses && (
             <div className="mt-5 scroll-mt-8">
-              <MemberHomeTab
-                key={`vip-pass-inline:${memberMe?.code || "loading"}`}
+              <VipCatalogueInline
                 lang={lang}
-                me={memberMe}
+                countryCode={memberMe?.visitor_country || memberMe?.device?.country_code || null}
                 cartItems={cartItems}
-                onAddToCart={addToCart}
-                onOpenCart={() => setCartOpen(true)}
-                onOpenCatalogue={handleOpenCatalogue}
-                onDeviceLinked={() => setSessionVersion((v) => v + 1)}
-                externalVoucherOpenSignal={externalVoucherOpenSignal}
-                onlyBoutiqueSection
-                onOpenActivation={(voucherCode) => {
-                  if (voucherCode) setActivationVoucherDraft(voucherCode);
-                  setActiveTab("activation");
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-                onOpenMessages={(draft) => {
-                  if (draft) setMessageDraft(draft);
-                  setActiveTab("messages");
-                }}
+                eligibleForFree1yLicense={eligibleForFree1yLicense}
+                onOrderPack={handleOrderFromCatalogue}
+                onOpenFullscreen={(packCode) => handleOpenCatalogue(packCode)}
               />
             </div>
           )}
