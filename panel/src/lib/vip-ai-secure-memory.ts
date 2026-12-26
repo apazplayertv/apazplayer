@@ -3,7 +3,6 @@ import {
   ADULT_ADDON_CENTS,
   detectDefaultBouquetId,
   formatEurFromCents,
-  STREAMING_PLATFORMS,
   VIP_BOUQUETS,
 } from "@/lib/vip-catalog";
 
@@ -42,7 +41,6 @@ export function buildSecureVipAiMemory(params: {
     return `  * ${localizedName} (${b.id}): ${b.packagesCount} packages, ${b.vodCount} VOD categories${isDefault}`;
   });
 
-  const platformNames = STREAMING_PLATFORMS.map((p) => p.name).join(", ");
   const adultSummary = `1m +${formatEurFromCents(ADULT_ADDON_CENTS.sub_1m)}, 3m +${formatEurFromCents(ADULT_ADDON_CENTS.sub_3m)}, 6m +${formatEurFromCents(ADULT_ADDON_CENTS.sub_6m)}, 12m +${formatEurFromCents(ADULT_ADDON_CENTS.sub_12m)} (optional, PIN-protected)`;
 
   const defaultLabel = defaultBouquet
@@ -53,25 +51,6 @@ export function buildSecureVipAiMemory(params: {
   if (defaultBouquet) {
     const tagline = defaultBouquet.tagline[lang] || defaultBouquet.tagline.en || defaultBouquet.tagline.fr;
     if (tagline) defaultDetailLines.push(`  * Summary: ${tagline}`);
-    if (defaultBouquet.highlights.length > 0) {
-      defaultDetailLines.push(`  * Highlights: ${defaultBouquet.highlights.slice(0, 6).join(", ")}`);
-    }
-    if (defaultBouquet.localVodHighlights.length > 0) {
-      defaultDetailLines.push(
-        `  * VOD / Movies & Series highlights: ${defaultBouquet.localVodHighlights.slice(0, 5).join(", ")}`
-      );
-    }
-    if (defaultBouquet.channelGroups.length > 0) {
-      const groupSummary = defaultBouquet.channelGroups
-        .slice(0, 4)
-        .map((g) => {
-          const cat = g.category[lang] || g.category.en || g.category.fr;
-          const samples = g.channels.slice(0, 4).join(", ");
-          return `${cat}: ${samples}`;
-        })
-        .join(" | ");
-      defaultDetailLines.push(`  * Sample groups: ${groupSummary}`);
-    }
   }
 
   return [
@@ -80,9 +59,9 @@ export function buildSecureVipAiMemory(params: {
     ...defaultDetailLines,
     `- Worldwide coverage: ${VIP_BOUQUETS.length} regional catalogs available (full worldwide catalog, customizable to what the member wants):`,
     ...bouquetLines,
-    `- VOD & streaming universes referenced in the catalog: ${platformNames} (speak generally about wide VOD/cinema/series/sports/family/kids coverage without promising specific individual titles).`,
+    `- Content categories (keep chat discreet — do NOT cite TV channel brands or platform trademarks in chat): live TV & international channels, live sports & replays, movies & series VOD, documentaries, kids/family. Guide the member to open the Catalogue button / \"Pass VIP\" section right below the chat to browse the full catalog and order directly.`,
     `- Optional Adult (+18) add-on: ${adultSummary}.`,
-    "- Quality & flexibility: fast same-day activation 7/7, attentive human support that tailors playlists on request, 48h test available on request via the team, 1-Year / Lifetime licenses (unlimited playlists) and Lifetime includes a 1-month VIP Pass bonus on request.",
-    "- PRESENT MATCHED CATALOG FIRST: when the member asks about movies, channels, playlists, or \"what you got\", proactively lead with their MATCHED DEFAULT CATALOG above (name, package/VOD counts, and 2-3 highlights adapted to their language/region), then briefly note that other regional catalogs can be customized on request. Never dump the full list of all regions at once.",
+    "- Quality & flexibility: fast same-day activation 7/7, attentive human support that tailors playlists on request, 1-Year / Lifetime licenses (unlimited playlists) and Lifetime includes a 1-month VIP Pass bonus on request.",
+    "- PRESENT 3/6/12-MONTH OFFERS & CATALOG POINTER: when the member asks about movies, series, sports, channels, playlists, or \"what you got\", briefly confirm we cover that in their matched regional catalog (mention the catalog name + packages/VOD counts, NO specific brand/channel names), present the 3, 6 and 12-month VIP Pass offers from the verified facts (highlighting 6 and 12 months), and invite them to open the Catalogue / \"Pass VIP\" section right below to view everything and order directly. Never dump the full list of all regions at once.",
   ].join("\n");
 }

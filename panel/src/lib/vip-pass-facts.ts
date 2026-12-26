@@ -24,13 +24,13 @@ export function buildVipPassFacts(): string {
         : "  * Regular pricing is active (no temporary flash sale currently running).";
 
   const trialLine =
-    "  * 48-hour VIP Pass test: YES, available on request! If a member asks to try/test before buying (24h or 48h), warmly confirm we can activate a 48-hour VIP Pass test tailored to what they want to watch, ask briefly what type/region they'd like to test, and set should_escalate=true ONLY once the member explicitly asks or confirms they want to start the 48h test (never when you are merely mentioning it as an option, and never pretend you activated it yourself).";
+    "  * 48-hour VIP Pass test: STRICTLY ON EXPLICIT REQUEST ONLY. NEVER mention, suggest, or offer a 48h/24h test proactively! ONLY if the member explicitly asks to try or test before buying (e.g. \"can I test?\", \"essai\", \"tester\", \"prueba\"), warmly confirm we can activate a 48-hour VIP Pass test on request, and set should_escalate=true so our team activates it manually.";
 
   const lifetimeBonusLine =
     "  * ApazPlayer Licenses: 1-Year and Lifetime licenses unlock unlimited playlists on the device. BONUS: with a Lifetime license, we can include a 1-month VIP Pass on request (permanent offer).";
 
   const catalogLine =
-    "  * Catalogues: stay general and reassuring — we have multiple catalogues available covering the full worldwide catalogue, and we can customize/tailor the selection to each member's needs (see the verified session catalogue summary below when provided).";
+    "  * Catalogues (DISCREET CHAT RULE): DO NOT recite specific TV channel/network brand names or streaming trademarks in chat. Stay concise and general (e.g. live sports & replays, recent movies & series, local & international channels, documentaries, kids/family). Always direct the member to open the Catalogue / \"Pass VIP\" section right below the chat so they can inspect the full catalog visually and order directly.";
 
   return [
     "VERIFIED VIP PASS FACTS (the ONLY facts you may state about the VIP Passes & offers):",
