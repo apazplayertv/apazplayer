@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requirePanelUser } from "@/lib/auth";
 import { getClientIp } from "@/lib/rate-limit";
 import { getSupportPresenceConfig, setSupportPresenceConfig } from "@/lib/support-presence";
+import { translateToAllPanelLangs } from "@/lib/telegram-translate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,11 +65,17 @@ export async function PATCH(request: Request) {
   }
 
   try {
+    const customMessage = body.mode === "offline" ? (body.customMessage ?? null) : null;
+    const customMessageTranslations = customMessage
+      ? await translateToAllPanelLangs(customMessage).catch(() => null)
+      : null;
+
     const saved = await setSupportPresenceConfig({
       mode: body.mode,
       returnAt,
       reason: body.mode === "offline" ? (body.reason ?? null) : null,
-      customMessage: body.mode === "offline" ? (body.customMessage ?? null) : null,
+      customMessage,
+      customMessageTranslations,
       actorId: auth.profile.id,
       actorRole: auth.profile.role,
       ipAddress: getClientIp(request),

@@ -30,6 +30,43 @@ export function getLangDisplayName(code: string): string {
   return LANG_NAMES[clean] || clean.toUpperCase();
 }
 
+const PANEL_LANG_CODES = ["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"] as const;
+
+/**
+ * Translates a short admin status message into all 11 panel languages in a
+ * single fast JSON call. Returns `null` if OpenAI is unavailable or fails so
+ * callers can safely fall back to the original text.
+ */
+export async function translateToAllPanelLangs(
+  text: string
+): Promise<Record<string, string> | null> {
+  const clean = text.trim().slice(0, 200);
+  if (!clean) return null;
+
+  const result = await callOpenAiJson({
+    system: [
+      "You are a concise, natural customer-support translator.",
+      `Translate the user's short status message into ALL of these language codes: ${PANEL_LANG_CODES.join(", ")}.`,
+      "Return ONLY a JSON object whose keys are exactly those 11 language codes and whose values are natural, short, faithful translations.",
+      "Keep the tone polite and clear. Do not add quotes or extra commentary.",
+    ].join(" "),
+    user: clean,
+    maxTokens: 700,
+    timeoutMs: 8000,
+  });
+
+  if (!result) return null;
+
+  const translations: Record<string, string> = {};
+  for (const code of PANEL_LANG_CODES) {
+    const val = result[code];
+    if (typeof val === "string" && val.trim()) {
+      translations[code] = val.trim().slice(0, 260);
+    }
+  }
+  return Object.keys(translations).length > 0 ? translations : null;
+}
+
 async function callOpenAiJson(params: {
   system: string;
   user: string;

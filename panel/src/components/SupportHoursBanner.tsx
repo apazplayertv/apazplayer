@@ -402,13 +402,18 @@ export function SupportHoursBanner({
     return "";
   })();
 
+  const localizedCustomMessage =
+    status && status.effectiveState !== "online"
+      ? status.customMessageTranslations?.[lang] || status.customMessage
+      : null;
+
   const secondaryLine = (() => {
     if (!status || status.effectiveState === "online") return "";
-    if (status.customMessage && etaLine) {
-      return `${status.customMessage} · ${etaLine}`;
+    if (localizedCustomMessage && etaLine) {
+      return `${localizedCustomMessage} · ${etaLine}`;
     }
-    if (status.customMessage) {
-      return status.customMessage;
+    if (localizedCustomMessage) {
+      return localizedCustomMessage;
     }
     return etaLine || c.awayNoEtaText;
   })();

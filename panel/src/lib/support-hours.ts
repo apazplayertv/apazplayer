@@ -256,6 +256,8 @@ export interface SupportPresenceConfig {
   reason: SupportPresenceReason | null;
   /** Optional manual message written by admin when offline (e.g. "Je reviens dans 1h"). */
   customMessage: string | null;
+  /** Optional map of pre-translated versions of `customMessage` keyed by panel lang code. */
+  customMessageTranslations: Record<string, string> | null;
   /** ISO-8601 UTC timestamp of the last status change. */
   updatedAt: string | null;
 }
@@ -265,6 +267,7 @@ export const DEFAULT_SUPPORT_PRESENCE: SupportPresenceConfig = {
   returnAt: null,
   reason: null,
   customMessage: null,
+  customMessageTranslations: null,
   updatedAt: null,
 };
 
@@ -288,6 +291,7 @@ export interface EffectiveHumanSupportStatus extends HumanSupportStatus {
   isManualOverride: boolean;
   reason: SupportPresenceReason | null;
   customMessage: string | null;
+  customMessageTranslations: Record<string, string> | null;
   returnAt: string | null;
   returnTimeLabel: string | null;
   /** Rounded minutes until expected return (null if none, 0 if overdue/returning soon). */
@@ -330,6 +334,22 @@ export function resolveEffectiveSupportStatus(
     typeof config?.customMessage === "string" && config.customMessage.trim()
       ? config.customMessage.trim().slice(0, 200)
       : null;
+  let customMessageTranslations: Record<string, string> | null = null;
+  if (
+    customMessage &&
+    config?.customMessageTranslations &&
+    typeof config.customMessageTranslations === "object"
+  ) {
+    const cleaned: Record<string, string> = {};
+    for (const [k, v] of Object.entries(config.customMessageTranslations)) {
+      if (typeof v === "string" && v.trim()) {
+        cleaned[k.toLowerCase().trim()] = v.trim().slice(0, 260);
+      }
+    }
+    if (Object.keys(cleaned).length > 0) {
+      customMessageTranslations = cleaned;
+    }
+  }
 
   let parsedReturnDate: Date | null = null;
   if (typeof config?.returnAt === "string" && config.returnAt.trim()) {
@@ -359,6 +379,7 @@ export function resolveEffectiveSupportStatus(
       isManualOverride: rawMode === "online",
       reason: null,
       customMessage: null,
+      customMessageTranslations: null,
       returnAt: null,
       returnTimeLabel: null,
       minutesUntilReturn: null,
@@ -380,6 +401,7 @@ export function resolveEffectiveSupportStatus(
           isManualOverride: true,
           reason,
           customMessage,
+          customMessageTranslations,
           returnAt: parsedReturnDate.toISOString(),
           returnTimeLabel: formatTimeInZone(parsedReturnDate, base.timeZone, locale),
           minutesUntilReturn: Math.max(1, Math.ceil(diffMs / 60_000)),
@@ -397,6 +419,7 @@ export function resolveEffectiveSupportStatus(
         isManualOverride: true,
         reason,
         customMessage,
+        customMessageTranslations,
         returnAt: parsedReturnDate.toISOString(),
         returnTimeLabel: null,
         minutesUntilReturn: 0,
@@ -414,6 +437,7 @@ export function resolveEffectiveSupportStatus(
       isManualOverride: true,
       reason,
       customMessage,
+      customMessageTranslations,
       returnAt: null,
       returnTimeLabel: null,
       minutesUntilReturn: null,
@@ -431,6 +455,7 @@ export function resolveEffectiveSupportStatus(
     isManualOverride: false,
     reason: null,
     customMessage: null,
+    customMessageTranslations: null,
     returnAt: null,
     returnTimeLabel: null,
     minutesUntilReturn: null,

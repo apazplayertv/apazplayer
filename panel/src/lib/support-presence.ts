@@ -39,6 +39,24 @@ function normalizePresence(
     typeof meta.customMessage === "string" ? meta.customMessage.trim().slice(0, 200) : "";
   const customMessage = mode === "offline" && rawCustomMessage ? rawCustomMessage : null;
 
+  let customMessageTranslations: Record<string, string> | null = null;
+  if (
+    mode === "offline" &&
+    customMessage &&
+    meta.customMessageTranslations &&
+    typeof meta.customMessageTranslations === "object"
+  ) {
+    const cleaned: Record<string, string> = {};
+    for (const [k, v] of Object.entries(meta.customMessageTranslations as Record<string, unknown>)) {
+      if (typeof v === "string" && v.trim()) {
+        cleaned[k.toLowerCase().trim()] = v.trim().slice(0, 260);
+      }
+    }
+    if (Object.keys(cleaned).length > 0) {
+      customMessageTranslations = cleaned;
+    }
+  }
+
   let returnAt: string | null = null;
   if (mode === "offline" && typeof meta.returnAt === "string" && meta.returnAt.trim()) {
     const parsed = new Date(meta.returnAt);
@@ -52,6 +70,7 @@ function normalizePresence(
     returnAt,
     reason: mode === "offline" ? reason : null,
     customMessage,
+    customMessageTranslations,
     updatedAt: createdAt,
   };
 }
@@ -93,6 +112,7 @@ export async function setSupportPresenceConfig(params: {
   returnAt?: string | null;
   reason?: SupportPresenceReason | null;
   customMessage?: string | null;
+  customMessageTranslations?: Record<string, string> | null;
   actorId?: string | null;
   actorRole?: string | null;
   ipAddress?: string | null;
@@ -107,6 +127,10 @@ export async function setSupportPresenceConfig(params: {
   const rawCustomMessage =
     typeof params.customMessage === "string" ? params.customMessage.trim().slice(0, 200) : "";
   const customMessage = mode === "offline" && rawCustomMessage ? rawCustomMessage : null;
+  const customMessageTranslations =
+    mode === "offline" && customMessage && params.customMessageTranslations
+      ? params.customMessageTranslations
+      : null;
 
   let returnAt: string | null = null;
   if (mode === "offline" && params.returnAt) {
@@ -130,6 +154,7 @@ export async function setSupportPresenceConfig(params: {
         returnAt,
         reason,
         customMessage,
+        customMessageTranslations,
       },
       ip_address: params.ipAddress ?? null,
       created_at: nowIso,
@@ -146,6 +171,7 @@ export async function setSupportPresenceConfig(params: {
     returnAt,
     reason,
     customMessage,
+    customMessageTranslations,
     updatedAt: typeof data?.created_at === "string" ? data.created_at : nowIso,
   };
 }
