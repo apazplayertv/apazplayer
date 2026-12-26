@@ -14,6 +14,7 @@ import {
 } from "@/lib/telegram";
 import {
   consumePendingActionToken,
+  createPendingActionToken,
   executePendingTelegramAction,
   runTelegramAssistant,
   sendAssistantReply,
@@ -237,6 +238,79 @@ export async function POST(request: Request) {
     }
 
     const data = String(cq.data || "");
+
+    // Two-step confirmation for Stripe pre-auth reminder buttons (never expire prematurely)
+    if (data.startsWith("preauth:cap:") || data.startsWith("preauth:can:")) {
+      const isCapture = data.startsWith("preauth:cap:");
+      const paymentId = data.slice("preauth:cap:".length).trim();
+      if (!/^[0-9a-f-]{36}$/i.test(paymentId)) {
+        await answerTelegramCallbackQuery(cq.id, "Identifiant invalide.", true);
+        return NextResponse.json({ ok: true });
+      }
+      const { data: payment } = await admin
+        .from("payments")
+        .select("id, status, amount_cents, currency, metadata")
+        .eq("id", paymentId)
+        .maybeSingle();
+      if (!payment) {
+        await answerTelegramCallbackQuery(cq.id, "Commande introuvable.", true);
+        return NextResponse.json({ ok: true });
+      }
+      if (payment.status !== "pending") {
+        await answerTelegramCallbackQuery(
+          cq.id,
+          payment.status === "completed" ? "Déjà encaissé." : `Statut : ${payment.status}`,
+          true
+        );
+        return NextResponse.json({ ok: true });
+      }
+
+      const meta = (payment.metadata || {}) as Record<string, unknown>;
+      const orderCode =
+        typeof meta.order_ticket_code === "string" && meta.order_ticket_code
+          ? meta.order_ticket_code
+          : payment.id.slice(0, 8).toUpperCase();
+      const amountStr = formatEur(Number(payment.amount_cents || 0));
+
+      const { confirmData, cancelData } = await createPendingActionToken(
+        admin,
+        isCapture
+          ? {
+              kind: "stripe_capture",
+              paymentId: payment.id,
+              orderCode,
+              amountStr,
+              label: `Encaisser ${orderCode} (${amountStr})`,
+            }
+          : {
+              kind: "stripe_cancel_auth",
+              paymentId: payment.id,
+              orderCode,
+              amountStr,
+              label: `Annuler empreinte ${orderCode} (${amountStr})`,
+            }
+      );
+
+      await answerTelegramCallbackQuery(cq.id, "Confirme ton action ci-dessous.");
+      await sendTelegramText({
+        text: isCapture
+          ? `⚠️ <b>Confirmer l'encaissement Stripe ?</b>\n\nCommande : <code>${escapeTelegramHtml(orderCode)}</code>\nMontant : <b>${escapeTelegramHtml(amountStr)}</b>\n\nLe paiement sera capturé et la livraison déclenchée.`
+          : `⚠️ <b>Confirmer l'annulation de l'empreinte ?</b>\n\nCommande : <code>${escapeTelegramHtml(orderCode)}</code>\nMontant : <b>${escapeTelegramHtml(amountStr)}</b>\n\nLa réserve sur la carte sera libérée sans débit.`,
+        buttons: [
+          [
+            {
+              text: isCapture ? "✅ Oui, encaisser" : "✅ Oui, annuler l'empreinte",
+              callback_data: confirmData,
+            },
+            { text: "↩️ Retour", callback_data: cancelData },
+          ],
+        ],
+        replyToMessageId: cq.message?.message_id,
+        silent: false,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
     const consumed = await consumePendingActionToken(admin, data);
     if (consumed.error || !consumed.action) {
       await answerTelegramCallbackQuery(cq.id, consumed.error || "Action invalide.", true);

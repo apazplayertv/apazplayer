@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { sendAdminTelegramAlert } from "./telegram";
+import { escapeTelegramHtml, sendTelegramText } from "./telegram";
 
 const AUTH_VALIDITY_HOURS = 7 * 24; // Stripe manual-capture authorizations expire after 7 days (168h)
 
@@ -92,24 +92,33 @@ export async function processPreAuthExpiryReminders(
     const isUrgent = tier === "12h";
 
     try {
-      const sent = await sendAdminTelegramAlert({
-        title: isUrgent
-          ? `🚨 URGENT — EMPREINTE EXPIRE DANS ~${hoursRounded}H · ${orderCode}`
-          : `⏰ RELANCE — EMPREINTE PASS VIP (${hoursRounded}H RESTANTES) · ${orderCode}`,
-        lines: [
-          `Offre : ${packLabel}`,
-          `Montant réservé : ${amountStr}`,
-          `Client : ${contactName || "Non renseigné"}`,
-          contactPhone ? `Téléphone : ${contactPhone}` : null,
-          contactEmail ? `E-mail : ${contactEmail}` : null,
-          mac ? `MAC : ${mac}` : null,
-          "",
-          isUrgent
-            ? "Dernier rappel avant l'expiration automatique Stripe (7 jours). Valide ou annule dès maintenant."
-            : "Cette pré-autorisation Stripe arrive bientôt à expiration (7 jours). Pense à la valider ou l'annuler.",
+      const title = isUrgent
+        ? `🚨 URGENT — EMPREINTE EXPIRE DANS ~${hoursRounded}H · ${orderCode}`
+        : `⏰ RELANCE — EMPREINTE PASS VIP (${hoursRounded}H RESTANTES) · ${orderCode}`;
+      const bodyLines = [
+        `Offre : ${packLabel}`,
+        `Montant réservé : ${amountStr}`,
+        `Client : ${contactName || "Non renseigné"}`,
+        contactPhone ? `Téléphone : ${contactPhone}` : null,
+        contactEmail ? `E-mail : ${contactEmail}` : null,
+        mac ? `MAC : ${mac}` : null,
+        "",
+        isUrgent
+          ? "Dernier rappel avant l'expiration automatique Stripe (7 jours). Valide ou annule dès maintenant."
+          : "Cette pré-autorisation Stripe arrive bientôt à expiration (7 jours). Pense à la valider ou l'annuler.",
+      ]
+        .filter((l): l is string => typeof l === "string" && l.length > 0)
+        .map((l) => escapeTelegramHtml(l));
+
+      const sent = await sendTelegramText({
+        text: `<b>${escapeTelegramHtml(title)}</b>\n\n${bodyLines.join("\n")}`,
+        buttons: [
+          [
+            { text: "✅ Encaisser", callback_data: `preauth:cap:${row.id}` },
+            { text: "❌ Annuler l'empreinte", callback_data: `preauth:can:${row.id}` },
+          ],
+          [{ text: "Ouvrir le panel Admin", url: "https://panel.apazplayer.com/admin" }],
         ],
-        ctaLabel: "Valider dans le panel Admin",
-        ctaUrl: "https://panel.apazplayer.com/admin",
         silent: false,
       });
 

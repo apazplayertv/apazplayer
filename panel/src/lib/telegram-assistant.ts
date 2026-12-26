@@ -1,6 +1,13 @@
 import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { collectDailyReportStats } from "./daily-telegram-report";
+import { fulfillCompletedPayment } from "./payments/fulfillment";
+import {
+  cancelStripePaymentIntent,
+  captureStripePaymentIntent,
+  getStripe,
+  isStripeConfigured,
+} from "./payments/stripe";
 import {
   downloadTelegramFile,
   escapeTelegramHtml,
@@ -172,6 +179,22 @@ export type PendingTelegramAction =
       deviceId: string;
       mac: string;
       note: string;
+      label: string;
+      exp: number;
+    }
+  | {
+      kind: "stripe_capture";
+      paymentId: string;
+      orderCode: string;
+      amountStr: string;
+      label: string;
+      exp: number;
+    }
+  | {
+      kind: "stripe_cancel_auth";
+      paymentId: string;
+      orderCode: string;
+      amountStr: string;
       label: string;
       exp: number;
     };
@@ -379,6 +402,207 @@ export async function executePendingTelegramAction(
       ok: true,
       summary: `✅ Note ajoutée à <code>${escapeTelegramHtml(action.mac)}</code> : ${escapeTelegramHtml(action.note)}`,
     };
+  }
+
+  if (action.kind === "stripe_capture") {
+    if (!isStripeConfigured()) {
+      return { ok: false, summary: "⚠️ Stripe n'est pas configuré." };
+    }
+    const { data: payment } = await admin
+      .from("payments")
+      .select("*")
+      .eq("id", action.paymentId)
+      .maybeSingle();
+    if (!payment) return { ok: false, summary: "Paiement introuvable." };
+    if (payment.status === "completed") {
+      return { ok: true, summary: `ℹ️ Paiement <b>${escapeTelegramHtml(action.orderCode)}</b> déjà encaissé.` };
+    }
+    if (payment.status === "cancelled") {
+      return { ok: false, summary: `⚠️ Empreinte <b>${escapeTelegramHtml(action.orderCode)}</b> déjà annulée.` };
+    }
+
+    const meta = (payment.metadata || {}) as Record<string, unknown>;
+    let piId =
+      typeof meta.stripe_payment_intent_id === "string" && meta.stripe_payment_intent_id.trim()
+        ? meta.stripe_payment_intent_id.trim()
+        : null;
+    if (!piId && typeof payment.provider_order_id === "string" && payment.provider_order_id.startsWith("cs_")) {
+      try {
+        const session = await getStripe().checkout.sessions.retrieve(payment.provider_order_id);
+        piId =
+          typeof session.payment_intent === "string"
+            ? session.payment_intent
+            : session.payment_intent?.id || null;
+      } catch (err) {
+        console.error("[telegram/capture] session lookup failed:", err);
+      }
+    }
+    if (!piId) {
+      return { ok: false, summary: "Empreinte Stripe (PaymentIntent) introuvable." };
+    }
+
+    try {
+      const pi = await getStripe().paymentIntents.retrieve(piId);
+      if (pi.status === "requires_capture") {
+        await captureStripePaymentIntent(piId);
+      } else if (pi.status !== "succeeded") {
+        return { ok: false, summary: `⚠️ Statut Stripe invalide : <code>${escapeTelegramHtml(pi.status)}</code>` };
+      }
+
+      await admin
+        .from("payments")
+        .update({
+          metadata: {
+            ...meta,
+            stripe_payment_intent_id: piId,
+            stripe_auth_status: "captured",
+            stripe_captured_at: now.toISOString(),
+            stripe_captured_by: "telegram_admin",
+          },
+        })
+        .eq("id", payment.id);
+
+      await fulfillCompletedPayment({
+        paymentId: payment.id,
+        providerEventId: `telegram_capture_${piId}`,
+        customerEmail: payment.customer_email,
+      });
+
+      await admin.from("audit_logs").insert({
+        actor_role: "telegram_admin",
+        action: "admin.stripe.capture",
+        target_type: "payment",
+        target_id: payment.id,
+        metadata: {
+          stripe_payment_intent_id: piId,
+          tracking_code: meta.order_ticket_code || null,
+          amount_cents: payment.amount_cents,
+          source: "telegram",
+        },
+      });
+
+      return {
+        ok: true,
+        summary: `✅ Paiement <b>${escapeTelegramHtml(action.orderCode)}</b> (${escapeTelegramHtml(action.amountStr)}) encaissé sur Stripe !`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        summary: `⚠️ Échec capture Stripe : ${escapeTelegramHtml((err as Error).message || "erreur")}`,
+      };
+    }
+  }
+
+  if (action.kind === "stripe_cancel_auth") {
+    if (!isStripeConfigured()) {
+      return { ok: false, summary: "⚠️ Stripe n'est pas configuré." };
+    }
+    const { data: payment } = await admin
+      .from("payments")
+      .select("*")
+      .eq("id", action.paymentId)
+      .maybeSingle();
+    if (!payment) return { ok: false, summary: "Paiement introuvable." };
+    if (payment.status === "completed") {
+      return { ok: false, summary: `⚠️ Paiement <b>${escapeTelegramHtml(action.orderCode)}</b> déjà encaissé.` };
+    }
+    if (payment.status === "cancelled") {
+      return { ok: true, summary: `ℹ️ Empreinte <b>${escapeTelegramHtml(action.orderCode)}</b> déjà annulée.` };
+    }
+
+    const meta = (payment.metadata || {}) as Record<string, unknown>;
+    let piId =
+      typeof meta.stripe_payment_intent_id === "string" && meta.stripe_payment_intent_id.trim()
+        ? meta.stripe_payment_intent_id.trim()
+        : null;
+    if (!piId && typeof payment.provider_order_id === "string" && payment.provider_order_id.startsWith("cs_")) {
+      try {
+        const session = await getStripe().checkout.sessions.retrieve(payment.provider_order_id);
+        piId =
+          typeof session.payment_intent === "string"
+            ? session.payment_intent
+            : session.payment_intent?.id || null;
+      } catch (err) {
+        console.error("[telegram/cancel-auth] session lookup failed:", err);
+      }
+    }
+
+    try {
+      if (piId) {
+        const pi = await getStripe().paymentIntents.retrieve(piId);
+        if (
+          pi.status === "requires_capture" ||
+          pi.status === "requires_payment_method" ||
+          pi.status === "requires_confirmation"
+        ) {
+          await cancelStripePaymentIntent(piId);
+        }
+      }
+
+      const cancelledAt = now.toISOString();
+      await admin
+        .from("payments")
+        .update({
+          status: "cancelled",
+          metadata: {
+            ...meta,
+            stripe_payment_intent_id: piId,
+            stripe_auth_status: "cancelled",
+            stripe_cancelled_at: cancelledAt,
+            stripe_cancelled_by: "telegram_admin",
+          },
+        })
+        .eq("id", payment.id);
+
+      const orderCode =
+        typeof meta.order_ticket_code === "string" ? meta.order_ticket_code.trim() : null;
+      if (orderCode) {
+        const { data: ticket } = await admin
+          .from("support_tickets")
+          .select("id")
+          .eq("ticket_code", orderCode)
+          .maybeSingle();
+        if (ticket?.id) {
+          await admin.from("support_messages").insert({
+            ticket_id: ticket.id,
+            sender: "admin",
+            body: "❌ Empreinte Stripe annulée manuellement par l'équipe. Aucun montant n'a été débité sur votre carte.",
+          });
+          await admin
+            .from("support_tickets")
+            .update({
+              status: "resolved",
+              unread_by_admin: false,
+              unread_by_user: true,
+              updated_at: cancelledAt,
+            })
+            .eq("id", ticket.id);
+        }
+      }
+
+      await admin.from("audit_logs").insert({
+        actor_role: "telegram_admin",
+        action: "admin.stripe.cancel_auth",
+        target_type: "payment",
+        target_id: payment.id,
+        metadata: {
+          stripe_payment_intent_id: piId,
+          tracking_code: orderCode,
+          amount_cents: payment.amount_cents,
+          source: "telegram",
+        },
+      });
+
+      return {
+        ok: true,
+        summary: `❌ Empreinte <b>${escapeTelegramHtml(action.orderCode)}</b> (${escapeTelegramHtml(action.amountStr)}) annulée sur Stripe (aucun débit).`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        summary: `⚠️ Échec annulation Stripe : ${escapeTelegramHtml((err as Error).message || "erreur")}`,
+      };
+    }
   }
 
   return { ok: false, summary: "Type d'action non supporté." };
