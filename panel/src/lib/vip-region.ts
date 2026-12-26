@@ -42,16 +42,9 @@ export function normalizeCountryCodes(raw: unknown): string[] {
   }
   return Array.from(seen).sort();
 }
-const DEFAULT_ALLOWED_IPS = [
-  "81.65.167.41",
-  "2a02:8434:b2c0:fa01:2d04:7e9e:ea00:cd2a",
-];
-const DEFAULT_ALLOWED_MACS = [
-  "96:C4:39:9D:84:75",
-];
-const DEFAULT_ALLOWED_CODES = [
-  "APZ-YRH9FX",
-];
+const DEFAULT_ALLOWED_IPS: string[] = [];
+const DEFAULT_ALLOWED_MACS: string[] = [];
+const DEFAULT_ALLOWED_CODES: string[] = [];
 
 function normalizeIp(raw: string): string {
   let ip = raw.trim().toLowerCase();
