@@ -49,14 +49,40 @@ export function buildSecureVipAiMemory(params: {
     ? `${defaultBouquet.name[lang] || defaultBouquet.name.en || defaultBouquet.name.fr} (${defaultBouquet.packagesCount} packages, ${defaultBouquet.vodCount} VOD categories)`
     : "worldwide";
 
+  const defaultDetailLines: string[] = [];
+  if (defaultBouquet) {
+    const tagline = defaultBouquet.tagline[lang] || defaultBouquet.tagline.en || defaultBouquet.tagline.fr;
+    if (tagline) defaultDetailLines.push(`  * Summary: ${tagline}`);
+    if (defaultBouquet.highlights.length > 0) {
+      defaultDetailLines.push(`  * Highlights: ${defaultBouquet.highlights.slice(0, 6).join(", ")}`);
+    }
+    if (defaultBouquet.localVodHighlights.length > 0) {
+      defaultDetailLines.push(
+        `  * VOD / Movies & Series highlights: ${defaultBouquet.localVodHighlights.slice(0, 5).join(", ")}`
+      );
+    }
+    if (defaultBouquet.channelGroups.length > 0) {
+      const groupSummary = defaultBouquet.channelGroups
+        .slice(0, 4)
+        .map((g) => {
+          const cat = g.category[lang] || g.category.en || g.category.fr;
+          const samples = g.channels.slice(0, 4).join(", ");
+          return `${cat}: ${samples}`;
+        })
+        .join(" | ");
+      defaultDetailLines.push(`  * Sample groups: ${groupSummary}`);
+    }
+  }
+
   return [
     "SECURE VERIFIED-MEMBER CATALOG MEMORY (CONFIDENTIAL — only for this verified session):",
-    `- Member's session locale/region: lang=${lang}${cc ? `, country=${cc.toUpperCase()}` : ""} -> default catalog shown to this member: ${defaultLabel}.`,
+    `- Member's session locale/region: lang=${lang}${cc ? `, country=${cc.toUpperCase()}` : ""} -> MATCHED DEFAULT CATALOG: ${defaultLabel}.`,
+    ...defaultDetailLines,
     `- Worldwide coverage: ${VIP_BOUQUETS.length} regional catalogs available (full worldwide catalog, customizable to what the member wants):`,
     ...bouquetLines,
     `- VOD & streaming universes referenced in the catalog: ${platformNames} (speak generally about wide VOD/cinema/series/sports/family/kids coverage without promising specific individual titles).`,
     `- Optional Adult (+18) add-on: ${adultSummary}.`,
     "- Quality & flexibility: fast same-day activation 7/7, attentive human support that tailors playlists on request, 48h test available on request via the team, 1-Year / Lifetime licenses (unlimited playlists) and Lifetime includes a 1-month VIP Pass bonus on request.",
-    "- Keep it concise & general: never dump this full list at the member! Just mention what matches their question or region naturally in 1-2 short sentences.",
+    "- PRESENT MATCHED CATALOG FIRST: when the member asks about movies, channels, playlists, or \"what you got\", proactively lead with their MATCHED DEFAULT CATALOG above (name, package/VOD counts, and 2-3 highlights adapted to their language/region), then briefly note that other regional catalogs can be customized on request. Never dump the full list of all regions at once.",
   ].join("\n");
 }

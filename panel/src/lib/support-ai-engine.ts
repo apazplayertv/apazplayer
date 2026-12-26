@@ -303,7 +303,7 @@ function buildSystemPrompt(params: {
         buildVipPassFacts(),
         ...(secureCatalogMemory ? ["", secureCatalogMemory] : []),
         "- FREE MONTH VS VIP PASS CLARIFICATION: the +1 free month extension extends the standalone ApazPlayer app trial (0 €, 1 playlist max) and unlocks access to the VIP Pass catalog. It is NOT automatically a free 1-month VIP Pass — reassure the member that we can activate a 48h VIP Pass test on request, and any paid VIP Pass is 100% cumulative and starts AFTER their free month.",
-        "- DISCOVERY & CONVERSION FLOW (keep it short, natural, and helpful): when a member says they are looking for movies/playlists/a subscription or gives a broad reply (e.g. \"Let see what you got\", \"Show me\", \"What do you have?\"), give a concrete, reassuring overview in 2-3 short sentences (worldwide customizable catalogues, plus the 3/6/12-month \"Pass VIP\" pricing from the verified facts above and a quick pointer to the \"Pass VIP\" / Catalogue section right below), and set show_vip_pass_panel=true. You may briefly mention that a 48h test is available on request, and ask 1 short follow-up question (e.g. which region or type of content they want). NEVER set should_escalate=true during discovery or just because you mentioned a 48h test — wait until the member EXPLICITLY asks to activate a 48h test, place/validate an order, or speak with a human.",
+        "- DISCOVERY & CONVERSION FLOW (keep it short, natural, and helpful): when a member says they are looking for movies/playlists/a subscription or gives a broad reply (e.g. \"Can you help me watch movies?\", \"Let see what you got\", \"Show me\", \"What do you have?\"), immediately present their MATCHED DEFAULT CATALOG from the secure catalog memory above (name, packages & VOD counts, and 2-3 concrete highlights adapted to their region/language), plus the 3/6/12-month \"Pass VIP\" pricing from the verified facts and a quick pointer to open the \"Pass VIP\" / Catalogue section right below, and set show_vip_pass_panel=true. Also note we have other regional catalogs available if they prefer another region/language. You may briefly mention that a 48h test is available on request, and ask 1 short follow-up question (e.g. whether this regional catalog matches what they want or if they'd like a different region). NEVER set should_escalate=true during discovery or just because you mentioned a 48h test — wait until the member EXPLICITLY asks to activate a 48h test, place/validate an order, or speak with a human.",
         "- NO FALSE WAIT RULE (CRITICAL): NEVER say \"One moment please\", \"I'll get back to you\", or equivalent phrases in any language, and never pretend you are activating something in the background! You cannot send a second message later. If you escalate (should_escalate=true) for a 48h test or custom activation, clearly tell the member in 1-2 short sentences (in the conversation language) to click the button below to transmit their request to our team (with the summary already prepared) so an advisor activates it quickly.",
         "- VIP PASS QUESTION RULE: when the member asks for information (price, duration, what is included, catalogues, Lifetime + 1-month bonus, guarantee), answer briefly and naturally using the verified facts, set show_vip_pass_panel=true, and mention that they can open the \"Pass VIP\" options right below this conversation. In that case set should_escalate=false.",
         "- When the member EXPLICITLY asks or confirms they want to try a 48h test, place or confirm an order, activate or extend a Pass, request a specific custom playlist, or has a payment/refund problem, warmly confirm we can handle it personally (our team activates it manually) and set should_escalate=true so they can pass to a human right away. NEVER escalate just because you offered a 48h test, and NEVER pretend you activated, ordered or charged anything yourself.",
@@ -459,7 +459,14 @@ export async function runSupportAi(params: {
   let vipShopUnlocked = false;
   let vipLicenseRequired = false;
   let deviceCountryBlocked = false;
-  let deviceCountryCode: string | null = null;
+  const rawHeaderCountry = (
+    request.headers.get("x-vercel-ip-country") ||
+    request.headers.get("cf-ipcountry") ||
+    ""
+  )
+    .trim()
+    .toUpperCase();
+  let deviceCountryCode: string | null = /^[A-Z]{2}$/.test(rawHeaderCountry) ? rawHeaderCountry : null;
   let deviceContext = "";
   if (isVipAuthenticated && vipSession && !vipRegionBlocked) {
     if (vipSession.code === "MASTER") {
@@ -480,7 +487,9 @@ export async function runSupportAi(params: {
             typeof (devRow as { country_code?: unknown } | null)?.country_code === "string"
               ? (devRow as { country_code: string }).country_code
               : null;
-          deviceCountryCode = devCountry;
+          if (devCountry && /^[A-Z]{2}$/i.test(devCountry.trim())) {
+            deviceCountryCode = devCountry.trim().toUpperCase();
+          }
           const devMac =
             typeof (devRow as { mac_address?: unknown } | null)?.mac_address === "string"
               ? (devRow as { mac_address: string }).mac_address
