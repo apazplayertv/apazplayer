@@ -6882,49 +6882,49 @@ export function MemberMessagesTab({
     lang === "en"
       ? {
           title: "How can we reply to you?",
-          sub: "Leave your email or WhatsApp number so you don't miss our reply.",
+          sub: "Optional — leave your email or WhatsApp to be notified of our reply.",
           emailPh: "Email (e.g. name@email.com)",
           phonePh: "WhatsApp / Phone (e.g. +33 6…)",
-          err: "Please enter your email or WhatsApp number so we can reply to you.",
+          err: "",
         }
       : lang === "es"
       ? {
           title: "¿Dónde podemos responderte?",
-          sub: "Indica tu e-mail o WhatsApp para no perderte nuestra respuesta.",
+          sub: "Opcional — indica tu e-mail o WhatsApp para recibir aviso de nuestra respuesta.",
           emailPh: "E-mail (ej. nombre@correo.com)",
           phonePh: "WhatsApp / Teléfono (ej. +34…)",
-          err: "Indica tu e-mail o número de WhatsApp para recibir nuestra respuesta.",
+          err: "",
         }
       : lang === "pt"
       ? {
           title: "Onde podemos responder?",
-          sub: "Informe seu e-mail ou WhatsApp para não perder nossa resposta.",
+          sub: "Opcional — informe seu e-mail ou WhatsApp para ser avisado da nossa resposta.",
           emailPh: "E-mail (ex. nome@email.com)",
           phonePh: "WhatsApp / Telefone (ex. +351…)",
-          err: "Informe seu e-mail ou número de WhatsApp para receber nossa resposta.",
+          err: "",
         }
       : lang === "ar"
       ? {
           title: "كيف يمكننا الرد عليك؟",
-          sub: "أدخل بريدك الإلكتروني أو رقم واتساب حتى لا يفوتك ردنا.",
+          sub: "اختياري — أدخل بريدك الإلكتروني أو رقم واتساب ليصلك تنبيه عند ردنا.",
           emailPh: "البريد الإلكتروني (name@email.com)",
           phonePh: "واتساب / الهاتف (+212 / +33…)",
-          err: "يرجى إدخال بريدك الإلكتروني أو رقم واتساب لتلقي ردنا.",
+          err: "",
         }
       : lang === "ja"
       ? {
           title: "返信先をご入力ください",
-          sub: "返信を見逃さないよう、メールアドレスまたはWhatsApp番号をご入力ください。",
+          sub: "任意 — 返信通知を受け取る場合はメールアドレスまたはWhatsApp番号をご入力ください。",
           emailPh: "メールアドレス",
           phonePh: "WhatsApp / 電話番号",
-          err: "返信を受け取るため、メールアドレスまたは電話番号をご入力ください。",
+          err: "",
         }
       : {
           title: "Où pouvons-nous vous répondre ?",
-          sub: "Laissez votre e-mail ou numéro WhatsApp pour ne pas manquer notre réponse.",
+          sub: "Facultatif — laissez votre e-mail ou numéro WhatsApp pour être prévenu de notre réponse.",
           emailPh: "E-mail (ex. prenom@mail.com)",
           phonePh: "WhatsApp / Téléphone (ex. +33 6…)",
-          err: "Indiquez votre e-mail ou numéro WhatsApp pour recevoir notre réponse.",
+          err: "",
         };
 
   function insertIntoBody(addition: string, addSpace = false) {
@@ -6982,10 +6982,6 @@ export function MemberMessagesTab({
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
     const phoneDigits = cleanPhone.replace(/[^\d]/g, "");
     const phoneOk = phoneDigits.length >= 8 && !/^(\d)\1+$/.test(phoneDigits);
-    if (!contactSavedLocal && !emailOk && !phoneOk) {
-      setError(contactReqCopy.err);
-      return;
-    }
     const autoSubject =
       subject.trim() ||
       (cleanBody

@@ -620,16 +620,6 @@ export async function POST(request: Request) {
   const effectiveEmail = fallbackEmail;
   const effectivePhone = validPhone || existingContact.phone;
 
-  if (!effectiveEmail && !effectivePhone) {
-    return NextResponse.json(
-      {
-        error: "Veuillez renseigner votre adresse e-mail ou votre numéro WhatsApp pour recevoir notre réponse.",
-        code: "CONTACT_REQUIRED",
-      },
-      { status: 400 }
-    );
-  }
-
   // Persist newly provided contact details on the member's device profile
   const isBrandNewEmail =
     Boolean(validEmail) &&
