@@ -6882,48 +6882,42 @@ export function MemberMessagesTab({
     lang === "en"
       ? {
           title: "How can we reply to you?",
-          sub: "Optional — leave your email or WhatsApp to be notified of our reply.",
+          sub: "Optional — leave your email to be notified of our reply.",
           emailPh: "Email (e.g. name@email.com)",
-          phonePh: "WhatsApp / Phone (e.g. +33 6…)",
           err: "",
         }
       : lang === "es"
       ? {
           title: "¿Dónde podemos responderte?",
-          sub: "Opcional — indica tu e-mail o WhatsApp para recibir aviso de nuestra respuesta.",
+          sub: "Opcional — indica tu e-mail para recibir aviso de nuestra respuesta.",
           emailPh: "E-mail (ej. nombre@correo.com)",
-          phonePh: "WhatsApp / Teléfono (ej. +34…)",
           err: "",
         }
       : lang === "pt"
       ? {
           title: "Onde podemos responder?",
-          sub: "Opcional — informe seu e-mail ou WhatsApp para ser avisado da nossa resposta.",
+          sub: "Opcional — informe seu e-mail para ser avisado da nossa resposta.",
           emailPh: "E-mail (ex. nome@email.com)",
-          phonePh: "WhatsApp / Telefone (ex. +351…)",
           err: "",
         }
       : lang === "ar"
       ? {
           title: "كيف يمكننا الرد عليك؟",
-          sub: "اختياري — أدخل بريدك الإلكتروني أو رقم واتساب ليصلك تنبيه عند ردنا.",
+          sub: "اختياري — أدخل بريدك الإلكتروني ليصلك تنبيه عند ردنا.",
           emailPh: "البريد الإلكتروني (name@email.com)",
-          phonePh: "واتساب / الهاتف (+212 / +33…)",
           err: "",
         }
       : lang === "ja"
       ? {
           title: "返信先をご入力ください",
-          sub: "任意 — 返信通知を受け取る場合はメールアドレスまたはWhatsApp番号をご入力ください。",
+          sub: "任意 — 返信通知を受け取る場合はメールアドレスをご入力ください。",
           emailPh: "メールアドレス",
-          phonePh: "WhatsApp / 電話番号",
           err: "",
         }
       : {
           title: "Où pouvons-nous vous répondre ?",
-          sub: "Facultatif — laissez votre e-mail ou numéro WhatsApp pour être prévenu de notre réponse.",
+          sub: "Facultatif — laissez votre e-mail pour être prévenu de notre réponse.",
           emailPh: "E-mail (ex. prenom@mail.com)",
-          phonePh: "WhatsApp / Téléphone (ex. +33 6…)",
           err: "",
         };
 
@@ -7725,19 +7719,12 @@ export function MemberMessagesTab({
                       </div>
                       <p className="mt-0.5 text-[11px] text-[#9db4d2]">{contactReqCopy.sub}</p>
                     </div>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div>
                       <input
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder={contactReqCopy.emailPh}
-                        className="w-full rounded-xl border border-white/15 bg-black/35 px-3.5 py-2.5 text-sm text-white placeholder:text-[#6e7e99] outline-none transition focus:border-[#7dede5]/50 sm:text-xs"
-                      />
-                      <input
-                        type="tel"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder={contactReqCopy.phonePh}
                         className="w-full rounded-xl border border-white/15 bg-black/35 px-3.5 py-2.5 text-sm text-white placeholder:text-[#6e7e99] outline-none transition focus:border-[#7dede5]/50 sm:text-xs"
                       />
                     </div>
