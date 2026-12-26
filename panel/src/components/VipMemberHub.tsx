@@ -7493,8 +7493,8 @@ export function MemberMessagesTab({
               }}
               className={`mb-1 flex w-full items-center justify-center gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-semibold transition active:scale-[0.99] ${
                 showNew
-                  ? "border-[#7dede5]/40 bg-[#7dede5]/10 text-[#7dede5]"
-                  : "border-white/[0.10] bg-white/[0.04] text-[#e6edf7] hover:border-white/20 hover:bg-white/[0.08]"
+                  ? "border-[#7dede5]/70 bg-[#7dede5]/22 text-[#e8ffff] shadow-[0_0_20px_-6px_rgba(125,237,229,0.55)]"
+                  : "border-[#7dede5]/45 bg-[#7dede5]/15 text-[#c8f4ff] shadow-[0_0_18px_-6px_rgba(125,237,229,0.45)] hover:border-[#7dede5]/70 hover:bg-[#7dede5]/25 hover:text-white"
               }`}
             >
               <Plus className="h-3.5 w-3.5 shrink-0" />
