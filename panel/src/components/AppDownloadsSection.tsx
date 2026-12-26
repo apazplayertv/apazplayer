@@ -564,11 +564,13 @@ export function AppDownloadsSection({
   resellerMode = false,
   collapsible = false,
   defaultOpen = true,
+  compactTrigger = false,
 }: {
   lang?: PanelLang;
   resellerMode?: boolean;
   collapsible?: boolean;
   defaultOpen?: boolean;
+  compactTrigger?: boolean;
 }) {
   const c = COPY[lang] || COPY.fr;
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -596,6 +598,31 @@ export function AppDownloadsSection({
   }
 
   if (collapsible && !open) {
+    if (compactTrigger) {
+      return (
+        <section id="apaz-downloads-section" className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(true);
+              trackVipEvent({
+                event_name: "downloads_section_open",
+                category: "download",
+                label: resellerMode ? "reseller_compact" : "vip_compact",
+              });
+            }}
+            aria-expanded={false}
+            aria-label={c.title}
+            className="group inline-flex items-center gap-2 rounded-full border border-white/[0.10] bg-white/[0.03] px-4 py-2 text-xs font-medium text-[#d8e3f4] backdrop-blur-2xl transition duration-200 hover:border-white/22 hover:bg-white/[0.065] hover:text-white active:scale-[0.98]"
+          >
+            <Download className="h-3.5 w-3.5 shrink-0 text-[#7dede5] transition-transform duration-200 group-hover:translate-y-0.5" />
+            <span>{c.title}</span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#7e8ea8] transition duration-200 group-hover:text-white/90" />
+          </button>
+        </section>
+      );
+    }
+
     return (
       <section id="apaz-downloads-section">
         <button
