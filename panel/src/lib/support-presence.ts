@@ -28,12 +28,16 @@ function normalizePresence(
   const mode: SupportPresenceMode =
     typeof meta.mode === "string" && VALID_MODES.has(meta.mode as SupportPresenceMode)
       ? (meta.mode as SupportPresenceMode)
-      : "auto";
+      : "online";
 
   const reason: SupportPresenceReason | null =
     typeof meta.reason === "string" && VALID_REASONS.has(meta.reason as SupportPresenceReason)
       ? (meta.reason as SupportPresenceReason)
       : null;
+
+  const rawCustomMessage =
+    typeof meta.customMessage === "string" ? meta.customMessage.trim().slice(0, 200) : "";
+  const customMessage = mode === "offline" && rawCustomMessage ? rawCustomMessage : null;
 
   let returnAt: string | null = null;
   if (mode === "offline" && typeof meta.returnAt === "string" && meta.returnAt.trim()) {
@@ -44,9 +48,10 @@ function normalizePresence(
   }
 
   return {
-    mode,
+    mode: mode === "auto" ? "online" : mode,
     returnAt,
     reason: mode === "offline" ? reason : null,
+    customMessage,
     updatedAt: createdAt,
   };
 }
@@ -87,17 +92,21 @@ export async function setSupportPresenceConfig(params: {
   mode: SupportPresenceMode;
   returnAt?: string | null;
   reason?: SupportPresenceReason | null;
+  customMessage?: string | null;
   actorId?: string | null;
   actorRole?: string | null;
   ipAddress?: string | null;
   adminClient?: SupabaseClient;
 }): Promise<SupportPresenceConfig> {
   const admin = params.adminClient ?? createSupabaseAdmin();
-  const mode: SupportPresenceMode = VALID_MODES.has(params.mode) ? params.mode : "auto";
+  const mode: SupportPresenceMode = VALID_MODES.has(params.mode) ? params.mode : "online";
   const reason: SupportPresenceReason | null =
     mode === "offline" && params.reason && VALID_REASONS.has(params.reason)
       ? params.reason
       : null;
+  const rawCustomMessage =
+    typeof params.customMessage === "string" ? params.customMessage.trim().slice(0, 200) : "";
+  const customMessage = mode === "offline" && rawCustomMessage ? rawCustomMessage : null;
 
   let returnAt: string | null = null;
   if (mode === "offline" && params.returnAt) {
@@ -120,6 +129,7 @@ export async function setSupportPresenceConfig(params: {
         mode,
         returnAt,
         reason,
+        customMessage,
       },
       ip_address: params.ipAddress ?? null,
       created_at: nowIso,
@@ -132,9 +142,10 @@ export async function setSupportPresenceConfig(params: {
   }
 
   return {
-    mode,
+    mode: mode === "auto" ? "online" : mode,
     returnAt,
     reason,
+    customMessage,
     updatedAt: typeof data?.created_at === "string" ? data.created_at : nowIso,
   };
 }

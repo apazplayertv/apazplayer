@@ -17,6 +17,8 @@ const UpdateSchema = z.object({
     .enum(["break", "back_soon", "away", "after_hours", "holiday"])
     .nullable()
     .optional(),
+  /** Optional manual return message shown to users when offline. */
+  customMessage: z.string().trim().max(200).nullable().optional(),
 });
 
 export async function GET() {
@@ -66,6 +68,7 @@ export async function PATCH(request: Request) {
       mode: body.mode,
       returnAt,
       reason: body.mode === "offline" ? (body.reason ?? null) : null,
+      customMessage: body.mode === "offline" ? (body.customMessage ?? null) : null,
       actorId: auth.profile.id,
       actorRole: auth.profile.role,
       ipAddress: getClientIp(request),

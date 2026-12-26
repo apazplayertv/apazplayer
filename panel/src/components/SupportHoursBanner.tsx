@@ -362,23 +362,21 @@ export function SupportHoursBanner({
       setStatus(resolveEffectiveSupportStatus(presence, new Date(), getUserTimeZone(), locale));
     };
     compute();
-    const id = window.setInterval(compute, 60_000);
+    const id = window.setInterval(compute, 30_000);
     return () => window.clearInterval(id);
   }, [presence, locale]);
 
   const badgeLabel = (() => {
     if (!status) return "";
     if (status.effectiveState === "online") {
-      return status.isManualOverride ? c.onlineBadge : c.openBadge;
+      return c.onlineBadge;
     }
     if (status.effectiveState === "returning_soon") return c.returningSoonBadge;
-    if (status.effectiveState === "offline") return c.awayBadge;
-    return c.closedBadge;
+    return c.awayBadge;
   })();
 
   const isGreen = status?.effectiveState === "online";
-  const isAmber =
-    status?.effectiveState === "returning_soon" || status?.effectiveState === "closed_schedule";
+  const isAmber = status?.effectiveState === "returning_soon";
   const isAway = status?.effectiveState === "offline";
 
   const badgeClass = isGreen
@@ -391,27 +389,28 @@ export function SupportHoursBanner({
     ? "animate-pulse bg-emerald-400"
     : isAway
       ? "bg-rose-400"
-      : status?.effectiveState === "returning_soon"
-        ? "animate-pulse bg-amber-400"
-        : "bg-amber-400";
+      : "animate-pulse bg-amber-400";
 
-  const secondaryLine = (() => {
-    if (!status) return "";
-    if (status.effectiveState === "online") {
-      return status.isManualOverride && !status.scheduleIsOpen
-        ? `${c.onlineBadge}`
-        : c.closesIn(status.nextChangeTimeLabel, formatCountdown(status.minutesUntilChange));
-    }
+  const etaLine = (() => {
+    if (!status || status.effectiveState === "online") return "";
     if (status.effectiveState === "returning_soon") {
       return c.returningSoonText;
     }
-    if (status.effectiveState === "offline") {
-      if (status.returnTimeLabel && status.minutesUntilReturn !== null) {
-        return c.backAt(status.returnTimeLabel, formatCountdown(status.minutesUntilReturn));
-      }
-      return c.awayNoEtaText;
+    if (status.returnTimeLabel && status.minutesUntilReturn !== null) {
+      return c.backAt(status.returnTimeLabel, formatCountdown(status.minutesUntilReturn));
     }
-    return c.opensIn(status.nextChangeTimeLabel, formatCountdown(status.minutesUntilChange));
+    return "";
+  })();
+
+  const secondaryLine = (() => {
+    if (!status || status.effectiveState === "online") return "";
+    if (status.customMessage && etaLine) {
+      return `${status.customMessage} · ${etaLine}`;
+    }
+    if (status.customMessage) {
+      return status.customMessage;
+    }
+    return etaLine || c.awayNoEtaText;
   })();
 
   const reasonLabel =
@@ -501,28 +500,19 @@ export function SupportHoursBanner({
             )}
           </div>
 
-          {status ? (
+          {status && !isGreen ? (
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#c5d9e8]">
-              <span className="inline-flex items-center gap-1 font-medium text-white/95">
-                <Clock className="h-3 w-3 shrink-0 text-[#8e9bb5]" />
-                {status.openTimeLabel} – {status.closeTimeLabel}
-                <span className="text-[#8e9bb5]">
-                  ({c.everyDay} · {c.localTimeNote}
-                  {status.timeZoneShort ? ` ${status.timeZoneShort}` : ""})
-                </span>
+              <span className="inline-flex items-center gap-1 font-medium text-amber-200">
+                <Clock className="h-3 w-3 shrink-0 text-amber-300/80" />
+                {secondaryLine}
               </span>
-              <span className={isAway || isAmber ? "font-medium text-amber-200" : "text-[#8e9bb5]"}>
-                · {secondaryLine}
+              <span className="w-full text-[10.5px] text-amber-200/80 sm:w-auto">
+                — {c.closedHint}
               </span>
-              {!isGreen && (
-                <span className="w-full text-[10.5px] text-amber-200/80 sm:w-auto">
-                  — {c.closedHint}
-                </span>
-              )}
             </div>
-          ) : (
-            <div className="mt-1 h-3 w-44 animate-pulse rounded bg-white/10" />
-          )}
+          ) : !status ? (
+            <div className="mt-1 h-3 w-32 animate-pulse rounded bg-white/10" />
+          ) : null}
         </div>
       </div>
     </div>

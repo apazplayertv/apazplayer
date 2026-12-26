@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Clock, Headphones, Loader2, Power, RefreshCw, Sparkles, X } from "lucide-react";
+import { Clock, Headphones, Loader2, Power, Sparkles, X } from "lucide-react";
 import {
   DEFAULT_SUPPORT_PRESENCE,
   formatCountdown,
@@ -19,50 +19,23 @@ const DURATION_PRESETS: Array<{ label: string; minutes: number }> = [
   { label: "30 min", minutes: 30 },
   { label: "1h", minutes: 60 },
   { label: "2h", minutes: 120 },
+  { label: "3h", minutes: 180 },
   { label: "4h", minutes: 240 },
+];
+
+const MESSAGE_SUGGESTIONS: string[] = [
+  "En pause, réponse dès mon retour.",
+  "Nous rouvrons bientôt.",
+  "De retour demain matin.",
+  "Momentanément absent, laissez un message.",
 ];
 
 const REASON_PRESETS: Array<{ code: SupportPresenceReason; label: string }> = [
   { code: "break", label: "Pause" },
   { code: "back_soon", label: "De retour bientôt" },
   { code: "away", label: "Indisponible" },
-  { code: "after_hours", label: "Hors horaires" },
   { code: "holiday", label: "Fermeture exceptionnelle" },
 ];
-
-function getNextParisNoonIso(now: Date = new Date()): string {
-  // Compute next 12:00 Europe/Paris reliably using Intl offset
-  const partsFmt = new Intl.DateTimeFormat("en-CA", {
-    timeZone: SUPPORT_REF_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    hourCycle: "h23",
-  });
-  const map: Record<string, number> = {};
-  for (const p of partsFmt.formatToParts(now)) {
-    if (p.type !== "literal") map[p.type] = Number(p.value);
-  }
-  const dayOffset = map.hour >= 12 ? 1 : 0;
-  const guessUtc = Date.UTC(map.year, map.month - 1, map.day + dayOffset, 12, 0, 0, 0);
-  const check = new Intl.DateTimeFormat("en-CA", {
-    timeZone: SUPPORT_REF_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(guessUtc));
-  const cmap: Record<string, number> = {};
-  for (const p of check) {
-    if (p.type !== "literal") cmap[p.type] = Number(p.value);
-  }
-  const asUtc = Date.UTC(cmap.year, cmap.month - 1, cmap.day, cmap.hour, cmap.minute, 0, 0);
-  const offset = asUtc - guessUtc;
-  return new Date(guessUtc - offset).toISOString();
-}
 
 function toLocalTimeInputValue(date: Date): string {
   const h = String(date.getHours()).padStart(2, "0");
@@ -91,7 +64,8 @@ export function AdminSupportPresenceControl() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [offlineOpen, setOfflineOpen] = useState(false);
-  const [selectedReason, setSelectedReason] = useState<SupportPresenceReason | null>("break");
+  const [selectedReason, setSelectedReason] = useState<SupportPresenceReason | null>(null);
+  const [customMessage, setCustomMessage] = useState("");
   const [customTime, setCustomTime] = useState(() =>
     toLocalTimeInputValue(new Date(Date.now() + 60 * 60_000))
   );
@@ -104,6 +78,7 @@ export function AdminSupportPresenceControl() {
       const json = (await res.json()) as SupportPresenceConfig;
       setConfig(json);
       if (json.reason) setSelectedReason(json.reason);
+      if (typeof json.customMessage === "string") setCustomMessage(json.customMessage);
     } catch {
       // Keep default on transient error
     } finally {
@@ -135,6 +110,7 @@ export function AdminSupportPresenceControl() {
       durationMinutes?: number | null;
       returnAt?: string | null;
       reason?: SupportPresenceReason | null;
+      customMessage?: string | null;
     }) => {
       setSaving(true);
       setError("");
@@ -151,11 +127,7 @@ export function AdminSupportPresenceControl() {
         }
         const saved = json as SupportPresenceConfig;
         setConfig(saved);
-        if (payload.mode !== "offline") {
-          setOfflineOpen(false);
-        } else {
-          setOfflineOpen(false);
-        }
+        setOfflineOpen(false);
         window.dispatchEvent(new CustomEvent(SUPPORT_PRESENCE_EVENT, { detail: saved }));
       } catch {
         setError("Connexion impossible.");
@@ -191,20 +163,17 @@ export function AdminSupportPresenceControl() {
   const statusSummary = (() => {
     if (!loaded) return "Chargement…";
     if (effective.effectiveState === "online") {
-      return effective.isManualOverride
-        ? "En ligne (forcé manuellement)"
-        : `En ligne · Auto (ferme à ${effective.nextChangeTimeLabel})`;
+      return "En ligne · Visible dans la messagerie client";
     }
+    const msg = effective.customMessage ? `« ${effective.customMessage} »` : null;
     if (effective.effectiveState === "returning_soon") {
-      return "Absent · Retour imminent affiché aux clients";
+      return msg ? `Absent · ${msg}` : "Absent · Retour imminent affiché aux clients";
     }
-    if (effective.effectiveState === "offline") {
-      if (effective.returnTimeLabel && effective.minutesUntilReturn !== null) {
-        return `Absent · Retour à ${effective.returnTimeLabel} (dans ${formatCountdown(effective.minutesUntilReturn)})`;
-      }
-      return "Absent · Sans heure de retour";
+    if (effective.returnTimeLabel && effective.minutesUntilReturn !== null) {
+      const eta = `Retour à ${effective.returnTimeLabel} (dans ${formatCountdown(effective.minutesUntilReturn)})`;
+      return msg ? `Absent · ${msg} · ${eta}` : `Absent · ${eta}`;
     }
-    return `Auto · Hors horaires (ouvre à ${effective.nextChangeTimeLabel} dans ${formatCountdown(effective.minutesUntilChange)})`;
+    return msg ? `Absent · ${msg}` : "Absent · Aucun message de retour";
   })();
 
   return (
@@ -224,15 +193,11 @@ export function AdminSupportPresenceControl() {
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusTone}`}
               >
                 <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
-                {effective.mode === "online"
-                  ? "En ligne"
-                  : effective.mode === "offline"
-                    ? effective.effectiveState === "returning_soon"
-                      ? "Retour imminent"
-                      : "Absent"
-                    : effective.isOpen
-                      ? "Auto · Ouvert"
-                      : "Auto · Fermé"}
+                {effective.mode === "offline"
+                  ? effective.effectiveState === "returning_soon"
+                    ? "Retour imminent"
+                    : "Absent"
+                  : "En ligne"}
               </span>
             </div>
             <p className="truncate text-[11px] text-[#9db4d2]">{statusSummary}</p>
@@ -246,7 +211,7 @@ export function AdminSupportPresenceControl() {
             disabled={saving}
             onClick={() => updateStatus({ mode: "online" })}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
-              effective.mode === "online"
+              effective.mode !== "offline"
                 ? "border-emerald-400/50 bg-emerald-400/20 text-emerald-200 shadow-[0_0_16px_-4px_rgba(52,211,153,0.45)]"
                 : "border-white/12 bg-white/[0.04] text-[#c5d9e8] hover:border-emerald-400/35 hover:text-white"
             }`}
@@ -269,32 +234,17 @@ export function AdminSupportPresenceControl() {
             Absent
           </button>
 
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => updateStatus({ mode: "auto" })}
-            title="Suivre les horaires automatiques (12h–06h Paris)"
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
-              effective.mode === "auto"
-                ? "border-[#7dede5]/45 bg-[#7dede5]/15 text-[#7dede5]"
-                : "border-white/12 bg-white/[0.04] text-[#c5d9e8] hover:border-[#7dede5]/35 hover:text-white"
-            }`}
-          >
-            <RefreshCw className="h-3 w-3" />
-            Auto
-          </button>
-
           {saving && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7dede5]" />}
         </div>
       </div>
 
       {/* Inline quick-picker when setting Offline */}
       {offlineOpen && (
-        <div className="mt-3 space-y-2.5 rounded-xl border border-amber-400/25 bg-[#071124]/80 p-3">
+        <div className="mt-3 space-y-3 rounded-xl border border-amber-400/25 bg-[#071124]/80 p-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-200">
               <Clock className="h-3.5 w-3.5" />
-              <span>Dans combien de temps reviens-tu ?</span>
+              <span>Passer Absent & message de retour (manuel)</span>
             </div>
             <button
               type="button"
@@ -304,6 +254,33 @@ export function AdminSupportPresenceControl() {
             >
               <X className="h-3.5 w-3.5" />
             </button>
+          </div>
+
+          {/* Manual return message */}
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-medium text-[#c5d9e8]">
+              Message affiché aux clients (optionnel — le compte à rebours s'affiche automatiquement à côté)
+            </label>
+            <input
+              type="text"
+              maxLength={200}
+              value={customMessage}
+              onChange={(e) => setCustomMessage(e.target.value)}
+              placeholder="Ex : En pause, Nous rouvrons bientôt… (évitez de figer une durée)"
+              className="w-full rounded-xl border border-white/15 bg-[#040a18] px-3 py-2 text-xs text-white placeholder-[#7e8ea8] outline-none focus:border-amber-300/60"
+            />
+            <div className="flex flex-wrap items-center gap-1.5">
+              {MESSAGE_SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setCustomMessage(s)}
+                  className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-[10.5px] text-[#9db4d2] transition hover:border-amber-300/35 hover:text-amber-100"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Optional reason chips (translated in 11 languages on client) */}
@@ -324,7 +301,7 @@ export function AdminSupportPresenceControl() {
             ))}
           </div>
 
-          {/* Quick durations */}
+          {/* Quick durations + save without time */}
           <div className="flex flex-wrap items-center gap-1.5">
             {DURATION_PRESETS.map((d) => (
               <button
@@ -336,6 +313,7 @@ export function AdminSupportPresenceControl() {
                     mode: "offline",
                     durationMinutes: d.minutes,
                     reason: selectedReason,
+                    customMessage: customMessage.trim() || null,
                   })
                 }
                 className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-400/20 disabled:opacity-50"
@@ -349,35 +327,22 @@ export function AdminSupportPresenceControl() {
               onClick={() =>
                 updateStatus({
                   mode: "offline",
-                  returnAt: getNextParisNoonIso(),
-                  reason: selectedReason ?? "after_hours",
-                })
-              }
-              className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-400/20 disabled:opacity-50"
-            >
-              12h (Paris)
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() =>
-                updateStatus({
-                  mode: "offline",
                   returnAt: null,
                   reason: selectedReason,
+                  customMessage: customMessage.trim() || null,
                 })
               }
-              className="rounded-xl border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-[#c5d9e8] transition hover:bg-white/10 disabled:opacity-50"
+              className="rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-[#060911] transition hover:bg-amber-300 disabled:opacity-50"
             >
-              Sans heure
+              Enregistrer Absent
             </button>
           </div>
 
           {/* Custom time */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
             <label className="inline-flex items-center gap-1.5 text-[11px] text-[#9db4d2]">
               <Sparkles className="h-3 w-3 text-[#7dede5]" />
-              <span>Heure précise :</span>
+              <span>Ou heure précise :</span>
             </label>
             <input
               type="time"
@@ -398,11 +363,12 @@ export function AdminSupportPresenceControl() {
                   mode: "offline",
                   returnAt: iso,
                   reason: selectedReason,
+                  customMessage: customMessage.trim() || null,
                 });
               }}
-              className="rounded-xl bg-amber-400 px-3 py-1 text-xs font-semibold text-[#060911] transition hover:bg-amber-300 disabled:opacity-50"
+              className="rounded-xl border border-amber-400/35 bg-amber-400/15 px-3 py-1 text-xs font-semibold text-amber-100 transition hover:bg-amber-400/25 disabled:opacity-50"
             >
-              Valider
+              Avec cette heure
             </button>
           </div>
         </div>
@@ -472,11 +438,13 @@ export function AdminOfflineReminderBanner() {
         <Power className="h-3.5 w-3.5 shrink-0 text-amber-300" />
         <span>
           Tu es actuellement affiché <strong>Absent</strong>
-          {effective.effectiveState === "returning_soon"
-            ? " (retour imminent)"
-            : effective.returnTimeLabel
-              ? ` (retour à ${effective.returnTimeLabel})`
-              : ""}
+          {effective.customMessage
+            ? ` — « ${effective.customMessage} »`
+            : effective.effectiveState === "returning_soon"
+              ? " (retour imminent)"
+              : effective.returnTimeLabel
+                ? ` (retour à ${effective.returnTimeLabel})`
+                : ""}
           .
         </span>
       </div>
@@ -488,14 +456,6 @@ export function AdminOfflineReminderBanner() {
           className="rounded-lg border border-emerald-400/45 bg-emerald-400/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-100 transition hover:bg-emerald-400/30 disabled:opacity-50"
         >
           Repasser En ligne
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => switchMode("auto")}
-          className="rounded-lg border border-white/15 bg-white/[0.06] px-2 py-1 text-[11px] font-medium text-[#c5d9e8] transition hover:bg-white/12 disabled:opacity-50"
-        >
-          Auto
         </button>
       </div>
     </div>

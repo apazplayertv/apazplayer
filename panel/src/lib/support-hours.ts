@@ -254,14 +254,17 @@ export interface SupportPresenceConfig {
   returnAt: string | null;
   /** Predefined reason code (translated on client across all 11 languages). */
   reason: SupportPresenceReason | null;
+  /** Optional manual message written by admin when offline (e.g. "Je reviens dans 1h"). */
+  customMessage: string | null;
   /** ISO-8601 UTC timestamp of the last status change. */
   updatedAt: string | null;
 }
 
 export const DEFAULT_SUPPORT_PRESENCE: SupportPresenceConfig = {
-  mode: "auto",
+  mode: "online",
   returnAt: null,
   reason: null,
+  customMessage: null,
   updatedAt: null,
 };
 
@@ -284,6 +287,7 @@ export interface EffectiveHumanSupportStatus extends HumanSupportStatus {
   scheduleIsOpen: boolean;
   isManualOverride: boolean;
   reason: SupportPresenceReason | null;
+  customMessage: string | null;
   returnAt: string | null;
   returnTimeLabel: string | null;
   /** Rounded minutes until expected return (null if none, 0 if overdue/returning soon). */
@@ -322,6 +326,10 @@ export function resolveEffectiveSupportStatus(
       ? config.reason
       : null;
   const updatedAt = typeof config?.updatedAt === "string" ? config.updatedAt : null;
+  const customMessage =
+    typeof config?.customMessage === "string" && config.customMessage.trim()
+      ? config.customMessage.trim().slice(0, 200)
+      : null;
 
   let parsedReturnDate: Date | null = null;
   if (typeof config?.returnAt === "string" && config.returnAt.trim()) {
@@ -331,23 +339,26 @@ export function resolveEffectiveSupportStatus(
     }
   }
 
-  // Automatic guardrail: if offline returnAt is overdue by > 4h, revert to schedule (auto)
+  // Automatic guardrail: if offline returnAt is overdue by > 4h, revert to online
   const effectiveMode: SupportPresenceMode =
     rawMode === "offline" &&
     parsedReturnDate &&
     now.getTime() - parsedReturnDate.getTime() > OFFLINE_OVERDUE_FALLBACK_MS
-      ? "auto"
-      : rawMode;
+      ? "online"
+      : rawMode === "auto"
+        ? "online"
+        : rawMode;
 
   if (effectiveMode === "online") {
     return {
       ...base,
       isOpen: true,
-      scheduleIsOpen: base.isOpen,
+      scheduleIsOpen: true,
       mode: "online",
       effectiveState: "online",
-      isManualOverride: true,
+      isManualOverride: rawMode === "online",
       reason: null,
+      customMessage: null,
       returnAt: null,
       returnTimeLabel: null,
       minutesUntilReturn: null,
@@ -363,11 +374,12 @@ export function resolveEffectiveSupportStatus(
         return {
           ...base,
           isOpen: false,
-          scheduleIsOpen: base.isOpen,
+          scheduleIsOpen: true,
           mode: "offline",
           effectiveState: "offline",
           isManualOverride: true,
           reason,
+          customMessage,
           returnAt: parsedReturnDate.toISOString(),
           returnTimeLabel: formatTimeInZone(parsedReturnDate, base.timeZone, locale),
           minutesUntilReturn: Math.max(1, Math.ceil(diffMs / 60_000)),
@@ -379,11 +391,12 @@ export function resolveEffectiveSupportStatus(
       return {
         ...base,
         isOpen: false,
-        scheduleIsOpen: base.isOpen,
+        scheduleIsOpen: true,
         mode: "offline",
         effectiveState: "returning_soon",
         isManualOverride: true,
         reason,
+        customMessage,
         returnAt: parsedReturnDate.toISOString(),
         returnTimeLabel: null,
         minutesUntilReturn: 0,
@@ -395,11 +408,12 @@ export function resolveEffectiveSupportStatus(
     return {
       ...base,
       isOpen: false,
-      scheduleIsOpen: base.isOpen,
+      scheduleIsOpen: true,
       mode: "offline",
       effectiveState: "offline",
       isManualOverride: true,
       reason,
+      customMessage,
       returnAt: null,
       returnTimeLabel: null,
       minutesUntilReturn: null,
@@ -410,11 +424,13 @@ export function resolveEffectiveSupportStatus(
 
   return {
     ...base,
-    scheduleIsOpen: base.isOpen,
-    mode: "auto",
-    effectiveState: base.isOpen ? "online" : "closed_schedule",
+    isOpen: true,
+    scheduleIsOpen: true,
+    mode: "online",
+    effectiveState: "online",
     isManualOverride: false,
     reason: null,
+    customMessage: null,
     returnAt: null,
     returnTimeLabel: null,
     minutesUntilReturn: null,
@@ -432,22 +448,18 @@ export function formatSupportPresenceForAi(
   now: Date = new Date()
 ): string {
   const s = resolveEffectiveSupportStatus(config, now, SUPPORT_REF_TIMEZONE, "fr-FR");
-  const schedule = `Standard human support hours: 12:00–06:00 Europe/Paris (7/7). AI assistant is available 24/7.`;
+  const base = "AI assistant is available 24/7. Human support availability is controlled manually by the admin (no fixed opening hours — never quote 12:00–06:00).";
 
   if (s.effectiveState === "online") {
-    return `${schedule} CURRENT LIVE STATUS: Human support is ONLINE right now${s.isManualOverride ? " (confirmed manually)" : ""}.`;
+    return `${base} CURRENT LIVE STATUS: Human support is ONLINE right now.`;
   }
+  const notePart = s.customMessage ? ` Admin return note: "${s.customMessage}".` : "";
   if (s.effectiveState === "returning_soon") {
-    return `${schedule} CURRENT LIVE STATUS: Human support is temporarily AWAY and expected to return very soon. Do NOT promise an immediate human reply right this second; reassure the member they can leave a message or keep chatting with you in the meantime.`;
+    return `${base} CURRENT LIVE STATUS: Human support is temporarily AWAY and expected to return very soon.${notePart} Do NOT promise an immediate human reply right this second; reassure the member they can leave a message or keep chatting with you in the meantime.`;
   }
-  if (s.effectiveState === "offline") {
-    if (s.returnTimeLabel && s.minutesUntilReturn !== null) {
-      const cd = formatCountdown(s.minutesUntilReturn);
-      return `${schedule} CURRENT LIVE STATUS: Human support is currently OFFLINE/AWAY and is expected back around ${s.returnTimeLabel} Europe/Paris (in ~${cd}). If the member asks for a human reply, mention this expected return wait naturally (do NOT say a human will reply instantly) and offer to help meanwhile.`;
-    }
-    return `${schedule} CURRENT LIVE STATUS: Human support is currently OFFLINE/AWAY (no exact return time set). Do NOT promise an instant human reply; invite them to leave a message or ask you in the meantime.`;
+  if (s.returnTimeLabel && s.minutesUntilReturn !== null) {
+    const cd = formatCountdown(s.minutesUntilReturn);
+    return `${base} CURRENT LIVE STATUS: Human support is currently OFFLINE/AWAY and is expected back around ${s.returnTimeLabel} Europe/Paris (in ~${cd}).${notePart} If the member asks for a human reply, mention this naturally (do NOT say a human will reply instantly) and offer to help meanwhile.`;
   }
-  // closed_schedule
-  const cd = formatCountdown(s.minutesUntilChange);
-  return `${schedule} CURRENT LIVE STATUS: Human support is currently outside opening hours (next opening at ${s.nextChangeTimeLabel} Europe/Paris, in ~${cd}). Do NOT promise an instant human reply right now.`;
+  return `${base} CURRENT LIVE STATUS: Human support is currently OFFLINE/AWAY.${notePart} Do NOT promise an instant human reply; invite them to leave a message or ask you in the meantime.`;
 }
