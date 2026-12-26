@@ -354,6 +354,35 @@ const COPY: Record<PanelLang, TriageCopy> = {
   },
 };
 
+const URL_TOKEN_RE = /(https?:\/\/[^\s<>"']+|(?:panel\.apazplayer\.com|apazplayer\.com)(?:\/[^\s<>"']*)?)/gi;
+
+function renderMessageContent(content: string): React.ReactNode {
+  const parts = content.split(URL_TOKEN_RE);
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (idx % 2 === 1) {
+      const match = part.match(/^(.*?)([.,;:!?)]*)$/);
+      const cleanUrl = match?.[1] || part;
+      const trailing = match?.[2] || "";
+      const href = /^https?:\/\//i.test(cleanUrl) ? cleanUrl : `https://${cleanUrl}`;
+      return (
+        <React.Fragment key={idx}>
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-[#7dede5] underline decoration-[#7dede5]/50 underline-offset-2 transition hover:text-white hover:decoration-white"
+          >
+            {cleanUrl}
+          </a>
+          {trailing}
+        </React.Fragment>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
 export function VipAiTriagePanel({
   lang,
   boutiqueUnlocked = false,
@@ -621,7 +650,7 @@ export function VipAiTriagePanel({
                   : "rounded-bl-md border border-white/[0.1] bg-white/[0.055] text-[#e6f1fb] shadow-[0_4px_18px_-10px_rgba(0,0,0,0.6)]"
               }`}
             >
-              {m.content}
+              {m.role === "assistant" ? renderMessageContent(m.content) : m.content}
             </div>
           </div>
         ))}
