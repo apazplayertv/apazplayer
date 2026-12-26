@@ -290,7 +290,9 @@ export async function POST(request: Request) {
   });
 
   // 5. Vérifier si la 2FA (MFA TOTP) est active sur ce compte
-  const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel(
+    signInData.session?.access_token
+  );
   if (aalData && aalData.nextLevel === "aal2" && aalData.currentLevel !== "aal2") {
     const { data: factorsData } = await supabase.auth.mfa.listFactors();
     const verifiedTotp = factorsData?.totp?.find((f) => f.status === "verified");

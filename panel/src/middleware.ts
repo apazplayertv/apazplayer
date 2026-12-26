@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { readSupabaseAccessTokenFromCookies } from "@/lib/supabase/access-token";
 
 export async function middleware(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -56,7 +57,10 @@ export async function middleware(request: NextRequest) {
   }
 
   // Si le compte a la 2FA activée mais que la session n'est pas encore aal2, renvoyer vers /login
-  const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const jwt = readSupabaseAccessTokenFromCookies(request.cookies.getAll(), url);
+  const { data: aalData } = jwt
+    ? await supabase.auth.mfa.getAuthenticatorAssuranceLevel(jwt)
+    : await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aalData && aalData.nextLevel === "aal2" && aalData.currentLevel !== "aal2") {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";

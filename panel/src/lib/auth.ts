@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { signToken, verifyToken } from "./crypto";
+import { readSupabaseAccessTokenFromCookies } from "./supabase/access-token";
 import { createSupabaseAdmin, createSupabaseServerClient, isSupabaseConfigured } from "./supabase/server";
 import type { DeviceRow, ProfileRow, UserRole } from "./types";
 
@@ -82,8 +83,12 @@ export async function getSessionMfaStatus(): Promise<MfaStatus> {
     return { enabled: false, required: false, currentLevel: null, nextLevel: null };
   }
   try {
+    const store = await cookies();
+    const jwt = readSupabaseAccessTokenFromCookies(store.getAll());
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const { data, error } = jwt
+      ? await supabase.auth.mfa.getAuthenticatorAssuranceLevel(jwt)
+      : await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (error || !data) {
       return { enabled: false, required: false, currentLevel: null, nextLevel: null };
     }
