@@ -6,6 +6,7 @@ import { hasDeviceClaimedFreeOffer, isDeviceLicensePaid } from "@/lib/free-offer
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { hasVipBoutiqueAccess } from "@/lib/vip-auth";
 import { resolveVipSessionAndDevice } from "@/lib/vip-device";
+import { isVipCatalogNetworkBlocked } from "@/lib/ip-guard";
 import { isVipRegionBlocked } from "@/lib/vip-region";
 import { getVipPassesVisibilityState } from "@/lib/vip-visibility";
 
@@ -53,13 +54,19 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Accès membre requis." }, { status: 401 });
   }
   const vipVisibility = await getVipPassesVisibilityState();
+  const catalogNetworkBlock = await isVipCatalogNetworkBlocked({
+    request: req,
+    sessionCode: session.code,
+    source: "vip_catalogue",
+  });
   if (
     isVipRegionBlocked({
       request: req,
       sessionCode: session.code,
       macAddress: session.macAddress,
       blockedCountries: vipVisibility.blocked_countries,
-    })
+    }) ||
+    catalogNetworkBlock.blocked
   ) {
     return NextResponse.json(
       { error: "Ce catalogue n'est pas disponible dans votre région." },

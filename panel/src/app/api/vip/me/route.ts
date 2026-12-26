@@ -16,6 +16,7 @@ import { findDeviceByMemberCode } from "@/lib/vip-device";
 import { getExternalVoucherState, type ExternalVoucherState } from "@/lib/vip-external-voucher";
 import { resolveVipPassMaps, type VipPassInfo } from "@/lib/vip-pass";
 import { getVipPassesVisibilityState } from "@/lib/vip-visibility";
+import { isVipCatalogNetworkBlocked } from "@/lib/ip-guard";
 import { getRequestCountry, isVipRegionBlocked } from "@/lib/vip-region";
 import { getClientIp } from "@/lib/rate-limit";
 
@@ -431,7 +432,7 @@ export async function GET(request: Request) {
   const vipVisibility = await getVipPassesVisibilityState(admin);
   const deviceCountry =
     deviceInfo && typeof deviceInfo.country_code === "string" ? deviceInfo.country_code : null;
-  const vipRegionBlocked = isVipRegionBlocked({
+  const vipGeoBlocked = isVipRegionBlocked({
     request,
     deviceCountry,
     sessionCode: session.code,
@@ -440,6 +441,14 @@ export async function GET(request: Request) {
       session.macAddress,
     blockedCountries: vipVisibility.blocked_countries,
   });
+  const catalogNetworkBlock = vipGeoBlocked
+    ? { blocked: false, reason: null }
+    : await isVipCatalogNetworkBlocked({
+        request,
+        sessionCode: session.code,
+        source: "vip_me",
+      });
+  const vipRegionBlocked = vipGeoBlocked || catalogNetworkBlock.blocked;
 
   const vipPassesVisible = vipVisibility.visible;
   const cookieUnlocked = await hasVipBoutiqueAccess(session);

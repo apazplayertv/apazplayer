@@ -897,3 +897,86 @@ export async function enforceIpGuard(
     decision,
   };
 }
+
+/**
+ * Checks whether the VIP Pass catalogue should be hidden/blocked for high-risk
+ * non-consumer networks (datacenter/hosting, crawler, proxy, Tor, bogon, government)
+ * without blocking legitimate consumer VPNs, logins, or app handshakes.
+ * Always fails open if ipapi.is is unavailable.
+ */
+export async function isVipCatalogNetworkBlocked(params: {
+  request: Request;
+  sessionCode?: string | null;
+  source?: string;
+}): Promise<{ blocked: boolean; reason: string | null }> {
+  if (params.sessionCode === "MASTER") return { blocked: false, reason: null };
+  if (process.env.NODE_ENV === "development") return { blocked: false, reason: null };
+
+  const geo = getRequestGeoMeta(params.request);
+  const ip = normalizeIp(geo.ip);
+  if (!ip || isPrivateIp(ip)) return { blocked: false, reason: null };
+
+  try {
+    const { settings, rules, schemaReady } = await loadIpGuardConfig();
+
+    const allowRules = rules.filter((r) => r.kind === "allow_ip");
+    if (allowRules.some((r) => matchesCidrOrIp(ip, r.value))) {
+      return { blocked: false, reason: null };
+    }
+
+    const blockRules = rules.filter((r) => r.kind === "block_ip");
+    if (blockRules.some((r) => matchesCidrOrIp(ip, r.value))) {
+      return { blocked: true, reason: "denylist" };
+    }
+
+    const classification = await lookupAndCacheIp(ip, {
+      ttlHours: settings.cache_ttl_hours,
+      persist: schemaReady,
+    });
+    if (!classification) {
+      return { blocked: false, reason: null };
+    }
+
+    const catalogSettings: IpGuardSettings = {
+      ...settings,
+      block_bogon: true,
+      block_datacenter: true,
+      block_proxy: true,
+      block_tor: true,
+      block_vpn: false,
+      block_crawler: true,
+      block_government: true,
+      block_business: false,
+      block_education: false,
+      allowed_countries: [],
+    };
+
+    const evalResult = evaluateClassification(classification, catalogSettings, rules);
+    if (!evalResult.allow) {
+      if (schemaReady) {
+        const url = new URL(params.request.url);
+        await recordIpGuardEvent({
+          ip,
+          action: "block",
+          reason: `vip_catalog:${evalResult.reason}`,
+          risk_score: classification.risk_score,
+          flags: evalResult.flags,
+          network_type: classification.network_type,
+          country_code: classification.country_code || geo.country,
+          city: classification.city || geo.city,
+          asn: classification.asn,
+          org: classification.company_name,
+          method: params.request.method,
+          path: url.pathname,
+          user_agent: geo.userAgent,
+          source: params.source || "vip_catalog",
+        });
+      }
+      return { blocked: true, reason: evalResult.reason };
+    }
+
+    return { blocked: false, reason: null };
+  } catch {
+    return { blocked: false, reason: null };
+  }
+}

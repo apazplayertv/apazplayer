@@ -7,6 +7,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
 import { getVipSession, setVipBoutiqueUnlockedCookie } from "@/lib/vip-auth";
 import { resolveSessionDevice } from "@/lib/vip-bonus";
+import { isVipCatalogNetworkBlocked } from "@/lib/ip-guard";
 import { isVipRegionBlocked } from "@/lib/vip-region";
 import { getVipPassesVisibilityState } from "@/lib/vip-visibility";
 
@@ -83,13 +84,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Accès membre requis." }, { status: 401 });
   }
   const vipVisibility = await getVipPassesVisibilityState();
+  const catalogNetworkBlock = await isVipCatalogNetworkBlocked({
+    request,
+    sessionCode: session.code,
+    source: "vip_boutique_unlock",
+  });
   if (
     isVipRegionBlocked({
       request,
       sessionCode: session.code,
       macAddress: session.macAddress,
       blockedCountries: vipVisibility.blocked_countries,
-    })
+    }) ||
+    catalogNetworkBlock.blocked
   ) {
     return NextResponse.json(
       { error: "Cette offre n'est pas disponible dans votre région." },
