@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowDown, CheckCircle2, Clock, Gift, ListVideo, Loader2, Sparkles, ShieldCheck } from "lucide-react";
 import type { PanelLang } from "@/lib/i18n";
 import { FREE_OFFER_DURATION_DAYS, getFreeOfferPlatformLabel } from "@/lib/free-offer";
+import { trackVipEvent } from "@/lib/vip-analytics";
 
 interface FreeYearCopy {
   badge: (plat: string) => string;
@@ -272,6 +273,17 @@ export function VipFreeYearCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [claimedExpiresAt, setClaimedExpiresAt] = useState<string | null>(null);
+  const viewedTrackedRef = useRef(false);
+
+  useEffect(() => {
+    if (viewedTrackedRef.current || claimedExpiresAt) return;
+    viewedTrackedRef.current = true;
+    trackVipEvent({
+      event_name: "free_year_card_viewed",
+      category: "engagement",
+      label: platform || "unknown",
+    });
+  }, [platform, claimedExpiresAt]);
 
   const msLeft = Math.max(0, Date.parse(trialEndsAt) - Date.now());
   const hoursLeft = Math.max(1, Math.ceil(msLeft / 3_600_000));
@@ -367,7 +379,7 @@ export function VipFreeYearCard({
   return (
     <section
       id="free-offer-hero-section"
-      className="order-0 group relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-gradient-to-b from-[#0d1422]/95 via-[#090e18]/98 to-[#070b12] px-6 py-8 text-center shadow-[0_24px_60px_-28px_rgba(0,0,0,0.85)] backdrop-blur-2xl sm:px-8 sm:py-9"
+      className="order-0 group relative overflow-hidden rounded-[28px] border border-cyan-300/20 bg-gradient-to-b from-[#0f192b]/95 via-[#0a101c]/98 to-[#070b12] px-6 py-8 text-center shadow-[0_24px_60px_-28px_rgba(34,211,238,0.22)] backdrop-blur-2xl sm:px-8 sm:py-9"
     >
       {/* Ultra-subtle top hairline */}
       <div
@@ -445,6 +457,11 @@ export function VipFreeYearCard({
           </svg>
         </div>
 
+        <span className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-cyan-300/30 bg-cyan-400/10 px-3 py-0.5 text-[10px] font-bold tracking-[0.14em] text-cyan-200">
+          <Sparkles className="h-3 w-3 shrink-0" />
+          <span>{c.badge(platLabel)}</span>
+        </span>
+
         <h2 className="text-lg font-semibold leading-snug tracking-tight text-white sm:text-xl">
           {c.heroTitle(platLabel)}
         </h2>
@@ -473,6 +490,11 @@ export function VipFreeYearCard({
             <span>{busy ? c.activating : c.cta}</span>
           </button>
         </div>
+
+        <p className="mt-3.5 inline-flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-medium text-emerald-100/80 sm:text-xs">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-300/90" />
+          <span>{c.trustLine}</span>
+        </p>
       </div>
     </section>
   );
