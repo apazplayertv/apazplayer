@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Copy,
   CreditCard,
@@ -1099,6 +1100,7 @@ export function VipActivationTab({
   const [modeTouched, setModeTouched] = useState(Boolean(initialVoucherCode));
   const [buyBusy, setBuyBusy] = useState<"b2c_1y" | "b2c_lifetime" | null>(null);
   const [buyError, setBuyError] = useState<string | null>(null);
+  const [activationSectionOpen, setActivationSectionOpen] = useState(Boolean(initialVoucherCode));
 
   useEffect(() => {
     if (initialVoucherCode) {
@@ -2068,14 +2070,34 @@ export function VipActivationTab({
       {/* Linked devices & sync */}
       {me && <VipLinkedDevicesCard />}
 
-      {/* 2. Activate a device form */}
+      {/* 2. Activate a device form (collapsible, closed by default) */}
       <section
         id="activation-form-section"
-        className="relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-white/[0.025] p-6 backdrop-blur-2xl sm:p-7"
+        className="relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-white/[0.025] backdrop-blur-2xl"
       >
-        {/* 2. Activate a device form */}
-        <div className="relative z-10 text-center">
-          <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">{c.title}</h1>
+        <button
+          type="button"
+          onClick={() => setActivationSectionOpen((open) => !open)}
+          aria-expanded={activationSectionOpen}
+          className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-white/[0.03] sm:px-7 sm:py-5"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-[#7dede5]">
+              <KeyRound className="h-4 w-4" />
+            </span>
+            <h1 className="truncate text-base font-semibold tracking-tight text-white sm:text-lg">
+              {c.title}
+            </h1>
+          </div>
+          <ChevronDown
+            className={`h-5 w-5 shrink-0 text-[#9db4d2] transition-transform duration-200 ${
+              activationSectionOpen ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+
+        {activationSectionOpen && (
+        <div className="relative z-10 border-t border-white/[0.08] px-6 pb-6 pt-5 text-center sm:px-7 sm:pb-7">
 
           {me?.external_voucher?.claimed && (
             <div className="mt-5 border-t border-white/[0.08] pt-5">
@@ -2470,6 +2492,7 @@ export function VipActivationTab({
             </div>
           )}
         </div>
+        )}
       </section>
 
       <AppDownloadsSection lang={lang} collapsible defaultOpen={true} />
