@@ -5,6 +5,10 @@ import { decryptString, generateVoucherCode, hashSecret } from "../crypto";
 import { extractDeviceContact, saveDeviceContact } from "../device-contact";
 import { getMailConfig, sendSupportEmail } from "../mail";
 import { sendAdminTelegramAlert } from "../telegram";
+import {
+  invalidateStripeReconciliationCache,
+  retrieveStripeChargeFeeDetails,
+} from "./stripe";
 import { deriveDeviceMemberCode } from "../vip-auth";
 import { postVipThreadMessage } from "../vip-bonus-email";
 import {
@@ -1010,6 +1014,44 @@ export async function fulfillCompletedPayment(params: {
   }
 
   const payment = result.payment;
+
+  // Persist real Stripe fee & net amount on payment metadata and refresh reconciliation cache
+  if (payment.provider === "stripe") {
+    try {
+      const feeInfo = await retrieveStripeChargeFeeDetails({
+        paymentIntentId:
+          typeof preMeta.stripe_payment_intent_id === "string"
+            ? preMeta.stripe_payment_intent_id
+            : null,
+        sessionId:
+          typeof payment.provider_order_id === "string" &&
+          payment.provider_order_id.startsWith("cs_")
+            ? payment.provider_order_id
+            : null,
+      });
+      if (feeInfo) {
+        const mergedFeeMeta = {
+          ...preMeta,
+          stripe_balance_txn_id: feeInfo.balanceTxnId,
+          stripe_charge_id: feeInfo.chargeId,
+          ...(feeInfo.paymentIntentId
+            ? { stripe_payment_intent_id: feeInfo.paymentIntentId }
+            : {}),
+          stripe_fee_cents: feeInfo.feeCents,
+          stripe_net_cents: feeInfo.netCents,
+        };
+        preMeta = mergedFeeMeta;
+        await admin
+          .from("payments")
+          .update({ metadata: mergedFeeMeta })
+          .eq("id", payment.id);
+      }
+    } catch (feeErr) {
+      console.error("[fulfillment] stripe fee sync failed:", feeErr);
+    } finally {
+      invalidateStripeReconciliationCache();
+    }
+  }
 
   if ((payment.kind === "b2c_1y" || payment.kind === "b2c_lifetime") && result.device) {
     const device = result.device;

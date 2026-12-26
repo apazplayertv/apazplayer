@@ -100,6 +100,15 @@ interface AdminOverview {
     b2c_revenue_cents: number;
     b2b_revenue_cents: number;
     total_revenue_cents: number;
+    charge_fees_cents?: number;
+    refund_fees_lost_cents?: number;
+    dispute_fees_cents?: number;
+    total_fees_cents?: number;
+    total_net_revenue_cents?: number;
+    stripe_balance_available_cents?: number | null;
+    stripe_balance_pending_cents?: number | null;
+    stripe_balance_total_cents?: number | null;
+    stripe_reconciliation_synced_at?: string | null;
     credits_in_circulation: number;
     resellers_count: number;
     by_platform: Record<string, number>;
@@ -173,6 +182,8 @@ interface AdminOverview {
     device_effective_status?: string | null;
     reseller_name: string | null;
     admin_seen_at?: string | null;
+    fee_cents?: number | null;
+    net_cents?: number | null;
     created_at: string;
     completed_at: string | null;
   }>;
@@ -246,6 +257,8 @@ interface AdminOverview {
     reseller_name: string | null;
     refunded_at?: string | null;
     manual_refund?: boolean;
+    fee_cents?: number | null;
+    fee_lost_cents?: number | null;
     created_at: string;
     completed_at?: string | null;
   }>;
@@ -2944,7 +2957,7 @@ export default function AdminPage() {
                 <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-[var(--mint)]/15 blur-2xl transition-opacity duration-300 group-hover:opacity-100" />
                 <div className="relative flex items-center justify-between text-xs font-medium text-[#9fb2cc]">
                   <span className="inline-flex items-center gap-1.5">
-                    Revenus totaux
+                    Revenus nets encaissés
                     {revenueRevealed ? (
                       <Eye className="h-3.5 w-3.5 opacity-60 transition-opacity group-hover:opacity-100" />
                     ) : (
@@ -2960,20 +2973,51 @@ export default function AdminPage() {
                     revenueRevealed ? "" : "select-none blur-md"
                   }`}
                 >
-                  {formatPrice(revenueRevealed ? kpis.total_revenue_cents : 1485000)}
+                  {formatPrice(
+                    revenueRevealed
+                      ? (kpis.total_net_revenue_cents ?? kpis.total_revenue_cents)
+                      : 1485000
+                  )}
                 </div>
                 <div
-                  className={`relative mt-2 flex items-center gap-2 text-[11px] text-[#7c90ad] transition-all duration-300 ${
+                  className={`relative mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[#7c90ad] transition-all duration-300 ${
                     revenueRevealed ? "" : "select-none blur-sm"
                   }`}
                 >
                   <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[var(--ice)]">
-                    B2C {formatPrice(revenueRevealed ? kpis.b2c_revenue_cents : 1165000)}
+                    Brut {formatPrice(revenueRevealed ? kpis.total_revenue_cents : 1585000)}
                   </span>
-                  <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[#9fb2cc]">
-                    B2B {formatPrice(revenueRevealed ? kpis.b2b_revenue_cents : 320000)}
-                  </span>
+                  {(kpis.total_fees_cents ?? 0) > 0 && (
+                    <span
+                      title={`Frais paiements : -${formatPrice(kpis.charge_fees_cents ?? 0)} · Frais perdus remboursements : -${formatPrice(kpis.refund_fees_lost_cents ?? 0)}`}
+                      className="rounded-full border border-amber-400/25 bg-amber-500/10 px-2 py-0.5 text-amber-200"
+                    >
+                      Frais -{formatPrice(revenueRevealed ? (kpis.total_fees_cents ?? 0) : 100000)}
+                    </span>
+                  )}
+                  {kpis.b2b_revenue_cents > 0 && (
+                    <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[#9fb2cc]">
+                      B2B {formatPrice(revenueRevealed ? kpis.b2b_revenue_cents : 320000)}
+                    </span>
+                  )}
                 </div>
+                {typeof kpis.stripe_balance_total_cents === "number" && (
+                  <div
+                    className={`relative mt-1.5 text-[10px] text-[#7c90ad] transition-all duration-300 ${
+                      revenueRevealed ? "" : "select-none blur-sm"
+                    }`}
+                  >
+                    Stripe :{" "}
+                    <span className="font-semibold text-emerald-300">
+                      {formatPrice(revenueRevealed ? (kpis.stripe_balance_available_cents ?? 0) : 700000)}
+                    </span>{" "}
+                    dispo ·{" "}
+                    <span className="font-semibold text-[#c5d9e8]">
+                      {formatPrice(revenueRevealed ? (kpis.stripe_balance_pending_cents ?? 0) : 785000)}
+                    </span>{" "}
+                    en attente
+                  </div>
+                )}
               </button>
 
               {/* KPI 2: Registered Devices */}
@@ -4046,8 +4090,22 @@ export default function AdminPage() {
                     Tout marquer comme vu ({unseenPaymentIds.size})
                   </button>
                 )}
+                <span className="rounded-full bg-white/5 px-3 py-1 text-xs font-medium text-[#c5d9e8]">
+                  Brut : {formatPrice(kpis.total_revenue_cents)}
+                </span>
+                {(kpis.total_fees_cents ?? 0) > 0 && (
+                  <span
+                    title={`Frais paiements : -${formatPrice(kpis.charge_fees_cents ?? 0)} · Frais perdus remboursements : -${formatPrice(kpis.refund_fees_lost_cents ?? 0)}`}
+                    className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200"
+                  >
+                    Frais : -{formatPrice(kpis.total_fees_cents ?? 0)}
+                    {(kpis.refund_fees_lost_cents ?? 0) > 0
+                      ? ` (dont -${formatPrice(kpis.refund_fees_lost_cents ?? 0)} remb.)`
+                      : ""}
+                  </span>
+                )}
                 <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
-                  Total encaissé : {formatPrice(kpis.total_revenue_cents)}
+                  Net encaissé : {formatPrice(kpis.total_net_revenue_cents ?? kpis.total_revenue_cents)}
                 </span>
               </div>
             </div>
@@ -4134,7 +4192,7 @@ export default function AdminPage() {
                     <th className="pb-3 pr-4">Localisation</th>
                     <th className="pb-3 pr-4">Formule</th>
                     <th className="pb-3 pr-4">Prestataire</th>
-                    <th className="pb-3 pr-4 text-right">Montant</th>
+                    <th className="pb-3 pr-4 text-right">Montant net</th>
                     <th className="pb-3 text-right">Action</th>
                   </tr>
                 </thead>
@@ -4274,8 +4332,18 @@ export default function AdminPage() {
                             : `Pack ${p.credits_amount} crédits`}
                       </td>
                       <td className="py-3 pr-4 uppercase text-[#8e9bb5]">{p.provider}</td>
-                      <td className="py-3 pr-4 text-right font-bold text-emerald-300">
-                        {formatPrice(p.amount_cents, p.currency)}
+                      <td className="whitespace-nowrap py-3 pr-4 text-right">
+                        <div className="font-bold text-emerald-300">
+                          {formatPrice(p.net_cents ?? p.amount_cents, p.currency)}
+                        </div>
+                        {typeof p.fee_cents === "number" && p.fee_cents > 0 && (
+                          <div className="text-[10px] text-[#8e9bb5]">
+                            Brut {formatPrice(p.amount_cents, p.currency)} ·{" "}
+                            <span className="text-amber-300">
+                              -{formatPrice(p.fee_cents, p.currency)}
+                            </span>
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="inline-flex items-center justify-end gap-1.5">
@@ -4383,12 +4451,19 @@ export default function AdminPage() {
                     Clients remboursés (via Stripe ou marqués manuellement). Ces montants sont exclus du total encaissé.
                   </p>
                 </div>
-                <span className="rounded-full bg-rose-500/15 px-3 py-1 text-xs font-bold text-rose-300">
-                  Total remboursé :{" "}
-                  {formatPrice(
-                    data.refunded_payments.reduce((acc, p) => acc + (p.amount_cents || 0), 0)
+                <div className="flex flex-wrap items-center gap-2">
+                  {(kpis.refund_fees_lost_cents ?? 0) > 0 && (
+                    <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-200">
+                      Frais perdus : -{formatPrice(kpis.refund_fees_lost_cents ?? 0)}
+                    </span>
                   )}
-                </span>
+                  <span className="rounded-full bg-rose-500/15 px-3 py-1 text-xs font-bold text-rose-300">
+                    Total remboursé :{" "}
+                    {formatPrice(
+                      data.refunded_payments.reduce((acc, p) => acc + (p.amount_cents || 0), 0)
+                    )}
+                  </span>
+                </div>
               </div>
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-white/10 text-[#8e9bb5]">
@@ -4469,8 +4544,15 @@ export default function AdminPage() {
                           {p.manual_refund ? "Manuel" : "Webhook"}
                         </span>
                       </td>
-                      <td className="py-3 pr-4 text-right font-bold text-rose-300 line-through">
-                        {formatPrice(p.amount_cents)}
+                      <td className="whitespace-nowrap py-3 pr-4 text-right">
+                        <div className="font-bold text-rose-300 line-through">
+                          {formatPrice(p.amount_cents)}
+                        </div>
+                        {typeof p.fee_lost_cents === "number" && p.fee_lost_cents > 0 && (
+                          <div className="text-[10px] font-semibold text-amber-300">
+                            Frais perdus : -{formatPrice(p.fee_lost_cents)}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 text-right">
                         {p.device_id ? (

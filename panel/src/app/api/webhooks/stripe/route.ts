@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { getStripe } from "@/lib/payments/stripe";
+import {
+  getStripe,
+  invalidateStripeReconciliationCache,
+  retrieveStripeChargeFeeDetails,
+} from "@/lib/payments/stripe";
 import {
   fulfillCompletedPayment,
   recordAuthorizedBoutiquePayment,
@@ -571,11 +575,20 @@ export async function POST(request: Request) {
       const charge = event.data.object;
       const currency = (charge.currency || "eur").toUpperCase();
       const amount = ((charge.amount_refunded || 0) / 100).toFixed(2).replace(".", ",");
+      const feeDetails = await retrieveStripeChargeFeeDetails({ chargeId: charge.id });
+      const originalFeeCents = feeDetails?.feeCents ?? null;
       const isFullRefund =
         Boolean(charge.refunded) ||
         (typeof charge.amount === "number" &&
           charge.amount > 0 &&
           (charge.amount_refunded || 0) >= charge.amount);
+      const refundFeeLostCents =
+        isFullRefund && typeof originalFeeCents === "number" ? Math.max(0, originalFeeCents) : null;
+      const feeLostEur =
+        typeof refundFeeLostCents === "number" && refundFeeLostCents > 0
+          ? (refundFeeLostCents / 100).toFixed(2).replace(".", ",")
+          : null;
+      invalidateStripeReconciliationCache();
       const piId =
         typeof charge.payment_intent === "string"
           ? charge.payment_intent
@@ -676,6 +689,18 @@ export async function POST(request: Request) {
                   stripe_refund_event_id: event.id,
                   amount_refunded_cents: charge.amount_refunded || 0,
                   refunded_at: nowIso,
+                  ...(typeof originalFeeCents === "number"
+                    ? { stripe_fee_cents: originalFeeCents }
+                    : {}),
+                  ...(feeDetails?.netCents !== undefined
+                    ? { stripe_net_cents: feeDetails.netCents }
+                    : {}),
+                  ...(typeof refundFeeLostCents === "number"
+                    ? { stripe_refund_fee_lost_cents: refundFeeLostCents }
+                    : {}),
+                  ...(feeDetails?.balanceTxnId
+                    ? { stripe_balance_txn_id: feeDetails.balanceTxnId }
+                    : {}),
                 },
               })
               .eq("id", matchedPayment.id);
@@ -776,6 +801,9 @@ export async function POST(request: Request) {
           ...(matchedPayment ? [`Payment ID (panel) : ${matchedPayment.id} (${matchedPayment.kind})`] : []),
           ...(deviceMac ? [`Adresse MAC : ${deviceMac}`] : []),
           `Montant remboursé : ${amount} ${currency}`,
+          ...(feeLostEur
+            ? [`Frais Stripe conservés (perte nette) : -${feeLostEur} ${currency}`]
+            : []),
           `E-mail : ${customerEmail || "Non renseigné"}`,
           "",
           revokeNote || "Pensez à vérifier si des crédits revendeur ou une licence doivent être ajustés manuellement.",

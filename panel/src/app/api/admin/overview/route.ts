@@ -8,7 +8,12 @@ import type { DeviceRow } from "@/lib/types";
 import { deriveDeviceMemberCode } from "@/lib/vip-auth";
 import { backfillMissingMemberCodes } from "@/lib/vip-device";
 import { detectReviewBot } from "@/lib/review-bot-detector";
-import { isStripeConfigured, retrieveStripeCheckoutSession } from "@/lib/payments/stripe";
+import {
+  fetchStripeReconciliationSnapshot,
+  isStripeConfigured,
+  retrieveStripeChargeFeeDetails,
+  retrieveStripeCheckoutSession,
+} from "@/lib/payments/stripe";
 import { resolveVipPassMaps } from "@/lib/vip-pass";
 import { getVipPassesVisibilityState } from "@/lib/vip-visibility";
 
@@ -42,6 +47,7 @@ export async function GET(request: Request) {
     vipBonusFollowupRes,
     vipBonusFollowupAuditsRes,
     vipPassesVisibilityState,
+    stripeRecon,
   ] = await Promise.all([
     admin
       .from("devices")
@@ -58,7 +64,7 @@ export async function GET(request: Request) {
     admin
       .from("payments")
       .select(
-        "id, provider, kind, amount_cents, currency, status, credits_amount, device_id, reseller_id, customer_email, metadata, created_at, completed_at"
+        "id, provider, provider_order_id, kind, amount_cents, currency, status, credits_amount, device_id, reseller_id, customer_email, metadata, created_at, completed_at"
       )
       .eq("status", "completed")
       .order("created_at", { ascending: false })
@@ -85,7 +91,7 @@ export async function GET(request: Request) {
     admin
       .from("payments")
       .select(
-        "id, provider, kind, amount_cents, currency, status, credits_amount, device_id, reseller_id, customer_email, metadata, created_at, completed_at"
+        "id, provider, provider_order_id, kind, amount_cents, currency, status, credits_amount, device_id, reseller_id, customer_email, metadata, created_at, completed_at"
       )
       .eq("status", "refunded")
       .order("created_at", { ascending: false })
@@ -172,6 +178,7 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false })
       .limit(250),
     getVipPassesVisibilityState(admin),
+    isStripeConfigured() ? fetchStripeReconciliationSnapshot() : Promise.resolve(null),
   ]);
 
   // Aggregate VIP member logins per device (by target_id and by MAC)
@@ -575,6 +582,114 @@ export async function GET(request: Request) {
   for (const r of resellersRes.data || []) {
     resellerNameById.set(r.id, r.display_name || r.email);
   }
+
+  // Correlate & opportunistically backfill real Stripe fees on completed & refunded Stripe rows
+  const stripeFeeBackfillById = new Map<
+    string,
+    {
+      fee_cents: number;
+      net_cents: number;
+      payment_intent_id: string | null;
+      charge_id: string | null;
+      balance_txn_id: string | null;
+    }
+  >();
+
+  const resolveStripeFeeFromSnapshot = (
+    p: { id: string; provider: string; metadata: unknown }
+  ) => {
+    if (p.provider !== "stripe") return null;
+    const meta = (p.metadata || {}) as Record<string, unknown>;
+    const piId =
+      typeof meta.stripe_payment_intent_id === "string" ? meta.stripe_payment_intent_id : null;
+    const chargeId =
+      typeof meta.stripe_charge_id === "string" ? meta.stripe_charge_id : null;
+    const snap = stripeRecon
+      ? stripeRecon.byPaymentId[p.id] ||
+        (piId ? stripeRecon.byPaymentIntentId[piId] : undefined) ||
+        (chargeId ? stripeRecon.byChargeId[chargeId] : undefined) ||
+        null
+      : null;
+    if (snap) {
+      return {
+        fee_cents: snap.feeCents,
+        net_cents: snap.netCents,
+        payment_intent_id: snap.paymentIntentId,
+        charge_id: snap.chargeId,
+        balance_txn_id: snap.balanceTxnId,
+      };
+    }
+    if (typeof meta.stripe_fee_cents === "number" && typeof meta.stripe_net_cents === "number") {
+      return {
+        fee_cents: meta.stripe_fee_cents,
+        net_cents: meta.stripe_net_cents,
+        payment_intent_id: piId,
+        charge_id: chargeId,
+        balance_txn_id:
+          typeof meta.stripe_balance_txn_id === "string" ? meta.stripe_balance_txn_id : null,
+      };
+    }
+    return null;
+  };
+
+  if (isStripeConfigured()) {
+    const missingFeeRows: Array<{
+      id: string;
+      provider: string;
+      provider_order_id: string | null;
+      metadata: unknown;
+      status: string;
+    }> = [];
+    for (const p of [...(paymentsRes.data || []), ...(refundedPaymentsRes.data || [])]) {
+      if (p.provider !== "stripe") continue;
+      if (resolveStripeFeeFromSnapshot(p)) continue;
+      if (typeof p.provider_order_id === "string" && p.provider_order_id.startsWith("cs_")) {
+        missingFeeRows.push(p);
+      }
+    }
+    if (missingFeeRows.length > 0) {
+      await Promise.allSettled(
+        missingFeeRows.slice(0, 15).map(async (p) => {
+          const meta = (p.metadata || {}) as Record<string, unknown>;
+          const feeInfo = await retrieveStripeChargeFeeDetails({
+            paymentIntentId:
+              typeof meta.stripe_payment_intent_id === "string"
+                ? meta.stripe_payment_intent_id
+                : null,
+            chargeId:
+              typeof meta.stripe_charge_id === "string" ? meta.stripe_charge_id : null,
+            sessionId: p.provider_order_id,
+          });
+          if (!feeInfo) return;
+          stripeFeeBackfillById.set(p.id, {
+            fee_cents: feeInfo.feeCents,
+            net_cents: feeInfo.netCents,
+            payment_intent_id: feeInfo.paymentIntentId,
+            charge_id: feeInfo.chargeId,
+            balance_txn_id: feeInfo.balanceTxnId,
+          });
+          const nextMeta: Record<string, unknown> = {
+            ...meta,
+            stripe_balance_txn_id: feeInfo.balanceTxnId,
+            stripe_charge_id: feeInfo.chargeId,
+            ...(feeInfo.paymentIntentId
+              ? { stripe_payment_intent_id: feeInfo.paymentIntentId }
+              : {}),
+            stripe_fee_cents: feeInfo.feeCents,
+            stripe_net_cents: feeInfo.netCents,
+            ...(p.status === "refunded"
+              ? { stripe_refund_fee_lost_cents: Math.max(0, feeInfo.feeCents) }
+              : {}),
+          };
+          void admin.from("payments").update({ metadata: nextMeta }).eq("id", p.id);
+        })
+      );
+    }
+  }
+
+  let matchedChargeFeesCents = 0;
+  let matchedRefundFeesLostCents = 0;
+
   const enrichedPayments = (paymentsRes.data || []).map((p) => {
     const meta = (p.metadata || {}) as Record<string, unknown>;
     const metaMac = typeof meta.mac_address === "string" ? meta.mac_address.trim() : null;
@@ -589,8 +704,14 @@ export async function GET(request: Request) {
       (typeof meta.contact_name === "string" && meta.contact_name.trim() ? meta.contact_name.trim() : null) ||
       matchedDevice?.contact_name ||
       null;
+    const feeResolved = stripeFeeBackfillById.get(p.id) || resolveStripeFeeFromSnapshot(p);
+    const feeCents = feeResolved ? feeResolved.fee_cents : null;
+    const netCents = feeResolved ? feeResolved.net_cents : p.amount_cents;
+    if (feeCents !== null) matchedChargeFeesCents += feeCents;
     return {
       ...p,
+      fee_cents: feeCents,
+      net_cents: netCents,
       customer_name: customerName,
       device_id: matchedDevice?.id || p.device_id || null,
       mac_address: mac,
@@ -727,8 +848,30 @@ export async function GET(request: Request) {
       (typeof meta.contact_name === "string" && meta.contact_name.trim() ? meta.contact_name.trim() : null) ||
       matchedDevice?.contact_name ||
       null;
+    const feeResolved = stripeFeeBackfillById.get(p.id) || resolveStripeFeeFromSnapshot(p);
+    const metaPiId =
+      typeof meta.stripe_payment_intent_id === "string" ? meta.stripe_payment_intent_id : null;
+    const metaChargeId =
+      typeof meta.stripe_charge_id === "string" ? meta.stripe_charge_id : null;
+    const snapRefundFeeLost = stripeRecon
+      ? stripeRecon.refundFeeLostByPaymentId[p.id] ??
+        (metaPiId ? stripeRecon.refundFeeLostByPaymentIntentId[metaPiId] : undefined) ??
+        (metaChargeId ? stripeRecon.refundFeeLostByChargeId[metaChargeId] : undefined) ??
+        null
+      : null;
+    const feeLostCents =
+      typeof snapRefundFeeLost === "number"
+        ? snapRefundFeeLost
+        : typeof meta.stripe_refund_fee_lost_cents === "number"
+          ? meta.stripe_refund_fee_lost_cents
+          : feeResolved
+            ? Math.max(0, feeResolved.fee_cents)
+            : null;
+    if (feeLostCents !== null) matchedRefundFeesLostCents += feeLostCents;
     return {
       ...p,
+      fee_cents: feeResolved ? feeResolved.fee_cents : null,
+      fee_lost_cents: feeLostCents,
       customer_name: customerName,
       device_id: matchedDevice?.id || p.device_id || null,
       mac_address: mac,
@@ -956,6 +1099,20 @@ export async function GET(request: Request) {
           };
         });
 
+  const grossRevenueCents = b2cRevenueCents + b2bRevenueCents;
+  const refundFeesLostCents = stripeRecon
+    ? Math.max(matchedRefundFeesLostCents, stripeRecon.totalRefundFeesLostCents)
+    : matchedRefundFeesLostCents;
+  const chargeFeesCents = stripeRecon
+    ? Math.max(
+        matchedChargeFeesCents,
+        Math.max(0, stripeRecon.totalChargeFeesCents - refundFeesLostCents)
+      )
+    : matchedChargeFeesCents;
+  const disputeFeesCents = stripeRecon ? stripeRecon.totalDisputeFeesCents : 0;
+  const totalFeesCents = chargeFeesCents + refundFeesLostCents + disputeFeesCents;
+  const totalNetRevenueCents = grossRevenueCents - totalFeesCents;
+
   return NextResponse.json({
     profile: auth.profile,
     kpis: {
@@ -971,7 +1128,16 @@ export async function GET(request: Request) {
       conversion_rate: conversionRate,
       b2c_revenue_cents: b2cRevenueCents,
       b2b_revenue_cents: b2bRevenueCents,
-      total_revenue_cents: b2cRevenueCents + b2bRevenueCents,
+      total_revenue_cents: grossRevenueCents,
+      charge_fees_cents: chargeFeesCents,
+      refund_fees_lost_cents: refundFeesLostCents,
+      dispute_fees_cents: disputeFeesCents,
+      total_fees_cents: totalFeesCents,
+      total_net_revenue_cents: totalNetRevenueCents,
+      stripe_balance_available_cents: stripeRecon ? stripeRecon.availableCents : null,
+      stripe_balance_pending_cents: stripeRecon ? stripeRecon.pendingCents : null,
+      stripe_balance_total_cents: stripeRecon ? stripeRecon.totalBalanceCents : null,
+      stripe_reconciliation_synced_at: stripeRecon ? stripeRecon.syncedAt : null,
       credits_in_circulation: creditsInCirculation,
       resellers_count: (resellersRes.data || []).filter((r) => r.role !== "super_admin").length,
       by_platform: byPlatform,
