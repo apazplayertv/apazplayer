@@ -1108,6 +1108,7 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
             key={`home:${memberMe?.code || "loading"}`}
             lang={lang}
             me={memberMe}
+            hideBoutiqueSection
             cartItems={cartItems}
             onAddToCart={addToCart}
             onOpenCart={() => setCartOpen(true)}

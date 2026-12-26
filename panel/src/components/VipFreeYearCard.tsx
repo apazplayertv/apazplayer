@@ -347,21 +347,9 @@ export function VipFreeYearCard({
               <p className="max-w-xl text-sm leading-relaxed text-emerald-100/85">
                 {c.successSub(formatDateByLang(claimedExpiresAt, lang))}
               </p>
-              <p className="max-w-xl text-xs leading-relaxed text-amber-200/85">
-                {c.successVipHint}
-              </p>
             </div>
           </div>
           <div className="flex w-full flex-wrap items-center justify-center gap-2.5 sm:w-auto sm:justify-end">
-            <button
-              type="button"
-              onClick={onExploreVipPasses}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#fef08a] via-[#facc15] to-[#eab308] px-5 py-3 text-sm font-bold text-[#0a0d14] shadow-[0_0_24px_-6px_rgba(250,204,21,0.6)] ring-1 ring-amber-100/60 transition hover:scale-[1.02] hover:brightness-105 active:scale-[0.98]"
-            >
-              <Sparkles className="h-4 w-4" />
-              <span>{c.successCta}</span>
-              <ArrowDown className="h-3.5 w-3.5" />
-            </button>
             <button
               type="button"
               onClick={onAddPlaylist}

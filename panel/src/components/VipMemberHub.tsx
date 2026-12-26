@@ -4527,6 +4527,9 @@ export function MemberHomeTab({
         label: source,
       });
       onDeviceLinked?.();
+      setTimeout(() => {
+        onOpenMessages();
+      }, 1400);
     } catch {
       setInlineFreeMonthError(
         lang === "fr"
@@ -5152,6 +5155,9 @@ export function MemberHomeTab({
               label: dev.platform || "unknown",
             });
             onDeviceLinked?.();
+            setTimeout(() => {
+              onOpenMessages();
+            }, 1400);
           }}
           onAddPlaylist={() => {
             document
@@ -5159,6 +5165,10 @@ export function MemberHomeTab({
               ?.scrollIntoView({ behavior: "smooth", block: "start" });
           }}
           onExploreVipPasses={() => {
+            if (hideBoutiqueSection) {
+              onOpenMessages();
+              return;
+            }
             setBoutiqueOpen(true);
             trackVipEvent({
               event_name: "boutique_open",
@@ -6308,6 +6318,10 @@ export function MemberHomeTab({
               ?.scrollIntoView({ behavior: "smooth", block: "start" });
           }}
           onExploreVipPasses={(source) => {
+            if (hideBoutiqueSection) {
+              onOpenMessages();
+              return;
+            }
             setBoutiqueOpen(true);
             trackVipEvent({
               event_name: "boutique_open",
