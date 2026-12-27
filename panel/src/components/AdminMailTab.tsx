@@ -92,7 +92,7 @@ export function AdminMailTab({
   const [aiDetectedLang, setAiDetectedLang] = useState<string | null>(null);
   const [aiSummaryFr, setAiSummaryFr] = useState<string | null>(null);
   const [aiReplyFr, setAiReplyFr] = useState<string | null>(null);
-  const [composeLang, setComposeLang] = useState<"fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl">("fr");
+  const [composeLang, setComposeLang] = useState<"fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl" | "pl" | "tr">("fr");
   const deletedUidsRef = useRef<Set<number>>(new Set());
   const inboxReqSeqRef = useRef(0);
 
@@ -318,7 +318,7 @@ export function AdminMailTab({
 
   async function handleAiRewrite(
     instructionText: string,
-    targetLang: "auto" | "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl" = "auto"
+    targetLang: "auto" | "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl" | "pl" | "tr" = "auto"
   ) {
     if (aiBusy) return;
     if (!body.trim()) {
@@ -507,7 +507,7 @@ export function AdminMailTab({
                 <select
                   value={composeLang}
                   onChange={(e) =>
-                    setComposeLang(e.target.value as "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl")
+                    setComposeLang(e.target.value as "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl" | "pl" | "tr")
                   }
                   className="input-apaz rounded-xl px-2.5 py-1.5 text-[11px] text-white"
                 >
@@ -522,6 +522,8 @@ export function AdminMailTab({
                   <option value="de" className="bg-[#081326]">Langue : Deutsch</option>
                   <option value="it" className="bg-[#081326]">Langue : Italiano</option>
                   <option value="nl" className="bg-[#081326]">Langue : Nederlands</option>
+                  <option value="pl" className="bg-[#081326]">Langue : Polski</option>
+                  <option value="tr" className="bg-[#081326]">Langue : Türkçe</option>
                 </select>
                 <button
                   type="button"
@@ -714,14 +716,14 @@ export function AdminMailTab({
                           Plus pro
                         </button>
                         {aiDetectedLang &&
-                          ["en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"].includes(aiDetectedLang) && (
+                          ["en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl", "pl", "tr"].includes(aiDetectedLang) && (
                             <button
                               type="button"
                               disabled={aiBusy}
                               onClick={() =>
                                 handleAiRewrite(
                                   "Traduis fidèlement ma réponse dans la langue du client avec un ton support naturel.",
-                                  aiDetectedLang as "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl"
+                                  aiDetectedLang as "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl" | "pl" | "tr"
                                 )
                               }
                               className="rounded-xl border border-amber-400/35 bg-amber-400/12 px-2.5 py-1 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-400/20 disabled:opacity-50"

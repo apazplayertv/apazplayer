@@ -98,6 +98,8 @@ const LANG_LABEL: Record<string, string> = {
   de: "German",
   it: "Italian",
   nl: "Dutch",
+  pl: "Polish",
+  tr: "Turkish",
 };
 
 const APAZ_FACTS = [

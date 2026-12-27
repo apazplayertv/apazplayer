@@ -165,6 +165,23 @@ const VALID_QUICK_LANGS: UpdateMsgLang[] = [
   "nl",
 ];
 
+const AUTO_TRANSLATE_LANGS: ReadonlyArray<{ code: string; label: string }> = [
+  { code: "en", label: "Anglais (EN)" },
+  { code: "es", label: "Espagnol (ES)" },
+  { code: "pt", label: "Portugais (PT)" },
+  { code: "ar", label: "Arabe (AR)" },
+  { code: "ja", label: "Japonais (JA)" },
+  { code: "zh", label: "Chinois (ZH)" },
+  { code: "ru", label: "Russe (RU)" },
+  { code: "de", label: "Allemand (DE)" },
+  { code: "it", label: "Italien (IT)" },
+  { code: "nl", label: "Néerlandais (NL)" },
+  { code: "pl", label: "Polonais (PL)" },
+  { code: "tr", label: "Turc (TR)" },
+];
+
+const AUTO_TRANSLATE_CODES = new Set(AUTO_TRANSLATE_LANGS.map((l) => l.code));
+
 const VIP_PASS_QUICK_BUTTONS: Array<{ key: VipPassDurationKey; label: string; title: string }> = [
   { key: "48h", label: "48h", title: "Insérer le message d'activation du Pass VIP 48 heures" },
   { key: "1m", label: "1 mois", title: "Insérer le message d'activation du Pass VIP 1 mois" },
@@ -755,7 +772,7 @@ export function AdminSupportTab({
         bodyToSend &&
         autoTranslateLang &&
         !draftAlreadyTranslated &&
-        ["en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"].includes(autoTranslateLang)
+        AUTO_TRANSLATE_CODES.has(autoTranslateLang)
       ) {
         const trRes = await fetch("/api/admin/ai", {
           method: "POST",
@@ -907,7 +924,7 @@ export function AdminSupportTab({
       setTranslatedMsgs(map);
       if (lastLang) {
         setAiDetectedLang(lastLang);
-        if (["en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"].includes(lastLang)) {
+        if (AUTO_TRANSLATE_CODES.has(lastLang)) {
           setAutoTranslateLang(lastLang);
         }
       }
@@ -1959,16 +1976,11 @@ export function AdminSupportTab({
                     className="max-w-full rounded-lg border border-white/12 bg-[#070d1a] px-2 py-1 text-[11px] font-medium text-white outline-none focus:border-[#7dede5]/50"
                   >
                     <option value="">Désactivé (tel quel)</option>
-                    <option value="en">Anglais (EN)</option>
-                    <option value="es">Espagnol (ES)</option>
-                    <option value="pt">Portugais (PT)</option>
-                    <option value="ar">Arabe (AR)</option>
-                    <option value="ja">Japonais (JA)</option>
-                    <option value="zh">Chinois (ZH)</option>
-                    <option value="ru">Russe (RU)</option>
-                    <option value="de">Allemand (DE)</option>
-                    <option value="it">Italien (IT)</option>
-                    <option value="nl">Néerlandais (NL)</option>
+                    {AUTO_TRANSLATE_LANGS.map((lang) => (
+                      <option key={lang.code} value={lang.code}>
+                        {lang.label}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 {autoTranslateLang && (
