@@ -2652,17 +2652,17 @@ function MemberPlaylistsSection({
               {autoActivatedFreeMonth
                 ? (
                     {
-                      fr: "Playlist prête · +1 mois offert activé",
-                      en: "Playlist ready · +1 free month activated",
-                      es: "Lista lista · +1 mes gratis activado",
-                      pt: "Playlist pronta · +1 mês grátis ativado",
-                      de: "Playlist bereit · +1 Gratis-Monat aktiv",
-                      it: "Playlist pronta · +1 mese gratis attivo",
-                      nl: "Afspeellijst klaar · +1 gratis maand actief",
-                      ar: "القائمة جاهزة · تم تفعيل شهر مجاني إضافي",
-                      ja: "プレイリスト準備完了 · +1ヶ月無料が有効化されました",
-                      zh: "播放列表已就绪 · +1 个月免费已自动激活",
-                      ru: "Плейлист готов · +1 бесплатный месяц активирован",
+                      fr: "Playlist prête · Essai lecteur +30 j activé",
+                      en: "Playlist ready · +30d player trial active",
+                      es: "Lista lista · Prueba reproductor +30 d activa",
+                      pt: "Playlist pronta · Teste leitor +30 d ativo",
+                      de: "Playlist bereit · +30 T. Player-Test aktiv",
+                      it: "Playlist pronta · Prova player +30 gg attiva",
+                      nl: "Afspeellijst klaar · +30 dgn speler-proef actief",
+                      ar: "القائمة جاهزة · تجربة المشغل +30 يوماً مفعلة",
+                      ja: "プレイリスト準備完了 · +30日プレーヤー体験有効",
+                      zh: "播放列表已就绪 · +30 天播放器试用已激活",
+                      ru: "Плейлист готов · +30 дн. пробы плеера активны",
                     } as Record<PanelLang, string>
                   )[lang]
                 : (
@@ -2727,17 +2727,17 @@ function MemberPlaylistsSection({
           >
             {(
               {
-                fr: "Pas encore de playlist ? Activer +1 mois offert →",
-                en: "No playlist yet? Activate +1 free month →",
-                es: "¿Aún sin lista? Activar +1 mes gratis →",
-                pt: "Ainda sem playlist? Ativar +1 mês grátis →",
-                de: "Noch keine Playlist? +1 Gratis-Monat aktivieren →",
-                it: "Non hai ancora una playlist? Attiva +1 mese gratis →",
-                nl: "Nog geen afspeellijst? Activeer +1 gratis maand →",
-                ar: "لا توجد قائمة بعد؟ فعّل شهراً مجانياً إضافياً ←",
-                ja: "プレイリストをお持ちでない方：+1ヶ月無料を有効化 →",
-                zh: "暂无播放列表？激活 +1 个月免费 →",
-                ru: "Ещё нет плейлиста? Активировать +1 мес. бесплатно →",
+                fr: "Prolonger l'essai gratuit du lecteur (+30 j, sans contenu) →",
+                en: "Extend free player trial (+30d, no content) →",
+                es: "Ampliar prueba gratuita de la app (+30 d, sin contenido) →",
+                pt: "Prolongar teste gratuito do leitor (+30 d, sem conteúdo) →",
+                de: "Kostenlosen Player-Test verlängern (+30 T., ohne Inhalte) →",
+                it: "Estendi prova gratuita player (+30 gg, senza contenuti) →",
+                nl: "Gratis speler-proef verlengen (+30 dgn, zonder inhoud) →",
+                ar: "تمديد تجربة المشغل المجانية (+30 يوماً بدون محتوى) ←",
+                ja: "プレーヤー無料体験を延長（+30日・コンテンツ不含）→",
+                zh: "延长播放器免费试用（+30 天，不含内容）→",
+                ru: "Продлить пробу плеера (+30 дн., без контента) →",
               } as Record<PanelLang, string>
             )[lang]}
           </button>
@@ -2751,17 +2751,17 @@ function MemberPlaylistsSection({
             <span className="truncate">
               {(
                 {
-                  fr: "Playlist prête ! N'oubliez pas d'activer votre +1 mois offert (1 clic).",
-                  en: "Playlist ready! Don't forget to activate your +1 free month (1 click).",
-                  es: "¡Lista lista! No olvides activar tu +1 mes gratis (1 clic).",
-                  pt: "Playlist pronta! Não se esqueça de ativar o seu +1 mês grátis (1 clique).",
-                  de: "Playlist bereit! Vergiss nicht, deinen +1 Gratis-Monat zu aktivieren (1 Klick).",
-                  it: "Playlist pronta! Non dimenticare di attivare il tuo +1 mese gratis (1 clic).",
-                  nl: "Afspeellijst klaar! Vergeet niet je +1 gratis maand te activeren (1 klik).",
-                  ar: "قائمة التشغيل جاهزة! لا تنسَ تفعيل شهرك المجاني الإضافي (نقرة واحدة).",
-                  ja: "プレイリスト準備完了！+1ヶ月無料延長の有効化をお忘れなく。",
-                  zh: "播放列表已就绪！别忘了点击激活您的 +1 个月免费试用。",
-                  ru: "Плейлист готов! Не забудьте активировать +1 бесплатный месяц (1 клик).",
+                  fr: "Playlist prête ! Prolongez votre essai lecteur (+30 j offerts, sans contenu).",
+                  en: "Playlist ready! Extend your free app trial (+30 days, no content).",
+                  es: "¡Lista lista! Amplía tu prueba de la app (+30 días gratis, sin contenido).",
+                  pt: "Playlist pronta! Prolongue seu teste da app (+30 dias grátis, sem conteúdo).",
+                  de: "Playlist bereit! Verlängere deinen App-Test (+30 Tage gratis, ohne Inhalte).",
+                  it: "Playlist pronta! Estendi la prova dell'app (+30 giorni gratis, senza contenuti).",
+                  nl: "Afspeellijst klaar! Verleng je app-proef (+30 dagen gratis, zonder inhoud).",
+                  ar: "القائمة جاهزة! مدّد تجربة التطبيق المجانية (+30 يوماً بدون محتوى).",
+                  ja: "プレイリスト準備完了！アプリ無料体験を+30日延長できます（コンテンツ不含）。",
+                  zh: "播放列表已就绪！可延长应用免费试用（+30 天，不含内容）。",
+                  ru: "Плейлист готов! Продлите пробу приложения (+30 дн., без контента).",
                 } as Record<PanelLang, string>
               )[lang]}
             </span>
@@ -2782,17 +2782,17 @@ function MemberPlaylistsSection({
             <span>
               {(
                 {
-                  fr: "Activer +1 mois",
-                  en: "Activate +1 month",
-                  es: "Activar +1 mes",
-                  pt: "Ativar +1 mês",
-                  de: "+1 Monat aktivieren",
-                  it: "Attiva +1 mese",
-                  nl: "+1 maand activeren",
-                  ar: "تفعيل شهر مجاني",
-                  ja: "+1ヶ月を有効化",
-                  zh: "激活 +1 个月",
-                  ru: "Активировать +1 мес.",
+                  fr: "Prolonger (+30 j)",
+                  en: "Extend (+30d)",
+                  es: "Ampliar (+30 d)",
+                  pt: "Prolongar (+30 d)",
+                  de: "Verlängern (+30 T.)",
+                  it: "Estendi (+30 gg)",
+                  nl: "Verlengen (+30 d)",
+                  ar: "تمديد (+30 يوماً)",
+                  ja: "延長（+30日）",
+                  zh: "延长 (+30天)",
+                  ru: "Продлить (+30 дн.)",
                 } as Record<PanelLang, string>
               )[lang]}
             </span>
@@ -3726,9 +3726,9 @@ const MEMBER_COMMERCE_COPY: Record<
     vipGateBadge: "ACCÈS VIP",
     vipGateDesc: "Activez une Licence pour accéder aux Pass VIP.",
     vipGateBtn: "Activer ma Licence",
-    vipGateFreeMonthBadge: "ACCÈS VIP",
-    vipGateFreeMonthDesc: "Activez votre mois offert pour accéder aux Pass VIP.",
-    vipGateFreeMonthBtn: "Activer mon mois offert",
+    vipGateFreeMonthBadge: "CATALOGUE PASS VIP",
+    vipGateFreeMonthDesc: "Prolongez d'abord l'essai du lecteur ApazPlayer (+30 j offerts, sans contenu inclus) pour afficher le catalogue des Pass VIP.",
+    vipGateFreeMonthBtn: "Prolonger mon essai lecteur (+30 j)",
     oneTimePayment: "paiement unique",
     redirecting: "Redirection…",
     boutiqueHeading: "Assistance Utilisateur",
@@ -3789,9 +3789,9 @@ const MEMBER_COMMERCE_COPY: Record<
     vipGateBadge: "VIP ACCESS",
     vipGateDesc: "Activate a License to access VIP Passes.",
     vipGateBtn: "Activate my License",
-    vipGateFreeMonthBadge: "VIP ACCESS",
-    vipGateFreeMonthDesc: "Activate your free month to access VIP Passes.",
-    vipGateFreeMonthBtn: "Activate free month",
+    vipGateFreeMonthBadge: "VIP PASS CATALOGUE",
+    vipGateFreeMonthDesc: "Extend your ApazPlayer app trial (+30 free days, no content included) to unlock the VIP Pass catalogue.",
+    vipGateFreeMonthBtn: "Extend app trial (+30 days)",
     oneTimePayment: "one-time payment",
     redirecting: "Redirecting…",
     boutiqueHeading: "User Assistance",
@@ -3852,9 +3852,9 @@ const MEMBER_COMMERCE_COPY: Record<
     vipGateBadge: "ACCESO VIP",
     vipGateDesc: "Activa una Licencia para ver los Pases VIP.",
     vipGateBtn: "Activar mi Licencia",
-    vipGateFreeMonthBadge: "ACCESO VIP",
-    vipGateFreeMonthDesc: "Activa tu mes gratis para ver los Pases VIP.",
-    vipGateFreeMonthBtn: "Activar mes gratis",
+    vipGateFreeMonthBadge: "CATÁLOGO PASES VIP",
+    vipGateFreeMonthDesc: "Amplía la prueba de la app ApazPlayer (+30 días gratis, sin contenido incluido) para ver los Pases VIP.",
+    vipGateFreeMonthBtn: "Ampliar prueba app (+30 días)",
     oneTimePayment: "pago único",
     redirecting: "Redirigiendo…",
     boutiqueHeading: "Asistencia Usuario",
@@ -3915,9 +3915,9 @@ const MEMBER_COMMERCE_COPY: Record<
     vipGateBadge: "ACESSO VIP",
     vipGateDesc: "Ative uma Licença para ver os Passes VIP.",
     vipGateBtn: "Ativar minha Licença",
-    vipGateFreeMonthBadge: "ACESSO VIP",
-    vipGateFreeMonthDesc: "Ative seu mês grátis para ver os Passes VIP.",
-    vipGateFreeMonthBtn: "Ativar mês grátis",
+    vipGateFreeMonthBadge: "CATÁLOGO PASSES VIP",
+    vipGateFreeMonthDesc: "Prolongue o teste da app ApazPlayer (+30 dias grátis, sem conteúdo incluído) para ver os Passes VIP.",
+    vipGateFreeMonthBtn: "Prolongar teste app (+30 dias)",
     oneTimePayment: "pagamento único",
     redirecting: "Redirecionando…",
     boutiqueHeading: "Assistência Utilizador",
@@ -3978,9 +3978,9 @@ const MEMBER_COMMERCE_COPY: Record<
     vipGateBadge: "وصول VIP",
     vipGateDesc: "فعّل ترخيصاً للوصول إلى باقات VIP.",
     vipGateBtn: "تفعيل الترخيص",
-    vipGateFreeMonthBadge: "وصول VIP",
-    vipGateFreeMonthDesc: "فعّل شهرك المجاني للوصول إلى باقات VIP.",
-    vipGateFreeMonthBtn: "تفعيل الشهر المجاني",
+    vipGateFreeMonthBadge: "كتالوج باقات VIP",
+    vipGateFreeMonthDesc: "مدّد تجربة تطبيق ApazPlayer المجانية (+30 يوماً بدون محتوى) لعرض باقات VIP.",
+    vipGateFreeMonthBtn: "تمديد تجربة التطبيق (+30 يوماً)",
     oneTimePayment: "دفعة واحدة",
     redirecting: "جاري التحويل…",
     boutiqueHeading: "مساعدة المستخدم",
@@ -4041,9 +4041,9 @@ const MEMBER_COMMERCE_COPY: Record<
     vipGateBadge: "VIPアクセス",
     vipGateDesc: "ライセンスを有効化してVIPパスを表示。",
     vipGateBtn: "ライセンスを有効化",
-    vipGateFreeMonthBadge: "VIPアクセス",
-    vipGateFreeMonthDesc: "+1ヶ月無料を有効化してVIPパスを表示。",
-    vipGateFreeMonthBtn: "+1ヶ月無料を有効化",
+    vipGateFreeMonthBadge: "VIPパスカタログ",
+    vipGateFreeMonthDesc: "ApazPlayerアプリ無料体験（+30日・コンテンツ不含）を延長してVIPパスを表示します。",
+    vipGateFreeMonthBtn: "アプリ無料体験を延長（+30日）",
     oneTimePayment: "買い切り決済",
     redirecting: "移動中…",
     boutiqueHeading: "ユーザーサポート",
@@ -4104,9 +4104,9 @@ const MEMBER_COMMERCE_COPY: Record<
     vipGateBadge: "VIP 访问",
     vipGateDesc: "激活许可证即可查看 VIP 通行证。",
     vipGateBtn: "激活许可证",
-    vipGateFreeMonthBadge: "VIP 访问",
-    vipGateFreeMonthDesc: "激活免费月份即可查看 VIP 通行证。",
-    vipGateFreeMonthBtn: "激活免费月份",
+    vipGateFreeMonthBadge: "VIP 通行证目录",
+    vipGateFreeMonthDesc: "先延长 ApazPlayer 应用免费试用（+30 天，不含内容）即可查看 VIP 通行证。",
+    vipGateFreeMonthBtn: "延长应用试用（+30 天）",
     oneTimePayment: "一次性付款",
     redirecting: "正在跳转…",
     boutiqueHeading: "用户技术协助",
@@ -4165,9 +4165,9 @@ const MEMBER_COMMERCE_COPY: Record<
     vipGateBadge: "ДОСТУП VIP",
     vipGateDesc: "Активируйте лицензию, чтобы открыть VIP-пропуска.",
     vipGateBtn: "Активировать лицензию",
-    vipGateFreeMonthBadge: "ДОСТУП VIP",
-    vipGateFreeMonthDesc: "Активируйте бесплатный месяц для доступа к VIP-пропускам.",
-    vipGateFreeMonthBtn: "Активировать месяц",
+    vipGateFreeMonthBadge: "КАТАЛОГ VIP-ПРОПУСКОВ",
+    vipGateFreeMonthDesc: "Продлите пробу приложения ApazPlayer (+30 дн. бесплатно, без контента), чтобы открыть VIP-пропуска.",
+    vipGateFreeMonthBtn: "Продлить пробу приложения (+30 дн.)",
     oneTimePayment: "разовый платёж",
     redirecting: "Переход…",
     boutiqueHeading: "Помощь пользователям",
@@ -4226,9 +4226,9 @@ const MEMBER_COMMERCE_COPY: Record<
     vipGateBadge: "VIP-ZUGANG",
     vipGateDesc: "Aktiviere eine Lizenz für die VIP-Pässe.",
     vipGateBtn: "Lizenz aktivieren",
-    vipGateFreeMonthBadge: "VIP-ZUGANG",
-    vipGateFreeMonthDesc: "Aktiviere deinen Gratis-Monat für die VIP-Pässe.",
-    vipGateFreeMonthBtn: "Gratis-Monat aktivieren",
+    vipGateFreeMonthBadge: "VIP-PASS-KATALOG",
+    vipGateFreeMonthDesc: "Verlängere zuerst deinen ApazPlayer-App-Test (+30 Tage gratis, ohne Inhalte), um die VIP-Pässe zu sehen.",
+    vipGateFreeMonthBtn: "App-Test verlängern (+30 T.)",
     oneTimePayment: "einmalige Zahlung",
     redirecting: "Weiterleitung…",
     boutiqueHeading: "Benutzerhilfe",
@@ -4289,9 +4289,9 @@ const MEMBER_COMMERCE_COPY: Record<
     vipGateBadge: "ACCESSO VIP",
     vipGateDesc: "Attiva una Licenza per vedere i Pass VIP.",
     vipGateBtn: "Attiva Licenza",
-    vipGateFreeMonthBadge: "ACCESSO VIP",
-    vipGateFreeMonthDesc: "Attiva il mese gratis per vedere i Pass VIP.",
-    vipGateFreeMonthBtn: "Attiva mese gratis",
+    vipGateFreeMonthBadge: "CATALOGO PASS VIP",
+    vipGateFreeMonthDesc: "Estendi la prova dell'app ApazPlayer (+30 giorni gratis, senza contenuti inclusi) per vedere i Pass VIP.",
+    vipGateFreeMonthBtn: "Estendi prova app (+30 gg)",
     oneTimePayment: "pagamento una tantum",
     redirecting: "Reindirizzamento…",
     boutiqueHeading: "Assistenza Utente",
@@ -4352,9 +4352,9 @@ const MEMBER_COMMERCE_COPY: Record<
     vipGateBadge: "VIP-TOEGANG",
     vipGateDesc: "Activeer een Licentie om de VIP-passen te zien.",
     vipGateBtn: "Licentie activeren",
-    vipGateFreeMonthBadge: "VIP-TOEGANG",
-    vipGateFreeMonthDesc: "Activeer je gratis maand om de VIP-passen te zien.",
-    vipGateFreeMonthBtn: "Gratis maand activeren",
+    vipGateFreeMonthBadge: "VIP-PASSENCATALOGUS",
+    vipGateFreeMonthDesc: "Verleng eerst je ApazPlayer app-proef (+30 dagen gratis, zonder inhoud) om de VIP-passen te zien.",
+    vipGateFreeMonthBtn: "App-proef verlengen (+30 dgn)",
     oneTimePayment: "eenmalige betaling",
     redirecting: "Doorverwijzen…",
     boutiqueHeading: "Gebruikershulp",
@@ -4411,9 +4411,9 @@ const MEMBER_COMMERCE_COPY: Record<
     vipGateBadge: "DOSTĘP VIP",
     vipGateDesc: "Aktywuj licencję, aby zobaczyć pakiety VIP Pass.",
     vipGateBtn: "Aktywuj licencję",
-    vipGateFreeMonthBadge: "DOSTĘP VIP",
-    vipGateFreeMonthDesc: "Aktywuj darmowy miesiąc, aby zobaczyć pakiety VIP Pass.",
-    vipGateFreeMonthBtn: "Aktywuj darmowy miesiąc",
+    vipGateFreeMonthBadge: "KATALOG VIP PASS",
+    vipGateFreeMonthDesc: "Przedłuż test aplikacji ApazPlayer (+30 dni gratis, bez treści), aby zobaczyć pakiety VIP Pass.",
+    vipGateFreeMonthBtn: "Przedłuż test aplikacji (+30 dni)",
     oneTimePayment: "płatność jednorazowa",
     redirecting: "Przekierowanie…",
     boutiqueHeading: "Pomoc techniczna",
@@ -4468,9 +4468,9 @@ const MEMBER_COMMERCE_COPY: Record<
     vipGateBadge: "VIP ERİŞİMİ",
     vipGateDesc: "VIP Pass'ları görmek için bir lisans etkinleştirin.",
     vipGateBtn: "Lisans etkinleştir",
-    vipGateFreeMonthBadge: "VIP ERİŞİMİ",
-    vipGateFreeMonthDesc: "VIP Pass'ları görmek için ücretsiz ayınızı etkinleştirin.",
-    vipGateFreeMonthBtn: "Ücretsiz ayı etkinleştir",
+    vipGateFreeMonthBadge: "VIP PASS KATALOĞU",
+    vipGateFreeMonthDesc: "VIP Pass kataloğunu görmek için önce ApazPlayer uygulama denemenizi uzatın (+30 gün ücretsiz, içerik dahil değil).",
+    vipGateFreeMonthBtn: "Uygulama denemesini uzat (+30 gün)",
     oneTimePayment: "tek seferlik ödeme",
     redirecting: "Yönlendiriliyor…",
     boutiqueHeading: "Kullanıcı desteği",
@@ -5103,8 +5103,8 @@ export function MemberHomeTab({
           typeof data.error === "string" && data.error.trim()
             ? data.error
             : lang === "fr"
-              ? "Impossible d'activer votre mois offert pour le moment."
-              : "Could not activate your free month right now."
+              ? "Impossible d'activer votre essai gratuit pour le moment."
+              : "Could not activate your free app trial right now."
         );
         return;
       }
@@ -6087,11 +6087,11 @@ export function MemberHomeTab({
                   : shop.vipGateBadge}
               </h3>
 
-              {!dev.free_year_claimable && (
-                <p className="relative mt-1.5 max-w-md text-xs text-[#8e9bb5]">
-                  {shop.vipGateDesc}
-                </p>
-              )}
+              <p className="relative mt-1.5 max-w-md text-xs leading-relaxed text-[#8e9bb5]">
+                {dev.free_year_claimable
+                  ? shop.vipGateFreeMonthDesc
+                  : shop.vipGateDesc}
+              </p>
 
               <span className="relative mt-2.5 inline-flex items-center gap-1.5 text-xs font-medium tracking-[0.06em] text-amber-200/80 transition duration-300 group-hover:text-amber-100">
                 {claimingInlineFreeMonth ? (

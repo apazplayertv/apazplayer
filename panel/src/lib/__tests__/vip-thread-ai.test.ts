@@ -43,6 +43,19 @@ test("isAutoTrialThread detects localized +1 free month activation subjects and 
     "[Membre APZ-123456] +1 Gratis-Monat aktiviert (PS5)",
     "[Membre APZ-123456] +1 mese gratis attivato (PS5)",
     "[Membre APZ-123456] +1 gratis maand geactiveerd (PS5)",
+    "[Membre APZ-123456] +30 jours d'essai lecteur activés (PS5)",
+    "[Membre APZ-123456] +30-day player trial activated (Android TV)",
+    "[Membre APZ-123456] +30 días de prueba del reproductor activados (Windows)",
+    "[Membre APZ-123456] +30 dias de teste do leitor ativados (PS5)",
+    "[Membre APZ-123456] تم تفعيل تجربة المشغل +30 يوماً (PS5)",
+    "[Membre APZ-123456] +30日間プレーヤー体験有効化完了 (PS5)",
+    "[Membre APZ-123456] +30 天播放器试用已激活 (PS5)",
+    "[Membre APZ-123456] +30 дней пробы плеера активированы (PS5)",
+    "[Membre APZ-123456] +30 Tage Player-Test aktiviert (PS5)",
+    "[Membre APZ-123456] +30 giorni di prova player attivati (PS5)",
+    "[Membre APZ-123456] +30 dagen speler-proef geactiveerd (PS5)",
+    "[Membre APZ-123456] +30 dni testu odtwarzacza aktywowane (PS5)",
+    "[Membre APZ-123456] +30 gün oynatıcı denemesi etkinleştirildi (PS5)",
   ];
   for (const s of subjects) {
     assert.equal(isAutoTrialThread(s), true, `should match: ${s}`);

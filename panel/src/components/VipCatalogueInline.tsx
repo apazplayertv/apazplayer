@@ -72,7 +72,7 @@ const COPY: Record<
 > = {
   fr: {
     title: "Catalogue Pass VIP",
-    subtitle: "Feuilletez le catalogue puis choisissez votre durée directement ci-dessous.",
+    subtitle: "Pass VIP avec contenu clé en main (distinct de l'essai gratuit 30 j du lecteur ApazPlayer).",
     fullscreen: "Plein écran",
     loading: "Chargement du catalogue…",
     errorLoad: "Impossible de charger le catalogue pour le moment.",
@@ -87,7 +87,7 @@ const COPY: Record<
   },
   en: {
     title: "VIP Pass Catalogue",
-    subtitle: "Browse the catalogue then pick your duration directly below.",
+    subtitle: "Turnkey VIP Pass with content (separate from the free 30-day ApazPlayer app trial).",
     fullscreen: "Fullscreen",
     loading: "Loading catalogue…",
     errorLoad: "Unable to load the catalogue right now.",
@@ -102,7 +102,7 @@ const COPY: Record<
   },
   es: {
     title: "Catálogo Pase VIP",
-    subtitle: "Explora el catálogo y elige tu duración directamente abajo.",
+    subtitle: "Pase VIP con contenido llave en mano (distinto de la prueba de 30 días de la app).",
     fullscreen: "Pantalla completa",
     loading: "Cargando catálogo…",
     errorLoad: "No se puede cargar el catálogo en este momento.",
@@ -117,7 +117,7 @@ const COPY: Record<
   },
   pt: {
     title: "Catálogo Passe VIP",
-    subtitle: "Veja o catálogo e escolha sua duração logo abaixo.",
+    subtitle: "Passe VIP com conteúdo pronto (distinto do teste de 30 dias da app).",
     fullscreen: "Tela cheia",
     loading: "Carregando catálogo…",
     errorLoad: "Não foi possível carregar o catálogo agora.",
@@ -132,7 +132,7 @@ const COPY: Record<
   },
   ar: {
     title: "كتالوج باقة VIP",
-    subtitle: "تصفح الكتالوج ثم اختر المدة مباشرة بالأسفل.",
+    subtitle: "باقة VIP بمحتوى جاهز (منفصلة عن تجربة التطبيق المجانية 30 يوماً).",
     fullscreen: "ملء الشاشة",
     loading: "جاري تحميل الكتالوج…",
     errorLoad: "تعذر تحميل الكتالوج حالياً.",
@@ -147,7 +147,7 @@ const COPY: Record<
   },
   ja: {
     title: "VIPパス カタログ",
-    subtitle: "カタログをご覧の上、下から期間をお選びください。",
+    subtitle: "コンテンツ付きVIPパス（アプリ30日間無料体験とは別）。",
     fullscreen: "全画面表示",
     loading: "カタログを読み込み中…",
     errorLoad: "現在カタログを読み込めません。",
@@ -162,7 +162,7 @@ const COPY: Record<
   },
   zh: {
     title: "VIP 通行证目录",
-    subtitle: "浏览目录后，直接在下方选择时长并下单。",
+    subtitle: "含内容的 VIP 通行证（与 30 天应用免费试用不同）。",
     fullscreen: "全屏查看",
     loading: "正在加载目录…",
     errorLoad: "暂时无法加载目录。",
@@ -177,7 +177,7 @@ const COPY: Record<
   },
   ru: {
     title: "Каталог VIP-пропусков",
-    subtitle: "Просмотрите каталог и выберите срок прямо ниже.",
+    subtitle: "VIP-пропуск с контентом (отдельно от 30-дневной пробы приложения).",
     fullscreen: "На весь экран",
     loading: "Загрузка каталога…",
     errorLoad: "Сейчас не удалось загрузить каталог.",
@@ -192,7 +192,7 @@ const COPY: Record<
   },
   de: {
     title: "VIP-Pass Katalog",
-    subtitle: "Blättere im Katalog und wähle deine Laufzeit direkt unten.",
+    subtitle: "VIP-Pass mit Inhalten (getrennt vom 30-Tage-App-Test).",
     fullscreen: "Vollbild",
     loading: "Katalog wird geladen…",
     errorLoad: "Der Katalog kann derzeit nicht geladen werden.",
@@ -207,7 +207,7 @@ const COPY: Record<
   },
   it: {
     title: "Catalogo Pass VIP",
-    subtitle: "Sfoglia il catalogo e scegli la durata direttamente qui sotto.",
+    subtitle: "Pass VIP con contenuti inclusi (distinto dalla prova app di 30 giorni).",
     fullscreen: "Schermo intero",
     loading: "Caricamento catalogo…",
     errorLoad: "Impossibile caricare il catalogo al momento.",
@@ -222,7 +222,7 @@ const COPY: Record<
   },
   nl: {
     title: "VIP-pas Catalogus",
-    subtitle: "Blader door de catalogus en kies direct hieronder je duur.",
+    subtitle: "VIP-pas met inhoud (los van de 30-daagse app-proef).",
     fullscreen: "Volledig scherm",
     loading: "Catalogus laden…",
     errorLoad: "Catalogus kan momenteel niet worden geladen.",
@@ -237,7 +237,7 @@ const COPY: Record<
   },
   pl: {
     title: "Katalog VIP Pass",
-    subtitle: "Przeglądaj katalog i wybierz czas trwania poniżej.",
+    subtitle: "VIP Pass z treściami (osobno od 30-dniowego testu aplikacji).",
     fullscreen: "Pełny ekran",
     loading: "Ładowanie katalogu…",
     errorLoad: "Nie można teraz wczytać katalogu.",
@@ -252,7 +252,7 @@ const COPY: Record<
   },
   tr: {
     title: "VIP Pass Kataloğu",
-    subtitle: "Kataloğu inceleyin ve sürenizi hemen aşağıdan seçin.",
+    subtitle: "İçerikli VIP Pass (30 günlük uygulama denemesinden ayrıdır).",
     fullscreen: "Tam ekran",
     loading: "Katalog yükleniyor…",
     errorLoad: "Katalog şu anda yüklenemiyor.",
