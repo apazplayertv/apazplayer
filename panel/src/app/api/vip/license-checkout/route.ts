@@ -266,11 +266,23 @@ export async function POST(request: Request) {
     effectiveLicense.status === "active_1y" || effectiveLicense.status === "active_lifetime";
   const includeFree1yLicense = hasBoutique && !licenseCode && !deviceHasActiveLicense;
 
+  // Aligned with PortalCartDrawer.tsx and fulfillment.ts:
+  // - 12 months (b2c_pro_20) : 3 Lifetime App License vouchers
+  // - 6 months  (b2c_home_10): 2 1-Year App License vouchers
+  // - 1/3 months             : 1 1-Year App License voucher
+  const has12mPass = mergedMap.has("b2c_pro_20");
+  const has6mPass = !has12mPass && mergedMap.has("b2c_home_10");
+  const giftVoucherCount = has12mPass ? 3 : has6mPass ? 2 : 1;
+  const giftVoucherPlan: "1y" | "lifetime" = has12mPass ? "lifetime" : "1y";
+
   if (hasBoutique && lineItems.length > 0) {
     const first = lineItems[0];
+    const plural = giftVoucherCount > 1;
+    const planLabel = giftVoucherPlan === "lifetime" ? "À Vie" : "1 An";
+    const voucherLabel = `${giftVoucherCount} code${plural ? "s" : ""} voucher${plural ? "s" : ""} Licence ApazPlayer ${planLabel} offert${plural ? "s" : ""}`;
     const bonusSuffix = includeFree1yLicense
-      ? "Licence ApazPlayer 1 An offerte + 1 code voucher 1 An offert (autre appareil)"
-      : "1 code voucher Licence ApazPlayer 1 An offert (Windows, Android, Smart TV…)";
+      ? `Licence ApazPlayer 1 An offerte + ${voucherLabel} (${plural ? "autres appareils" : "autre appareil"})`
+      : `${voucherLabel} (Windows, Android, Smart TV…)`;
     first.description = first.description
       ? `${first.description} · + ${bonusSuffix}`
       : bonusSuffix;
@@ -331,7 +343,9 @@ export async function POST(request: Request) {
               pack_label: packLabel,
               order_voucher: true,
               extra_vouchers_count: 1,
-              gift_1y_voucher: true,
+              gift_1y_voucher: giftVoucherPlan === "1y",
+              gift_vouchers_count: giftVoucherCount,
+              gift_vouchers_plan: giftVoucherPlan,
             }
           : {}),
         ...(cleanContact.name ? { contact_name: cleanContact.name } : {}),
