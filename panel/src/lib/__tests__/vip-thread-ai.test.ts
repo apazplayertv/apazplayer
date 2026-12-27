@@ -30,6 +30,34 @@ test("isAutoTrialThread detects localized +7d activation subjects", () => {
   assert.equal(isAutoTrialThread("[Membre APZ-123456] Problème de lecture"), false);
 });
 
+test("isAutoTrialThread detects localized +1 free month activation subjects and Arabic body", () => {
+  const subjects = [
+    "[Membre APZ-123456] +1 mois offert activé (PS5)",
+    "[Membre APZ-123456] +1 free month activated (PS5)",
+    "[Membre APZ-123456] +1 mes gratis activado (PS5)",
+    "[Membre APZ-123456] +1 mês grátis ativado (PS5)",
+    "[Membre APZ-JFG89B] تم تفعيل شهر مجاني إضافي (PS5)",
+    "[Membre APZ-123456] +1ヶ月無料トライアル有効化完了 (PS5)",
+    "[Membre APZ-123456] +1 个月免费试用已激活 (PS5)",
+    "[Membre APZ-123456] +1 бесплатный месяц активирован (PS5)",
+    "[Membre APZ-123456] +1 Gratis-Monat aktiviert (PS5)",
+    "[Membre APZ-123456] +1 mese gratis attivato (PS5)",
+    "[Membre APZ-123456] +1 gratis maand geactiveerd (PS5)",
+  ];
+  for (const s of subjects) {
+    assert.equal(isAutoTrialThread(s), true, `should match: ${s}`);
+  }
+  assert.equal(
+    isAutoTrialThread("[Membre APZ-JFG89B] Suivi", [
+      {
+        sender: "admin",
+        body: "مرحباً 👋\n\nتم تفعيل الشهر المجاني على PS5 (APZ-JFG89B) حتى 29 يناير 2027 ✅",
+      },
+    ]),
+    true
+  );
+});
+
 test("stripAiMarkers extracts flags and strips markers cleanly", () => {
   const aiMsg = formatAiMessageBody("Voici comment ajouter votre playlist.", false);
   assert.deepEqual(stripAiMarkers(aiMsg), {
