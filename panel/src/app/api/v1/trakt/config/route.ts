@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
-const DEFAULT_TRAKT_CLIENT_ID = "Hr1XgpzBwjW2NMslklf-fiv5Llbs9-Mv6FVSe2SB36c";
+const DEFAULT_TRAKT_CLIENT_ID = "skwexBu82ktuk0fDM2G0H1CwRaSo2JKln9Zf4Mm_uLY";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
