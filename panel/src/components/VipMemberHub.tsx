@@ -4969,7 +4969,7 @@ export function MemberHomeTab({
   onAddToCart: (entry: Omit<CartEntry, "quantity">) => void;
   onOpenCart: () => void;
   onOpenCatalog?: () => void;
-  onOpenCatalogue: (packCode?: PortalMultiPackCode) => void;
+  onOpenCatalogue: (packCode?: PortalMultiPackCode, source?: string) => void;
   onOpenMessages: (draft?: { subject: string; body: string }) => void;
   onOpenActivation?: (voucherCode?: string) => void;
   onDeviceLinked?: () => void;
@@ -7175,7 +7175,7 @@ export function MemberHomeTab({
         <div className="order-6">
           <VipCatalogueSpotlightTeaser
             lang={lang}
-            onOpen={() => onOpenCatalogue("b2c_home_10")}
+            onOpen={() => onOpenCatalogue("b2c_vip_1m", "home_spotlight_teaser")}
           />
         </div>
       )}

@@ -100,7 +100,7 @@ const CART_COPY: Record<
 > = {
   fr: {
     contactRequired:
-      "Renseignez au moins un e-mail ou un numéro de téléphone afin que notre équipe puisse vous contacter.",
+      "Adresse e-mail invalide. Corrigez-la ou laissez le champ vide (Stripe vous la demandera au paiement).",
     pillTitle: (n) => `Votre panier (${n} article${n > 1 ? "s" : ""})`,
     totalPrefix: "Total :",
     licensePlusBoutique: " · Licence + Assistance",
@@ -148,7 +148,7 @@ const CART_COPY: Record<
   },
   en: {
     contactRequired:
-      "Please enter at least an email address or a phone number so our team can reach out to you.",
+      "Invalid email address. Please fix it or leave it blank (Stripe will collect it at checkout).",
     pillTitle: (n) => `Your cart (${n} item${n > 1 ? "s" : ""})`,
     totalPrefix: "Total:",
     licensePlusBoutique: " · License + Assistance",

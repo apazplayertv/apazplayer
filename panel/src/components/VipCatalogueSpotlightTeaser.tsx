@@ -3,7 +3,6 @@
 import React from "react";
 import { ArrowUpRight } from "lucide-react";
 import type { PanelLang } from "@/lib/i18n";
-import { trackVipEvent } from "@/lib/vip-analytics";
 
 const ARIA_LABEL: Record<PanelLang, string> = {
   fr: "Ouvrir le catalogue Pass VIP — TV 4K & 80 000+ Films & Séries",
@@ -31,11 +30,6 @@ export function VipCatalogueSpotlightTeaser({
   className?: string;
 }) {
   function handleClick() {
-    trackVipEvent({
-      event_name: "catalogue_open",
-      category: "catalogue",
-      label: "home_spotlight_teaser",
-    });
     onOpen();
   }
 

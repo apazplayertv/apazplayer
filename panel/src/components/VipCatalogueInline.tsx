@@ -288,7 +288,7 @@ export function VipCatalogueInline({
   const [error, setError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const [selectedCode, setSelectedCode] = useState<PortalMultiPackCode>("b2c_home_10");
+  const [selectedCode, setSelectedCode] = useState<PortalMultiPackCode>("b2c_vip_1m");
 
   useEffect(() => {
     let cancelled = false;
