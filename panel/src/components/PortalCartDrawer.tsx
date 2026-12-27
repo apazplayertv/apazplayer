@@ -136,7 +136,7 @@ const CART_COPY: Record<
     footerMixed: "Licence activée immédiatement + accompagnement VIP le jour même",
     footerBoutique: "Paiement sécurisé SSL · Prise en charge dans la journée, 7j/7",
     footerLicense: "Activation instantanée · Paiement unique sans abonnement",
-    freeLicenseBadge: "CADEAU OFFERT",
+    freeLicenseBadge: "OFFERT",
     freeLicenseTitle: "Code Voucher · Licence ApazPlayer 1 An",
     freeLicenseSub: "Offert avec votre Pass VIP : à activer sur un 2e appareil de votre choix (Windows, Android TV, Smart TV, Mac…) ou à offrir à un proche.",
     freeLicenseSubWithDevice: "Offert avec votre Pass VIP : licence 1 An activée sur votre appareil + 1 code voucher 1 An pour un autre écran (Windows, Android TV, Smart TV, Mac…).",
@@ -811,8 +811,8 @@ export function PortalCartDrawer({
           : `${count} Code${count > 1 ? "s" : ""} Voucher${count > 1 ? "s" : ""} · Licence ApazPlayer 1 An`,
         pill: isLifetime ? `+ ${count} Vouchers À Vie offerts` : `+ ${count} Voucher${count > 1 ? "s" : ""} 1 An offert${count > 1 ? "s" : ""}`,
         strip: isLifetime
-          ? `Inclus : ${count} codes vouchers Licence À Vie offerts (valeur ${compareStr}) · Garantie 14j`
-          : `Inclus : ${count} code${count > 1 ? "s" : ""} voucher${count > 1 ? "s" : ""} Licence 1 An offert${count > 1 ? "s" : ""} (valeur ${compareStr}) · Garantie 14j`,
+          ? `Inclus : ${count} vouchers À Vie (${compareStr}) · Garantie 14j`
+          : `Inclus : ${count} voucher${count > 1 ? "s" : ""} 1 An (${compareStr}) · Garantie 14j`,
       },
       en: {
         title: isLifetime
@@ -1016,11 +1016,17 @@ export function PortalCartDrawer({
               if (!busy) onOpenChange(false);
             }}
           />
-          <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-white/15 bg-[#060f21] shadow-2xl">
+          <aside
+            className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-pink-400/20 bg-[#070614] shadow-[-20px_0_60px_-20px_rgba(236,72,153,0.22)]"
+            style={{
+              backgroundImage:
+                "radial-gradient(ellipse 75% 45% at 100% 0%, rgba(236,72,153,0.14), transparent 65%), radial-gradient(ellipse 65% 45% at 0% 100%, rgba(125,237,229,0.10), transparent 65%)",
+            }}
+          >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#7dede5]/15 text-[#7dede5]">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-gradient-to-br from-[#7dede5]/20 to-pink-500/20 text-[#7dede5]">
                   <ShoppingBag className="h-4 w-4" />
                 </div>
                 <div>
@@ -1154,12 +1160,19 @@ export function PortalCartDrawer({
                       const deltaCents = localized12mPack.priceCents - upgradeCandidate.unitCents;
                       const deltaStr = formatCartPrice(deltaCents, localized12mPack.currency, activeLang);
                       const deltaLocal = localApprox(deltaCents, localized12mPack.currency);
-                      const base3mPack = getPortalMultiPack("b2c_family_5");
-                      const saveVs4x3mCents = base3mPack
-                        ? Math.max(0, base3mPack.priceCents * 4 - localized12mPack.priceCents)
-                        : 0;
-                      const saveVs4x3mStr = formatCartPrice(
-                        saveVs4x3mCents,
+                      const monthsMap: Record<string, number> = {
+                        b2c_vip_1m: 1,
+                        b2c_family_5: 3,
+                        b2c_home_10: 6,
+                      };
+                      const curMonths = monthsMap[upgradeCandidate.code] || 6;
+                      const mult = Math.max(2, Math.round(12 / curMonths));
+                      const saveVsCurCents = Math.max(
+                        0,
+                        upgradeCandidate.unitCents * mult - localized12mPack.priceCents
+                      );
+                      const saveVsCurStr = formatCartPrice(
+                        saveVsCurCents,
                         localized12mPack.currency,
                         activeLang
                       );
@@ -1169,19 +1182,19 @@ export function PortalCartDrawer({
                         activeLang
                       );
                       return (
-                        <div className="rounded-2xl border border-amber-300/35 bg-gradient-to-br from-amber-300/[0.12] via-amber-200/[0.05] to-transparent p-3.5">
+                        <div className="relative overflow-hidden rounded-2xl border border-pink-400/35 bg-gradient-to-br from-pink-500/[0.13] via-[#7dede5]/[0.06] to-transparent p-3.5 shadow-[0_12px_30px_-18px_rgba(236,72,153,0.45)]">
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
-                              <div className="inline-flex items-center gap-1 rounded-full bg-amber-300/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                                <Sparkles className="h-3 w-3" />
+                              <div className="inline-flex items-center gap-1 rounded-full border border-pink-400/30 bg-pink-500/15 px-2.5 py-0.5 text-[10px] font-bold text-pink-200">
+                                <Sparkles className="h-3 w-3 text-[#7dede5]" />
                                 <span>
                                   {activeLang === "fr"
-                                    ? `Meilleure offre · Économisez ${saveVs4x3mStr}`
+                                    ? `−${saveVsCurStr} vs ${mult} × ${curMonths} mois`
                                     : activeLang === "es"
-                                      ? `Mejor oferta · Ahorra ${saveVs4x3mStr}`
+                                      ? `−${saveVsCurStr} vs ${mult} × ${curMonths} meses`
                                       : activeLang === "pt"
-                                        ? `Melhor oferta · Economize ${saveVs4x3mStr}`
-                                        : `Best value · Save ${saveVs4x3mStr}`}
+                                        ? `−${saveVsCurStr} vs ${mult} × ${curMonths} meses`
+                                        : `Save ${saveVsCurStr} vs ${mult} × ${curMonths} mo`}
                                 </span>
                               </div>
                               <p className="mt-1.5 text-xs font-bold text-white">
@@ -1193,19 +1206,19 @@ export function PortalCartDrawer({
                                       ? `Mude para ${localized12mPack.shortLabel} por +${deltaStr}`
                                       : `Upgrade to ${localized12mPack.shortLabel} for +${deltaStr}`}
                                 {deltaLocal && (
-                                  <span className="ml-1.5 font-semibold text-amber-200/90">
+                                  <span className="ml-1.5 font-semibold text-[#7dede5]/90">
                                     ({deltaLocal})
                                   </span>
                                 )}
                               </p>
-                              <p className="mt-0.5 text-[10.5px] text-amber-100/80">
+                              <p className="mt-0.5 text-[10.5px] text-slate-300/85">
                                 {activeLang === "fr"
-                                  ? `Soit ${monthly12Str} / mois · 1 an complet de tranquillité.`
+                                  ? `Soit ${monthly12Str} / mois · + 3 licences À Vie offertes.`
                                   : activeLang === "es"
-                                    ? `Solo ${monthly12Str} / mes · 1 año completo.`
+                                    ? `Solo ${monthly12Str} / mes · + 3 licencias de por vida.`
                                     : activeLang === "pt"
-                                      ? `Apenas ${monthly12Str} / mês · 1 ano completo.`
-                                      : `Only ${monthly12Str} / mo · Full year of peace of mind.`}
+                                      ? `Apenas ${monthly12Str} / mês · + 3 licenças vitalícias.`
+                                      : `Only ${monthly12Str} / mo · + 3 free Lifetime licenses.`}
                               </p>
                             </div>
                           </div>
@@ -1213,9 +1226,9 @@ export function PortalCartDrawer({
                             type="button"
                             disabled={busy}
                             onClick={() => onUpgradeTo12m(upgradeCandidate.code)}
-                            className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 px-3 py-2 text-xs font-bold text-[#060911] transition hover:brightness-105 disabled:opacity-60"
+                            className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-pink-400/45 bg-gradient-to-r from-pink-500/20 via-fuchsia-500/15 to-[#7dede5]/15 px-3 py-2 text-xs font-bold text-white transition hover:border-pink-300/70 hover:from-pink-500/30 hover:to-[#7dede5]/25 disabled:opacity-60"
                           >
-                            <Sparkles className="h-3.5 w-3.5" />
+                            <Sparkles className="h-3.5 w-3.5 text-[#7dede5]" />
                             <span>
                               {activeLang === "fr"
                                 ? "Passer en 12 mois (1 clic)"
@@ -1231,9 +1244,9 @@ export function PortalCartDrawer({
                     })()}
 
                     {hasBoutique && (
-                      <div className="relative overflow-hidden rounded-2xl border border-emerald-400/45 bg-gradient-to-br from-emerald-500/[0.16] via-[#7dede5]/[0.08] to-amber-300/[0.06] p-3.5 shadow-[0_12px_30px_-14px_rgba(16,185,129,0.55)]">
+                      <div className="relative overflow-hidden rounded-2xl border border-[#7dede5]/25 bg-gradient-to-br from-emerald-500/[0.12] via-[#7dede5]/[0.06] to-transparent p-3.5">
                         <div className="flex items-start gap-3">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-400/15 text-emerald-300 shadow-inner">
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-400/10 text-emerald-300">
                             <Gift className="h-5 w-5" />
                           </div>
                           <div className="min-w-0 flex-1">
@@ -1241,7 +1254,7 @@ export function PortalCartDrawer({
                               <span className="text-xs font-extrabold text-white">
                                 {voucherGift.title}
                               </span>
-                              <span className="shrink-0 rounded-full bg-emerald-400/20 px-2 py-0.5 text-[9.5px] font-extrabold tracking-wide text-emerald-200 ring-1 ring-emerald-400/45">
+                              <span className="shrink-0 rounded-full border border-emerald-400/35 bg-emerald-400/15 px-2 py-0.5 text-[9.5px] font-extrabold tracking-wide text-emerald-200">
                                 {t.freeLicenseBadge}
                               </span>
                             </div>
@@ -1260,22 +1273,20 @@ export function PortalCartDrawer({
                   </div>
 
                   {hasBoutique && (
-                    <div className="space-y-3 rounded-2xl border border-white/[0.11] bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-3.5 shadow-inner">
-                      {/* Minimal 1-line trust strip */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#c5d9e8]">
+                    <div className="space-y-2.5 rounded-2xl border border-white/[0.10] bg-white/[0.025] p-3.5">
+                      <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                        <span className="font-semibold text-[#c5d9e8]">
+                          {activeLang === "fr"
+                            ? "Email de confirmation & codes"
+                            : activeLang === "es"
+                              ? "Correo de confirmación y códigos"
+                              : activeLang === "pt"
+                                ? "E-mail de confirmação e códigos"
+                                : "Confirmation & codes email"}
+                        </span>
                         <span className="inline-flex items-center gap-1.5 font-medium text-emerald-200">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                           {t.liveBadge}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-[#9fb8d4]">
-                          <ShieldCheck className="h-3.5 w-3.5 text-[#7dede5]" />
-                          {activeLang === "fr"
-                            ? "Activation le jour même · Garantie 14j"
-                            : activeLang === "es"
-                              ? "Activación hoy · Garantía 14d"
-                              : activeLang === "pt"
-                                ? "Ativação hoje · Garantia 14d"
-                                : "Same-day setup · 14-day guarantee"}
                         </span>
                       </div>
 
@@ -1296,8 +1307,8 @@ export function PortalCartDrawer({
                         />
                       </div>
 
-                      <div className="flex items-start gap-1.5 text-[10.5px] leading-snug text-[#8e9bb5]">
-                        <Lock className="mt-0.5 h-3 w-3 shrink-0 text-[#7dede5]/75" />
+                      <div className="flex items-center gap-1.5 text-[10.5px] leading-snug text-[#8e9bb5]">
+                        <Lock className="h-3 w-3 shrink-0 text-[#7dede5]/75" />
                         <span>{t.contactHint}</span>
                       </div>
                     </div>
@@ -1308,7 +1319,7 @@ export function PortalCartDrawer({
 
             {/* Footer */}
             {items.length > 0 && (
-              <div className="shrink-0 space-y-3 border-t border-white/10 bg-[#050c1b] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+              <div className="shrink-0 space-y-3 border-t border-white/10 bg-[#060612]/95 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 backdrop-blur-xl">
                 {(localErr || error) && (
                   <div
                     role="alert"
@@ -1341,9 +1352,9 @@ export function PortalCartDrawer({
                 )}
 
                 {hasBoutique && (
-                  <div className="flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-[11px] font-semibold text-emerald-200">
-                    <Gift className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
-                    <span>{voucherGift.strip}</span>
+                  <div className="flex items-center gap-2 rounded-xl border border-[#7dede5]/25 bg-gradient-to-r from-[#7dede5]/[0.08] via-emerald-500/[0.08] to-pink-500/[0.06] px-3 py-2 text-[11px] font-semibold text-emerald-100">
+                    <Gift className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" />
+                    <span className="truncate">{voucherGift.strip}</span>
                   </div>
                 )}
 
