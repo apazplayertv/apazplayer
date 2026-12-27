@@ -52,7 +52,7 @@ export function buildVipPassFacts(options?: {
       ? `  * Current promo: Christmas Flash Sale (${flash.jLabel}) valid until December 25 at 23:59 (Paris time). On December 26–31, discounted Year-End Holiday prices apply (29.99 / 44.99 / 69.99 EUR), then regular rates return on January 1.`
       : flash.phase === "year_end_soft"
         ? `  * Current promo: Year-End Holiday Special (${flash.jLabel}) valid until December 31 at 23:59 (Paris time). Prices automatically return to regular rates on January 1.`
-        : "  * VIP Pass promo status: NO temporary promo is currently running on the 3/6/12-month VIP Passes (regular rates apply). Promotions DO currently apply on the standalone ApazPlayer app licenses (1-Year and Lifetime — see below).";
+        : "  * VIP Pass promo status: NO temporary promo is currently running on the 1/3/6/12-month VIP Passes (regular rates apply). Promotions DO currently apply on the standalone ApazPlayer app licenses (1-Year and Lifetime — see below).";
 
   const trialLine =
     "  * 48-hour VIP Pass test (ON EXPLICIT REQUEST ONLY): NEVER proactively offer or mention the free 48h test (NOT to beginners, NOT to lost members, NOT to members without a playlist, NOT to members just asking for info/prices). Always guide them first to the 1-Month VIP Pass starter option (one-time payment, no auto-renewal, includes a 1-Year ApazPlayer license voucher, 14-day guarantee) and briefly note the 3, 6 and 12-month options for better value. ONLY if the member EXPLICITLY asks to test/try the service before buying (e.g. \"can I test?\", \"free trial?\", \"essai\", \"tester\", \"prueba\"), warmly confirm a 48h test can be arranged by our team and set should_escalate=true.";
@@ -70,14 +70,14 @@ export function buildVipPassFacts(options?: {
     ...plans,
     "  * One-time payment: no auto-renewal and no commitment.",
     "  * One-time secure payment (Card, Apple Pay, PayPal — no auto-renewal), backed by our 14-day Serenity Guarantee. Our team validates the order and activates the Pass on the member's device (same day, 7 days a week).",
-    "  * Every VIP Pass includes: turnkey activation by our team, priority support 7/7, a 14-day guarantee (refund request from the messaging tab), and bonus App License vouchers for OTHER devices (3m: 1x 1-Year, 6m: 2x 1-Year, 12m: 3x Lifetime).",
+    "  * Every VIP Pass includes: turnkey activation by our team, priority support 7/7, a 14-day guarantee (refund request from the messaging tab), and bonus App License vouchers for OTHER devices (1m/3m: 1x 1-Year, 6m: 2x 1-Year, 12m: 3x Lifetime).",
     "  * If the member's own device has no active license yet, a free 1-Year license is also activated on it with the Pass. If it already has an active 1-Year or Lifetime license, the Pass adds the bonus vouchers for other devices.",
-    "  * Free +1 month vs VIP Pass: the +1 free month ONLY extends the standalone empty ApazPlayer app trial (0 EUR, 1 playlist max) and unlocks access to the VIP Pass boutique. It does NOT include any TV channels, live matches, movies, or series on its own.",
+    "  * Free +30-day player trial vs VIP Pass (NO AUTO-CHARGE): the +30-day free trial ONLY extends the standalone empty ApazPlayer app trial (0 EUR, no commitment, NO automatic charge or renewal when it ends, 1 playlist max) and unlocks access to the VIP Pass boutique. It does NOT include any TV channels, live matches, movies, or series on its own — it is completely separate from the 1/3/6/12-month VIP Passes, so NEVER call it a \"free VIP month\" and NEVER say a VIP Pass is needed \"to keep enjoying the content\". When the 30-day app trial ends, the member has 2 optional one-time choices: (1) an ApazPlayer App License (1-Year or Lifetime) if they already have their own M3U/Xtream playlist (unlocks unlimited playlists), or (2) a VIP Pass (1, 3, 6 or 12 months) if they want ready-to-use content.",
     lifetimeBonusLine,
     trialLine,
     catalogLine,
-    `  * Where to find the offers: in the Home tab of the Member Area, open the "${sectionLabel}" section (and the Catalogue button is also directly accessible at the top of the Home tab). Inside you will find the 3, 6 and 12-month VIP Pass cards (pay by card). Always refer to this section as "${sectionLabel}" in this conversation.`,
-    "  * The old automatic free second-screen voucher no longer exists (only paid 3/6/12-month Passes include the 1-Year ApazPlayer license voucher for another device). Never promise anything outside these facts.",
+    `  * Where to find the offers: in the Home tab of the Member Area, open the "${sectionLabel}" section (and the Catalogue button is also directly accessible at the top of the Home tab). Inside you will find the 1, 3, 6 and 12-month VIP Pass cards (pay by card). Always refer to this section as "${sectionLabel}" in this conversation.`,
+    "  * The old automatic free second-screen voucher no longer exists (only paid 1/3/6/12-month Passes include the ApazPlayer license voucher(s) for other devices). Never promise anything outside these facts.",
     includeLifetimeVipBonus
       ? "  * Never invent prices, discounts, or unverified features. For custom activations (e.g. 48h test, specific playlist request, Lifetime + 1-month bonus activation), set should_escalate=true so our team handles it."
       : "  * Never invent prices, discounts, or unverified features. For custom activations (e.g. 48h test, specific playlist request), set should_escalate=true so our team handles it.",
