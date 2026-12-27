@@ -1245,6 +1245,7 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
             key={`messages:${memberMe?.code || "loading"}`}
             lang={lang}
             boutiqueUnlocked={canShowVipPasses}
+            refundEligible={Boolean(memberMe?.has_paid_purchase)}
             openAiSignal={openAiSignal}
             vipIntroMode={vipIntroMode}
             onRevealVipPass={() => {

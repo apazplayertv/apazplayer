@@ -90,6 +90,7 @@ export async function GET(request: Request) {
   let externalVoucherState: ExternalVoucherState | null = null;
   let activeVipPass: VipPassInfo | null = null;
   let mfaEnabled = false;
+  let hasPaidPurchase = false;
 
   const { data: byCodeTickets } = await admin
     .from("support_tickets")
@@ -157,6 +158,9 @@ export async function GET(request: Request) {
       created_at: string;
     }>;
     const completedPays = allPays.filter((p) => p.status === "completed");
+    if (completedPays.length > 0) {
+      hasPaidPurchase = true;
+    }
     const savedContact = extractDeviceContact(rawDevice);
     customerEmail =
       savedContact.email ||
@@ -456,6 +460,10 @@ export async function GET(request: Request) {
   const hasExternalVoucher = Boolean(externalVoucherState?.claimed);
   const hasVipOrder = vipOrders.length > 0;
   const hasVipPass = Boolean(activeVipPass);
+  hasPaidPurchase =
+    hasPaidPurchase ||
+    vipOrders.some((o) => o.status === "validated") ||
+    Boolean(activeVipPass && activeVipPass.source !== "manual");
   const hasProfileName = Boolean(contact.name && contact.name.trim().length >= 2);
   // VIP Passes are shown directly without the extra Club Privé / Turnstile gate (region block + global admin toggle enforced).
   const boutiqueUnlocked = !vipRegionBlocked && vipPassesVisible;
@@ -513,5 +521,6 @@ export async function GET(request: Request) {
     vip_passes_visible: vipPassesVisible,
     vip_region_blocked: vipRegionBlocked,
     mfa_enabled: mfaEnabled,
+    has_paid_purchase: hasPaidPurchase,
   });
 }

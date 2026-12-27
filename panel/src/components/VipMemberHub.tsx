@@ -155,6 +155,7 @@ export interface MemberMePayload {
   vip_passes_visible?: boolean;
   vip_region_blocked?: boolean;
   mfa_enabled?: boolean;
+  has_paid_purchase?: boolean;
 }
 
 interface ThreadMessage {
@@ -5043,6 +5044,7 @@ export function MemberHomeTab({
             } as Record<PanelLang, string>
           )[lang];
   const refundCopy = REFUND_GUARANTEE_COPY[lang] || REFUND_GUARANTEE_COPY.fr;
+  const hasPaidPurchase = Boolean(me?.has_paid_purchase);
   const dev = me?.device || null;
   const [linkCode, setLinkCode] = useState("");
   const [linkBusy, setLinkBusy] = useState(false);
@@ -7178,7 +7180,8 @@ export function MemberHomeTab({
         </div>
       )}
 
-      {/* Compact centered 14-day refund guarantee row (Reviews section disabled) */}
+      {/* Compact centered 14-day refund guarantee row — only visible after a paid license or VIP Pass purchase */}
+      {hasPaidPurchase && (
       <section className="order-[13] flex flex-col items-center justify-center gap-2.5 rounded-[24px] border border-white/[0.08] bg-white/[0.025] px-5 py-4 text-center backdrop-blur-2xl sm:px-6">
         <div className="inline-flex items-center justify-center gap-2 text-xs font-semibold text-emerald-200">
           <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300" />
@@ -7203,6 +7206,7 @@ export function MemberHomeTab({
           <span>{refundCopy.btn}</span>
         </button>
       </section>
+      )}
         </>
       )}
     </div>
@@ -7220,6 +7224,7 @@ function formatFriendlySubject(subject: string): string {
 export function MemberMessagesTab({
   lang,
   boutiqueUnlocked = false,
+  refundEligible = false,
   defaultName = "",
   defaultEmail,
   defaultPhone = "",
@@ -7233,6 +7238,7 @@ export function MemberMessagesTab({
 }: {
   lang: PanelLang;
   boutiqueUnlocked?: boolean;
+  refundEligible?: boolean;
   defaultName?: string;
   defaultEmail: string;
   defaultPhone?: string;
@@ -7393,6 +7399,7 @@ export function MemberMessagesTab({
       label: string;
       category: "support" | "activation" | "payment" | "bug" | "suggestion";
       vipOnly?: boolean;
+      refundOnly?: boolean;
     }>;
   } =
     lang === "en"
@@ -7405,7 +7412,7 @@ export function MemberMessagesTab({
             { label: "Playback issue / Bug", category: "bug" },
             { label: "Question about the app", category: "support" },
             { label: "Change device / MAC", category: "activation" },
-            { label: "Refund request", category: "payment" },
+            { label: "Refund request", category: "payment", refundOnly: true },
             { label: "Suggestion / Other", category: "suggestion" },
           ],
         }
@@ -7419,7 +7426,7 @@ export function MemberMessagesTab({
             { label: "Problema de reproducción / Bug", category: "bug" },
             { label: "Consulta sobre la app", category: "support" },
             { label: "Cambio de dispositivo / MAC", category: "activation" },
-            { label: "Solicitud de reembolso", category: "payment" },
+            { label: "Solicitud de reembolso", category: "payment", refundOnly: true },
             { label: "Sugerencia / Otro", category: "suggestion" },
           ],
         }
@@ -7433,7 +7440,7 @@ export function MemberMessagesTab({
             { label: "Problema de reprodução / Bug", category: "bug" },
             { label: "Dúvida sobre o aplicativo", category: "support" },
             { label: "Troca de dispositivo / MAC", category: "activation" },
-            { label: "Pedido de reembolso", category: "payment" },
+            { label: "Pedido de reembolso", category: "payment", refundOnly: true },
             { label: "Sugestão / Outro", category: "suggestion" },
           ],
         }
@@ -7447,7 +7454,7 @@ export function MemberMessagesTab({
             { label: "مشكلة تشغيل / عطل", category: "bug" },
             { label: "استفسار حول التطبيق", category: "support" },
             { label: "تغيير الجهاز / MAC", category: "activation" },
-            { label: "طلب استرداد الأموال", category: "payment" },
+            { label: "طلب استرداد الأموال", category: "payment", refundOnly: true },
             { label: "اقتراح / طلب آخر", category: "suggestion" },
           ],
         }
@@ -7461,7 +7468,7 @@ export function MemberMessagesTab({
             { label: "再生トラブル・バグ", category: "bug" },
             { label: "アプリに関する質問", category: "support" },
             { label: "デバイス・MAC変更", category: "activation" },
-            { label: "返金リクエスト", category: "payment" },
+            { label: "返金リクエスト", category: "payment", refundOnly: true },
             { label: "ご要望・その他", category: "suggestion" },
           ],
         }
@@ -7475,7 +7482,7 @@ export function MemberMessagesTab({
             { label: "播放故障 / Bug", category: "bug" },
             { label: "应用使用咨询", category: "support" },
             { label: "更换设备 / MAC", category: "activation" },
-            { label: "申请退款", category: "payment" },
+            { label: "申请退款", category: "payment", refundOnly: true },
             { label: "建议 / 其他问题", category: "suggestion" },
           ],
         }
@@ -7489,7 +7496,7 @@ export function MemberMessagesTab({
             { label: "Ошибка воспроизведения / Баг", category: "bug" },
             { label: "Вопрос по приложению", category: "support" },
             { label: "Смена устройства / MAC", category: "activation" },
-            { label: "Запрос на возврат средств", category: "payment" },
+            { label: "Запрос на возврат средств", category: "payment", refundOnly: true },
             { label: "Предложение / Другое", category: "suggestion" },
           ],
         }
@@ -7502,7 +7509,7 @@ export function MemberMessagesTab({
             { label: "Problème de lecture / Bug", category: "bug" },
             { label: "Question sur l’application", category: "support" },
             { label: "Changement d’appareil / MAC", category: "activation" },
-            { label: "Demande de remboursement", category: "payment" },
+            { label: "Demande de remboursement", category: "payment", refundOnly: true },
             { label: "Suggestion / Autre demande", category: "suggestion" },
           ],
         };
@@ -8312,7 +8319,11 @@ export function MemberMessagesTab({
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {subjectPresetsCopy.items
-                      .filter((item) => !item.vipOnly || boutiqueUnlocked)
+                      .filter(
+                        (item) =>
+                          (!item.vipOnly || boutiqueUnlocked) &&
+                          (!item.refundOnly || refundEligible)
+                      )
                       .map((item) => {
                       const active = subject.trim() === item.label;
                       return (
