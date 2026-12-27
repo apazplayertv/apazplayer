@@ -32,7 +32,7 @@
   function readStored(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
   function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* La maquette reste utilisable sans stockage. */ } }
   const savedFavorites = readStored('apaz-design-favorites', []);
-  const state = {theme:readStored('apaz-theme','ocean'),page:'accueil',channel:'cinema',favorites:new Set((Array.isArray(savedFavorites)?savedFavorites:[]).filter(id=>validIds.has(id))),filter:'Tous',returnFocus:null};
+  const state = {theme:readStored('apaz-theme','aurore'),page:'accueil',channel:'cinema',favorites:new Set((Array.isArray(savedFavorites)?savedFavorites:[]).filter(id=>validIds.has(id))),filter:'Tous',returnFocus:null};
   let toastTimer;
   const media = id => catalogue.find(item=>item.id===id);
   const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[id]}</svg>`;
@@ -44,7 +44,40 @@
   function library(type) { const title=type==='film'?'Films':'Séries'; return `<h1 class="page-title">${title}</h1><p class="page-intro">Des histoires à découvrir. À votre rythme.</p><div class="filter-row">${['Tous','À découvrir','En cours'].map(filter=>`<button class="chip" data-focus data-zone="content" data-action="filter" data-id="${filter}" aria-pressed="${state.filter===filter}">${filter}</button>`).join('')}</div><div class="poster-grid">${catalogue.filter(item=>item.type===type&&(state.filter==='Tous'||(state.filter==='En cours'?item.progress:!item.progress))).map(item=>card(item)).join('')}</div>`; }
   function live() { const ch=channels.find(item=>item.id===state.channel)||channels[0]; return `<h1 class="page-title">En direct</h1><p class="page-intro">Vos chaînes, le programme en cours et la suite de votre soirée.</p><div class="live-layout"><div class="channel-list" aria-label="Chaînes de démonstration">${channels.map(item=>channelCard(item,true)).join('')}</div><section class="channel-preview" aria-label="Programme sélectionné"><div class="art ${ch.art}"><span class="art-badge">PROGRAMME FICTIF</span><span class="art-title">${ch.program}</span></div><div class="preview-body"><span class="pill">${ch.name.toUpperCase()} · ${ch.genre.toUpperCase()}</span><h2>${ch.program}</h2><p>La chaîne et son programme restent visibles pendant la navigation. Retrouvez les informations essentielles sans perdre votre place.</p><button class="primary" data-focus data-zone="content" data-action="player" data-id="${ch.art}">▶ Aperçu du lecteur</button><div class="program"><span>Ensuite</span><div>${ch.next}<small>Guide de démonstration</small></div></div></div></section></div>`; }
   function favorites() { const items=catalogue.filter(item=>state.favorites.has(item.id)); return `<h1 class="page-title">Vos favoris</h1><p class="page-intro">Une sélection qui vous ressemble.</p>${items.length?`<div class="poster-grid">${items.map(item=>card(item)).join('')}</div>`:`<div class="empty-state"><h2>Le début d’une belle sélection.</h2><p>Ajoutez un film ou une série à vos favoris depuis sa fiche pour le retrouver ici.</p><button class="primary" data-focus data-zone="content" data-action="page" data-id="films">Découvrir les films</button></div>`}`; }
-  function settings() { const themes=[['ocean','Océan','#45b8ff'],['violet','Violet','#b18cff'],['sunset','Coucher de soleil','#ff9c78'],['forest','Forêt','#60d6a3'],['rose','Rose','#f183b5']];return `<div class="settings-grid"><section class="settings-panel"><h2>Couleur du thème</h2><p class="settings-description">La couleur choisie habille les éléments actifs et les commandes.</p><div class="theme-options" role="group" aria-label="Choisir un thème">${themes.map(([id,label,color])=>`<button class="theme-option" data-theme="${id}" data-focus aria-pressed="${state.theme===id}" style="--swatch:${color}"><span class="theme-swatch"></span><span>${label}</span></button>`).join('')}</div></section><section class="settings-panel"><h2>Votre espace</h2><div class="status-row"><span>Source active</span><span>${window.ApazSources?.name()||'Aucune source'}</span></div><div class="status-row"><span>Favoris</span><span>${window.ApazSources?.isActive()?window.ApazExperience.count():0}</span></div><p class="settings-description">Vos sources et préférences restent enregistrées sur cet appareil.</p><button class="secondary" data-focus data-action="page" data-id="sources">Gérer mes sources</button></section>${window.ApazComfort?.settings()||''}</div>`; }
+  const ps5Themes = [
+    {id:'aurore',label:'Aurore',accent:'#40d9ff',sky:'#071a30',bg:'#030814',badge:'Aurore'},
+    {id:'noir-oled',label:'Noir OLED',accent:'#38bdf8',sky:'#0a0d12',bg:'#000000',badge:'OLED'},
+    {id:'obsidian-or',label:'Obsidian Or',accent:'#f5c16c',sky:'#1a150e',bg:'#09090b',badge:'Or'},
+    {id:'cinema-rouge',label:'Cinéma Rouge',accent:'#ff4d6d',sky:'#2a0a14',bg:'#0d0609',badge:'Cinéma'},
+    {id:'chill-lofi',label:'Chill Lo-Fi',accent:'#ffb86c',sky:'#1e1535',bg:'#100c1e',badge:'Bokeh'},
+    {id:'tropical',label:'Tropical',accent:'#1de9b6',sky:'#07323b',bg:'#031820',badge:'Vagues'},
+    {id:'zen-foret',label:'Zen Forêt',accent:'#6ee7a8',sky:'#12322b',bg:'#061412',badge:'Vista'},
+    {id:'vice-sunset',label:'Vice Sunset',accent:'#ff5fa2',sky:'#3f1047',bg:'#120526',badge:'Sunset'}
+  ];
+  const classicThemes = [['ocean','Océan','#45b8ff'],['violet','Violet','#b18cff'],['sunset','Coucher de soleil','#ff9c78'],['forest','Forêt','#60d6a3'],['rose','Rose','#f183b5']];
+  const validThemeIds = new Set([...ps5Themes.map(t=>t.id),...classicThemes.map(t=>t[0])]);
+  const themeBgColor = id => ps5Themes.find(t=>t.id===id)?.bg || '#00050d';
+  function ensureBackdrop() {
+    if (document.querySelector('.apaz-backdrop')) return;
+    const el = document.createElement('div');
+    el.className = 'apaz-backdrop';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = '<span class="ab-layer ab-1"></span><span class="ab-layer ab-2"></span><span class="ab-layer ab-3"></span><span class="ab-vista"></span>';
+    document.body.prepend(el);
+  }
+  function applyTheme(id) {
+    const next = validThemeIds.has(id) ? id : 'aurore';
+    state.theme = next;
+    document.documentElement.dataset.theme = next;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', themeBgColor(next));
+    ensureBackdrop();
+  }
+  function settings() {
+    const ps5Cards = ps5Themes.map(t=>`<button class="theme-option theme-card" data-theme="${t.id}" data-focus aria-pressed="${state.theme===t.id}" style="--swatch:${t.accent};--swatch-sky:${t.sky}"><span class="theme-swatch-split" aria-hidden="true"><i></i><b></b></span><span class="theme-card-label"><strong>${t.label}</strong></span>${state.theme===t.id?'<span class="theme-check" aria-hidden="true">✓</span>':''}</button>`).join('');
+    const classicCards = classicThemes.map(([id,label,color])=>`<button class="theme-option theme-option-classic" data-theme="${id}" data-focus aria-pressed="${state.theme===id}" style="--swatch:${color}"><span class="theme-swatch"></span><span>${label}</span></button>`).join('');
+    return `<div class="settings-grid"><section class="settings-panel settings-panel-themes"><h2>Thème &amp; ambiance</h2><p class="settings-description">Transforme toute l’application (fond animé &amp; couleurs).</p><div class="theme-options theme-options-ps5" role="group" aria-label="Choisir un thème">${ps5Cards}</div><div class="theme-classic-block"><span class="theme-classic-label">Couleurs classiques</span><div class="theme-options theme-options-classic" role="group" aria-label="Couleurs classiques">${classicCards}</div></div></section><section class="settings-panel"><h2>Votre espace</h2><div class="status-row"><span>Source active</span><span>${window.ApazSources?.name()||'Aucune source'}</span></div><div class="status-row"><span>Favoris</span><span>${window.ApazSources?.isActive()?window.ApazExperience.count():0}</span></div><p class="settings-description">Vos sources et préférences restent enregistrées sur cet appareil.</p><button class="secondary" data-focus data-action="page" data-id="sources">Gérer mes sources</button></section>${window.ApazComfort?.settings()||''}</div>`;
+  }
   function render() { nav();const shortcut=document.getElementById('category-shortcut');if(state.page==='categories')shortcut?.setAttribute('aria-current','page');else shortcut?.removeAttribute('aria-current'); document.getElementById('page-heading').textContent=headings[state.page]; const sourcePage=window.ApazSources?.renderPage(state.page);content.innerHTML=sourcePage??(state.page==='reglages'?settings():'');window.ApazSources?.badge(); }
   function setPage(id) { if(!headings[id])return; state.page=id; state.filter='Tous'; render(); window.scrollTo({top:0,behavior:'instant'}); const target=document.querySelector(`.nav-button[data-id="${id}"]`); if(target)target.focus();else if(id==='categories')document.getElementById('category-shortcut')?.focus(); }
   function toast(message) { const node=document.getElementById('toast'); node.textContent=message; node.classList.add('visible'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>node.classList.remove('visible'),2300); }
@@ -55,7 +88,7 @@
   function player(id) { const item=media(id)||media('rive'); openDialog(`<div class="dialog-body"><div class="dialog-topline"><span class="pill">APERÇU DU LECTEUR</span><button class="close-button" data-focus data-action="close" aria-label="Fermer le lecteur">×</button></div><h2 id="dialog-title">${item.title}</h2><div class="player-demo"><strong>Votre moment, en plein écran.</strong><span>Aucun flux connecté dans cette maquette.</span></div><p>La lecture réelle sera intégrée avec le moteur de chaque plateforme. Cette étape permet de concevoir la place des commandes.</p><div class="demo-controls"><button class="secondary" data-focus data-action="detail" data-id="${item.id}">← Fiche du contenu</button><button class="primary" data-focus data-action="close">Retour à la navigation</button></div></div>`); }
   function search() { window.ApazSources?.search(); }
   function updateSearch(query) { const results=document.getElementById('search-results'); if(!results)return; const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); const q=normalize(query); const items=catalogue.filter(item=>normalize(item.title+' '+item.genre).includes(q)); results.innerHTML=items.map(item=>`<button class="search-result" data-focus data-action="detail" data-id="${item.id}">${item.title}<span>${item.type==='film'?'Film':'Série'} · ${item.year}</span></button>`).join('')||'<p>Aucun résultat dans le catalogue fictif.</p>'; }
-  document.addEventListener('click',event=>{const themeButton=event.target.closest('button[data-theme]');if(themeButton){state.theme=themeButton.dataset.theme;save('apaz-theme',state.theme);document.documentElement.dataset.theme=state.theme;render();document.querySelector('button[data-theme="'+state.theme+'"]')?.focus({preventScroll:true});return;} const button=event.target.closest('[data-action]'); if(!button)return; const {action,id}=button.dataset; if(action==='page'){if(dialog.open)closeDialog();setPage(id);}else if(action==='more'){
+  document.addEventListener('click',event=>{const themeButton=event.target.closest('button[data-theme]');if(themeButton){applyTheme(themeButton.dataset.theme);save('apaz-theme',state.theme);render();document.querySelector('button[data-theme="'+state.theme+'"]')?.focus({preventScroll:true});return;} const button=event.target.closest('[data-action]'); if(!button)return; const {action,id}=button.dataset; if(action==='page'){if(dialog.open)closeDialog();setPage(id);}else if(action==='more'){
     const lic=window.ApazLicense?.getState?.()||null;
     const paid=window.ApazLicense?.isPaidLicense?.()??false;
     const srcName=window.ApazSources?.isActive?.()?window.ApazSources.name():'Aucune source active';
@@ -81,6 +114,6 @@
     best?.focus();best?.scrollIntoView({block:'nearest',inline:'nearest'});
   });
   function clock(){document.getElementById('clock').textContent=new Intl.DateTimeFormat((globalThis.ApazI18n?.locale||'fr-FR'),{hour:'2-digit',minute:'2-digit'}).format(new Date());}
-  if(!['ocean','violet','sunset','forest','rose'].includes(state.theme))state.theme='ocean';document.documentElement.dataset.theme=state.theme;render();clock();setInterval(clock,60000);
+  applyTheme(state.theme);render();clock();setInterval(clock,60000);
   window.ApazSources?.init({render,setPage,toast,openDialog,closeDialog});
 })();
