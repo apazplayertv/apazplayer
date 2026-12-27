@@ -23,11 +23,18 @@ export const VIP_LEGACY_BLOCKED_COUNTRY_PRESETS: ReadonlyArray<{ code: string; l
   { code: "NL", label: "Pays-Bas" },
 ];
 
+export const VIP_MAGHREB_BLOCKED_COUNTRY_PRESETS: ReadonlyArray<{ code: string; label: string }> = [
+  { code: "DZ", label: "Algérie" },
+  { code: "MA", label: "Maroc" },
+  { code: "TN", label: "Tunisie" },
+];
+
 export const VIP_ALL_COUNTRY_LABELS: Record<string, string> = Object.fromEntries(
-  [...VIP_RECENT_BLOCKED_COUNTRY_PRESETS, ...VIP_LEGACY_BLOCKED_COUNTRY_PRESETS].map((c) => [
-    c.code,
-    c.label,
-  ])
+  [
+    ...VIP_RECENT_BLOCKED_COUNTRY_PRESETS,
+    ...VIP_LEGACY_BLOCKED_COUNTRY_PRESETS,
+    ...VIP_MAGHREB_BLOCKED_COUNTRY_PRESETS,
+  ].map((c) => [c.code, c.label])
 );
 
 export function normalizeCountryCodes(raw: unknown): string[] {

@@ -338,8 +338,18 @@ const VIP_LEGACY_COUNTRY_PRESETS: ReadonlyArray<{ code: string; label: string }>
   { code: "NL", label: "Pays-Bas" },
 ];
 
+const VIP_MAGHREB_COUNTRY_PRESETS: ReadonlyArray<{ code: string; label: string }> = [
+  { code: "DZ", label: "Algérie" },
+  { code: "MA", label: "Maroc" },
+  { code: "TN", label: "Tunisie" },
+];
+
 const VIP_PRESET_COUNTRY_CODE_SET = new Set(
-  [...VIP_RECENT_COUNTRY_PRESETS, ...VIP_LEGACY_COUNTRY_PRESETS].map((c) => c.code)
+  [
+    ...VIP_RECENT_COUNTRY_PRESETS,
+    ...VIP_LEGACY_COUNTRY_PRESETS,
+    ...VIP_MAGHREB_COUNTRY_PRESETS,
+  ].map((c) => c.code)
 );
 
 type AdminTab = "home" | "live" | "devices" | "payments" | "support" | "mail" | "vip" | "resellers" | "vouchers" | "pricing" | "security" | "audit";
@@ -2707,6 +2717,40 @@ export default function AdminPage() {
                   <span className="text-[10px] font-medium text-[#7f93b0]">Anciens :</span>
 
                   {VIP_LEGACY_COUNTRY_PRESETS.map((country) => {
+                    const active = vipBlockedCountriesSet.has(country.code);
+                    return (
+                      <button
+                        key={country.code}
+                        type="button"
+                        disabled={vipPassesToggling}
+                        onClick={() => handleToggleVipBlockedCountry(country.code)}
+                        title={
+                          active
+                            ? `Cliquer pour débloquer ${country.label} (${country.code})`
+                            : `Cliquer pour bloquer ${country.label} (${country.code})`
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition active:scale-[0.97] disabled:cursor-wait disabled:opacity-55 ${
+                          active
+                            ? "border-rose-400/55 bg-rose-500/20 text-rose-100 shadow-[0_0_10px_rgba(244,63,94,0.22)] hover:bg-rose-500/30"
+                            : "border-white/10 bg-white/[0.02] text-[#94a6c0] hover:border-white/25 hover:bg-white/[0.07] hover:text-white"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            active ? "bg-rose-400" : "bg-emerald-400/50"
+                          }`}
+                        />
+                        <CountryFlag code={country.code} width={16} />
+                        <span className="font-mono text-[10px] font-bold">{country.code}</span>
+                        <span>{country.label}</span>
+                      </button>
+                    );
+                  })}
+
+                  <span className="mx-1 hidden h-4 w-px bg-white/10 sm:inline-block" aria-hidden="true" />
+                  <span className="text-[10px] font-medium text-[#7f93b0]">Maghreb :</span>
+
+                  {VIP_MAGHREB_COUNTRY_PRESETS.map((country) => {
                     const active = vipBlockedCountriesSet.has(country.code);
                     return (
                       <button
