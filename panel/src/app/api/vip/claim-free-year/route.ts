@@ -205,16 +205,18 @@ export async function POST(request: Request) {
   const ip = getClientIp(request);
   const platformKey = String(d.platform || "").trim().toLowerCase();
 
-  // Anti-abuse (PS5): allow at most one free +1-month claim per IP on PS5 within 90 days.
-  // Users who wipe /data/apazplayer & reinstall still get the 72h trial, never infinite free months.
-  if (platformKey === "ps5" && ip && ip !== "unknown") {
+  // Anti-abuse (all platforms): allow at most 2 free +1-month claims per (IP, platform) within 90 days.
+  // Users who wipe app data & reinstall still get the 72h trial, never infinite free months.
+  // Scoping by platform lets a household claim on e.g. both a PS5 and a phone (or 2 PS5s) without blocking each other.
+  if (platformKey && ip && ip !== "unknown") {
+    const MAX_FREE_OFFER_CLAIMS_PER_IP_PLATFORM = 2;
     const sinceIso = new Date(now.getTime() - 90 * 86_400_000).toISOString();
     try {
       const [{ data: sameIpDevices }, { data: recentClaimLogs }] = await Promise.all([
         admin
           .from("devices")
           .select("id, note, last_seen_at, created_at")
-          .eq("platform", "ps5")
+          .eq("platform", platformKey)
           .eq("last_ip", ip)
           .neq("id", d.id)
           .gte("last_seen_at", sinceIso)
@@ -228,18 +230,32 @@ export async function POST(request: Request) {
           .limit(20),
       ]);
 
-      const devDuplicate = (sameIpDevices || []).some((row) =>
-        hasDeviceClaimedFreeOffer({ note: typeof row.note === "string" ? row.note : "" })
-      );
-      const logDuplicate = (recentClaimLogs || []).some((log) => {
-        const meta = (log.metadata || {}) as Record<string, unknown>;
-        return (
-          String(log.target_id || "") !== d.id &&
-          String(meta.platform || "").trim().toLowerCase() === "ps5"
-        );
-      });
+      const claimedDeviceIds = new Set<string>();
+      for (const row of sameIpDevices || []) {
+        const rowId = String(row.id || "");
+        if (
+          rowId &&
+          rowId !== d.id &&
+          hasDeviceClaimedFreeOffer({ note: typeof row.note === "string" ? row.note : "" })
+        ) {
+          claimedDeviceIds.add(rowId);
+        }
+      }
+      const devCount = claimedDeviceIds.size;
 
-      if (devDuplicate || logDuplicate) {
+      for (const log of recentClaimLogs || []) {
+        const meta = (log.metadata || {}) as Record<string, unknown>;
+        const targetId = String(log.target_id || "");
+        if (
+          targetId &&
+          targetId !== d.id &&
+          String(meta.platform || "").trim().toLowerCase() === platformKey
+        ) {
+          claimedDeviceIds.add(targetId);
+        }
+      }
+
+      if (claimedDeviceIds.size >= MAX_FREE_OFFER_CLAIMS_PER_IP_PLATFORM) {
         await writeAuditLog({
           actorRole: "device",
           action: "vip.free_trial_30d_blocked_duplicate_ip",
@@ -249,7 +265,9 @@ export async function POST(request: Request) {
             mac: d.mac_address,
             code: session.code,
             platform: d.platform,
-            reason: devDuplicate ? "same_ip_device_note" : "same_ip_audit_log",
+            reason: devCount >= MAX_FREE_OFFER_CLAIMS_PER_IP_PLATFORM ? "same_ip_device_note" : "same_ip_audit_log",
+            existing_claims_count: claimedDeviceIds.size,
+            limit: MAX_FREE_OFFER_CLAIMS_PER_IP_PLATFORM,
           },
           ipAddress: ip,
         });
@@ -258,12 +276,13 @@ export async function POST(request: Request) {
           request,
           d.country_code
         );
+        const platLabel = getFreeOfferPlatformLabel(d.platform, lang);
         return NextResponse.json(
           {
             error:
               lang === "fr"
-                ? "Le mois offert a déjà été utilisé récemment sur ce réseau pour une PS5. S'il s'agit d'une seconde console, contactez notre support et nous vous l'activerons manuellement."
-                : "The free month has already been used recently on this network for a PS5. If this is a second console, please contact support and we will activate it manually.",
+                ? `Le mois offert a déjà été utilisé sur ${MAX_FREE_OFFER_CLAIMS_PER_IP_PLATFORM} appareils récemment sur ce réseau pour ${platLabel}. S'il s'agit d'un appareil supplémentaire, contactez notre support et nous vous l'activerons manuellement.`
+                : `The free month has already been used on ${MAX_FREE_OFFER_CLAIMS_PER_IP_PLATFORM} devices recently on this network for ${platLabel}. If this is an additional device, please contact support and we will activate it manually.`,
             error_code: "duplicate_ip_free_offer",
           },
           { status: 409 }
