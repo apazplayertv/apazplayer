@@ -6,12 +6,143 @@ import {
   linkDeviceToAccount,
   syncAccountPlaylistsFromDevice,
 } from "@/lib/account-sync";
-import { normalizeMac, verifySecret } from "@/lib/crypto";
+import { writeAuditLog } from "@/lib/auth";
+import { computeEffectiveLicense, normalizeMac, verifySecret } from "@/lib/crypto";
+import {
+  canDeviceClaimFreeYear,
+  FREE_OFFER_DURATION_DAYS,
+  FREE_OFFER_NOTE_TAG,
+  hasDeviceClaimedFreeOffer,
+} from "@/lib/free-offer";
 import { checkRateLimitShared, getClientIp } from "@/lib/rate-limit";
 import { findSameClientSiblingDevices } from "@/lib/sibling-devices";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
+import { deriveDeviceMemberCode } from "@/lib/vip-auth";
 import { findDeviceByMemberCode, resolveVipSessionAndDevice } from "@/lib/vip-device";
+
+const MAX_FREE_OFFER_CLAIMS_PER_IP_PLATFORM = 2;
+
+async function maybeAutoActivateFreeMonthForLinkedDevice(
+  admin: ReturnType<typeof createSupabaseAdmin>,
+  dev: DeviceRow,
+  accountId: string,
+  ip: string
+): Promise<boolean> {
+  try {
+    const now = new Date();
+    const eff = computeEffectiveLicense(dev, now);
+    if (
+      !canDeviceClaimFreeYear({
+        platform: dev.platform,
+        status: dev.status,
+        effective_status: eff.status,
+        license_activated_at: dev.license_activated_at,
+        note: dev.note,
+      })
+    ) {
+      return false;
+    }
+
+    const platformKey = String(dev.platform || "").trim().toLowerCase();
+    if (platformKey && ip && ip !== "unknown") {
+      const sinceIso = new Date(now.getTime() - 90 * 86_400_000).toISOString();
+      const [{ data: sameIpDevices }, { data: recentClaimLogs }] = await Promise.all([
+        admin
+          .from("devices")
+          .select("id, note")
+          .eq("platform", platformKey)
+          .eq("last_ip", ip)
+          .neq("id", dev.id)
+          .gte("last_seen_at", sinceIso)
+          .limit(20),
+        admin
+          .from("audit_logs")
+          .select("target_id, metadata")
+          .eq("action", "vip.free_trial_30d_claimed")
+          .eq("ip_address", ip)
+          .gte("created_at", sinceIso)
+          .limit(20),
+      ]);
+
+      const claimedDeviceIds = new Set<string>();
+      for (const row of sameIpDevices || []) {
+        const rowId = String(row.id || "");
+        if (
+          rowId &&
+          rowId !== dev.id &&
+          hasDeviceClaimedFreeOffer({ note: typeof row.note === "string" ? row.note : "" })
+        ) {
+          claimedDeviceIds.add(rowId);
+        }
+      }
+      for (const log of recentClaimLogs || []) {
+        const meta = (log.metadata || {}) as Record<string, unknown>;
+        const targetId = String(log.target_id || "");
+        if (
+          targetId &&
+          targetId !== dev.id &&
+          String(meta.platform || "").trim().toLowerCase() === platformKey
+        ) {
+          claimedDeviceIds.add(targetId);
+        }
+      }
+      if (claimedDeviceIds.size >= MAX_FREE_OFFER_CLAIMS_PER_IP_PLATFORM) {
+        return false;
+      }
+    }
+
+    const currentTrialEndMs = dev.trial_ends_at ? Date.parse(dev.trial_ends_at) : 0;
+    const baseMs =
+      Number.isFinite(currentTrialEndMs) && currentTrialEndMs > now.getTime()
+        ? currentTrialEndMs
+        : now.getTime();
+    const expiresIso = new Date(baseMs + FREE_OFFER_DURATION_DAYS * 86_400_000).toISOString();
+    const prevNote = String(dev.note || "").trim();
+    const maxPrevLen = 160 - 3 - FREE_OFFER_NOTE_TAG.length;
+    const nextNote = prevNote
+      ? prevNote.length <= maxPrevLen
+        ? `${prevNote} | ${FREE_OFFER_NOTE_TAG}`
+        : `${prevNote.slice(0, maxPrevLen).trimEnd()} | ${FREE_OFFER_NOTE_TAG}`
+      : FREE_OFFER_NOTE_TAG;
+
+    const { data: claimedDev, error: claimErr } = await admin
+      .from("devices")
+      .update({
+        status: "trial",
+        trial_ends_at: expiresIso,
+        note: nextNote,
+      })
+      .eq("id", dev.id)
+      .in("status", ["trial", "expired"])
+      .select("id")
+      .maybeSingle();
+
+    if (claimErr || !claimedDev) return false;
+
+    await writeAuditLog({
+      actorRole: "device",
+      action: "vip.free_trial_30d_claimed",
+      targetType: "device",
+      targetId: dev.id,
+      metadata: {
+        mac: dev.mac_address,
+        code: dev.member_code || deriveDeviceMemberCode(dev.mac_address),
+        platform: dev.platform,
+        country: dev.country_code,
+        previous_status: eff.status,
+        expires_at: expiresIso,
+        duration_days: FREE_OFFER_DURATION_DAYS,
+        trigger: "auto_account_link",
+        account_id: accountId,
+      },
+      ipAddress: ip,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export const runtime = "nodejs";
 
@@ -154,26 +285,43 @@ export async function POST(request: Request) {
     if (!joinRes.ok) {
       return NextResponse.json({ error: joinRes.error }, { status: 409 });
     }
+    let freeMonthAutoActivated = false;
     try {
-      const { data: targetAccount } = await admin
-        .from("apaz_accounts")
-        .select("playlists_version")
-        .eq("id", targetLink.account_id)
-        .maybeSingle();
+      const [{ data: targetAccount }, { count: syncedPlCount }] = await Promise.all([
+        admin
+          .from("apaz_accounts")
+          .select("playlists_version")
+          .eq("id", targetLink.account_id)
+          .maybeSingle(),
+        admin
+          .from("account_playlists")
+          .select("id", { count: "exact", head: true })
+          .eq("account_id", targetLink.account_id)
+          .is("deleted_at", null),
+      ]);
       if (targetAccount?.playlists_version) {
         await admin
           .from("devices")
           .update({ playlists_version: Number(targetAccount.playlists_version) })
           .eq("id", device.id);
       }
+      if ((syncedPlCount || 0) > 0) {
+        freeMonthAutoActivated = await maybeAutoActivateFreeMonthForLinkedDevice(
+          admin,
+          device,
+          targetLink.account_id,
+          ip
+        );
+      }
     } catch {
-      // Non-blocking best-effort version bump
+      // Non-blocking best-effort version bump & bonus activation
     }
     return NextResponse.json({
       ok: true,
       account_id: targetLink.account_id,
       linked_device_id: target.id,
       joined_existing: true,
+      free_month_auto_activated: freeMonthAutoActivated,
     });
   }
 
@@ -194,6 +342,7 @@ export async function POST(request: Request) {
   // (e.g. user linked from a fresh Android TV to their PS5), mirror the
   // target device's existing playlists into the shared account and bump
   // playlists_version on all linked devices immediately.
+  let freeMonthAutoActivated = false;
   try {
     const [{ count: accountPlCount }, { count: targetPlCount }] = await Promise.all([
       admin
@@ -206,17 +355,31 @@ export async function POST(request: Request) {
         .select("id", { count: "exact", head: true })
         .eq("device_id", target.id),
     ]);
+    let hasSyncedPlaylists = (accountPlCount || 0) > 0;
     if ((accountPlCount || 0) === 0 && (targetPlCount || 0) > 0) {
       await syncAccountPlaylistsFromDevice(admin, target.id);
+      hasSyncedPlaylists = true;
     } else if ((accountPlCount || 0) > 0) {
       await admin
         .from("devices")
         .update({ playlists_version: Number(account.playlists_version || 1) })
         .eq("id", target.id);
     }
+    if (hasSyncedPlaylists) {
+      const [curActivated, tgtActivated] = await Promise.all([
+        maybeAutoActivateFreeMonthForLinkedDevice(admin, device, account.id, ip),
+        maybeAutoActivateFreeMonthForLinkedDevice(admin, target, account.id, ip),
+      ]);
+      freeMonthAutoActivated = curActivated || tgtActivated;
+    }
   } catch {
     // Non-blocking best-effort sync
   }
 
-  return NextResponse.json({ ok: true, account_id: account.id, linked_device_id: target.id });
+  return NextResponse.json({
+    ok: true,
+    account_id: account.id,
+    linked_device_id: target.id,
+    free_month_auto_activated: freeMonthAutoActivated,
+  });
 }
