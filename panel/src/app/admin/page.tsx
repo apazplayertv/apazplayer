@@ -57,6 +57,7 @@ import { AdminActiveVipBubble } from "@/components/AdminActiveVipBubble";
 import { AdminWorldMap } from "@/components/AdminWorldMap";
 import { CountryFlag } from "@/components/CountryFlag";
 import { AdminInsightsPanel } from "@/components/AdminInsightsPanel";
+import { AdminPaymentsRevenuePanel } from "@/components/AdminPaymentsRevenuePanel";
 import { AdminDeviceDrawer } from "@/components/AdminDeviceDrawer";
 import { AdminUpdateBroadcastModal } from "@/components/AdminUpdateBroadcastModal";
 import {
@@ -3985,6 +3986,11 @@ export default function AdminPage() {
         {/* TAB: PAYMENTS */}
         {tab === "payments" && (
           <div className="space-y-6">
+            <AdminPaymentsRevenuePanel
+              payments={allPayments}
+              refundedPayments={data.refunded_payments ?? []}
+            />
+
             {data.pending_payments && data.pending_payments.length > 0 && (
               <section className="glass-card overflow-x-auto rounded-3xl border border-amber-400/35 bg-amber-400/[0.04] p-6">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
