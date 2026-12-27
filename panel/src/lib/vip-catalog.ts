@@ -143,6 +143,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "Starter",
       it: "Starter",
       nl: "Starter",
+      pl: "Na start",
+      tr: "Başlangıç",
     },
     title: {
       fr: "Abonnement 1 Mois",
@@ -156,6 +158,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "1-Monatsabonnement",
       it: "Abbonamento di 1 mese",
       nl: "1-Maandabonnement",
+      pl: "Subskrypcja 1 miesiąc",
+      tr: "1 Aylık Abonelik",
     },
     subtitle: {
       fr: "Idéal pour découvrir la qualité 4K/8K sur votre appareil sans engagement.",
@@ -169,6 +173,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "Ideal, um 4K/8K-Qualität auf deinem Gerät ohne Verpflichtung zu entdecken.",
       it: "Ideale per scoprire la qualità 4K/8K sul tuo dispositivo senza impegno.",
       nl: "Ideaal om 4K/8K-kwaliteit op je apparaat te ontdekken zonder verplichtingen.",
+      pl: "Idealna, aby poznać jakość 4K/8K na swoim urządzeniu bez zobowiązań.",
+      tr: "Cihazınızda taahhütsüz olarak 4K/8K kalitesini keşfetmek için ideal.",
     },
     cta: {
       fr: "Choisir 1 Mois — 14,99 €",
@@ -182,6 +188,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "Wähle 1 Monat — €14,99",
       it: "Scegli 1 Mese — €14,99",
       nl: "Kies 1 Maand — €14,99",
+      pl: "Wybierz 1 miesiąc — 14,99 €",
+      tr: "1 Ay Seç — 14,99 €",
     },
     features: {
       fr: [
@@ -236,6 +244,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: ["Voll 1 Monat aktiviert auf deiner MAC-Adresse", "Länder-Bouquet deiner Wahl + 4K/8K VOD", "Keine automatische Verlängerung", "Schnelle Aktivierung am selben Tag"],
       it: ["Attivato 1 mese intero sul tuo indirizzo MAC", "Bouquet di paesi a tua scelta + 4K/8K VOD", "Nessun rinnovo automatico", "Attivazione veloce nello stesso giorno"],
       nl: ["Volledige 1 maand geactiveerd op je MAC-adres", "Landenset naar keuze + 4K/8K VOD", "Geen automatische verlenging", "Snelle activatie op dezelfde dag"],
+      pl: ["Pełny 1 miesiąc aktywowany na adresie MAC", "Wybrany pakiet krajowy + VOD 4K/8K", "Bez automatycznego odnawiania", "Szybka aktywacja tego samego dnia"],
+      tr: ["MAC adresinizde tam 1 ay aktif", "Seçtiğiniz ülke paketi + 4K/8K VOD", "Otomatik yenileme yok", "Aynı gün hızlı aktivasyon"],
     },
   },
   {
@@ -255,6 +265,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "Vierteljährlich",
       it: "Trimestrale",
       nl: "Kwartaal",
+      pl: "Kwartalny",
+      tr: "3 Aylık",
     },
     title: {
       fr: "Abonnement 3 Mois",
@@ -268,6 +280,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "3-Monats-Abonnement",
       it: "Abbonamento di 3 mesi",
       nl: "3-Maanden Abonnement",
+      pl: "Subskrypcja 3 miesiące",
+      tr: "3 Aylık Abonelik",
     },
     subtitle: {
       fr: "3 mois complets à tarif dégressif, sans renouvellement automatique.",
@@ -281,6 +295,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "3 volle Monate zu einem ermäßigten Preis ohne automatische Verlängerung.",
       it: "3 mesi interi a un prezzo scontato senza rinnovo automatico.",
       nl: "3 volle maanden tegen een gereduceerd tarief zonder automatische verlenging.",
+      pl: "3 pełne miesiące w obniżonej cenie bez automatycznego odnawiania.",
+      tr: "Otomatik yenileme olmadan indirimli fiyata tam 3 ay.",
     },
     cta: {
       fr: "Choisir 3 Mois — 34,99 €",
@@ -294,6 +310,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "Wähle 3 Monate — €34,99",
       it: "Scegli 3 Mesi — €34,99",
       nl: "Kies 3 Maanden — €34,99",
+      pl: "Wybierz 3 miesiące — 34,99 €",
+      tr: "3 Ay Seç — 34,99 €",
     },
     features: {
       fr: [
@@ -363,6 +381,18 @@ export const VIP_PLANS: VipPlan[] = [
         "Anti-Freeze-technologie & hoogstabiliteitsservers",
         "7/7 ondersteuning & dagelijkse VOD-updates",
       ],
+      pl: [
+        "Pełne 3 miesiące aktywowane na adresie MAC",
+        "Wybrany pakiet krajowy + VOD 4K/8K",
+        "Technologia Anti-Freeze i stabilne serwery",
+        "Wsparcie 7/7 i codzienne aktualizacje VOD",
+      ],
+      tr: [
+        "MAC adresinizde tam 3 ay aktif",
+        "Seçtiğiniz ülke paketi + 4K/8K VOD",
+        "Anti-Freeze teknolojisi ve yüksek kararlılıklı sunucular",
+        "7/7 destek ve günlük VOD güncellemeleri",
+      ],
     },
   },
   {
@@ -382,6 +412,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "Flexibel",
       it: "Flessibile",
       nl: "Flexibel",
+      pl: "Elastyczny",
+      tr: "Esnek",
     },
     title: {
       fr: "Abonnement 6 Mois",
@@ -395,6 +427,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "6-Monats-Abonnement",
       it: "Abbonamento di 6 mesi",
       nl: "6-Maanden Abonnement",
+      pl: "Subskrypcja 6 miesięcy",
+      tr: "6 Aylık Abonelik",
     },
     subtitle: {
       fr: "Idéal pour profiter de tous vos contenus pendant 6 mois sans renouvellement auto.",
@@ -408,6 +442,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "Ideal, um alle deine Kanäle und VOD für 6 Monate ohne automatische Verlängerung zu genießen.",
       it: "Ideale per goderti tutti i tuoi canali e VOD per 6 mesi senza rinnovo automatico.",
       nl: "Ideaal om al je kanalen en VOD 6 maanden lang te genieten zonder automatische verlenging.",
+      pl: "Idealna, aby cieszyć się kanałami i VOD przez 6 miesięcy bez automatycznego odnawiania.",
+      tr: "Otomatik yenileme olmadan 6 ay boyunca tüm kanallar ve VOD için ideal.",
     },
     cta: {
       fr: "Choisir 6 Mois — 54,99 €",
@@ -421,6 +457,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "Wähle 6 Monate — 54,99 €",
       it: "Scegli 6 Mesi — 54,99 €",
       nl: "Kies 6 Maanden — 54,99 €",
+      pl: "Wybierz 6 miesięcy — 54,99 €",
+      tr: "6 Ay Seç — 54,99 €",
     },
     features: {
       fr: [
@@ -490,6 +528,18 @@ export const VIP_PLANS: VipPlan[] = [
         "Anti-Freeze-technologie & hoogstabiliteitsservers",
         "Dagelijkse films & series updates + 7/7 ondersteuning",
       ],
+      pl: [
+        "Pełne 6 miesięcy aktywowane na adresie MAC",
+        "Wybrany pakiet krajowy + platformy VOD 4K/8K",
+        "Technologia Anti-Freeze i stabilne serwery",
+        "Codzienne aktualizacje filmów/seriali + wsparcie 7/7",
+      ],
+      tr: [
+        "MAC adresinizde tam 6 ay aktif",
+        "Seçtiğiniz ülke paketi + 4K/8K VOD platformları",
+        "Anti-Freeze teknolojisi ve yüksek kararlılıklı sunucular",
+        "Günlük film/dizi güncellemeleri + 7/7 destek",
+      ],
     },
   },
   {
@@ -510,6 +560,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "Bester Wert",
       it: "Miglior Valore",
       nl: "Beste Waarde",
+      pl: "Najlepsza oferta",
+      tr: "En İyi Değer",
     },
     title: {
       fr: "Abonnement 1 An",
@@ -523,6 +575,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "1-Jahres-Abonnement",
       it: "Abbonamento di 1 anno",
       nl: "1-Jarig Abonnement",
+      pl: "Subskrypcja 1 rok",
+      tr: "1 Yıllık Abonelik",
     },
     subtitle: {
       fr: "12 mois complets au meilleur tarif avec activation prioritaire sur votre MAC.",
@@ -536,6 +590,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "12 volle Monate zum besten Preis mit priorisierter Aktivierung auf deinem MAC.",
       it: "12 mesi interi al miglior prezzo con attivazione prioritaria sul tuo MAC.",
       nl: "12 volle maanden tegen de beste prijs met prioritaire activatie op je MAC.",
+      pl: "12 pełnych miesięcy w najlepszej cenie z priorytetową aktywacją na MAC.",
+      tr: "MAC adresinizde öncelikli aktivasyonla en iyi fiyata tam 12 ay.",
     },
     cta: {
       fr: "Choisir 1 An — 89,99 €",
@@ -549,6 +605,8 @@ export const VIP_PLANS: VipPlan[] = [
       de: "Wähle 1 Jahr — 89,99 €",
       it: "Scegli 1 anno — 89,99 €",
       nl: "Kies 1 jaar — 89,99 €",
+      pl: "Wybierz 1 rok — 89,99 €",
+      tr: "1 Yıl Seç — 89,99 €",
     },
     features: {
       fr: [
@@ -618,6 +676,18 @@ export const VIP_PLANS: VipPlan[] = [
         "PPV Sport, Champions League & live evenementen",
         "Prioriteit 7/7 ondersteuning & gratis bouquetwisseling",
       ],
+      pl: [
+        "Pełne 12 miesięcy aktywowane na adresie MAC",
+        "Wybrany pakiet krajowy + platformy VOD 4K/8K",
+        "Sport PPV, Liga Mistrzów i wydarzenia na żywo",
+        "Priorytetowe wsparcie 7/7 i darmowa zmiana pakietu",
+      ],
+      tr: [
+        "MAC adresinizde tam 12 ay aktif",
+        "Seçtiğiniz ülke paketi + 4K/8K VOD platformları",
+        "PPV Spor, Şampiyonlar Ligi ve canlı etkinlikler",
+        "Öncelikli 7/7 destek ve ücretsiz paket değişikliği",
+      ],
     },
   },
 ];
@@ -634,6 +704,8 @@ const CAT_GENERAL: Record<PanelLang, string> = {
   de: "Allgemein & Unterhaltung",
   it: "Generale & Intrattenimento",
   nl: "Algemeen & Entertainment",
+  pl: "Ogólne i rozrywka",
+  tr: "Genel ve Eğlence",
 };
 
 const CAT_SPORTS: Record<PanelLang, string> = {
@@ -648,6 +720,8 @@ const CAT_SPORTS: Record<PanelLang, string> = {
   de: "Sport & PPV",
   it: "Sport e PPV",
   nl: "Sport & PPV",
+  pl: "Sport i PPV",
+  tr: "Spor ve PPV",
 };
 
 const CAT_CINEMA: Record<PanelLang, string> = {
@@ -662,6 +736,8 @@ const CAT_CINEMA: Record<PanelLang, string> = {
   de: "Kino, Serien & Plattformen",
   it: "Cinema, Serie & Piattaforme",
   nl: "Cinema, Series & Platforms",
+  pl: "Kino, seriale i platformy",
+  tr: "Sinema, Diziler ve Platformlar",
 };
 
 const CAT_NEWS_KIDS: Record<PanelLang, string> = {
@@ -676,6 +752,8 @@ const CAT_NEWS_KIDS: Record<PanelLang, string> = {
   de: "Nachrichten, Dokus & Kinder",
   it: "Notizie, Documentari & Bambini",
   nl: "Nieuws, Documentaires & Kinderen",
+  pl: "Wiadomości, dokumenty i dla dzieci",
+  tr: "Haber, Belgesel ve Çocuk",
 };
 
 export const VIP_BOUQUETS: VipBouquet[] = [
@@ -699,6 +777,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Frankreich, Belgien & Schweiz",
       it: "Francia, Belgio e Svizzera",
       nl: "Frankrijk, België & Zwitserland",
+      pl: "Francja, Belgia i Szwajcaria",
+      tr: "Fransa, Belçika ve İsviçre",
     },
     tagline: {
       fr: "Le bouquet francophone complet : TNT, Canal+, beIN, DAZN, ciné & VOD 4K HDR.",
@@ -712,6 +792,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Komplettes französischsprachiges Angebot: TNT, Canal+, beIN, DAZN, Kino & 4K HDR VOD.",
       it: "Offerta completa in lingua francese: TNT, Canal+, beIN, DAZN, cinema & 4K HDR VOD.",
       nl: "Compleet Franstalig aanbod: TNT, Canal+, beIN, DAZN, cinema & 4K HDR VOD.",
+      pl: "Kompletna oferta francuskojęzyczna: TNT, Canal+, beIN, DAZN, kino i VOD 4K HDR.",
+      tr: "Eksiksiz Fransızca paket: TNT, Canal+, beIN, DAZN, sinema ve 4K HDR VOD.",
     },
     packagesCount: 18,
     vodCount: 28,
@@ -756,6 +838,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Vereinigtes Königreich (UK Ultimate)",
       it: "Regno Unito (UK Ultimate)",
       nl: "Verenigd Koninkrijk (UK Ultimate)",
+      pl: "Wielka Brytania (UK Ultimate)",
+      tr: "Birleşik Krallık (UK Ultimate)",
     },
     tagline: {
       fr: "Sky Sports, TNT Sports, BBC, ITV, Sky Cinema + chaînes US, Canada & Australie incluses.",
@@ -769,6 +853,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Sky Sports, TNT Sports, BBC, ITV, Sky Cinema + USA, Kanada & Australien enthalten.",
       it: "Sky Sports, TNT Sports, BBC, ITV, Sky Cinema + USA, Canada e Australia inclusi.",
       nl: "Sky Sports, TNT Sports, BBC, ITV, Sky Cinema + VS, Canada & Australië inbegrepen.",
+      pl: "Sky Sports, TNT Sports, BBC, ITV, Sky Cinema + USA, Kanada i Australia.",
+      tr: "Sky Sports, TNT Sports, BBC, ITV, Sky Cinema + ABD, Kanada ve Avustralya dahil.",
     },
     packagesCount: 6,
     vodCount: 31,
@@ -813,6 +899,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Kanada (Englisch & Québec FR)",
       it: "Canada (Inglese & Québec FR)",
       nl: "Canada (Engels & Québec FR)",
+      pl: "Kanada (angielski i Québec FR)",
+      tr: "Kanada (İngilizce ve Québec FR)",
     },
     tagline: {
       fr: "Le meilleur du Canada bilingue : TVA, RDS, TSN, Sportsnet, Radio-Canada + USA & France.",
@@ -826,6 +914,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Das Beste aus dem zweisprachigen Kanada: TSN, Sportsnet, CTV, CBC, TVA, RDS + USA & Frankreich.",
       it: "Il meglio del Canada bilingue: TSN, Sportsnet, CTV, CBC, TVA, RDS + USA e Francia.",
       nl: "Het beste van tweetalig Canada: TSN, Sportsnet, CTV, CBC, TVA, RDS + VS en Frankrijk.",
+      pl: "Najlepsze z dwujęzycznej Kanady: TSN, Sportsnet, CTV, CBC, TVA, RDS + USA i Francja.",
+      tr: "İki dilli Kanada seçkisi: TSN, Sportsnet, CTV, CBC, TVA, RDS + ABD ve Fransa.",
     },
     packagesCount: 15,
     vodCount: 29,
@@ -870,6 +960,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Vereinigte Staaten (USA Ultimate)",
       it: "Stati Uniti (USA Ultimate)",
       nl: "Verenigde Staten (USA Ultimate)",
+      pl: "Stany Zjednoczone (USA Ultimate)",
+      tr: "Amerika Birleşik Devletleri (USA Ultimate)",
     },
     tagline: {
       fr: "Toutes les grandes chaînes US : ESPN, NFL, NBA, HBO, FOX, NBC, CBS, ABC + Canada & UK.",
@@ -883,6 +975,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Alle großen US-Netzwerke: ESPN, NFL, NBA, HBO, FOX, NBC, CBS, ABC + Kanada & UK.",
       it: "Tutti i principali network statunitensi: ESPN, NFL, NBA, HBO, FOX, NBC, CBS, ABC + Canada e Regno Unito.",
       nl: "Alle grote Amerikaanse netwerken: ESPN, NFL, NBA, HBO, FOX, NBC, CBS, ABC + Canada & VK.",
+      pl: "Główne sieci USA: ESPN, NFL, NBA, HBO, FOX, NBC, CBS, ABC + Kanada i UK.",
+      tr: "Başlıca ABD ağları: ESPN, NFL, NBA, HBO, FOX, NBC, CBS, ABC + Kanada ve İngiltere.",
     },
     packagesCount: 16,
     vodCount: 28,
@@ -927,6 +1021,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Maghreb (Marokko, Tunesien, Algerien)",
       it: "Maghreb (Marocco, Tunisia, Algeria)",
       nl: "Maghreb (Marokko, Tunesië, Algerije)",
+      pl: "Maghreb (Maroko, Tunezja, Algieria)",
+      tr: "Mağrip (Fas, Tunus, Cezayir)",
     },
     tagline: {
       fr: "2M, Al Aoula, Watania, El Hiwar, ENTV, beIN Sports 8K/4K, MBC, Shahid + chaînes France.",
@@ -940,6 +1036,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "2M, Al Aoula, Watania, El Hiwar, ENTV, beIN Sports 8K/4K, MBC, Shahid + Frankreich.",
       it: "2M, Al Aoula, Watania, El Hiwar, ENTV, beIN Sports 8K/4K, MBC, Shahid + Francia.",
       nl: "2M, Al Aoula, Watania, El Hiwar, ENTV, beIN Sports 8K/4K, MBC, Shahid + Frankrijk.",
+      pl: "2M, Al Aoula, Watania, El Hiwar, ENTV, beIN Sports 8K/4K, MBC, Shahid + Francja.",
+      tr: "2M, Al Aoula, Watania, El Hiwar, ENTV, beIN Sports 8K/4K, MBC, Shahid + Fransa.",
     },
     packagesCount: 27,
     vodCount: 52,
@@ -984,6 +1082,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Nahost & Arabisch",
       it: "Medio Oriente & Arabo",
       nl: "Midden-Oosten & Arabisch",
+      pl: "Bliski Wschód i kraje arabskie",
+      tr: "Orta Doğu ve Arapça",
     },
     tagline: {
       fr: "MBC, Shahid VIP, OSN, beIN Sports 8K, SSC/Thmanyah, AD Sports 4K + Golfe, Égypte & Levant.",
@@ -997,6 +1097,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "MBC, Shahid VIP, OSN, beIN Sports 8K, SSC/Thmanyah, AD Sports 4K + Golf, Ägypten & Levante.",
       it: "MBC, Shahid VIP, OSN, beIN Sports 8K, SSC/Thmanyah, AD Sports 4K + Golf, Egitto & Levante.",
       nl: "MBC, Shahid VIP, OSN, beIN Sports 8K, SSC/Thmanyah, AD Sports 4K + Golf, Egypte & Levante.",
+      pl: "MBC, Shahid VIP, OSN, beIN Sports 8K, SSC/Thmanyah, AD Sports 4K + Zatoka, Egipt i Lewant.",
+      tr: "MBC, Shahid VIP, OSN, beIN Sports 8K, SSC/Thmanyah, AD Sports 4K + Körfez, Mısır ve Levant.",
     },
     packagesCount: 42,
     vodCount: 47,
@@ -1041,6 +1143,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Südamerika & Latino",
       it: "Sud America & Latino",
       nl: "Zuid-Amerika & Latino",
+      pl: "Ameryka Południowa i Latino",
+      tr: "Güney Amerika ve Latin",
     },
     tagline: {
       fr: "Argentine, Mexique, Colombie, Venezuela, Caraïbes : ESPN, TyC, TNT Sports, Televisa & Liga.",
@@ -1054,6 +1158,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Argentinien, Mexiko, Kolumbien, Venezuela, Karibik: ESPN, TyC, TNT Sports, Televisa.",
       it: "Argentina, Messico, Colombia, Venezuela, Caraibi: ESPN, TyC, TNT Sports, Televisa.",
       nl: "Argentinië, Mexico, Colombia, Venezuela, Cariben: ESPN, TyC, TNT Sports, Televisa.",
+      pl: "Argentyna, Meksyk, Kolumbia, Wenezuela, Karaiby: ESPN, TyC, TNT Sports, Televisa.",
+      tr: "Arjantin, Meksika, Kolombiya, Venezuela, Karayipler: ESPN, TyC, TNT Sports, Televisa.",
     },
     packagesCount: 17,
     vodCount: 28,
@@ -1098,6 +1204,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Brasilien (Brasil Ultimate)",
       it: "Brasile (Brasil Ultimate)",
       nl: "Brazilië (Brasil Ultimate)",
+      pl: "Brazylia (Brasil Ultimate)",
+      tr: "Brezilya (Brasil Ultimate)",
     },
     tagline: {
       fr: "Globo, SporTV, Premiere FC, ESPN Brasil, Telecine, SBT, Record + Portugal inclus.",
@@ -1111,6 +1219,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Globo, SporTV, Premiere FC, ESPN Brasil, Telecine, SBT, Record + Portugal enthalten.",
       it: "Globo, SporTV, Premiere FC, ESPN Brasil, Telecine, SBT, Record + Portogallo inclusi.",
       nl: "Globo, SporTV, Premiere FC, ESPN Brasil, Telecine, SBT, Record + Portugal inbegrepen.",
+      pl: "Globo, SporTV, Premiere FC, ESPN Brasil, Telecine, SBT, Record + Portugalia.",
+      tr: "Globo, SporTV, Premiere FC, ESPN Brasil, Telecine, SBT, Record + Portekiz dahil.",
     },
     packagesCount: 13,
     vodCount: 26,
@@ -1155,6 +1265,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Spanien (España Ultimate)",
       it: "Spagna (España Ultimate)",
       nl: "Spanje (España Ultimate)",
+      pl: "Hiszpania (España Ultimate)",
+      tr: "İspanya (España Ultimate)",
     },
     tagline: {
       fr: "Movistar LaLiga, DAZN, Champions League, Antena 3, Telecinco, La 1 + VOD Espagne.",
@@ -1168,6 +1280,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Movistar LaLiga, DAZN, Champions League, Antena 3, Telecinco, La 1 + Spanien VOD.",
       it: "Movistar LaLiga, DAZN, Champions League, Antena 3, Telecinco, La 1 + Spagna VOD.",
       nl: "Movistar LaLiga, DAZN, Champions League, Antena 3, Telecinco, La 1 + Spanje VOD.",
+      pl: "Movistar LaLiga, DAZN, Liga Mistrzów, Antena 3, Telecinco, La 1 + VOD Hiszpania.",
+      tr: "Movistar LaLiga, DAZN, Şampiyonlar Ligi, Antena 3, Telecinco, La 1 + İspanya VOD.",
     },
     packagesCount: 11,
     vodCount: 25,
@@ -1212,6 +1326,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Portugal",
       it: "Portogallo",
       nl: "Portugal",
+      pl: "Portugalia",
+      tr: "Portekiz",
     },
     tagline: {
       fr: "Sport TV 1-6, DAZN Portugal, BTV, RTP, SIC, TVI, TVCine + Brésil inclus.",
@@ -1225,6 +1341,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Sport TV 1-6, DAZN Portugal, BTV, RTP, SIC, TVI, TVCine + Brasil enthalten.",
       it: "Sport TV 1-6, DAZN Portogallo, BTV, RTP, SIC, TVI, TVCine + Brasile incluso.",
       nl: "Sport TV 1-6, DAZN Portugal, BTV, RTP, SIC, TVI, TVCine + Brazilië inbegrepen.",
+      pl: "Sport TV 1-6, DAZN Portugal, BTV, RTP, SIC, TVI, TVCine + Brazylia.",
+      tr: "Sport TV 1-6, DAZN Portugal, BTV, RTP, SIC, TVI, TVCine + Brezilya dahil.",
     },
     packagesCount: 11,
     vodCount: 25,
@@ -1269,6 +1387,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Italien (Italia Ultimate)",
       it: "Italia (Italia Ultimate)",
       nl: "Italië (Italia Ultimate)",
+      pl: "Włochy (Italia Ultimate)",
+      tr: "İtalya (Italia Ultimate)",
     },
     tagline: {
       fr: "Sky Sport, DAZN Serie A, Rai 1-3, Canale 5, Sky Cinema, Sky Atlantic + Suisse.",
@@ -1282,6 +1402,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Sky Sport, DAZN Serie A, Rai 1-3, Canale 5, Sky Cinema, Sky Atlantic + Schweiz.",
       it: "Sky Sport, DAZN Serie A, Rai 1-3, Canale 5, Sky Cinema, Sky Atlantic + Svizzera.",
       nl: "Sky Sport, DAZN Serie A, Rai 1-3, Canale 5, Sky Cinema, Sky Atlantic + Zwitserland.",
+      pl: "Sky Sport, DAZN Serie A, Rai 1-3, Canale 5, Sky Cinema, Sky Atlantic + Szwajcaria.",
+      tr: "Sky Sport, DAZN Serie A, Rai 1-3, Canale 5, Sky Cinema, Sky Atlantic + İsviçre.",
     },
     packagesCount: 11,
     vodCount: 24,
@@ -1326,6 +1448,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Deutschland, Österreich & Schweiz (DACH)",
       it: "Germania, Austria e Svizzera (DACH)",
       nl: "Duitsland, Oostenrijk & Zwitserland (DACH)",
+      pl: "Niemcy, Austria i Szwajcaria (DACH)",
+      tr: "Almanya, Avusturya ve İsviçre (DACH)",
     },
     tagline: {
       fr: "Sky Sport Bundesliga, DAZN DE, ARD, ZDF, RTL, ProSieben, ORF, SRF + Joyn & Sky VOD.",
@@ -1339,6 +1463,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Sky Sport Bundesliga, DAZN DE, ARD, ZDF, RTL, ProSieben, ORF, SRF + Joyn & Sky VOD.",
       it: "Sky Sport Bundesliga, DAZN DE, ARD, ZDF, RTL, ProSieben, ORF, SRF + Joyn & Sky VOD.",
       nl: "Sky Sport Bundesliga, DAZN DE, ARD, ZDF, RTL, ProSieben, ORF, SRF + Joyn & Sky VOD.",
+      pl: "Sky Sport Bundesliga, DAZN DE, ARD, ZDF, RTL, ProSieben, ORF, SRF + Joyn & Sky VOD.",
+      tr: "Sky Sport Bundesliga, DAZN DE, ARD, ZDF, RTL, ProSieben, ORF, SRF + Joyn ve Sky VOD.",
     },
     packagesCount: 13,
     vodCount: 27,
@@ -1383,6 +1509,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Niederlande & Benelux",
       it: "Paesi Bassi & Benelux",
       nl: "Nederland & Benelux",
+      pl: "Holandia i Beneluks",
+      tr: "Hollanda ve Benelüks",
     },
     tagline: {
       fr: "Ziggo Sport, ESPN NL, Viaplay, NPO 1-3, RTL 4-8, VTM, VRT + Suriname inclus.",
@@ -1396,6 +1524,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Ziggo Sport, ESPN NL, Viaplay, NPO 1-3, RTL 4-8, VTM, VRT + Suriname inklusive.",
       it: "Ziggo Sport, ESPN NL, Viaplay, NPO 1-3, RTL 4-8, VTM, VRT + Suriname incluso.",
       nl: "Ziggo Sport, ESPN NL, Viaplay, NPO 1-3, RTL 4-8, VTM, VRT + Suriname inbegrepen.",
+      pl: "Ziggo Sport, ESPN NL, Viaplay, NPO 1-3, RTL 4-8, VTM, VRT + Surinam.",
+      tr: "Ziggo Sport, ESPN NL, Viaplay, NPO 1-3, RTL 4-8, VTM, VRT + Surinam dahil.",
     },
     packagesCount: 12,
     vodCount: 27,
@@ -1440,6 +1570,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Nordische Länder (Skandinavien)",
       it: "Paesi Nordici (Scandinavia)",
       nl: "Noordse landen (Scandinavië)",
+      pl: "Kraje nordyckie (Skandynawia)",
+      tr: "İskandinav Ülkeleri",
     },
     tagline: {
       fr: "Suède, Danemark, Norvège, Finlande & Islande : Viaplay, SVT, DR, NRK, TV2 & VOD Nordic 4K.",
@@ -1453,6 +1585,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Schweden, Dänemark, Norwegen, Finnland & Island: Viaplay, SVT, DR, NRK, TV2 & Nordic 4K VOD.",
       it: "Svezia, Danimarca, Norvegia, Finlandia e Islanda: Viaplay, SVT, DR, NRK, TV2 e Nordic 4K VOD.",
       nl: "Zweden, Denemarken, Noorwegen, Finland en IJsland: Viaplay, SVT, DR, NRK, TV2 en Nordic 4K VOD.",
+      pl: "Szwecja, Dania, Norwegia, Finlandia i Islandia: Viaplay, SVT, DR, NRK, TV2 i VOD 4K.",
+      tr: "İsveç, Danimarka, Norveç, Finlandiya ve İzlanda: Viaplay, SVT, DR, NRK, TV2 ve 4K VOD.",
     },
     packagesCount: 13,
     vodCount: 32,
@@ -1483,7 +1617,7 @@ export const VIP_BOUQUETS: VipBouquet[] = [
     flag: "🇵🇱",
     flagCodes: ["pl", "ro", "gr", "rs"],
     region: "europe",
-    defaultLangs: ["ru"],
+    defaultLangs: ["ru", "pl"],
     localePrefixes: ["pl", "ro", "hu", "cs", "el", "bg", "sr", "hr", "bs", "sq", "uk", "ru"],
     name: {
       fr: "Europe de l'Est & Balkans",
@@ -1497,6 +1631,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Osteuropa & Balkan",
       it: "Europa dell'Est & Balcani",
       nl: "Oost-Europa & Balkan",
+      pl: "Europa Wschodnia i Bałkany",
+      tr: "Doğu Avrupa ve Balkanlar",
     },
     tagline: {
       fr: "Pologne, Roumanie, Grèce, Balkans (Ex-YU, Albanie), Hongrie, Tchéquie, Ukraine & Russie.",
@@ -1510,6 +1646,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Polen, Rumänien, Griechenland, Balkan (Ex-YU, Albanien), Ungarn, Tschechien, Ukraine & Russland.",
       it: "Polonia, Romania, Grecia, Balcani (Ex-YU, Albania), Ungheria, Repubblica Ceca, Ucraina e Russia.",
       nl: "Polen, Roemenië, Griekenland, Balkan (Ex-YO, Albanië), Hongarije, Tsjechië, Oekraïne en Rusland.",
+      pl: "Polska, Rumunia, Grecja, Bałkany, Węgry, Czechy, Ukraina i Rosja.",
+      tr: "Polonya, Romanya, Yunanistan, Balkanlar, Macaristan, Çekya, Ukrayna ve Rusya.",
     },
     packagesCount: 24,
     vodCount: 32,
@@ -1540,7 +1678,7 @@ export const VIP_BOUQUETS: VipBouquet[] = [
     flag: "🇹🇷",
     flagCodes: ["tr"],
     region: "europe",
-    defaultLangs: [],
+    defaultLangs: ["tr"],
     localePrefixes: ["tr", "ku"],
     name: {
       fr: "Turquie & Kurde",
@@ -1554,6 +1692,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Türkei & Kurdisch",
       it: "Turchia & Curdo",
       nl: "Turkije & Koerdisch",
+      pl: "Turcja i kanały kurdyjskie",
+      tr: "Türkiye ve Kürtçe",
     },
     tagline: {
       fr: "beIN Sports Süper Lig, TRT, ATV, Show TV, Star TV, Kanal D, Exxen Spor + chaînes Kurdes & DE.",
@@ -1567,6 +1707,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "beIN Sports Süper Lig, TRT, ATV, Show TV, Star TV, Kanal D, Exxen Spor + Kurdisch & DE.",
       it: "beIN Sports Süper Lig, TRT, ATV, Show TV, Star TV, Kanal D, Exxen Spor + Curdo & DE.",
       nl: "beIN Sports Süper Lig, TRT, ATV, Show TV, Star TV, Kanal D, Exxen Spor + Koerdisch & DE.",
+      pl: "beIN Sports Süper Lig, TRT, ATV, Show TV, Star TV, Kanal D, Exxen Spor + kurdyjskie i DE.",
+      tr: "beIN Sports Süper Lig, TRT, ATV, Show TV, Star TV, Kanal D, Exxen Spor + Kürtçe ve DE.",
     },
     packagesCount: 9,
     vodCount: 25,
@@ -1611,6 +1753,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Afrika & Karibik",
       it: "Africa e Caraibi",
       nl: "Afrika & Cariben",
+      pl: "Afryka i Karaiby",
+      tr: "Afrika ve Karayipler",
     },
     tagline: {
       fr: "Canal+ Afrique, SuperSport, A+, Novelas TV, Nollywood, RTI, RTS, CRTV + France & UK.",
@@ -1624,6 +1768,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Canal+ Afrique, SuperSport, A+, Novelas TV, Nollywood, RTI, RTS, CRTV + Frankreich & Großbritannien.",
       it: "Canal+ Afrique, SuperSport, A+, Novelas TV, Nollywood, RTI, RTS, CRTV + Francia & Regno Unito.",
       nl: "Canal+ Afrique, SuperSport, A+, Novelas TV, Nollywood, RTI, RTS, CRTV + Frankrijk & Verenigd Koninkrijk.",
+      pl: "Canal+ Afrique, SuperSport, A+, Novelas TV, Nollywood, RTI, RTS, CRTV + Francja i UK.",
+      tr: "Canal+ Afrique, SuperSport, A+, Novelas TV, Nollywood, RTI, RTS, CRTV + Fransa ve İngiltere.",
     },
     packagesCount: 11,
     vodCount: 27,
@@ -1668,6 +1814,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Indien, Pakistan & Weltkricket",
       it: "India, Pakistan e Cricket Mondiale",
       nl: "India, Pakistan & Wereldcricket",
+      pl: "Indie, Pakistan i krykiet światowy",
+      tr: "Hindistan, Pakistan ve Dünya Kriket",
     },
     tagline: {
       fr: "Star Plus, Sony, Zee TV, Geo TV, ARY, Willow & Star Sports Cricket + Bollywood VOD.",
@@ -1681,6 +1829,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Star Plus, Sony, Zee TV, Geo TV, ARY, Willow & Star Sports Cricket + Bollywood VOD.",
       it: "Star Plus, Sony, Zee TV, Geo TV, ARY, Willow & Star Sports Cricket + Bollywood VOD.",
       nl: "Star Plus, Sony, Zee TV, Geo TV, ARY, Willow & Star Sports Cricket + Bollywood VOD.",
+      pl: "Star Plus, Sony, Zee TV, Geo TV, ARY, Willow i Star Sports Cricket + Bollywood VOD.",
+      tr: "Star Plus, Sony, Zee TV, Geo TV, ARY, Willow ve Star Sports Cricket + Bollywood VOD.",
     },
     packagesCount: 10,
     vodCount: 26,
@@ -1725,6 +1875,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Asien (Japan, Korea, China, SEA)",
       it: "Asia (Giappone, Corea, Cina, SEA)",
       nl: "Azië (Japan, Korea, China, SEA)",
+      pl: "Azja (Japonia, Korea, Chiny, SEA)",
+      tr: "Asya (Japonya, Kore, Çin, GDA)",
     },
     tagline: {
       fr: "Japon, Corée du Sud, Chine, Hong Kong, Taïwan, Philippines, Vietnam, Thaïlande, Malaisie & Singapour.",
@@ -1738,6 +1890,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Japan, Südkorea, China, Hongkong, Taiwan, Philippinen, Vietnam, Thailand, Malaysia & Singapur.",
       it: "Giappone, Corea del Sud, Cina, Hong Kong, Taiwan, Filippine, Vietnam, Thailandia, Malesia e Singapore.",
       nl: "Japan, Zuid-Korea, China, Hongkong, Taiwan, Filipijnen, Vietnam, Thailand, Maleisië & Singapore.",
+      pl: "Japonia, Korea Płd., Chiny, Hongkong, Tajwan, Filipiny, Wietnam, Tajlandia, Malezja i Singapur.",
+      tr: "Japonya, Güney Kore, Çin, Hong Kong, Tayvan, Filipinler, Vietnam, Tayland, Malezya ve Singapur.",
     },
     packagesCount: 15,
     vodCount: 28,
@@ -1782,6 +1936,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Australien & Neuseeland",
       it: "Australia e Nuova Zelanda",
       nl: "Australië & Nieuw-Zeeland",
+      pl: "Australia i Nowa Zelandia",
+      tr: "Avustralya ve Yeni Zelanda",
     },
     tagline: {
       fr: "Fox Sports, Kayo, Optus Sport, Sky Sport NZ, Seven, Nine, Ten + UK & USA inclus.",
@@ -1795,6 +1951,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Fox Sports, Kayo, Optus Sport, Sky Sport NZ, Seven, Nine, Ten + UK & USA inklusive.",
       it: "Fox Sports, Kayo, Optus Sport, Sky Sport NZ, Seven, Nine, Ten + UK e USA inclusi.",
       nl: "Fox Sports, Kayo, Optus Sport, Sky Sport NZ, Seven, Nine, Ten + VK & VS inbegrepen.",
+      pl: "Fox Sports, Kayo, Optus Sport, Sky Sport NZ, Seven, Nine, Ten + UK i USA.",
+      tr: "Fox Sports, Kayo, Optus Sport, Sky Sport NZ, Seven, Nine, Ten + İngiltere ve ABD dahil.",
     },
     packagesCount: 13,
     vodCount: 23,
@@ -1839,6 +1997,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "International Voll (Weltweit)",
       it: "Internazionale Completo (Mondiale)",
       nl: "Internationaal Vol (Wereldwijd)",
+      pl: "Pakiet Międzynarodowy (Cały świat)",
+      tr: "Uluslararası Tam Paket (Dünya)",
     },
     tagline: {
       fr: "Accès illimité aux 211 packages Live & 262 catégories VOD de tous les pays (sans adulte).",
@@ -1852,6 +2012,8 @@ export const VIP_BOUQUETS: VipBouquet[] = [
       de: "Unbegrenzter Zugang zu allen 211 Live-Paketen und 262 VOD-Kategorien weltweit (familienfreundlich).",
       it: "Accesso illimitato a tutti i 211 pacchetti Live e 262 categorie VOD in tutto il mondo (adatto alle famiglie).",
       nl: "Onbeperkte toegang tot alle 211 Live-pakketten en 262 VOD-categorieën wereldwijd (gezinsvriendelijk).",
+      pl: "Nieograniczony dostęp do 211 pakietów Live i 262 kategorii VOD (bez treści 18+).",
+      tr: "Dünya genelinde 211 Canlı pakete ve 262 VOD kategorisine sınırsız erişim (aile dostu).",
     },
     packagesCount: 211,
     vodCount: 262,

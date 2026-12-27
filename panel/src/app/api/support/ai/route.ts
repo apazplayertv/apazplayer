@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 const RequestSchema = z.object({
   message: z.string().trim().min(1).max(600),
   lang: z
-    .enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"])
+    .enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl", "pl", "tr"])
     .optional()
     .default("fr"),
   is_vip: z.boolean().optional().default(false),

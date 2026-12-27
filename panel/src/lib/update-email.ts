@@ -286,6 +286,44 @@ export function buildUpdateAnnouncementEmail(params: {
       optOut:
         "Je ontvangt deze e-mail als houder van een ApazPlayer-licentie. Antwoord op elk moment STOP om je af te melden voor update-meldingen.",
     },
+    pl: {
+      subject: `Nowa aktualizacja ApazPlayer v${ver} dostępna (${deviceLabel})`,
+      badge: `AKTUALIZACJA v${ver}`,
+      headline: `ApazPlayer v${ver} jest już dostępny!`,
+      ctaLabel: `Zaktualizuj / Pobierz v${ver}`,
+      intro: `Cześć,\n\nwłaśnie udostępniliśmy nową aktualizację ApazPlayer (v${ver}) dla urządzenia ${deviceLabel}.`,
+      notesHeader: "Co nowego w tej wersji:",
+      defaultNotes:
+        "• Lepsza płynność i stabilność odtwarzania\n• Ulepszenia interfejsu i nawigacji\n• Ogólne poprawki dla jeszcze lepszych wrażeń",
+      howToUpdate: isPs5
+        ? "Jak zaktualizować: zaktualizuj bezpośrednio w Prospero Store na PS5 lub pobierz najnowszą wersję z naszej oficjalnej strony poniżej."
+        : isStorePlatform
+          ? "Jak zaktualizować: zaktualizuj w sklepie z aplikacjami lub pobierz najnowszą wersję z naszej oficjalnej strony poniżej."
+          : "Jak zaktualizować: pobierz i zainstaluj najnowszą wersję z naszej oficjalnej strony poniżej.",
+      keepLicense:
+        "Twoja aktywna licencja i listy zostają automatycznie zachowane po aktualizacji.\n\nPotrzebujesz pomocy? Odpowiedz na tę wiadomość lub napisz na support@apazplayer.com.",
+      optOut:
+        "Otrzymujesz tę wiadomość jako posiadacz licencji ApazPlayer. Odpowiedz STOP, aby zrezygnować z powiadomień o aktualizacjach.",
+    },
+    tr: {
+      subject: `Yeni ApazPlayer v${ver} güncellemesi mevcut (${deviceLabel})`,
+      badge: `GÜNCELLEME v${ver}`,
+      headline: `ApazPlayer v${ver} kullanıma sunuldu!`,
+      ctaLabel: `v${ver} Güncelle / İndir`,
+      intro: `Merhaba,\n\n${deviceLabel} için yeni bir ApazPlayer güncellemesi (v${ver}) yayınlandı.`,
+      notesHeader: "Bu sürümdeki yenilikler:",
+      defaultNotes:
+        "• Oynatıcı akıcılığı ve kararlılığı artırıldı\n• Arayüz ve gezinme iyileştirildi\n• Daha iyi bir izleme deneyimi için genel düzeltmeler",
+      howToUpdate: isPs5
+        ? "Nasıl güncellenir: PS5'inizdeki Prospero Store üzerinden doğrudan güncelleyin veya aşağıdaki resmi sitemizden en son sürümü indirin."
+        : isStorePlatform
+          ? "Nasıl güncellenir: uygulama mağazanızdan doğrudan güncelleyin veya aşağıdaki resmi sitemizden en son sürümü indirin."
+          : "Nasıl güncellenir: aşağıdaki resmi sitemizden en son sürümü indirip kurmanız yeterlidir.",
+      keepLicense:
+        "Aktif lisansınız ve listeleriniz güncelleme sırasında otomatik olarak korunur.\n\nYardıma mı ihtiyacınız var? Bu e-postayı yanıtlayın veya support@apazplayer.com adresine yazın.",
+      optOut:
+        "Bu e-postayı bir ApazPlayer lisans sahibi olarak alıyorsunuz. Güncelleme bildirimlerinden çıkmak için STOP yazarak yanıtlayabilirsiniz.",
+    },
   };
 
   const c = copy[locale];

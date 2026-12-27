@@ -23,6 +23,8 @@ const CANCEL_AUTH_MESSAGE: Record<MailLocale, string> = {
   de: "❌ Stripe-Vorautorisierung wurde von unserem Team storniert. Ihrer Karte wurde kein Betrag belastet.",
   it: "❌ Pre-autorizzazione Stripe annullata dal nostro team. Nessun importo è stato addebitato sulla tua carta.",
   nl: "❌ Stripe-pre-autorisatie geannuleerd door ons team. Er is geen bedrag van je kaart afgeschreven.",
+  pl: "❌ Preautoryzacja Stripe została anulowana przez nasz zespół. Żadna kwota nie została pobrana z Twojej karty.",
+  tr: "❌ Stripe ön provizyonu ekibimiz tarafından iptal edildi. Kartınızdan herhangi bir tutar çekilmedi.",
 };
 
 export async function POST(

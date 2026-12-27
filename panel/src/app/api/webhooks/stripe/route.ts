@@ -8,6 +8,7 @@ import {
   fulfillCompletedPayment,
   recordAuthorizedBoutiquePayment,
 } from "@/lib/payments/fulfillment";
+import { revokePaymentEntitlements } from "@/lib/payments/revocation";
 import { writeAuditLog } from "@/lib/auth";
 import { getMailConfig, sendSupportEmail, type MailLocale } from "@/lib/mail";
 import { sendAdminTelegramAlert } from "@/lib/telegram";
@@ -285,6 +286,18 @@ export async function POST(request: Request) {
               headline: "Bedankt! Je abonnement wordt geactiveerd",
               text: `Hallo,\n\nje betaling van ${amountEur} is bevestigd.\n\nVolgcode: ${trackingCode}\nAbonnement: ${planLabel}\nPakket: ${bouquetName}\nMAC-adres: ${mac}\n\nJe pakket wordt met voorrang geactiveerd op je MAC-adres. Je kunt ApazPlayer binnenkort opnieuw opstarten.`,
             },
+            pl: {
+              subject: `Płatność potwierdzona (${amountEur}) — trwa aktywacja pakietu`,
+              badge: "PŁATNOŚĆ POTWIERDZONA",
+              headline: "Dziękujemy! Twoja subskrypcja jest aktywowana",
+              text: `Cześć,\n\nTwoja płatność w wysokości ${amountEur} została potwierdzona.\n\nKod śledzenia: ${trackingCode}\nPlan: ${planLabel}\nPakiet: ${bouquetName}\nAdres MAC: ${mac}\n\nTwój pakiet jest aktywowany priorytetowo na Twoim adresie MAC. Za chwilę możesz uruchomić ponownie ApazPlayer.`,
+            },
+            tr: {
+              subject: `Ödeme onaylandı (${amountEur}) — paketiniz etkinleştiriliyor`,
+              badge: "ÖDEME ONAYLANDI",
+              headline: "Teşekkürler! Aboneliğiniz etkinleştiriliyor",
+              text: `Merhaba,\n\n${amountEur} tutarındaki ödemeniz onaylandı.\n\nTakip kodu: ${trackingCode}\nPlan: ${planLabel}\nPaket: ${bouquetName}\nMAC Adresi: ${mac}\n\nPaketiniz MAC adresinizde öncelikli olarak etkinleştiriliyor. Kısa süre içinde ApazPlayer'ı yeniden başlatabilirsiniz.`,
+            },
           };
           const cc = clientConfirm[locale];
           await sendSupportEmail({
@@ -374,7 +387,9 @@ export async function POST(request: Request) {
                 rawLang === "ru" ||
                 rawLang === "de" ||
                 rawLang === "it" ||
-                rawLang === "nl"
+                rawLang === "nl" ||
+                rawLang === "pl" ||
+                rawLang === "tr"
                   ? rawLang
                   : "en";
               const mac = session.metadata?.mac_address || "";
@@ -458,6 +473,20 @@ export async function POST(request: Request) {
                   headline: "Hulp nodig om af te ronden?",
                   cta: "Activatie hervatten",
                   text: `Hallo,\n\nje ApazPlayer-betaalsessie${mac ? ` (${mac})` : ""} is verlopen voordat deze was afgerond. Er is niets afgeschreven.\n\nJe kunt op elk moment verdergaan via je portaal.`,
+                },
+                pl: {
+                  subject: "Twoja sesja płatności ApazPlayer wygasła",
+                  badge: "OCZEKUJĄCA PŁATNOŚĆ",
+                  headline: "Potrzebujesz pomocy, aby dokończyć?",
+                  cta: "Wznów aktywację",
+                  text: `Cześć,\n\nTwoja sesja płatności ApazPlayer${mac ? ` (${mac})` : ""} wygasła przed zakończeniem. Żadna kwota nie została pobrana.\n\nMożesz wznowić aktywację w dowolnym momencie w swoim portalu.`,
+                },
+                tr: {
+                  subject: "ApazPlayer ödeme oturumunuzun süresi doldu",
+                  badge: "BEKLEYEN ÖDEME",
+                  headline: "Tamamlamak için yardıma mı ihtiyacınız var?",
+                  cta: "Etkinleştirmeye devam et",
+                  text: `Merhaba,\n\nApazPlayer ödeme oturumunuz${mac ? ` (${mac})` : ""} tamamlanmadan sona erdi. Herhangi bir ücret alınmadı.\n\nPortalınızdan istediğiniz zaman devam edebilirsiniz.`,
                 },
               };
               const rc = recoveryCopy[locale];
@@ -607,6 +636,8 @@ export async function POST(request: Request) {
       let revokeNote = "";
       let deviceMac: string | null = null;
       let previousDeviceStatus: string | null = null;
+      let unusedVouchersRevoked = 0;
+      let secondaryDevicesRevoked = 0;
 
       if (isSupabaseConfigured()) {
         const admin = createSupabaseAdmin();
@@ -705,59 +736,18 @@ export async function POST(request: Request) {
               })
               .eq("id", matchedPayment.id);
 
-            const skipLicense = Boolean(prevMeta.skip_license_activation);
-            if (
-              !skipLicense &&
-              matchedPayment.device_id &&
-              (matchedPayment.kind === "b2c_1y" || matchedPayment.kind === "b2c_lifetime")
-            ) {
-              const { data: device } = await admin
-                .from("devices")
-                .select("id, mac_address, status")
-                .eq("id", matchedPayment.device_id)
-                .maybeSingle();
-
-              if (device) {
-                deviceMac = device.mac_address;
-                previousDeviceStatus = device.status;
-
-                // Sécurité : ne pas révoquer si un autre paiement licence valide existe pour cet appareil
-                const { data: otherValidPayments } = await admin
-                  .from("payments")
-                  .select("id, kind")
-                  .eq("device_id", device.id)
-                  .eq("status", "completed")
-                  .in("kind", ["b2c_1y", "b2c_lifetime"])
-                  .neq("id", matchedPayment.id)
-                  .limit(1);
-
-                if (otherValidPayments && otherValidPayments.length > 0) {
-                  revokeNote = `Licence conservée sur ${device.mac_address} (un autre paiement valide existe : ${otherValidPayments[0].id}).`;
-                } else if (device.status === "active_1y" || device.status === "active_lifetime") {
-                  const { error: devErr } = await admin
-                    .from("devices")
-                    .update({
-                      status: "expired",
-                      license_expires_at: nowIso,
-                    })
-                    .eq("id", device.id)
-                    .in("status", ["active_1y", "active_lifetime"]);
-
-                  if (!devErr) {
-                    revokedLicense = true;
-                    revokeNote = `✅ Licence (${previousDeviceStatus}) retirée automatiquement sur ${device.mac_address} (passé en expired).`;
-                  } else {
-                    revokeNote = `⚠️ Impossible de retirer la licence automatiquement sur ${device.mac_address} : ${devErr.message}`;
-                  }
-                } else {
-                  revokeNote = `Appareil ${device.mac_address} déjà en statut "${device.status}" (aucune révocation nécessaire).`;
-                }
-              }
-            } else if (matchedPayment.kind === "b2b_credits") {
-              revokeNote = "Paiement crédits revendeur : vérifiez et ajustez le solde de crédits manuellement.";
-            } else {
-              revokeNote = "Paiement marqué comme remboursé (aucune licence appareil à révoquer).";
-            }
+            const revocation = await revokePaymentEntitlements({
+              admin,
+              payment: matchedPayment,
+              reason: "refund",
+              nowIso,
+            });
+            deviceMac = revocation.primaryDeviceMac;
+            previousDeviceStatus = revocation.previousPrimaryStatus;
+            revokedLicense = revocation.primaryLicenseRevoked;
+            unusedVouchersRevoked = revocation.unusedVouchersRevoked;
+            secondaryDevicesRevoked = revocation.secondaryDevicesRevoked;
+            revokeNote = revocation.summaryLines.join("\n");
           } else if (!isFullRefund) {
             revokeNote = "Remboursement partiel : licence non retirée automatiquement. Vérifiez si un ajustement manuel est nécessaire.";
           } else {
@@ -782,6 +772,8 @@ export async function POST(request: Request) {
           mac_address: deviceMac,
           previous_device_status: previousDeviceStatus,
           license_revoked: revokedLicense,
+          unused_vouchers_revoked: unusedVouchersRevoked,
+          secondary_devices_revoked: secondaryDevicesRevoked,
           full_refund: isFullRefund,
           amount_refunded: charge.amount_refunded,
           currency: charge.currency,
@@ -812,15 +804,85 @@ export async function POST(request: Request) {
     } else if (event.type === "charge.dispute.created") {
       const dispute = event.data.object;
       const amount = ((dispute.amount || 0) / 100).toFixed(2).replace(".", ",");
+      const chargeId =
+        typeof dispute.charge === "string" ? dispute.charge : dispute.charge?.id || null;
+      const piId =
+        typeof dispute.payment_intent === "string"
+          ? dispute.payment_intent
+          : dispute.payment_intent?.id || null;
+
+      let matchedPayment: {
+        id: string;
+        kind: string;
+        status: string;
+        device_id: string | null;
+        metadata: Record<string, unknown> | null;
+      } | null = null;
+      let revokeLines: string[] = [];
+
+      if (isSupabaseConfigured()) {
+        const admin = createSupabaseAdmin();
+        if (chargeId) {
+          const { data } = await admin
+            .from("payments")
+            .select("id, kind, status, device_id, metadata")
+            .eq("provider", "stripe")
+            .contains("metadata", { stripe_charge_id: chargeId })
+            .maybeSingle();
+          matchedPayment = data;
+        }
+        if (!matchedPayment && piId) {
+          const { data } = await admin
+            .from("payments")
+            .select("id, kind, status, device_id, metadata")
+            .eq("provider", "stripe")
+            .contains("metadata", { stripe_payment_intent_id: piId })
+            .maybeSingle();
+          matchedPayment = data;
+        }
+        if (!matchedPayment && piId) {
+          try {
+            const sessions = await getStripe().checkout.sessions.list({
+              payment_intent: piId,
+              limit: 1,
+            });
+            const paymentIdHint = sessions.data[0]?.metadata?.payment_id;
+            if (paymentIdHint) {
+              const { data } = await admin
+                .from("payments")
+                .select("id, kind, status, device_id, metadata")
+                .eq("id", paymentIdHint)
+                .maybeSingle();
+              matchedPayment = data;
+            }
+          } catch (lookupErr) {
+            console.error("[stripe webhook] dispute session lookup failed:", lookupErr);
+          }
+        }
+
+        if (matchedPayment) {
+          const revocation = await revokePaymentEntitlements({
+            admin,
+            payment: matchedPayment,
+            reason: "dispute",
+          });
+          revokeLines = revocation.summaryLines;
+        }
+      }
+
       await writeAuditLog({
         actorRole: "payment_webhook",
         action: "payment.stripe.dispute",
         targetType: "payment",
-        targetId: dispute.id,
+        targetId: matchedPayment?.id || dispute.id,
         metadata: {
-          charge_id: typeof dispute.charge === "string" ? dispute.charge : dispute.charge?.id,
+          dispute_id: dispute.id,
+          charge_id: chargeId,
+          payment_intent: piId,
+          payment_id: matchedPayment?.id || null,
           amount: dispute.amount,
           reason: dispute.reason,
+          revocation_summary: revokeLines,
         },
       });
       await notifyAdminStripeAlert(`Litige Stripe ouvert (${amount} ${(dispute.currency || "eur").toUpperCase()})`, [
@@ -829,8 +891,11 @@ export async function POST(request: Request) {
         `Dispute ID : ${dispute.id}`,
         `Motif : ${dispute.reason}`,
         `Montant : ${amount} ${(dispute.currency || "eur").toUpperCase()}`,
+        ...(matchedPayment ? [`Payment ID (panel) : ${matchedPayment.id} (${matchedPayment.kind})`] : []),
         "",
-        "Vérifiez le compte concerné dans le panel Admin.",
+        ...(revokeLines.length > 0
+          ? revokeLines
+          : ["Vérifiez le compte concerné dans le panel Admin."]),
       ]);
     }
     return NextResponse.json({ received: true });

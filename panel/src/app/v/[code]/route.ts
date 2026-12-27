@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
-const VALID_LANGS = new Set(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"]);
+const VALID_LANGS = new Set(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl", "pl", "tr"]);
 
 /**
  * Short redirect route for TV / PS5 QR codes:

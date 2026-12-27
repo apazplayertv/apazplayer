@@ -22,6 +22,7 @@ import {
   resolveLocalCurrency,
 } from "@/lib/local-currency";
 import {
+  getChristmasFlashSaleStatus,
   getLocalizedPortalMultiPack,
   PORTAL_MULTI_PACKS,
   type PortalMultiPackCode,
@@ -55,6 +56,7 @@ interface VipCatalogueModalProps {
 }
 
 const MONTHS_BY_CODE: Record<PortalMultiPackCode, number> = {
+  b2c_vip_1m: 1,
   b2c_family_5: 3,
   b2c_home_10: 6,
   b2c_pro_20: 12,
@@ -77,6 +79,8 @@ const COPY: Record<
     shortMonths: Record<PortalMultiPackCode, string>;
     orderBtn: (price: string) => string;
     orderInCartBtn: (price: string) => string;
+    ctaHint: string;
+    inCartBadge: string;
     trust1: string;
     trust2: string;
     trust3: string;
@@ -101,11 +105,13 @@ const COPY: Record<
     pageOf: (cur, total) => `Page ${cur} / ${total}`,
     tapToZoom: "Cliquer pour agrandir",
     choosePackTitle: "Choisissez votre Pass VIP",
-    choosePackSub: "Commandez directement ici sans quitter le catalogue.",
+    choosePackSub: "Ajoutez votre offre au panier pour voir le récapitulatif et les bonus inclus.",
     perMonth: (p) => `soit ${p}/mois`,
-    shortMonths: { b2c_family_5: "3 mois", b2c_home_10: "6 mois", b2c_pro_20: "12 mois" },
-    orderBtn: (p) => `Commander — ${p}`,
-    orderInCartBtn: (p) => `Finaliser la commande — ${p}`,
+    shortMonths: { b2c_vip_1m: "1 mois", b2c_family_5: "3 mois", b2c_home_10: "6 mois", b2c_pro_20: "12 mois" },
+    orderBtn: (p) => `Ajouter au panier — ${p}`,
+    orderInCartBtn: (p) => `Voir mon panier — ${p}`,
+    ctaHint: "Aucun débit immédiat — récapitulatif complet avant paiement.",
+    inCartBadge: "Dans le panier",
     trust1: "Paiement sécurisé unique (sans prélèvement auto)",
     trust2: "Activé directement à distance sur votre matériel (zéro configuration)",
     trust3: "Assistance prioritaire 7j/7 dans votre messagerie",
@@ -130,11 +136,13 @@ const COPY: Record<
     pageOf: (cur, total) => `Page ${cur} / ${total}`,
     tapToZoom: "Click to zoom",
     choosePackTitle: "Choose your VIP Pass",
-    choosePackSub: "Order directly here without leaving the catalogue.",
+    choosePackSub: "Add your offer to the cart to review the summary and included bonuses.",
     perMonth: (p) => `${p}/mo`,
-    shortMonths: { b2c_family_5: "3 mo", b2c_home_10: "6 mo", b2c_pro_20: "12 mo" },
-    orderBtn: (p) => `Order now — ${p}`,
-    orderInCartBtn: (p) => `Complete order — ${p}`,
+    shortMonths: { b2c_vip_1m: "1 mo", b2c_family_5: "3 mo", b2c_home_10: "6 mo", b2c_pro_20: "12 mo" },
+    orderBtn: (p) => `Add to cart — ${p}`,
+    orderInCartBtn: (p) => `View cart — ${p}`,
+    ctaHint: "No immediate charge — full summary before payment.",
+    inCartBadge: "In cart",
     trust1: "One-time secure payment (no auto-renewal)",
     trust2: "Activated remotely directly on your device (zero setup needed)",
     trust3: "Priority 7/7 assistance via direct messaging",
@@ -159,11 +167,13 @@ const COPY: Record<
     pageOf: (cur, total) => `Página ${cur} / ${total}`,
     tapToZoom: "Toca para ampliar",
     choosePackTitle: "Elige tu Pase VIP",
-    choosePackSub: "Haz tu pedido aquí mismo sin salir del catálogo.",
+    choosePackSub: "Añade tu oferta al carrito para ver el resumen y los bonos incluidos.",
     perMonth: (p) => `${p}/mes`,
-    shortMonths: { b2c_family_5: "3 meses", b2c_home_10: "6 meses", b2c_pro_20: "12 meses" },
-    orderBtn: (p) => `Pedir ahora — ${p}`,
-    orderInCartBtn: (p) => `Finalizar pedido — ${p}`,
+    shortMonths: { b2c_vip_1m: "1 mes", b2c_family_5: "3 meses", b2c_home_10: "6 meses", b2c_pro_20: "12 meses" },
+    orderBtn: (p) => `Añadir al carrito — ${p}`,
+    orderInCartBtn: (p) => `Ver carrito — ${p}`,
+    ctaHint: "Sin cobro inmediato — resumen completo antes de pagar.",
+    inCartBadge: "En el carrito",
     trust1: "Pago único seguro (sin renovación automática)",
     trust2: "Activado directamente a distancia en tu dispositivo (cero configuración)",
     trust3: "Asistencia prioritaria 7/7 en tu mensajería",
@@ -188,11 +198,13 @@ const COPY: Record<
     pageOf: (cur, total) => `Página ${cur} / ${total}`,
     tapToZoom: "Clique para ampliar",
     choosePackTitle: "Escolha seu Passe VIP",
-    choosePackSub: "Faça seu pedido aqui mesmo sem sair do catálogo.",
+    choosePackSub: "Adicione sua oferta ao carrinho para ver o resumo e os bônus incluídos.",
     perMonth: (p) => `${p}/mês`,
-    shortMonths: { b2c_family_5: "3 meses", b2c_home_10: "6 meses", b2c_pro_20: "12 meses" },
-    orderBtn: (p) => `Pedir agora — ${p}`,
-    orderInCartBtn: (p) => `Finalizar pedido — ${p}`,
+    shortMonths: { b2c_vip_1m: "1 mês", b2c_family_5: "3 meses", b2c_home_10: "6 meses", b2c_pro_20: "12 meses" },
+    orderBtn: (p) => `Adicionar ao carrinho — ${p}`,
+    orderInCartBtn: (p) => `Ver carrinho — ${p}`,
+    ctaHint: "Sem cobrança imediata — resumo completo antes do pagamento.",
+    inCartBadge: "No carrinho",
     trust1: "Pagamento único seguro (sem renovação automática)",
     trust2: "Ativado diretamente à distância no seu aparelho (zero configuração)",
     trust3: "Suporte prioritário 7/7 nas suas mensagens",
@@ -217,11 +229,13 @@ const COPY: Record<
     pageOf: (cur, total) => `صفحة ${cur} / ${total}`,
     tapToZoom: "اضغط للتكبير",
     choosePackTitle: "اختر باقة VIP المناسبة لك",
-    choosePackSub: "اطلب مباشرة من هنا دون مغادرة الكتالوج.",
+    choosePackSub: "أضف عرضك إلى السلة لمراجعة الملخص والمزايا المضمنة.",
     perMonth: (p) => `${p}/شهر`,
-    shortMonths: { b2c_family_5: "3 أشهر", b2c_home_10: "6 أشهر", b2c_pro_20: "12 شهراً" },
-    orderBtn: (p) => `اطلب الآن — ${p}`,
-    orderInCartBtn: (p) => `إتمام الطلب — ${p}`,
+    shortMonths: { b2c_vip_1m: "شهر", b2c_family_5: "3 أشهر", b2c_home_10: "6 أشهر", b2c_pro_20: "12 شهراً" },
+    orderBtn: (p) => `أضف إلى السلة — ${p}`,
+    orderInCartBtn: (p) => `عرض السلة — ${p}`,
+    ctaHint: "لا يوجد خصم فوري — ملخص كامل قبل الدفع.",
+    inCartBadge: "في السلة",
     trust1: "دفع آمن لمرة واحدة (بدون تجديد تلقائي)",
     trust2: "تفعيل مباشر عن بُعد على جهازك (بدون أي إعدادات)",
     trust3: "دعم مباشر طوال الأسبوع عبر الرسائل",
@@ -246,11 +260,13 @@ const COPY: Record<
     pageOf: (cur, total) => `${cur} / ${total} ページ`,
     tapToZoom: "クリックで拡大",
     choosePackTitle: "VIPパスを選択",
-    choosePackSub: "カタログを見ながらそのまま注文できます。",
+    choosePackSub: "カートに追加して、内訳と特典を確認できます。",
     perMonth: (p) => `月額 ${p}`,
-    shortMonths: { b2c_family_5: "3ヶ月", b2c_home_10: "6ヶ月", b2c_pro_20: "12ヶ月" },
-    orderBtn: (p) => `今すぐ注文 — ${p}`,
-    orderInCartBtn: (p) => `注文を完了 — ${p}`,
+    shortMonths: { b2c_vip_1m: "1ヶ月", b2c_family_5: "3ヶ月", b2c_home_10: "6ヶ月", b2c_pro_20: "12ヶ月" },
+    orderBtn: (p) => `カートに追加 — ${p}`,
+    orderInCartBtn: (p) => `カートを見る — ${p}`,
+    ctaHint: "すぐには課金されません。お支払い前に内容を確認できます。",
+    inCartBadge: "カート内",
     trust1: "安全な買い切り決済（自動更新なし）",
     trust2: "端末へリモートで直接有効化（設定は一切不要）",
     trust3: "メッセージで年中無休の優先サポート",
@@ -275,11 +291,13 @@ const COPY: Record<
     pageOf: (cur, total) => `第 ${cur} / ${total} 页`,
     tapToZoom: "点击放大",
     choosePackTitle: "选择您的 VIP 通行证",
-    choosePackSub: "无需离开目录，即可在此直接下单。",
+    choosePackSub: "将套餐加入购物车，查看完整摘要与赠送权益。",
     perMonth: (p) => `约 ${p}/月`,
-    shortMonths: { b2c_family_5: "3个月", b2c_home_10: "6个月", b2c_pro_20: "12个月" },
-    orderBtn: (p) => `立即订购 — ${p}`,
-    orderInCartBtn: (p) => `完成订单 — ${p}`,
+    shortMonths: { b2c_vip_1m: "1个月", b2c_family_5: "3个月", b2c_home_10: "6个月", b2c_pro_20: "12个月" },
+    orderBtn: (p) => `加入购物车 — ${p}`,
+    orderInCartBtn: (p) => `查看购物车 — ${p}`,
+    ctaHint: "不会立即扣款，付款前可查看完整订单摘要。",
+    inCartBadge: "已在购物车",
     trust1: "安全一次性付款（无自动续费）",
     trust2: "直接远程激活至您的设备（无需任何配置）",
     trust3: "7×24 小时站内消息优先支持",
@@ -304,11 +322,13 @@ const COPY: Record<
     pageOf: (cur, total) => `Стр. ${cur} / ${total}`,
     tapToZoom: "Нажмите для увеличения",
     choosePackTitle: "Выберите VIP-пропуск",
-    choosePackSub: "Оформите заказ прямо здесь, не выходя из каталога.",
+    choosePackSub: "Добавьте тариф в корзину, чтобы увидеть детали и бонусы.",
     perMonth: (p) => `${p}/мес`,
-    shortMonths: { b2c_family_5: "3 мес", b2c_home_10: "6 мес", b2c_pro_20: "12 мес" },
-    orderBtn: (p) => `Заказать — ${p}`,
-    orderInCartBtn: (p) => `Оформить заказ — ${p}`,
+    shortMonths: { b2c_vip_1m: "1 мес", b2c_family_5: "3 мес", b2c_home_10: "6 мес", b2c_pro_20: "12 мес" },
+    orderBtn: (p) => `В корзину — ${p}`,
+    orderInCartBtn: (p) => `Открыть корзину — ${p}`,
+    ctaHint: "Без списания — полный итог перед оплатой.",
+    inCartBadge: "В корзине",
     trust1: "Разовая безопасная оплата (без автосписаний)",
     trust2: "Удалённая активация прямо на вашем устройстве (без настройки)",
     trust3: "Приоритетная поддержка 7/7 в сообщениях",
@@ -333,11 +353,13 @@ const COPY: Record<
     pageOf: (cur, total) => `Seite ${cur} / ${total}`,
     tapToZoom: "Klicken zum Vergrößern",
     choosePackTitle: "Wähle deinen VIP-Pass",
-    choosePackSub: "Bestelle direkt hier, ohne den Katalog zu verlassen.",
+    choosePackSub: "In den Warenkorb legen, um Übersicht und Boni zu prüfen.",
     perMonth: (p) => `${p}/Monat`,
-    shortMonths: { b2c_family_5: "3 Monate", b2c_home_10: "6 Monate", b2c_pro_20: "12 Monate" },
-    orderBtn: (p) => `Jetzt bestellen — ${p}`,
-    orderInCartBtn: (p) => `Bestellung abschließen — ${p}`,
+    shortMonths: { b2c_vip_1m: "1 Monat", b2c_family_5: "3 Monate", b2c_home_10: "6 Monate", b2c_pro_20: "12 Monate" },
+    orderBtn: (p) => `In den Warenkorb — ${p}`,
+    orderInCartBtn: (p) => `Warenkorb ansehen — ${p}`,
+    ctaHint: "Keine sofortige Abbuchung — volle Übersicht vor Zahlung.",
+    inCartBadge: "Im Warenkorb",
     trust1: "Einmalige sichere Zahlung (keine automatische Verlängerung)",
     trust2: "Fernaktivierung direkt auf deinem Gerät (keine Einrichtung erforderlich)",
     trust3: "Priorisierte Unterstützung 7/7 über Direktnachrichten",
@@ -362,11 +384,13 @@ const COPY: Record<
     pageOf: (cur, total) => `Pagina ${cur} / ${total}`,
     tapToZoom: "Clicca per ingrandire",
     choosePackTitle: "Scegli il tuo Pass VIP",
-    choosePackSub: "Ordina direttamente qui senza uscire dal catalogo.",
+    choosePackSub: "Aggiungi l'offerta al carrello per vedere riepilogo e bonus inclusi.",
     perMonth: (p) => `${p}/mese`,
-    shortMonths: { b2c_family_5: "3 mesi", b2c_home_10: "6 mesi", b2c_pro_20: "12 mesi" },
-    orderBtn: (p) => `Ordina ora — ${p}`,
-    orderInCartBtn: (p) => `Completa l'ordine — ${p}`,
+    shortMonths: { b2c_vip_1m: "1 mese", b2c_family_5: "3 mesi", b2c_home_10: "6 mesi", b2c_pro_20: "12 mesi" },
+    orderBtn: (p) => `Aggiungi al carrello — ${p}`,
+    orderInCartBtn: (p) => `Vedi carrello — ${p}`,
+    ctaHint: "Nessun addebito immediato — riepilogo completo prima del pagamento.",
+    inCartBadge: "Nel carrello",
     trust1: "Pagamento sicuro una tantum (senza rinnovo automatico)",
     trust2: "Attivato da remoto direttamente sul tuo dispositivo (nessuna configurazione necessaria)",
     trust3: "Assistenza prioritaria 7/7 tramite messaggi diretti",
@@ -391,11 +415,13 @@ const COPY: Record<
     pageOf: (cur, total) => `Pagina ${cur} / ${total}`,
     tapToZoom: "Klik om in te zoomen",
     choosePackTitle: "Kies je VIP-Pas",
-    choosePackSub: "Bestel hier direct zonder de catalogus te verlaten.",
+    choosePackSub: "Voeg toe aan je winkelwagen om het overzicht en de bonussen te bekijken.",
     perMonth: (p) => `${p}/maand`,
-    shortMonths: { b2c_family_5: "3 maanden", b2c_home_10: "6 maanden", b2c_pro_20: "12 maanden" },
-    orderBtn: (p) => `Bestel nu — ${p}`,
-    orderInCartBtn: (p) => `Bestelling afronden — ${p}`,
+    shortMonths: { b2c_vip_1m: "1 maand", b2c_family_5: "3 maanden", b2c_home_10: "6 maanden", b2c_pro_20: "12 maanden" },
+    orderBtn: (p) => `In winkelwagen — ${p}`,
+    orderInCartBtn: (p) => `Bekijk winkelwagen — ${p}`,
+    ctaHint: "Geen directe afschrijving — volledig overzicht vóór betaling.",
+    inCartBadge: "In winkelwagen",
     trust1: "Eenmalige veilige betaling (geen automatische verlenging)",
     trust2: "Op afstand geactiveerd direct op jouw apparaat (geen installatie nodig)",
     trust3: "Prioriteit 7/7 ondersteuning via directe berichten",
@@ -409,6 +435,68 @@ const COPY: Record<
     endTitle: "Klaar om je VIP-Pas te activeren?",
     endSub: "Kies je duur en rond de checkout in enkele seconden af.",
     freeLicenseBanner: "+ GRATIS 1-Jaar ApazPlayer Licentie inbegrepen",
+  },
+  pl: {
+    headerBadge: "Oficjalny katalog",
+    headerTitle: "Katalog VIP Pass",
+    closeAria: "Zamknij katalog",
+    loading: "Ładowanie katalogu…",
+    errorLoad: "Nie można teraz załadować katalogu.",
+    retry: "Spróbuj ponownie",
+    pageOf: (cur, total) => `Strona ${cur} / ${total}`,
+    tapToZoom: "Kliknij, aby powiększyć",
+    choosePackTitle: "Wybierz swój VIP Pass",
+    choosePackSub: "Dodaj ofertę do koszyka, aby sprawdzić podsumowanie i bonusy.",
+    perMonth: (p) => `${p}/mies.`,
+    shortMonths: { b2c_vip_1m: "1 mies.", b2c_family_5: "3 mies.", b2c_home_10: "6 mies.", b2c_pro_20: "12 mies." },
+    orderBtn: (p) => `Dodaj do koszyka — ${p}`,
+    orderInCartBtn: (p) => `Zobacz koszyk — ${p}`,
+    ctaHint: "Bez natychmiastowej opłaty — pełne podsumowanie przed płatnością.",
+    inCartBadge: "W koszyku",
+    trust1: "Jednorazowa bezpieczna płatność (bez automatycznego odnawiania)",
+    trust2: "Zdalna aktywacja na Twoim urządzeniu (bez konfiguracji)",
+    trust3: "Priorytetowe wsparcie 7/7 przez wiadomości",
+    trust4: "14-dniowa gwarancja zwrotu pieniędzy",
+    chatPrompt: "Masz pytanie o katalog lub pakiet?",
+    chatBtn: "Napisz do zespołu",
+    chatAria: "Zadaj pytanie zespołowi",
+    chatSubject: (label, price) => `Pytanie o ${label} (${price})`,
+    chatBody: (label) =>
+      `Cześć,\n\nprzejrzałem katalog VIP Pass i mam pytanie dotyczące ${label}: `,
+    endTitle: "Gotowy, aby aktywować VIP Pass?",
+    endSub: "Wybierz czas trwania i sfinalizuj zamówienie w kilka sekund.",
+    freeLicenseBanner: "+ DARMOWA roczna licencja ApazPlayer w zestawie",
+  },
+  tr: {
+    headerBadge: "Resmi Katalog",
+    headerTitle: "VIP Pass Kataloğu",
+    closeAria: "Kataloğu kapat",
+    loading: "Katalog yükleniyor…",
+    errorLoad: "Katalog şu anda yüklenemiyor.",
+    retry: "Tekrar dene",
+    pageOf: (cur, total) => `Sayfa ${cur} / ${total}`,
+    tapToZoom: "Yakınlaştırmak için tıkla",
+    choosePackTitle: "VIP Pass'ınızı seçin",
+    choosePackSub: "Özeti ve dahil edilen bonusları görmek için sepete ekleyin.",
+    perMonth: (p) => `${p}/ay`,
+    shortMonths: { b2c_vip_1m: "1 ay", b2c_family_5: "3 ay", b2c_home_10: "6 ay", b2c_pro_20: "12 ay" },
+    orderBtn: (p) => `Sepete ekle — ${p}`,
+    orderInCartBtn: (p) => `Sepeti görüntüle — ${p}`,
+    ctaHint: "Anında çekim yok — ödemeden önce tam özet.",
+    inCartBadge: "Sepette",
+    trust1: "Güvenli tek seferlik ödeme (otomatik yenileme yok)",
+    trust2: "Cihazınızda uzaktan aktivasyon (kurulum gerekmez)",
+    trust3: "Doğrudan mesajla 7/7 öncelikli destek",
+    trust4: "14 gün para iade garantisi",
+    chatPrompt: "Katalog veya bir paket hakkında sorunuz mu var?",
+    chatBtn: "Ekibimizle sohbet et",
+    chatAria: "Ekibimize soru sor",
+    chatSubject: (label, price) => `${label} (${price}) hakkında soru`,
+    chatBody: (label) =>
+      `Merhaba,\n\nVIP Pass kataloğunu inceledim ve ${label} hakkında bir sorum var: `,
+    endTitle: "VIP Pass'ınızı etkinleştirmeye hazır mısınız?",
+    endSub: "Sürenizi seçin ve birkaç saniyede tamamlayın.",
+    freeLicenseBanner: "+ ÜCRETSİZ 1 Yıllık ApazPlayer Lisansı dahil",
   },
 };
 
@@ -584,7 +672,7 @@ export function VipCatalogueModal({
   return (
     <div
       dir={isRtl ? "rtl" : "ltr"}
-      className="fixed inset-0 z-[45] flex flex-col bg-[#02050d]/95 backdrop-blur-2xl"
+      className="fixed inset-x-0 top-0 z-[45] flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-[#02050d]/95 backdrop-blur-2xl"
       role="dialog"
       aria-modal="true"
       aria-label={t.headerTitle}
@@ -629,9 +717,9 @@ export function VipCatalogueModal({
         {/* Left: Catalogue Pages Viewer */}
         <div
           ref={scrollContainerRef}
-          className="min-h-0 overflow-y-auto px-3 py-5 sm:px-6 sm:py-8"
+          className="min-h-0 overflow-y-auto px-0 py-2 sm:px-6 sm:py-8"
         >
-          <div className="mx-auto max-w-3xl space-y-5 pb-8">
+          <div className="mx-auto max-w-3xl space-y-2 pb-6 sm:space-y-5 sm:pb-8">
             {loading && (
               <div className="flex min-h-[55vh] flex-col items-center justify-center gap-3 text-xs text-[#8e9bb5]">
                 <Loader2 className="h-6 w-6 animate-spin text-[#7dede5]" />
@@ -663,7 +751,7 @@ export function VipCatalogueModal({
                     if (el) pageRefs.current.set(p.page, el);
                     else pageRefs.current.delete(p.page);
                   }}
-                  className="group relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#070d1b] shadow-[0_20px_60px_rgba(0,0,0,0.55)] sm:rounded-3xl"
+                  className="group relative overflow-hidden border-y border-white/[0.08] bg-[#070d1b] shadow-[0_20px_60px_rgba(0,0,0,0.55)] sm:rounded-3xl sm:border"
                   style={{ aspectRatio: `${p.width} / ${p.height}` }}
                 >
                   <img
@@ -691,35 +779,68 @@ export function VipCatalogueModal({
                 </div>
               ))}
 
-            {/* End-of-catalogue conversion card */}
+            {/* End-of-catalogue conversion card (matching vip-teaser-card style) */}
             {!loading && !error && manifest && (
-              <div className="rounded-3xl border border-[#7dede5]/20 bg-gradient-to-br from-[#0a162c] to-[#050a16] p-6 text-center shadow-xl">
-                <div className="mx-auto mb-2 inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#7dede5]/15 text-[#7dede5]">
-                  <Sparkles className="h-5 w-5" />
-                </div>
-                <h3 className="text-base font-semibold text-white">{t.endTitle}</h3>
-                <p className="mt-1 text-xs text-[#8e9bb5]">{t.endSub}</p>
-                <div className="mt-4 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
-                  <button
-                    type="button"
-                    onClick={() => onOrderPack(selectedPack.code)}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-xs font-semibold text-[#060911] transition hover:bg-white/90 sm:w-auto"
-                  >
-                    <ShoppingBag className="h-4 w-4" />
-                    <span>
-                      {selectedInCart
-                        ? t.orderInCartBtn(selectedPriceStr)
-                        : t.orderBtn(selectedPriceStr)}
+              <div className="relative mx-3 overflow-hidden rounded-3xl border border-pink-400/25 bg-[#070614] p-6 text-center shadow-[0_22px_55px_-20px_rgba(236,72,153,0.34)] sm:mx-0">
+                <img
+                  src="/vip/hero-cinema.jpg"
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-50 saturate-[1.35]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      "radial-gradient(ellipse 65% 85% at 85% 25%, rgba(236,72,153,0.42), transparent 68%), radial-gradient(ellipse 55% 75% at 15% 80%, rgba(125,237,229,0.22), transparent 66%), linear-gradient(180deg, rgba(7,6,20,0.72) 0%, rgba(7,6,20,0.88) 100%)",
+                  }}
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent"
+                />
+                <div className="relative z-10">
+                  <div className="mx-auto mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1 backdrop-blur-md">
+                    <img
+                      src="/apaz-bird.svg"
+                      alt=""
+                      aria-hidden="true"
+                      className="h-4 w-4 drop-shadow-[0_0_8px_rgba(125,237,229,0.5)]"
+                    />
+                    <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#e6f2ff]/90">
+                      PASS VIP
                     </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleAskClick}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3 text-xs font-medium text-white transition hover:bg-white/[0.12] sm:w-auto"
-                  >
-                    <MessageCircle className="h-4 w-4 text-[#7dede5]" />
-                    <span>{t.chatBtn}</span>
-                  </button>
+                  </div>
+                  <h3 className="text-lg font-extrabold tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
+                    {t.endTitle}
+                  </h3>
+                  <p className="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-slate-200/85">
+                    {t.endSub}
+                  </p>
+                  <div className="mt-5 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => onOrderPack(selectedPack.code)}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-xs font-extrabold text-[#060911] shadow-lg transition hover:bg-white/90 sm:w-auto"
+                    >
+                      <ShoppingBag className="h-4 w-4" />
+                      <span>
+                        {selectedInCart
+                          ? t.orderInCartBtn(selectedPriceStr)
+                          : t.orderBtn(selectedPriceStr)}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAskClick}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/[0.09] px-4 py-3 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/[0.16] sm:w-auto"
+                    >
+                      <MessageCircle className="h-4 w-4 text-[#7dede5]" />
+                      <span>{t.chatBtn}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -778,24 +899,33 @@ export function VipCatalogueModal({
                           </div>
                         </div>
                       </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                          pack.highlighted
-                            ? "bg-amber-400/20 text-amber-200 ring-1 ring-amber-400/35"
-                            : "bg-white/[0.08] text-[#c5d9e8]"
-                        }`}
-                      >
-                        {pack.badge}
-                      </span>
+                      {pack.badge && (
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                            pack.highlighted
+                              ? "bg-amber-400/20 text-amber-200 ring-1 ring-amber-400/35"
+                              : "bg-white/[0.08] text-[#c5d9e8]"
+                          }`}
+                        >
+                          {pack.badge}
+                        </span>
+                      )}
                     </div>
                     <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 pl-7">
                       <span className="text-lg font-bold tracking-tight text-white">
                         {priceStr}
                       </span>
-                      <span className="text-xs text-[#6e7e99] line-through">{compareStr}</span>
+                      {pack.compareAtCents > pack.priceCents && (
+                        <span className="text-xs text-[#6e7e99] line-through">{compareStr}</span>
+                      )}
                       {localPrice(pack.priceCents) && (
                         <span className="rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[10.5px] font-semibold text-amber-200">
                           {localPrice(pack.priceCents)}
+                        </span>
+                      )}
+                      {cartItems.some((i) => i.code === pack.code) && (
+                        <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                          {t.inCartBadge}
                         </span>
                       )}
                     </div>
@@ -819,18 +949,23 @@ export function VipCatalogueModal({
             )}
 
             {/* Primary Order CTA */}
-            <button
-              type="button"
-              onClick={() => onOrderPack(selectedPack.code)}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-semibold text-[#060911] shadow-lg transition hover:bg-white/90 active:scale-[0.99]"
-            >
-              <ShoppingBag className="h-4 w-4" />
-              <span>
-                {selectedInCart
-                  ? t.orderInCartBtn(selectedPriceStr)
-                  : t.orderBtn(selectedPriceStr)}
-              </span>
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => onOrderPack(selectedPack.code)}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-semibold text-[#060911] shadow-lg transition hover:bg-white/90 active:scale-[0.99]"
+              >
+                <ShoppingBag className="h-4 w-4" />
+                <span>
+                  {selectedInCart
+                    ? t.orderInCartBtn(selectedPriceStr)
+                    : t.orderBtn(selectedPriceStr)}
+                </span>
+              </button>
+              <p className="text-center text-[11px] text-[#8e9bb5]">
+                {t.ctaHint}
+              </p>
+            </div>
 
             {/* Trust bullets */}
             <ul className="space-y-2 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3.5 text-[11.5px] text-[#a8bcd6]">
@@ -869,15 +1004,122 @@ export function VipCatalogueModal({
       </div>
 
       {/* Mobile Sticky Bottom Conversion Bar */}
-      <div className="shrink-0 border-t border-white/[0.1] bg-[#040917]/95 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-2xl lg:hidden">
-        {eligibleForFree1yLicense && (
-          <div className="mb-2 flex items-center justify-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-500/[0.12] px-2.5 py-1 text-[10.5px] font-semibold text-emerald-200">
-            <Gift className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
-            <span className="truncate">{t.freeLicenseBanner}</span>
-          </div>
-        )}
-        {/* Compact 3-pack selector */}
-        <div className="mb-2.5 grid grid-cols-3 gap-1.5">
+      <div className="shrink-0 border-t border-white/[0.1] bg-[#040917]/95 px-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-2xl lg:hidden">
+        {(() => {
+          const flash = getChristmasFlashSaleStatus();
+          const hasPromo =
+            flash.active &&
+            selectedPack.compareAtCents > selectedPack.priceCents;
+          const discountPct = hasPromo
+            ? Math.round(
+                ((selectedPack.compareAtCents - selectedPack.priceCents) /
+                  selectedPack.compareAtCents) *
+                  100
+              )
+            : 0;
+          const promoTextByLang: Record<PanelLang, string> = {
+            fr: `Spécial Fêtes -${discountPct} % · fin le 31 déc. 23h59`,
+            en: `Holiday Sale -${discountPct}% · ends Dec 31`,
+            es: `Especial Fiestas -${discountPct} % · hasta 31 dic.`,
+            pt: `Especial Festas -${discountPct}% · até 31 dez.`,
+            ar: `عرض الأعياد -${discountPct}% · حتى 31 ديسمبر`,
+            ja: `年末セール -${discountPct}% · 12/31まで`,
+            zh: `年末特惠 -${discountPct}% · 12/31止`,
+            ru: `Новогодняя акция -${discountPct}% · до 31 дек.`,
+            de: `Feiertags-Angebot -${discountPct}% · bis 31. Dez.`,
+            it: `Speciale Feste -${discountPct}% · fino al 31 dic.`,
+            nl: `Feestdagen-actie -${discountPct}% · tot 31 dec.`,
+            pl: `Promocja świąteczna -${discountPct}% · do 31 gru.`,
+            tr: `Yıl sonu indirimi -%${discountPct} · 31 Ara'ya kadar`,
+          };
+          const bonusByCode: Record<
+            PortalMultiPackCode,
+            Record<PanelLang, string>
+          > = {
+            b2c_vip_1m: {
+              fr: "+ 1 licence App 1 An offerte (valeur 5,99 €)",
+              en: "+ 1 FREE 1-Year App License (€5.99 value)",
+              es: "+ 1 licencia App 1 Año gratis (valor 5,99 €)",
+              pt: "+ 1 licença App 1 Ano grátis (valor 5,99 €)",
+              ar: "+ ترخيص تطبيق سنة مجاناً (بقيمة 5,99 €)",
+              ja: "+ 1年ライセンス1本無料（5.99 €相当）",
+              zh: "+ 赠送 1 个1年授权（价值 5.99 €）",
+              ru: "+ 1 лицензия на 1 год бесплатно (5,99 €)",
+              de: "+ 1 App-Lizenz 1 Jahr gratis (Wert 5,99 €)",
+              it: "+ 1 licenza App 1 Anno gratis (valore 5,99 €)",
+              nl: "+ 1 gratis 1-Jaar App-licentie (€ 5,99)",
+              pl: "+ 1 darmowa licencja App 1 rok (wartość 5,99 €)",
+              tr: "+ 1 ücretsiz 1 Yıllık Uygulama Lisansı (5,99 € değerinde)",
+            },
+            b2c_family_5: {
+              fr: "+ 1 licence App 1 An offerte (valeur 5,99 €)",
+              en: "+ 1 FREE 1-Year App License (€5.99 value)",
+              es: "+ 1 licencia App 1 Año gratis (valor 5,99 €)",
+              pt: "+ 1 licença App 1 Ano grátis (valor 5,99 €)",
+              ar: "+ ترخيص تطبيق سنة مجاناً (بقيمة 5,99 €)",
+              ja: "+ 1年ライセンス1本無料（5.99 €相当）",
+              zh: "+ 赠送 1 个1年授权（价值 5.99 €）",
+              ru: "+ 1 лицензия на 1 год бесплатно (5,99 €)",
+              de: "+ 1 App-Lizenz 1 Jahr gratis (Wert 5,99 €)",
+              it: "+ 1 licenza App 1 Anno gratis (valore 5,99 €)",
+              nl: "+ 1 gratis 1-Jaar App-licentie (€ 5,99)",
+              pl: "+ 1 darmowa licencja App 1 rok (wartość 5,99 €)",
+              tr: "+ 1 ücretsiz 1 Yıllık Uygulama Lisansı (5,99 € değerinde)",
+            },
+            b2c_home_10: {
+              fr: "+ 2 licences App 1 An offertes (valeur 11,98 €)",
+              en: "+ 2 FREE 1-Year App Licenses (€11.98 value)",
+              es: "+ 2 licencias App 1 Año gratis (valor 11,98 €)",
+              pt: "+ 2 licenças App 1 Ano grátis (valor 11,98 €)",
+              ar: "+ ترخيصان سنة مجاناً (بقيمة 11,98 €)",
+              ja: "+ 1年ライセンス2本無料（11.98 €相当）",
+              zh: "+ 赠送 2 个1年授权（价值 11.98 €）",
+              ru: "+ 2 лицензии на 1 год бесплатно (11,98 €)",
+              de: "+ 2 App-Lizenzen 1 Jahr gratis (Wert 11,98 €)",
+              it: "+ 2 licenze App 1 Anno gratis (valore 11,98 €)",
+              nl: "+ 2 gratis 1-Jaar App-licenties (€ 11,98)",
+              pl: "+ 2 darmowe licencje App 1 rok (wartość 11,98 €)",
+              tr: "+ 2 ücretsiz 1 Yıllık Uygulama Lisansı (11,98 € değerinde)",
+            },
+            b2c_pro_20: {
+              fr: "+ 3 licences App À Vie offertes (valeur 29,97 €)",
+              en: "+ 3 FREE Lifetime App Licenses (€29.97 value)",
+              es: "+ 3 licencias App de por vida (valor 29,97 €)",
+              pt: "+ 3 licenças App vitalícias (valor 29,97 €)",
+              ar: "+ 3 تراخيص مدى الحياة مجاناً (بقيمة 29,97 €)",
+              ja: "+ 永久ライセンス3本無料（29.97 €相当）",
+              zh: "+ 赠送 3 个终身授权（价值 29.97 €）",
+              ru: "+ 3 лицензии навсегда бесплатно (29,97 €)",
+              de: "+ 3 Lifetime-Lizenzen gratis (Wert 29,97 €)",
+              it: "+ 3 licenze App A vita gratis (valore 29,97 €)",
+              nl: "+ 3 gratis Lifetime-licenties (€ 29,97)",
+              pl: "+ 3 darmowe licencje Lifetime (wartość 29,97 €)",
+              tr: "+ 3 ücretsiz Ömür Boyu Lisans (29,97 € değerinde)",
+            },
+          };
+          const bonusText =
+            bonusByCode[selectedPack.code]?.[lang] ||
+            bonusByCode[selectedPack.code]?.fr ||
+            t.freeLicenseBanner;
+          return (
+            <>
+              {hasPromo && (
+                <div className="mb-1.5 flex items-center justify-center gap-1.5 rounded-xl border border-red-400/40 bg-gradient-to-r from-red-500/20 to-amber-400/15 px-2.5 py-1 text-[10.5px] font-bold text-amber-100">
+                  <span>🔥</span>
+                  <span className="truncate">
+                    {promoTextByLang[lang] || promoTextByLang.fr}
+                  </span>
+                </div>
+              )}
+              <div className="mb-2 flex items-center justify-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/[0.13] px-2.5 py-1 text-[10.5px] font-bold text-emerald-200">
+                <Gift className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                <span className="truncate">{bonusText}</span>
+              </div>
+            </>
+          );
+        })()}
+        {/* Compact 4-pack selector */}
+        <div className="mb-2.5 grid grid-cols-4 gap-1.5">
           {localizedPacks.map((pack) => {
             const isSelected = pack.code === selectedPack.code;
             const priceStr = formatPriceEur(pack.priceCents, lang);
@@ -896,7 +1138,14 @@ export function VipCatalogueModal({
                   {t.shortMonths[pack.code]}
                   {pack.highlighted ? " ★" : ""}
                 </span>
-                <span className="mt-0.5 text-[11.5px] font-bold text-white">{priceStr}</span>
+                <span className="mt-0.5 text-[11.5px] font-bold text-white">
+                  {priceStr}
+                  {pack.compareAtCents > pack.priceCents && (
+                    <span className="ml-1 text-[9.5px] font-normal text-white/45 line-through">
+                      {formatPriceEur(pack.compareAtCents, lang)}
+                    </span>
+                  )}
+                </span>
                 {localPrice(pack.priceCents) && (
                   <span className="text-[9.5px] font-medium text-amber-200/90">
                     {localPrice(pack.priceCents)}
@@ -931,9 +1180,24 @@ export function VipCatalogueModal({
             onClick={handleAskClick}
             aria-label={t.chatAria}
             title={t.chatBtn}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.07] text-white transition active:scale-[0.97]"
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-2xl border border-[#7dede5]/35 bg-[#7dede5]/10 px-3 text-[11px] font-semibold text-[#c8f4ff] transition hover:bg-[#7dede5]/18 active:scale-[0.97]"
           >
-            <MessageCircle className="h-4 w-4 text-[#7dede5]" />
+            <MessageCircle className="h-4 w-4 shrink-0 text-[#7dede5]" />
+            <span>
+              {lang === "fr"
+                ? "Question"
+                : lang === "es"
+                  ? "Duda"
+                  : lang === "pt"
+                    ? "Dúvida"
+                    : lang === "de"
+                      ? "Frage"
+                      : lang === "it"
+                        ? "Domanda"
+                        : lang === "nl"
+                          ? "Vraag"
+                          : "Help"}
+            </span>
           </button>
         </div>
       </div>

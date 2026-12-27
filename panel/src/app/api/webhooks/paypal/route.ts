@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { writeAuditLog } from "@/lib/auth";
 import { verifyPayPalWebhookSignature } from "@/lib/payments/paypal";
 import { fulfillCompletedPayment } from "@/lib/payments/fulfillment";
+import { revokePaymentEntitlements } from "@/lib/payments/revocation";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import { sendAdminTelegramAlert } from "@/lib/telegram";
 
@@ -87,6 +88,100 @@ export async function POST(request: Request) {
           customerEmail: event.resource?.payer?.email_address || null,
         });
       }
+    } else if (
+      event.event_type === "PAYMENT.CAPTURE.REFUNDED" ||
+      event.event_type === "PAYMENT.CAPTURE.REVERSED"
+    ) {
+      const admin = createSupabaseAdmin();
+      const paymentIdHint =
+        event.resource?.custom_id || event.resource?.purchase_units?.[0]?.custom_id || null;
+      const resourceId = event.resource?.id || null;
+
+      let matchedPayment: {
+        id: string;
+        kind: string;
+        status: string;
+        device_id: string | null;
+        metadata: Record<string, unknown> | null;
+      } | null = null;
+
+      if (paymentIdHint) {
+        const { data } = await admin
+          .from("payments")
+          .select("id, kind, status, device_id, metadata")
+          .eq("id", paymentIdHint)
+          .maybeSingle();
+        matchedPayment = data;
+      }
+      if (!matchedPayment && resourceId) {
+        const { data } = await admin
+          .from("payments")
+          .select("id, kind, status, device_id, metadata")
+          .eq("provider", "paypal")
+          .eq("provider_event_id", `pp_cap_${resourceId}`)
+          .maybeSingle();
+        matchedPayment = data;
+      }
+
+      let revokeLines: string[] = [];
+      if (matchedPayment) {
+        const prevMeta =
+          matchedPayment.metadata && typeof matchedPayment.metadata === "object"
+            ? matchedPayment.metadata
+            : {};
+        const nowIso = new Date().toISOString();
+
+        if (matchedPayment.status !== "refunded") {
+          await admin
+            .from("payments")
+            .update({
+              status: "refunded",
+              metadata: {
+                ...prevMeta,
+                paypal_refund_event_id: event.id || null,
+                paypal_refund_event_type: event.event_type,
+                refunded_at: nowIso,
+              },
+            })
+            .eq("id", matchedPayment.id);
+        }
+
+        const revocation = await revokePaymentEntitlements({
+          admin,
+          payment: matchedPayment,
+          reason: event.event_type === "PAYMENT.CAPTURE.REVERSED" ? "dispute" : "refund",
+          nowIso,
+        });
+        revokeLines = revocation.summaryLines;
+      }
+
+      await writeAuditLog({
+        actorRole: "payment_webhook",
+        action: "payment.paypal.refunded",
+        targetType: "payment",
+        targetId: matchedPayment?.id || resourceId || event.id || "paypal_refund",
+        metadata: {
+          paypal_event_id: event.id || null,
+          paypal_event_type: event.event_type,
+          payment_id: matchedPayment?.id || null,
+          revocation_summary: revokeLines,
+        },
+      });
+
+      await sendAdminTelegramAlert({
+        title: `🔄 Remboursement PayPal (${event.event_type})`,
+        lines: [
+          matchedPayment
+            ? `Payment ID (panel) : ${matchedPayment.id} (${matchedPayment.kind})`
+            : "Paiement non retrouvé automatiquement dans public.payments.",
+          "",
+          ...(revokeLines.length > 0
+            ? revokeLines
+            : ["Vérifiez manuellement la licence et les clés associées."]),
+        ],
+        ctaLabel: "Ouvrir le panel Admin",
+        ctaUrl: "https://panel.apazplayer.com/admin",
+      }).catch(() => {});
     }
 
     return NextResponse.json({ received: true });

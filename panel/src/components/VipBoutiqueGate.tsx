@@ -335,6 +335,30 @@ const COPY: Record<PanelLang, GateCopy> = {
     errCaptcha: "Voltooi de anti-bot controle.",
     errGeneric: "Kan VIP-toegang niet ontgrendelen.",
   },
+  pl: {
+    badge: "KLUB PRYWATNY",
+    title: "Wybierz awatar",
+    sub: "1 kliknięcie, aby odblokować pakiety VIP Pass.",
+    captchaLabel: "Szybka weryfikacja",
+    captchaLoading: "Sprawdzanie…",
+    submitBtn: "Odblokuj pakiety VIP Pass",
+    submitting: "Otwieranie…",
+    cancelBtn: "Zamknij",
+    errCaptcha: "Ukończ weryfikację antybotową.",
+    errGeneric: "Nie można odblokować dostępu VIP.",
+  },
+  tr: {
+    badge: "ÖZEL KULÜP",
+    title: "Avatarınızı seçin",
+    sub: "VIP Pass paketlerinizi açmak için 1 tıklama.",
+    captchaLabel: "Hızlı kontrol",
+    captchaLoading: "Kontrol ediliyor…",
+    submitBtn: "VIP Pass'ları aç",
+    submitting: "Açılıyor…",
+    cancelBtn: "Kapat",
+    errCaptcha: "Lütfen bot doğrulamasını tamamlayın.",
+    errGeneric: "VIP erişimi açılamadı.",
+  },
 };
 
 export function VipBoutiqueGate({

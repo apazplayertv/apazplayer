@@ -34,23 +34,23 @@ for(const name of js){
    'Sur Samsung TV, réinstallez le nouveau paquet .wgt signé avec le même profil certificat ou mettez à jour depuis Samsung Apps.'
   );
  }
- const compiled=await transform(code,{target:'chrome69',legalComments:'none'});
+ const compiled=await transform(code,{target:'chrome69',minify:true,legalComments:'none'});
  await writeFile(join(app,name+'.js'),compiled.code);
 }
 
 for(const name of ['repository','bootstrap','player']){
  const code=await readFile(join(project,'tizen',name+'.js'),'utf8');
- const compiled=await transform(code,{target:'chrome69'});
+ const compiled=await transform(code,{target:'chrome69',minify:true,legalComments:'none'});
  await writeFile(join(app,name+'.js'),compiled.code);
 }
-await writeFile(join(app,'i18n.js'),(await transform(await readFile(join(project,'desktop/i18n.js'),'utf8'),{target:'chrome69',legalComments:'none'})).code);
+await writeFile(join(app,'i18n.js'),(await transform(await readFile(join(project,'desktop/i18n.js'),'utf8'),{target:'chrome69',minify:true,legalComments:'none'})).code);
 
 let remote=await readFile(join(project,'android/android-tv.js'),'utf8');
 remote=remote.replace(
  "if(window.ApazPlayer?.isOpen())return false;",
  "if((window.ApazPlayer&&window.ApazPlayer.isOpen())||(window.ApazTizen&&window.ApazTizen.keyboard()))return false;"
 );
-await writeFile(join(app,'remote.js'),(await transform(remote,{target:'chrome69'})).code);
+await writeFile(join(app,'remote.js'),(await transform(remote,{target:'chrome69',minify:true,legalComments:'none'})).code);
 
 await cp(join(project,'android/android-tv.css'),join(app,'android-tv.css'));
 await cp(join(project,'tizen/tizen.css'),join(app,'tizen.css'));

@@ -318,7 +318,10 @@ export async function GET(request: Request) {
       typeof raw.live_session_started_at === "string" ? raw.live_session_started_at : null;
     const sessionStartMs = sessionStartRaw ? Date.parse(sessionStartRaw) : 0;
     const sessionDurationSec =
-      Number.isFinite(sessionStartMs) && sessionStartMs > 0 && lastActiveMs >= sessionStartMs
+      useHb &&
+      Number.isFinite(sessionStartMs) &&
+      sessionStartMs > 0 &&
+      lastActiveMs >= sessionStartMs
         ? Math.round((lastActiveMs - sessionStartMs) / 1000)
         : null;
 

@@ -41,7 +41,7 @@ export function buildSecureVipAiMemory(params: {
     return `  * ${localizedName} (${b.id}): ${b.packagesCount} packages, ${b.vodCount} VOD categories${isDefault}`;
   });
 
-  const adultSummary = `1m +${formatEurFromCents(ADULT_ADDON_CENTS.sub_1m)}, 3m +${formatEurFromCents(ADULT_ADDON_CENTS.sub_3m)}, 6m +${formatEurFromCents(ADULT_ADDON_CENTS.sub_6m)}, 12m +${formatEurFromCents(ADULT_ADDON_CENTS.sub_12m)} (optional, PIN-protected)`;
+  const adultSummary = `3m +${formatEurFromCents(ADULT_ADDON_CENTS.sub_3m)}, 6m +${formatEurFromCents(ADULT_ADDON_CENTS.sub_6m)}, 12m +${formatEurFromCents(ADULT_ADDON_CENTS.sub_12m)} (optional add-on for VIP Passes, PIN-protected)`;
 
   const defaultLabel = defaultBouquet
     ? `${defaultBouquet.name[lang] || defaultBouquet.name.en || defaultBouquet.name.fr} (${defaultBouquet.packagesCount} packages, ${defaultBouquet.vodCount} VOD categories)`

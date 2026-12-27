@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
   Clock,
@@ -144,7 +144,7 @@ const CART_COPY: Record<
     freeLicenseCompare: "9,99 €",
     freeLicensePrice: "0,00 €",
     pillGiftTag: "+ Voucher 1 An offert",
-    checkoutBonusStrip: "Inclus : 1 code voucher Licence 1 An offert · Pass VIP activé dans la journée (aucun débit avant)",
+    checkoutBonusStrip: "Inclus : 1 code voucher Licence 1 An offert · Pass VIP activé dans la journée (garantie 14j)",
   },
   en: {
     contactRequired:
@@ -192,7 +192,7 @@ const CART_COPY: Record<
     freeLicenseCompare: "€9.99",
     freeLicensePrice: "€0.00",
     pillGiftTag: "+ Free 1-Year Voucher",
-    checkoutBonusStrip: "Included: Free 1-Year License Voucher · VIP Pass activated same day (no charge before)",
+    checkoutBonusStrip: "Included: Free 1-Year License Voucher · VIP Pass activated same day (14-day guarantee)",
   },
   es: {
     contactRequired:
@@ -626,6 +626,102 @@ const CART_COPY: Record<
     pillGiftTag: "+ Gratis 1-Jaar Voucher",
     checkoutBonusStrip: "Inbegrepen: Gratis 1-Jaar Licentie Voucher · VIP-pas dezelfde dag geactiveerd (geen kosten vooraf)",
   },
+  pl: {
+    contactRequired:
+      "Podaj co najmniej adres e-mail lub numer telefonu, aby nasz zespół mógł się z Tobą skontaktować.",
+    pillTitle: (n) => `Twój koszyk (${n})`,
+    totalPrefix: "Suma:",
+    licensePlusBoutique: " · Licencja + Wsparcie",
+    checkoutShort: "Zapłać →",
+    drawerTitle: (n) => `Twój koszyk (${n})`,
+    drawerSub: "Bezpieczna jednorazowa płatność",
+    clearBtn: "Wyczyść",
+    closeAria: "Zamknij koszyk",
+    emptyTitle: "Twój koszyk jest pusty",
+    emptySub: "Dodaj licencję lub plan wsparcia ApazPlayer.",
+    oneDevice: "1 urządzenie",
+    decreaseQtyAria: "Zmniejsz ilość",
+    increaseQtyAria: "Zwiększ ilość",
+    removeAria: "Usuń z koszyka",
+    shippingTitle: "Aktywacja i konfiguracja VIP",
+    shippingSub:
+      "Po potwierdzeniu nasz zespół skontaktuje się z Tobą tego samego dnia (7/7), aby wszystko sprawnie skonfigurować.",
+    liveBadge: "Zespół dostępny 7/7 · Aktywacja tego samego dnia",
+    perk1: "Szybki kontakt tego samego dnia przez Wiadomości, e-mail lub WhatsApp",
+    perk2: "Zdalna aktywacja na Twoim urządzeniu — bez konfiguracji",
+    perk3: "100% bezpieczna płatność jednorazowa — bez automatycznego odnawiania",
+    perk4: "14-dniowa gwarancja zwrotu pieniędzy",
+    vipItemSub: "Zdalna aktywacja tego samego dnia (7/7) · Potwierdzenie e-mailem i wiadomością",
+    optionalTag: "Opcjonalnie",
+    namePh: "Imię lub pseudonim",
+    emailPh: "Adres e-mail",
+    phonePh: "Telefon / WhatsApp",
+    contactHint: "Twoje dane są ściśle poufne.",
+    totalDue: "Do zapłaty",
+    stripeBusy: "Bezpieczne przekierowanie…",
+    stripePay: "Zapłać bezpiecznie (Karta · Apple Pay · PayPal)",
+    paypalPay: "Zapłać przez PayPal",
+    footerMixed: "Natychmiastowa aktywacja licencji + wdrożenie VIP tego samego dnia",
+    footerBoutique: "Bezpieczna płatność SSL · Wdrożenie tego samego dnia, 7/7",
+    footerLicense: "Natychmiastowa aktywacja · Płatność jednorazowa, bez subskrypcji",
+    freeLicenseBadge: "DARMOWY PREZENT",
+    freeLicenseTitle: "Kod voucher · Roczna licencja ApazPlayer",
+    freeLicenseSub: "W zestawie z VIP Pass: aktywuj na dodatkowym urządzeniu (Windows, Android TV, Smart TV, Mac…) lub podaruj bliskiej osobie.",
+    freeLicenseSubWithDevice: "W zestawie z VIP Pass: licencja 1 rok na Twoim urządzeniu + dodatkowy kod voucher na 2. ekran.",
+    freeLicenseTags: ["Windows · Android · Smart TV · Mac", "Możesz podarować rodzinie/znajomym"],
+    freeLicenseCompare: "9,99 €",
+    freeLicensePrice: "0,00 €",
+    pillGiftTag: "+ Darmowy voucher 1 rok",
+    checkoutBonusStrip: "W zestawie: darmowy voucher na licencję 1 rok · VIP Pass aktywowany tego samego dnia",
+  },
+  tr: {
+    contactRequired:
+      "Ekibimizin sizinle iletişime geçebilmesi için lütfen en az bir e-posta veya telefon numarası girin.",
+    pillTitle: (n) => `Sepetiniz (${n})`,
+    totalPrefix: "Toplam:",
+    licensePlusBoutique: " · Lisans + Destek",
+    checkoutShort: "Öde →",
+    drawerTitle: (n) => `Sepetiniz (${n})`,
+    drawerSub: "Güvenli tek seferlik ödeme",
+    clearBtn: "Temizle",
+    closeAria: "Sepeti kapat",
+    emptyTitle: "Sepetiniz boş",
+    emptySub: "Bir lisans veya ApazPlayer destek planı ekleyin.",
+    oneDevice: "1 cihaz",
+    decreaseQtyAria: "Adedi azalt",
+    increaseQtyAria: "Adedi artır",
+    removeAria: "Sepetten kaldır",
+    shippingTitle: "VIP Aktivasyon ve Kurulum",
+    shippingSub:
+      "Onaylandıktan sonra ekibimiz her şeyi sorunsuz kurmak için aynı gün (7/7) sizinle iletişime geçecektir.",
+    liveBadge: "Ekip 7/7 müsait · Aynı gün aktivasyon",
+    perk1: "Mesajlar, e-posta veya WhatsApp üzerinden aynı gün hızlı iletişim",
+    perk2: "Cihazınızda uzaktan aktivasyon — kurulum gerekmez",
+    perk3: "%100 güvenli tek seferlik ödeme — otomatik yenileme yok",
+    perk4: "14 gün para iade garantisi",
+    vipItemSub: "Aynı gün uzaktan aktivasyon (7/7) · E-posta ve mesajla bildirim",
+    optionalTag: "İsteğe bağlı",
+    namePh: "Ad veya takma ad",
+    emailPh: "E-posta adresi",
+    phonePh: "Telefon / WhatsApp",
+    contactHint: "Bilgileriniz kesinlikle gizli tutulur.",
+    totalDue: "Ödenecek toplam",
+    stripeBusy: "Güvenli yönlendirme…",
+    stripePay: "Güvenle öde (Kart · Apple Pay · PayPal)",
+    paypalPay: "PayPal ile öde",
+    footerMixed: "Anında lisans aktivasyonu + aynı gün VIP kurulum",
+    footerBoutique: "SSL güvenli ödeme · Aynı gün kurulum, 7/7",
+    footerLicense: "Anında aktivasyon · Tek seferlik ödeme, abonelik yok",
+    freeLicenseBadge: "ÜCRETSİZ HEDİYE",
+    freeLicenseTitle: "Kupon kodu · 1 Yıllık ApazPlayer Lisansı",
+    freeLicenseSub: "VIP Pass ile ücretsiz: ek bir cihazda (Windows, Android TV, Smart TV, Mac…) etkinleştirin veya hediye edin.",
+    freeLicenseSubWithDevice: "VIP Pass ile ücretsiz: cihazınızda 1 yıllık lisans + 2. ekran için ek 1 yıllık kupon kodu.",
+    freeLicenseTags: ["Windows · Android · Smart TV · Mac", "Aile/arkadaşlara hediye edilebilir"],
+    freeLicenseCompare: "9,99 €",
+    freeLicensePrice: "0,00 €",
+    pillGiftTag: "+ Ücretsiz 1 Yıllık Kupon",
+    checkoutBonusStrip: "Dahil: Ücretsiz 1 Yıllık Lisans Kuponu · VIP Pass aynı gün aktif",
+  },
 };
 
 function formatCartPrice(cents: number, currency = "EUR", lang: PanelLang = "fr"): string {
@@ -653,6 +749,7 @@ export function PortalCartDrawer({
   initialContact,
   eligibleForFree1yLicense = false,
   countryCode = null,
+  hidePill = false,
 }: {
   lang?: PanelLang;
   items: CartEntry[];
@@ -670,6 +767,7 @@ export function PortalCartDrawer({
   initialContact?: Partial<CartContact>;
   eligibleForFree1yLicense?: boolean;
   countryCode?: string | null;
+  hidePill?: boolean;
 }) {
   const { lang: ctxLang } = usePanelI18n();
   const activeLang: PanelLang = langProp || ctxLang || "fr";
@@ -679,6 +777,7 @@ export function PortalCartDrawer({
   const [email, setEmail] = useState(initialContact?.email || "");
   const [phone, setPhone] = useState(initialContact?.phone || "");
   const [localErr, setLocalErr] = useState<string | null>(null);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
 
   // Sync member profile contact once /api/vip/me resolves
   useEffect(() => {
@@ -699,10 +798,142 @@ export function PortalCartDrawer({
   const hasBoutique = items.some((i) => !i.isLicense);
   const hasLicense = items.some((i) => i.isLicense);
   const has12mPass = items.some((i) => i.code === "b2c_pro_20");
+  const has6mPass = !has12mPass && items.some((i) => i.code === "b2c_home_10");
+  const voucherGift = (() => {
+    const count = has12mPass ? 3 : has6mPass ? 2 : 1;
+    const isLifetime = has12mPass;
+    const compareCents = has12mPass ? 2997 : has6mPass ? 1198 : 599;
+    const compareStr = formatCartPrice(compareCents, currency, activeLang);
+    const labelMap: Record<PanelLang, { title: string; pill: string; strip: string }> = {
+      fr: {
+        title: isLifetime
+          ? `${count} Codes Vouchers · Licence ApazPlayer À Vie`
+          : `${count} Code${count > 1 ? "s" : ""} Voucher${count > 1 ? "s" : ""} · Licence ApazPlayer 1 An`,
+        pill: isLifetime ? `+ ${count} Vouchers À Vie offerts` : `+ ${count} Voucher${count > 1 ? "s" : ""} 1 An offert${count > 1 ? "s" : ""}`,
+        strip: isLifetime
+          ? `Inclus : ${count} codes vouchers Licence À Vie offerts (valeur ${compareStr}) · Garantie 14j`
+          : `Inclus : ${count} code${count > 1 ? "s" : ""} voucher${count > 1 ? "s" : ""} Licence 1 An offert${count > 1 ? "s" : ""} (valeur ${compareStr}) · Garantie 14j`,
+      },
+      en: {
+        title: isLifetime
+          ? `${count} Voucher Codes · ApazPlayer Lifetime License`
+          : `${count} Voucher Code${count > 1 ? "s" : ""} · ApazPlayer 1-Year License`,
+        pill: isLifetime ? `+ ${count} Free Lifetime Vouchers` : `+ ${count} Free 1-Year Voucher${count > 1 ? "s" : ""}`,
+        strip: isLifetime
+          ? `Included: ${count} free Lifetime License vouchers (${compareStr} value) · 14-day guarantee`
+          : `Included: ${count} free 1-Year License voucher${count > 1 ? "s" : ""} (${compareStr} value) · 14-day guarantee`,
+      },
+      es: {
+        title: isLifetime
+          ? `${count} Vouchers · Licencia ApazPlayer de por vida`
+          : `${count} Voucher${count > 1 ? "s" : ""} · Licencia ApazPlayer 1 Año`,
+        pill: isLifetime ? `+ ${count} Vouchers de por vida` : `+ ${count} Voucher${count > 1 ? "s" : ""} 1 Año`,
+        strip: isLifetime
+          ? `Incluido: ${count} vouchers Licencia de por vida gratis (valor ${compareStr}) · Garantía 14d`
+          : `Incluido: ${count} voucher${count > 1 ? "s" : ""} Licencia 1 Año gratis (valor ${compareStr}) · Garantía 14d`,
+      },
+      pt: {
+        title: isLifetime
+          ? `${count} Vouchers · Licença ApazPlayer Vitalícia`
+          : `${count} Voucher${count > 1 ? "s" : ""} · Licença ApazPlayer 1 Ano`,
+        pill: isLifetime ? `+ ${count} Vouchers Vitalícios` : `+ ${count} Voucher${count > 1 ? "s" : ""} 1 Ano`,
+        strip: isLifetime
+          ? `Incluso: ${count} vouchers Licença Vitalícia grátis (valor ${compareStr}) · Garantia 14d`
+          : `Incluso: ${count} voucher${count > 1 ? "s" : ""} Licença 1 Ano grátis (valor ${compareStr}) · Garantia 14d`,
+      },
+      ar: {
+        title: isLifetime
+          ? `${count} أكواد · ترخيص ApazPlayer مدى الحياة`
+          : `${count} كود · ترخيص ApazPlayer سنة`,
+        pill: isLifetime ? `+ ${count} تراخيص مدى الحياة` : `+ ${count} تراخيص سنة`,
+        strip: isLifetime
+          ? `مشمول: ${count} تراخيص مدى الحياة مجاناً (بقيمة ${compareStr}) · ضمان 14 يوماً`
+          : `مشمول: ${count} تراخيص سنة مجاناً (بقيمة ${compareStr}) · ضمان 14 يوماً`,
+      },
+      ja: {
+        title: isLifetime
+          ? `${count}件バウチャー · 永久ライセンス`
+          : `${count}件バウチャー · 1年ライセンス`,
+        pill: isLifetime ? `+ 永久ライセンス${count}本無料` : `+ 1年ライセンス${count}本無料`,
+        strip: isLifetime
+          ? `特典：永久ライセンス${count}本無料 (${compareStr}相当) · 14日間保証`
+          : `特典：1年ライセンス${count}本無料 (${compareStr}相当) · 14日間保証`,
+      },
+      zh: {
+        title: isLifetime
+          ? `${count} 个兑换码 · 终身授权`
+          : `${count} 个兑换码 · 1年期授权`,
+        pill: isLifetime ? `+ 赠送 ${count} 个终身授权` : `+ 赠送 ${count} 个1年授权`,
+        strip: isLifetime
+          ? `已含：${count} 个免费终身授权（价值 ${compareStr}）· 14天保障`
+          : `已含：${count} 个免费1年期授权（价值 ${compareStr}）· 14天保障`,
+      },
+      ru: {
+        title: isLifetime
+          ? `${count} ваучера · Лицензия навсегда`
+          : `${count} ваучер(а) · Лицензия 1 год`,
+        pill: isLifetime ? `+ ${count} лицензии навсегда` : `+ ${count} лиценз. 1 год`,
+        strip: isLifetime
+          ? `Включено: ${count} бесплатных лицензий навсегда (ценность ${compareStr}) · Гарантия 14 дней`
+          : `Включено: ${count} бесплатных лицензий на 1 год (ценность ${compareStr}) · Гарантия 14 дней`,
+      },
+      de: {
+        title: isLifetime
+          ? `${count} Gutscheincodes · Lifetime-Lizenz`
+          : `${count} Gutscheincode${count > 1 ? "s" : ""} · 1-Jahres-Lizenz`,
+        pill: isLifetime ? `+ ${count} Lifetime-Lizenzen` : `+ ${count} Jahreslizenz${count > 1 ? "en" : ""}`,
+        strip: isLifetime
+          ? `Inklusive: ${count} kostenlose Lifetime-Lizenzen (Wert ${compareStr}) · 14 Tage Garantie`
+          : `Inklusive: ${count} kostenlose 1-Jahres-Lizenz${count > 1 ? "en" : ""} (Wert ${compareStr}) · 14 Tage Garantie`,
+      },
+      it: {
+        title: isLifetime
+          ? `${count} Voucher · Licenza ApazPlayer A vita`
+          : `${count} Voucher · Licenza ApazPlayer 1 Anno`,
+        pill: isLifetime ? `+ ${count} Voucher A vita` : `+ ${count} Voucher 1 Anno`,
+        strip: isLifetime
+          ? `Incluso: ${count} voucher Licenza A vita gratis (valore ${compareStr}) · Garanzia 14g`
+          : `Incluso: ${count} voucher Licenza 1 Anno gratis (valore ${compareStr}) · Garanzia 14g`,
+      },
+      nl: {
+        title: isLifetime
+          ? `${count} Vouchers · Lifetime ApazPlayer-licentie`
+          : `${count} Voucher${count > 1 ? "s" : ""} · 1-Jaar ApazPlayer-licentie`,
+        pill: isLifetime ? `+ ${count} Lifetime-vouchers` : `+ ${count} 1-Jaar voucher${count > 1 ? "s" : ""}`,
+        strip: isLifetime
+          ? `Inbegrepen: ${count} gratis Lifetime-licenties (waarde ${compareStr}) · 14 dagen garantie`
+          : `Inbegrepen: ${count} gratis 1-Jaar licentie${count > 1 ? "s" : ""} (waarde ${compareStr}) · 14 dagen garantie`,
+      },
+      pl: {
+        title: isLifetime
+          ? `${count} vouchery · Dożywotnia licencja ApazPlayer`
+          : `${count} voucher(y) · Licencja 1 rok ApazPlayer`,
+        pill: isLifetime ? `+ ${count} vouchery Lifetime` : `+ ${count} voucher(y) 1 rok`,
+        strip: isLifetime
+          ? `W zestawie: ${count} darmowe licencje Lifetime (wartość ${compareStr}) · 14 dni gwarancji`
+          : `W zestawie: ${count} darmowa licencja 1 rok (wartość ${compareStr}) · 14 dni gwarancji`,
+      },
+      tr: {
+        title: isLifetime
+          ? `${count} kupon · Ömür Boyu ApazPlayer Lisansı`
+          : `${count} kupon · 1 Yıllık ApazPlayer Lisansı`,
+        pill: isLifetime ? `+ ${count} Ömür Boyu kupon` : `+ ${count} 1 Yıllık kupon`,
+        strip: isLifetime
+          ? `Dahil: ${count} ücretsiz Ömür Boyu lisans (${compareStr} değerinde) · 14 gün garanti`
+          : `Dahil: ${count} ücretsiz 1 Yıllık lisans (${compareStr} değerinde) · 14 gün garanti`,
+      },
+    };
+    const localized = labelMap[activeLang] || labelMap.fr;
+    return { ...localized, compareStr };
+  })();
   const upgradeCandidate =
     !has12mPass && onUpgradeTo12m
       ? items.find(
-          (i) => (i.code === "b2c_family_5" || i.code === "b2c_home_10") && i.quantity === 1
+          (i) =>
+            (i.code === "b2c_vip_1m" ||
+              i.code === "b2c_family_5" ||
+              i.code === "b2c_home_10") &&
+            i.quantity === 1
         ) || null
       : null;
   const raw12mPack = getPortalMultiPack("b2c_pro_20");
@@ -710,13 +941,16 @@ export function PortalCartDrawer({
 
   async function handlePay(provider: "stripe" | "paypal") {
     setLocalErr(null);
-    if (hasBoutique && !email.trim() && !phone.trim()) {
+    const trimmedEmail = email.trim();
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setLocalErr(t.contactRequired);
+      emailInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      emailInputRef.current?.focus();
       return;
     }
     await onCheckout(provider, {
       name: name.trim(),
-      email: email.trim(),
+      email: trimmedEmail,
       phone: phone.trim(),
     });
   }
@@ -726,8 +960,8 @@ export function PortalCartDrawer({
   return (
     <>
       {/* Floating bottom cart pill when drawer is closed */}
-      {items.length > 0 && !open && (
-        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto flex max-w-xl justify-center px-4">
+      {items.length > 0 && !open && !hidePill && (
+        <div className="fixed inset-x-0 bottom-4 z-[49] mx-auto flex max-w-xl justify-center px-4">
           <button
             type="button"
             onClick={() => onOpenChange(true)}
@@ -760,7 +994,7 @@ export function PortalCartDrawer({
                   {hasBoutique && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-400/15 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
                       <Gift className="h-2.5 w-2.5 shrink-0" />
-                      {t.pillGiftTag}
+                      {voucherGift.pill}
                     </span>
                   )}
                 </div>
@@ -775,7 +1009,7 @@ export function PortalCartDrawer({
 
       {/* Slide-over drawer */}
       {open && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm">
+        <div className="fixed inset-x-0 top-0 z-50 flex h-[100dvh] max-h-[100dvh] justify-end overflow-hidden bg-black/70 backdrop-blur-sm">
           <div
             className="fixed inset-0"
             onClick={() => {
@@ -1005,7 +1239,7 @@ export function PortalCartDrawer({
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center justify-between gap-1.5">
                               <span className="text-xs font-extrabold text-white">
-                                {t.freeLicenseTitle}
+                                {voucherGift.title}
                               </span>
                               <span className="shrink-0 rounded-full bg-emerald-400/20 px-2 py-0.5 text-[9.5px] font-extrabold tracking-wide text-emerald-200 ring-1 ring-emerald-400/45">
                                 {t.freeLicenseBadge}
@@ -1013,7 +1247,7 @@ export function PortalCartDrawer({
                             </div>
                             <div className="mt-1 flex items-center gap-2 text-[11px]">
                               <span className="font-medium text-[#8e9bb5] line-through">
-                                {t.freeLicenseCompare}
+                                {voucherGift.compareStr}
                               </span>
                               <span className="font-extrabold text-emerald-300">
                                 {t.freeLicensePrice}
@@ -1036,23 +1270,27 @@ export function PortalCartDrawer({
                         <span className="inline-flex items-center gap-1 text-[#9fb8d4]">
                           <ShieldCheck className="h-3.5 w-3.5 text-[#7dede5]" />
                           {activeLang === "fr"
-                            ? "0 € avant activation · Garantie 14j"
+                            ? "Activation le jour même · Garantie 14j"
                             : activeLang === "es"
-                              ? "0 € antes · Garantía 14d"
+                              ? "Activación hoy · Garantía 14d"
                               : activeLang === "pt"
-                                ? "0 € antes · Garantia 14d"
-                                : "€0 before setup · 14-day guarantee"}
+                                ? "Ativação hoje · Garantia 14d"
+                                : "Same-day setup · 14-day guarantee"}
                         </span>
                       </div>
 
-                      {/* Clean email-only input */}
+                      {/* Clean email-only input (optional — Stripe also collects it) */}
                       <div className="relative">
                         <Mail className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7dede5]/80" />
                         <input
+                          ref={emailInputRef}
                           type="email"
                           value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder={t.emailPh}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            if (localErr) setLocalErr(null);
+                          }}
+                          placeholder={`${t.emailPh} (${t.optionalTag})`}
                           autoComplete="email"
                           className="input-apaz w-full rounded-xl py-2.5 pl-9 pr-3 text-xs"
                         />
@@ -1064,19 +1302,22 @@ export function PortalCartDrawer({
                       </div>
                     </div>
                   )}
-
-                  {(localErr || error) && (
-                    <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
-                      {localErr || error}
-                    </div>
-                  )}
                 </>
               )}
             </div>
 
             {/* Footer */}
             {items.length > 0 && (
-              <div className="border-t border-white/10 bg-[#050c1b] px-5 py-4 space-y-3">
+              <div className="shrink-0 space-y-3 border-t border-white/10 bg-[#050c1b] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+                {(localErr || error) && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200"
+                  >
+                    {localErr || error}
+                  </div>
+                )}
+
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-xs font-semibold text-[#9fb8d4]">{t.totalDue}</span>
                   <div className="flex flex-wrap items-baseline justify-end gap-2">
@@ -1102,7 +1343,7 @@ export function PortalCartDrawer({
                 {hasBoutique && (
                   <div className="flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-[11px] font-semibold text-emerald-200">
                     <Gift className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
-                    <span>{t.checkoutBonusStrip}</span>
+                    <span>{voucherGift.strip}</span>
                   </div>
                 )}
 

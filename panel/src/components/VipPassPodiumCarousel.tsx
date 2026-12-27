@@ -37,13 +37,13 @@ const PODIUM_COPY: Record<
     prevPass: "Offre précédente",
     nextPass: "Offre suivante",
     swipeHint: "← Glissez sur les côtés pour comparer les offres →",
-    trustLine: "0 € débité avant validation · Garantie 14j · PayPal, Carte & Apple Pay",
+    trustLine: "Paiement unique · Garantie 14j · PayPal, Carte & Apple Pay",
   },
   en: {
     prevPass: "Previous pass",
     nextPass: "Next pass",
     swipeHint: "← Swipe left or right to compare passes →",
-    trustLine: "€0 charged before confirmation · 14-day guarantee · PayPal, Card & Apple Pay",
+    trustLine: "One-time payment · 14-day guarantee · PayPal, Card & Apple Pay",
   },
   es: {
     prevPass: "Oferta anterior",
@@ -85,7 +85,7 @@ const PODIUM_COPY: Record<
     prevPass: "Vorheriger Pass",
     nextPass: "Nächster Pass",
     swipeHint: "← Nach links oder rechts wischen, um Pässe zu vergleichen →",
-    trustLine: "0 € vor Bestätigung · 14-Tage-Garantie · PayPal, Karte & Apple Pay",
+    trustLine: "Einmalzahlung · 14-Tage-Garantie · PayPal, Karte & Apple Pay",
   },
   it: {
     prevPass: "Offerta precedente",
@@ -97,7 +97,19 @@ const PODIUM_COPY: Record<
     prevPass: "Vorige pas",
     nextPass: "Volgende pas",
     swipeHint: "← Veeg naar links of rechts om passen te vergelijken →",
-    trustLine: "€0 vóór bevestiging · 14 dagen garantie · PayPal, kaart & Apple Pay",
+    trustLine: "Eenmalige betaling · 14 dagen garantie · PayPal, kaart & Apple Pay",
+  },
+  pl: {
+    prevPass: "Poprzedni pakiet",
+    nextPass: "Następny pakiet",
+    swipeHint: "← Przesuń w lewo lub prawo, aby porównać pakiety →",
+    trustLine: "Jednorazowa płatność · 14 dni gwarancji · PayPal, karta i Apple Pay",
+  },
+  tr: {
+    prevPass: "Önceki paket",
+    nextPass: "Sonraki paket",
+    swipeHint: "← Paketleri karşılaştırmak için sola veya sağa kaydırın →",
+    trustLine: "Tek seferlik ödeme · 14 gün garanti · PayPal, kart ve Apple Pay",
   },
 };
 
@@ -379,7 +391,9 @@ export function VipPassPodiumCarousel({
           >
             {priceStr}
           </span>
-          <span className="text-sm font-medium text-[#64748b] line-through">{compareStr}</span>
+          {activePack.compareAtCents > activePack.priceCents && (
+            <span className="text-sm font-medium text-[#64748b] line-through">{compareStr}</span>
+          )}
           {localPrice(activePack.priceCents) && (
             <span className="rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
               {localPrice(activePack.priceCents)}
@@ -391,9 +405,11 @@ export function VipPassPodiumCarousel({
           <span className="font-semibold text-[#7dede5]">
             {perMonthLabel(fmtEur(Math.round(activePack.priceCents / activePack.months)))}
           </span>
-          <span className="rounded-full border border-emerald-400/25 bg-emerald-400/12 px-2.5 py-0.5 font-semibold text-emerald-200">
-            {saveAmountLabel(fmtEur(realSavingsCents))}
-          </span>
+          {realSavingsCents > 0 && (
+            <span className="rounded-full border border-emerald-400/25 bg-emerald-400/12 px-2.5 py-0.5 font-semibold text-emerald-200">
+              {saveAmountLabel(fmtEur(realSavingsCents))}
+            </span>
+          )}
         </div>
 
         <div className="mt-5 flex flex-col items-center justify-center gap-2.5 sm:flex-row">

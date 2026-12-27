@@ -158,6 +158,30 @@ const COPY: Record<
     copied: "Code gekopieerd!",
     close: "Sluiten",
   },
+  pl: {
+    title: "Zainstaluj aplikację ApazPlayer",
+    subtitle: "Otwieraj Strefę VIP jednym kliknięciem z ekranu głównego.",
+    installBtn: "Zainstaluj",
+    installedLabel: "Aplikacja zainstalowana!",
+    iosStep1: "Stuknij przycisk Udostępnij na dole Safari",
+    iosStep2: "Następnie wybierz „Dodaj do ekranu początkowego”",
+    androidFallback: "Otwórz menu przeglądarki ⋮ i stuknij „Dodaj do ekranu głównego”.",
+    copyCodeHint: "Kopiuj mój kod członkowski",
+    copied: "Kod skopiowany!",
+    close: "Zamknij",
+  },
+  tr: {
+    title: "ApazPlayer Uygulamasını Yükle",
+    subtitle: "Ana ekranınızdan tek dokunuşla VIP Üye Alanınızı açın.",
+    installBtn: "Yükle",
+    installedLabel: "Uygulama yüklendi!",
+    iosStep1: "Safari'nin altındaki Paylaş düğmesine dokunun",
+    iosStep2: "Ardından “Ana Ekrana Ekle” seçeneğini seçin",
+    androidFallback: "Tarayıcı menüsünü ⋮ açın ve “Ana ekrana ekle”ye dokunun.",
+    copyCodeHint: "Üye kodumu kopyala",
+    copied: "Kod kopyalandı!",
+    close: "Kapat",
+  },
 };
 
 export function VipInstallAppBanner({

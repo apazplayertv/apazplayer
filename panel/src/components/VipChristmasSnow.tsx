@@ -2,11 +2,9 @@
 
 import { useEffect, useState } from "react";
 
-/** Active automatiquement l'habillage de Noël du 1er décembre au 5 janvier inclus. */
-export function isChristmasSeason(date = new Date()): boolean {
-  const m = date.getMonth(); // 0 = Jan, 11 = Dec
-  const d = date.getDate();
-  return m === 11 || (m === 0 && d <= 5);
+/** Habillage de Noël désactivé (fin de saison). */
+export function isChristmasSeason(): boolean {
+  return false;
 }
 
 interface Flake {

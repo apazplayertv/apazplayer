@@ -109,6 +109,8 @@ export function getFreeOfferPlatformLabel(platform: string | null | undefined, l
         de: "ApazPlayer",
         it: "ApazPlayer",
         nl: "ApazPlayer",
+        pl: "ApazPlayer",
+        tr: "ApazPlayer",
       };
       return generic[lang] || "ApazPlayer";
     }

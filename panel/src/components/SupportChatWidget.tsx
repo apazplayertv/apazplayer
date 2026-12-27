@@ -411,6 +411,68 @@ const UI_COPY: Record<
       { label: "Word een wederverkoper", query: "wederverkoper b2b credits" },
     ],
   },
+  pl: {
+    title: "Asystent ApazPlayer",
+    online: "Online · Natychmiastowa odpowiedź",
+    tooltip: "Potrzebujesz pomocy?",
+    placeholder: "Zadaj pytanie…",
+    welcome:
+      "Cześć! Jestem asystentem ApazPlayer. Zadaj pytanie lub przejdź do zakładki Zgłoszenie, aby napisać do naszego zespołu.",
+    fallback:
+      "Nie mam dokładnej odpowiedzi — otwórz zakładkę „Zgłoszenie” powyżej, aby napisać bezpośrednio do zespołu ApazPlayer!",
+    tabAssistant: "Asystent",
+    tabSupport: "Zgłoszenie",
+    newTicketBtn: "Nowe zgłoszenie / Zgłoś błąd",
+    myTickets: "Moje zgłoszenia",
+    emailPh: "Twój e-mail *",
+    macPh: "Adres MAC (opcjonalnie, np. A4:7F:…)",
+    subjectPh: "Temat (np. Problem z aktywacją…)*",
+    msgPh: "Opisz problem, błąd lub opinię… *",
+    sendTicket: "Wyślij do wsparcia",
+    sending: "Wysyłanie…",
+    replyPh: "Odpowiedz wsparciu…",
+    ticketCreatedNotice:
+      "Twoje zgłoszenie zostało przyjęte! Wysłaliśmy potwierdzenie e-mailem. Nasz zespół wkrótce odpowie tutaj i mailowo.",
+    chips: [
+      { label: "14 dni za darmo", query: "darmowy okres próbny 14 dni" },
+      { label: "Ceny (1 rok / dożywotnia)", query: "cena koszt płatność stripe" },
+      { label: "Aktywacja (MAC i QR)", query: "jak aktywować mac kod qr" },
+      { label: "Dodaj M3U / Xtream", query: "dodaj listę m3u xtream" },
+      { label: "Czy są kanały?", query: "czy dostarczacie kanały" },
+      { label: "Zostań partnerem", query: "reseller b2b kredyty" },
+    ],
+  },
+  tr: {
+    title: "ApazPlayer Asistanı",
+    online: "Çevrimiçi · Anında yanıt",
+    tooltip: "Yardıma mı ihtiyacınız var?",
+    placeholder: "Sorunuzu yazın…",
+    welcome:
+      "Merhaba! Ben ApazPlayer asistanıyım. Soru sorabilir veya ekibimizle sohbet etmek için Destek Talebi sekmesine geçebilirsiniz.",
+    fallback:
+      "Bunun için kesin yanıtım yok — ApazPlayer ekibine doğrudan yazmak için yukarıdaki “Destek Talebi” sekmesine geçin!",
+    tabAssistant: "Asistan",
+    tabSupport: "Destek Talebi",
+    newTicketBtn: "Yeni talep / Hata bildir",
+    myTickets: "Taleplerim",
+    emailPh: "E-posta adresiniz *",
+    macPh: "MAC Adresi (isteğe bağlı, ör. A4:7F:…)",
+    subjectPh: "Konu (ör. Aktivasyon sorunu…)*",
+    msgPh: "Sorununuzu, hatayı veya görüşünüzü yazın… *",
+    sendTicket: "Desteğe gönder",
+    sending: "Gönderiliyor…",
+    replyPh: "Desteğe yanıt ver…",
+    ticketCreatedNotice:
+      "Talebiniz alındı! Az önce onay e-postası gönderdik. Ekibimiz yakında buradan ve e-postayla yanıt verecektir.",
+    chips: [
+      { label: "14 gün ücretsiz deneme", query: "ücretsiz deneme 14 gün" },
+      { label: "Fiyatlar (1 yıl / ömür boyu)", query: "fiyat ücret ödeme stripe" },
+      { label: "Aktivasyon (MAC ve QR)", query: "mac qr kod nasıl etkinleştirilir" },
+      { label: "M3U / Xtream ekle", query: "m3u xtream liste ekle" },
+      { label: "Kanallar dahil mi?", query: "kanal sağlıyor musunuz" },
+      { label: "Bayi olun", query: "bayi b2b kredi" },
+    ],
+  },
 };
 
 const QA_BANK: QaItem[] = [
@@ -456,6 +518,8 @@ const QA_BANK: QaItem[] = [
       de: "ApazPlayer ist strikt ein Software-Mediaplayer: Wir bieten keine TV-Kanäle oder Abonnements an, hosten oder verkaufen diese. Die Aktivierung schaltet nur die App frei, in der du deine eigenen M3U-Playlists oder Xtream-Konten frei hinzufügen kannst.",
       it: "ApazPlayer è strettamente un lettore multimediale software: non forniamo, ospitiamo o vendiamo canali TV o abbonamenti. L'attivazione sblocca solo l'app, dove puoi aggiungere liberamente le tue playlist M3U o account Xtream.",
       nl: "ApazPlayer is strikt een softwaremediaplayer: we bieden geen tv-zenders of abonnementen aan, hosten of verkopen deze. Activatie ontgrendelt alleen de app, waar je vrij je eigen M3U-afspeellijsten of Xtream-accounts kunt toevoegen.",
+      pl: "ApazPlayer jest wyłącznie odtwarzaczem multimedialnym: nie dostarczamy, nie hostujemy ani nie sprzedajemy kanałów TV czy subskrypcji. Aktywacja odblokowuje jedynie aplikację, do której możesz dodać własne listy M3U lub konta Xtream.",
+      tr: "ApazPlayer yalnızca bir yazılım medya oynatıcısıdır: TV kanalları veya abonelik sağlamaz, barındırmaz veya satmayız. Aktivasyon yalnızca kendi M3U listelerinizi veya Xtream hesaplarınızı ekleyebileceğiniz uygulamanın kilidini açar.",
     },
   },
   {
@@ -472,6 +536,8 @@ const QA_BANK: QaItem[] = [
       de: "Du erhältst automatisch eine 14-tägige kostenlose Testversion ab dem ersten Mal, dass du ApazPlayer öffnest, ohne dass eine Kreditkarte erforderlich ist. Du kannst deine Lizenz am ersten Tag oder am Ende der Testphase aktivieren.",
       it: "Ottieni automaticamente una prova gratuita di 14 giorni dalla prima volta che apri ApazPlayer, senza bisogno di una carta di credito. Puoi attivare la tua licenza il primo giorno o alla fine della prova.",
       nl: "Je krijgt automatisch een gratis proefperiode van 14 dagen vanaf het eerste moment dat je ApazPlayer opent, zonder dat een creditcard vereist is. Je kunt je licentie op de eerste dag of aan het einde van de proefperiode activeren.",
+      pl: "Automatycznie otrzymujesz 14-dniowy bezpłatny okres próbny od pierwszego uruchomienia ApazPlayer, bez karty płatniczej. Licencję możesz aktywować w dowolnym momencie.",
+      tr: "ApazPlayer'ı ilk açtığınız andan itibaren kredi kartı gerekmeden otomatik olarak 14 günlük ücretsiz deneme kazanırsınız. Lisansınızı ilk gün veya deneme sonunda etkinleştirebilirsiniz.",
     },
   },
   {
@@ -525,6 +591,8 @@ const QA_BANK: QaItem[] = [
       de: "Unsere Lizenzen sind einmalige Zahlungen (kein monatliches Abonnement, keine versteckten Verlängerungen):\n• 1-Jahres-Lizenz: €5,99\n• Lebenslange Lizenz: €9,99 (empfohlen, alle Updates inklusive)\nDie Kartenzahlung ist zu 100 % durch Stripe gesichert und schaltet dein Gerät sofort frei.",
       it: "Le nostre licenze sono pagamenti una tantum (nessun abbonamento mensile, nessun rinnovo nascosto):\n• Licenza di 1 anno: €5,99\n• Licenza a vita: €9,99 (consigliata, tutti gli aggiornamenti inclusi)\nIl pagamento con carta è 100% sicuro tramite Stripe e sblocca il tuo dispositivo immediatamente.",
       nl: "Onze licenties zijn eenmalige betalingen (geen maandabonnement, geen verborgen verlengingen):\n• 1-Jaar Licentie: €5,99\n• Levenslange Licentie: €9,99 (aanbevolen, alle updates inbegrepen)\nBetaling per kaart is 100% beveiligd door Stripe en ontgrendelt je apparaat onmiddellijk.",
+      pl: "Nasze licencje to płatność jednorazowa (bez abonamentu i ukrytych odnowień):\n• Licencja 1 rok: 5,99 €\n• Licencja dożywotnia: 9,99 € (polecana, wszystkie aktualizacje w cenie)\nPłatność kartą jest w 100% zabezpieczona przez Stripe i natychmiast odblokowuje urządzenie.",
+      tr: "Lisanslarımız tek seferlik ödemedir (aylık abonelik veya gizli yenileme yok):\n• 1 Yıllık Lisans: 5,99 €\n• Ömür Boyu Lisans: 9,99 € (önerilen, tüm güncellemeler dahil)\nKart ödemesi %100 Stripe güvencesindedir ve cihazınızı anında açar.",
     },
     link: {
       label: {
@@ -539,6 +607,8 @@ const QA_BANK: QaItem[] = [
         de: "Aktivierungsportal öffnen",
         it: "Apri il Portale di Attivazione",
         nl: "Activatieportaal openen",
+        pl: "Otwórz portal aktywacji",
+        tr: "Aktivasyon portalını aç",
       },
       href: "/portal",
     },
@@ -578,6 +648,8 @@ const QA_BANK: QaItem[] = [
       de: "Aktiviere dein Gerät in 30 Sekunden:\n1. Öffne ApazPlayer auf deinem TV, PS5 oder PC.\n2. Scanne den QR-Code auf dem Bildschirm mit deinem Handy (oder gib deine MAC-Adresse + Device Key im Client-Portal ein).\n3. Wähle 1 Jahr (€5,99), Lebenslang (€9,99) oder löse einen Gutschein-Code ein.\n4. Klicke auf „Aktualisieren“ in ApazPlayer — du bist freigeschaltet!",
       it: "Attiva il tuo dispositivo in 30 secondi:\n1. Apri ApazPlayer sulla tua TV, PS5 o PC.\n2. Scansiona il codice QR sullo schermo con il tuo telefono (o inserisci il tuo indirizzo MAC + Device Key nel Portale Clienti).\n3. Scegli 1 anno (€5,99), a vita (€9,99) o riscattare un codice voucher.\n4. Clicca su “Aggiorna” in ApazPlayer — sei sbloccato!",
       nl: "Activeer je apparaat in 30 seconden:\n1. Open ApazPlayer op je TV, PS5 of PC.\n2. Scan de QR-code op het scherm met je telefoon (of voer je MAC-adres + Device Key in het Klantenportaal in).\n3. Kies 1 jaar (€5,99), levenslang (€9,99) of verzilver een vouchercode.\n4. Klik op “Vernieuwen” in ApazPlayer — je bent ontgrendeld!",
+      pl: "Aktywuj urządzenie w 30 sekund:\n1. Otwórz ApazPlayer na TV, PS5 lub PC.\n2. Zeskanuj kod QR telefonem (lub wpisz MAC + klucz w Portalu Klienta).\n3. Wybierz 1 rok (5,99 €), dożywotnią (9,99 €) lub użyj kodu vouchera.\n4. Kliknij „Odśwież” w ApazPlayer — gotowe!",
+      tr: "Cihazınızı 30 saniyede etkinleştirin:\n1. TV, PS5 veya PC'de ApazPlayer'ı açın.\n2. Ekrandaki QR kodu telefonunuzla tarayın (veya MAC + Cihaz Anahtarını Müşteri Portalına girin).\n3. 1 yıl (5,99 €), ömür boyu (9,99 €) seçin veya kupon kodu kullanın.\n4. ApazPlayer'da “Yenile”ye tıklayın — kilidiniz açıldı!",
     },
     link: {
       label: {
@@ -592,6 +664,8 @@ const QA_BANK: QaItem[] = [
         de: "Aktiviere mein Gerät",
         it: "Attiva il mio dispositivo",
         nl: "Activeer mijn apparaat",
+        pl: "Aktywuj moje urządzenie",
+        tr: "Cihazımı etkinleştir",
       },
       href: "/portal",
     },
@@ -625,6 +699,8 @@ const QA_BANK: QaItem[] = [
       de: "Keine Notwendigkeit, mit deiner TV-Fernbedienung zu tippen! Melde dich im Kundenportal mit deiner MAC + Geräte-Schlüssel an (oder scanne den QR-Code), und füge dann deinen M3U-Link oder Xtream-Anmeldeinformationen von deinem Telefon ein. Alles ist AES-256 verschlüsselt und wird automatisch synchronisiert.",
       it: "Non c'è bisogno di digitare con il telecomando della TV! Accedi al Portale Clienti con il tuo MAC + Chiave Dispositivo (o scansiona il Codice QR), quindi incolla il tuo link M3U o le credenziali Xtream dal tuo telefono. Tutto è crittografato con AES-256 e sincronizzato automaticamente.",
       nl: "Geen behoefte om met je TV-afstandsbediening te typen! Meld je aan bij het Klantenportaal met je MAC + Apparaatsleutel (of scan de QR-code), en plak vervolgens je M3U-link of Xtream-inloggegevens van je telefoon. Alles is AES-256 versleuteld en wordt automatisch gesynchroniseerd.",
+      pl: "Nie musisz pisać pilotem na TV! Zaloguj się do Portalu Klienta kodem MAC + kluczem (lub zeskanuj kod QR) i wklej link M3U albo dane Xtream z telefonu. Wszystko jest szyfrowane AES-256 i synchronizuje się automatycznie.",
+      tr: "TV kumandasıyla yazmanıza gerek yok! MAC + Cihaz Anahtarınızla Müşteri Portalına giriş yapın (veya QR kodu tarayın) ve telefonunuzdan M3U bağlantınızı veya Xtream bilgilerinizi yapıştırın. Her şey AES-256 ile şifrelenir ve otomatik eşitlenir.",
     },
     link: {
       label: {
@@ -639,6 +715,8 @@ const QA_BANK: QaItem[] = [
         de: "Verwalte meine Wiedergabelisten",
         it: "Gestisci le mie playlist",
         nl: "Beheer mijn afspeellijsten",
+        pl: "Zarządzaj moimi listami",
+        tr: "Listelerimi yönet",
       },
       href: "/portal",
     },
@@ -657,6 +735,8 @@ const QA_BANK: QaItem[] = [
       de: "Unser B2B-Reseller-Panel bietet exklusive Mengenpreise für Fachleute mit unbefristeten Guthaben, 1-Klick-MAC-Aktivierung, Sub-Reseller, MAC-Transfer und Massen-DNS-Ersetzung. E-Mail an support@apazplayer.com, um dein Konto zu eröffnen!",
       it: "Il nostro pannello rivenditore B2B offre prezzi esclusivi per volume per professionisti con crediti non scaduti, attivazione MAC con un clic, sub-rivenditori, trasferimento MAC e sostituzione DNS in blocco. Invia un'email a support@apazplayer.com per aprire il tuo account!",
       nl: "Ons B2B-resellerpaneel biedt exclusieve volumekortingen voor professionals met niet-vervalde tegoeden, 1-klik MAC-activatie, sub-resellers, MAC-overdracht en bulk DNS-vervanging. Stuur een e-mail naar support@apazplayer.com om je account te openen!",
+      pl: "Nasz panel partnerski B2B oferuje rabaty ilościowe z niewygasającymi kredytami, aktywację MAC jednym kliknięciem, sub-resellerów i masową zmianę DNS. Napisz na support@apazplayer.com, aby otworzyć konto!",
+      tr: "B2B bayi panelimiz süresi dolmayan krediler, 1 tıkla MAC aktivasyonu, alt bayiler, MAC transferi ve toplu DNS değiştirme ile özel toptan fiyatlar sunar. Hesabınızı açmak için support@apazplayer.com adresine yazın!",
     },
     link: {
       label: {
@@ -671,6 +751,8 @@ const QA_BANK: QaItem[] = [
         de: "Wiederverkäuferbereich",
         it: "Area Rivenditore",
         nl: "Resellergebied",
+        pl: "Strefa Partnerów",
+        tr: "Bayi Alanı",
       },
       href: "/reseller",
     },
@@ -717,6 +799,8 @@ const QA_BANK: QaItem[] = [
       de: "ApazPlayer ist verfügbar auf Windows, macOS, Android & Android TV / Google TV, PlayStation 5, Samsung Tizen und LG webOS. Du kannst die neueste Version direkt von unserer offiziellen Seite herunterladen.",
       it: "ApazPlayer è disponibile su Windows, macOS, Android e Android TV / Google TV, PlayStation 5, Samsung Tizen e LG webOS. Puoi scaricare l'ultima versione direttamente dal nostro sito ufficiale.",
       nl: "ApazPlayer is beschikbaar op Windows, macOS, Android en Android TV / Google TV, PlayStation 5, Samsung Tizen en LG webOS. Je kunt de nieuwste versie rechtstreeks van onze officiële site downloaden.",
+      pl: "ApazPlayer jest dostępny na Windows, macOS, Android i Android TV / Google TV, PlayStation 5, Samsung Tizen oraz LG webOS. Najnowszą wersję pobierzesz z naszej oficjalnej strony.",
+      tr: "ApazPlayer; Windows, macOS, Android ve Android TV / Google TV, PlayStation 5, Samsung Tizen ve LG webOS platformlarında kullanılabilir. En son sürümü resmi sitemizden indirebilirsiniz.",
     },
     link: {
       label: {
@@ -731,6 +815,8 @@ const QA_BANK: QaItem[] = [
         de: "Lade ApazPlayer herunter",
         it: "Scarica ApazPlayer",
         nl: "Download ApazPlayer",
+        pl: "Pobierz ApazPlayer",
+        tr: "ApazPlayer'ı indir",
       },
       href: "https://apazplayer.com",
     },
@@ -951,6 +1037,32 @@ const HANDOFF_COPY: Record<
     cancel: "Doorgaan met AI",
     aiFirstHint: "Onze AI-assistent lost de meeste problemen onmiddellijk op (en geeft automatisch door aan ons team indien nodig).",
     tryAiBtn: "Vraag eerst AI",
+  },
+  pl: {
+    title: "Przekaż do zespołu wsparcia",
+    subtitle: "Twoja rozmowa trafi bezpośrednio do naszego zespołu — nie musisz nic powtarzać.",
+    ctaBtn: "Przekaż tę rozmowę zespołowi",
+    manualLink: "Nadal nierozwiązane? Porozmawiaj z doradcą",
+    emailPh: "Twój e-mail *",
+    macPh: "Adres MAC (opcjonalnie, np. AA:BB:…)",
+    confirmBtn: "Przekaż teraz",
+    transferring: "Przekazywanie…",
+    cancel: "Kontynuuj z AI",
+    aiFirstHint: "Nasz asystent AI rozwiązuje większość problemów od razu (i przekazuje do zespołu w razie potrzeby).",
+    tryAiBtn: "Zapytaj najpierw AI",
+  },
+  tr: {
+    title: "Destek ekibine aktar",
+    subtitle: "Sohbetiniz doğrudan ekibimize iletilir — hiçbir şeyi tekrarlamanız gerekmez.",
+    ctaBtn: "Bu sohbeti ekibimize aktar",
+    manualLink: "Hâlâ çözülmedi mi? Bir danışmanla görüşün",
+    emailPh: "E-posta adresiniz *",
+    macPh: "MAC Adresi (isteğe bağlı, ör. AA:BB:…)",
+    confirmBtn: "Şimdi canlı aktar",
+    transferring: "Aktarılıyor…",
+    cancel: "AI ile devam et",
+    aiFirstHint: "AI asistanımız çoğu sorunu anında çözer (gerekirse otomatik olarak ekibimize aktarır).",
+    tryAiBtn: "Önce AI'ya sor",
   },
 };
 
@@ -1365,6 +1477,24 @@ export function SupportChatWidget() {
       support: "Andere vraag",
       other: "Overig",
       refresh: "Vernieuwen",
+    },
+    pl: {
+      bug: "Błąd / Problem",
+      activation: "Aktywacja / MAC",
+      payment: "Płatność",
+      suggestion: "Sugestia",
+      support: "Inne pytanie",
+      other: "Inne",
+      refresh: "Odśwież",
+    },
+    tr: {
+      bug: "Hata / Sorun",
+      activation: "Aktivasyon / MAC",
+      payment: "Ödeme",
+      suggestion: "Öneri",
+      support: "Diğer soru",
+      other: "Diğer",
+      refresh: "Yenile",
     },
   }[lang];
 

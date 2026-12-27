@@ -410,6 +410,70 @@ const WHEEL_COPY: Record<
       "Log in vanuit het Klantenportaal (QR-code) of met je APZ-XXXXXX Lidcode om te draaien.",
     errorFallback: "Op dit moment kan het wiel niet gedraaid worden.",
   },
+  pl: {
+    badge: "Koło VIP · 1 obrót / dzień",
+    title: "Zakręć, aby wygrać nagrodę VIP",
+    subtitle:
+      "Licencja ApazPlayer na 1 rok lub dożywotnia, aktywacja Android / Windows albo pakiet TV na 1 / 3 miesiące.",
+    spinBtn: "Zakręć kołem",
+    spinningBtn: "Kręcenie…",
+    alreadySpunBadge: "Kolejny obrót się ładuje",
+    winHeading: "Gratulacje! Wygrałeś:",
+    loseHeading: "Dziś brak szczęścia!",
+    loseDesc:
+      "Wróć jutro i spróbuj ponownie! W międzyczasie sprawdź swoje ekskluzywne oferty VIP poniżej.",
+    autoActivatedNote:
+      "Twoja licencja została automatycznie aktywowana na urządzeniu! Naciśnij Odśwież w ApazPlayer.",
+    voucherNote:
+      "Skopiuj ten kod i wykorzystaj go w Portalu Klienta na urządzeniu Android lub PC Windows.",
+    bouquetNote:
+      "Twój darmowy pakiet TV zostanie aktywowany w ciągu 24 godz. Nasz zespół VIP został automatycznie powiadomiony — postęp śledzisz w Wiadomościach VIP.",
+    copyCode: "Kopiuj kod",
+    copied: "Skopiowano!",
+    exploreVipBtn: "Odkryj oferty VIP",
+    openMessagesBtn: "Otwórz wiadomości VIP",
+    oneSpinNote: "1 darmowy obrót dziennie · Gwarantowana nagroda przy 7. obrocie",
+    nextSpinLabel: "Następny obrót za",
+    loyaltyTitle: "Lojalność",
+    loyaltySub: "Gwarantowana nagroda przy 7. obrocie!",
+    loyaltyReady: "Ten obrót gwarantuje wygraną w 100%!",
+    dayUnit: "d",
+    noDeviceNote:
+      "Zaloguj się z Portalu Klienta (kod QR) lub kodem APZ-XXXXXX, aby zakręcić.",
+    errorFallback: "Nie można teraz zakręcić kołem.",
+  },
+  tr: {
+    badge: "VIP Çark · Günde 1 çevirme",
+    title: "VIP ödülünüzü kazanmak için çevirin",
+    subtitle:
+      "1 Yıllık veya Ömür Boyu ApazPlayer Lisansı, Android / Windows aktivasyonu veya 1 / 3 Aylık TV paketi.",
+    spinBtn: "Çarkı çevir",
+    spinningBtn: "Dönüyor…",
+    alreadySpunBadge: "Sonraki çevirme hazırlanıyor",
+    winHeading: "Tebrikler! Kazandınız:",
+    loseHeading: "Bugün şansınız yaver gitmedi!",
+    loseDesc:
+      "Yarın tekrar deneyin! Bu arada aşağıdaki özel VIP fırsatlarına göz atın.",
+    autoActivatedNote:
+      "Lisansınız cihazınızda otomatik olarak etkinleştirildi! ApazPlayer'da Yenile'ye basın.",
+    voucherNote:
+      "Bu aktivasyon kodunu kopyalayıp Android cihazınızda veya Windows PC'de Müşteri Portalında kullanın.",
+    bouquetNote:
+      "Ücretsiz TV paketiniz 24 saat içinde etkinleştirilecektir. VIP ekibimiz otomatik bilgilendirildi — durumu VIP Mesajlarınızda takip edebilirsiniz.",
+    copyCode: "Kodu kopyala",
+    copied: "Kopyalandı!",
+    exploreVipBtn: "VIP tekliflerini keşfet",
+    openMessagesBtn: "VIP mesajlarını aç",
+    oneSpinNote: "Her gün 1 ücretsiz çevirme · 7. çevirmede garanti ödül",
+    nextSpinLabel: "Sonraki çevirme",
+    loyaltyTitle: "Sadakat",
+    loyaltySub: "7. çevirmede garanti ödül!",
+    loyaltyReady: "Bu çevirme %100 garantili kazançtır!",
+    dayUnit: "g",
+    noDeviceNote:
+      "Çevirmek için Müşteri Portalından (QR kod) veya APZ-XXXXXX üye kodunuzla giriş yapın.",
+    errorFallback: "Şu anda çark çevrilemiyor.",
+  },
 };
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {

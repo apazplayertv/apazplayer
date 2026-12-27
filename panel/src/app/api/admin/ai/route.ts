@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 const TranslateSchema = z.object({
   action: z.literal("translate"),
   text: z.string().trim().min(1).max(8000),
-  target_lang: z.enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"]).optional().default("fr"),
+  target_lang: z.enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl", "pl", "tr"]).optional().default("fr"),
 });
 
 const DraftReplySchema = z.object({
@@ -30,21 +30,60 @@ const DraftReplySchema = z.object({
   mac_address: z.string().trim().max(32).nullable().optional(),
   client_email: z.string().trim().max(160).nullable().optional(),
   instruction: z.string().trim().max(600).optional().default(""),
-  target_lang: z.enum(["auto", "fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"]).optional().default("auto"),
+  target_lang: z.enum(["auto", "fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl", "pl", "tr"]).optional().default("auto"),
 });
 
 const RewriteSchema = z.object({
   action: z.literal("rewrite"),
   draft: z.string().trim().min(1).max(5000),
   instruction: z.string().trim().max(600).optional().default(""),
-  target_lang: z.enum(["auto", "fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"]).optional().default("auto"),
+  target_lang: z.enum(["auto", "fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl", "pl", "tr"]).optional().default("auto"),
   context_subject: z.string().trim().max(300).optional().default(""),
+});
+
+const CoachSchema = z.object({
+  action: z.literal("coach"),
+  subject: z.string().trim().max(300).optional().default(""),
+  mac_address: z.string().trim().max(32).nullable().optional(),
+  platform: z.string().trim().max(64).optional().default(""),
+  client_email: z.string().trim().max(160).nullable().optional(),
+  presence: z
+    .object({
+      vip_state: z.string().max(24).optional(),
+      vip_label: z.string().max(60).optional(),
+      app_state: z.string().max(24).optional(),
+      app_label: z.string().max(60).optional(),
+      playlists_count: z.number().int().min(0).max(999).optional(),
+      device_status: z.string().max(40).nullable().optional(),
+    })
+    .optional(),
+  conversation: z
+    .array(
+      z.object({
+        sender: z.enum(["client", "admin"]),
+        text: z.string().trim().min(1).max(4000),
+      })
+    )
+    .min(1)
+    .max(30),
+  question: z.string().trim().max(800).optional().default(""),
+  coach_history: z
+    .array(
+      z.object({
+        role: z.enum(["admin", "assistant"]),
+        text: z.string().trim().min(1).max(1600),
+      })
+    )
+    .max(10)
+    .optional()
+    .default([]),
 });
 
 const BodySchema = z.discriminatedUnion("action", [
   TranslateSchema,
   DraftReplySchema,
   RewriteSchema,
+  CoachSchema,
 ]);
 
 const LANG_LABEL: Record<string, string> = {
@@ -66,7 +105,7 @@ const APAZ_FACTS = [
   "- ApazPlayer is a media player app available on Samsung Smart TV (Tizen), LG Smart TV (webOS), Android TV / Google TV / Fire Stick, PlayStation 5, Windows, macOS, Apple TV, and iOS/Android mobile.",
   "- Activation is linked to the device MAC address (Settings in ApazPlayer). After activation, the user simply closes and restarts ApazPlayer.",
   buildVipPassFacts(),
-  "- Free 24-hour trial: discontinued — do NOT offer or promise a free 24h VIP Pass trial. Point interested members to our 3, 6, or 12-month VIP Passes (no charge before activation, 14-day Serenity Guarantee).",
+  "- Free 24-hour trial: discontinued — do NOT offer or promise a free 24h VIP Pass trial. Point interested members to our 1, 3, 6, or 12-month VIP Passes (one-time payment, 14-day Serenity Guarantee).",
   "- NEVER reveal internal panels, upstream providers, server names, reseller details, or admin workflows.",
   "- Keep replies warm, polite, clear, and concise (strict minimum needed, no fluff). Do NOT include an email signature (the system adds the ApazPlayer signature automatically).",
 ].join("\n");
@@ -235,6 +274,101 @@ export async function POST(request: Request) {
             ? ""
             : typeof out.reply_fr === "string"
               ? out.reply_fr.trim()
+              : "",
+      });
+    }
+
+    if (body.action === "coach") {
+      const deviceCtx = await lookupDeviceContext(body.mac_address);
+      const threadText = body.conversation
+        .map((m) => `${m.sender === "client" ? "CLIENT" : "SUPPORT/BOT"}: ${m.text}`)
+        .join("\n\n");
+
+      const presenceLines = body.presence
+        ? [
+            `Espace VIP : ${body.presence.vip_label || "inconnu"} (${body.presence.vip_state || "none"})`,
+            `App ApazPlayer : ${body.presence.app_label || "inconnu"} (${body.presence.app_state || "none"})`,
+            typeof body.presence.playlists_count === "number"
+              ? `Playlists locales configurées : ${body.presence.playlists_count}`
+              : "",
+            body.presence.device_status ? `Statut appareil : ${body.presence.device_status}` : "",
+          ].filter(Boolean)
+        : [];
+
+      const historyText =
+        body.coach_history.length > 0
+          ? body.coach_history
+              .map((h) => `${h.role === "admin" ? "ADMIN" : "COPILOTE"}: ${h.text}`)
+              .join("\n")
+          : "";
+
+      const out = await callOpenAiJson({
+        system: [
+          "You are the private business & support Copilot talking directly to the founder/admin of ApazPlayer in FRENCH.",
+          "Your tone is candid, sharp, pragmatic, concise, and direct — NEVER robotic, NEVER sycophantic, never sugarcoat.",
+          "You help the admin decide what to do with THIS specific client conversation and save time.",
+          "",
+          "BUSINESS STRATEGY & RULES (CRITICAL):",
+          "- NEVER proactively recommend giving a free 48h VIP Pass test unless the client EXPLICITLY asked to test before buying OR the automated AI previously promised them a 48h test in this thread.",
+          "- If the client is offline on BOTH the app and VIP area, explicitly warn NOT to start a 48h test right now (otherwise the clock runs out while they are away); suggest telling them to reply when they are in front of their device.",
+          "- Default conversion path for beginners / users with no playlist: steer toward the 1-Month VIP Pass starter option (one-time payment, no auto-renewal, includes a free 1-Year ApazPlayer license voucher, 14-day guarantee) and briefly mention 3, 6 and 12-month options.",
+          "- If the client sent a random number/code (e.g. 6-7 digits), point out it may be a Device Key or code from the TV/PS5 screen and advise confirming briefly.",
+          "- Note clearly if the automated AI bot made a mistake, promised something outdated, or missed an opportunity.",
+          APAZ_FACTS,
+          deviceCtx,
+          "",
+          "Return ONLY valid JSON with these exact keys:",
+          `- "temperature": one of "hot" | "warm" | "cold" | "support"`,
+          `- "analysis_fr": sharp, honest French analysis in 2-4 concise sentences (what the client really wants, presence status impact, bot mistake if any).`,
+          `- "recommendation_fr": clear actionable decision in French in 1-2 short sentences (e.g. do NOT activate 48h, wait until online, send the 1-month pitch).`,
+          `- "suggested_reply": ready-to-send reply written in the CLIENT's exact language (no signature, no subject line). Empty string "" only if no message should be sent.`,
+          `- "suggested_reply_lang": 2-letter ISO code of suggested_reply (e.g. "en", "fr", "es").`,
+          `- "suggested_reply_fr": faithful French translation of suggested_reply (empty string "" if suggested_reply_lang is "fr").`,
+        ].join("\n"),
+        user: [
+          body.subject ? `Sujet du ticket : ${body.subject}` : "",
+          body.platform ? `Plateforme : ${body.platform}` : "",
+          body.client_email ? `Email : ${body.client_email}` : "",
+          presenceLines.length ? `PRÉSENCE EN DIRECT :\n- ${presenceLines.join("\n- ")}` : "",
+          "",
+          "HISTORIQUE DE LA CONVERSATION CLIENT :",
+          threadText,
+          historyText ? `\nÉCHANGE PRÉCÉDENT ADMIN ↔ COPILOTE :\n${historyText}` : "",
+          "",
+          body.question
+            ? `QUESTION DE L'ADMIN : ${body.question}`
+            : "QUESTION DE L'ADMIN : Fais-moi un diagnostic rapide de cette conversation et dis-moi ce que je dois faire / répondre.",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        maxTokens: 950,
+        temperature: 0.3,
+      });
+
+      const temp =
+        out.temperature === "hot" ||
+        out.temperature === "warm" ||
+        out.temperature === "cold" ||
+        out.temperature === "support"
+          ? out.temperature
+          : "warm";
+      const detectedLang =
+        typeof out.suggested_reply_lang === "string"
+          ? out.suggested_reply_lang.toLowerCase().slice(0, 5)
+          : "fr";
+
+      return NextResponse.json({
+        temperature: temp,
+        analysis_fr: typeof out.analysis_fr === "string" ? out.analysis_fr.trim() : "",
+        recommendation_fr:
+          typeof out.recommendation_fr === "string" ? out.recommendation_fr.trim() : "",
+        suggested_reply: typeof out.suggested_reply === "string" ? out.suggested_reply.trim() : "",
+        suggested_reply_lang: detectedLang,
+        suggested_reply_fr:
+          detectedLang === "fr"
+            ? ""
+            : typeof out.suggested_reply_fr === "string"
+              ? out.suggested_reply_fr.trim()
               : "",
       });
     }

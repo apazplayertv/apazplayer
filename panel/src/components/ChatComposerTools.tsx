@@ -17,6 +17,8 @@ const SPEECH_LOCALE: Record<PanelLang, string> = {
   de: "de-DE",
   it: "it-IT",
   nl: "nl-NL",
+  pl: "pl-PL",
+  tr: "tr-TR",
 };
 
 const LABELS: Record<
@@ -129,6 +131,24 @@ const LABELS: Record<
     voiceDenied: "Microfoon toestemming geweigerd. Sta alsjeblieft microfoon toegang toe.",
     emojiTitle: "Voeg emoji toe",
     removeFile: "Verwijderen",
+  },
+  pl: {
+    startVoice: "Dyktuj wiadomość głosową",
+    stopVoice: "Zatrzymaj dyktowanie",
+    listening: "Słucham… mów teraz",
+    voiceUnsupported: "Dyktowanie głosowe nie jest obsługiwane w tej przeglądarce.",
+    voiceDenied: "Odmówiono dostępu do mikrofonu. Zezwól na użycie mikrofonu.",
+    emojiTitle: "Dodaj emoji",
+    removeFile: "Usuń",
+  },
+  tr: {
+    startVoice: "Sesli mesaj dikte et",
+    stopVoice: "Dikteyi durdur",
+    listening: "Dinleniyor… şimdi konuşun",
+    voiceUnsupported: "Sesle yazma bu tarayıcıda desteklenmiyor.",
+    voiceDenied: "Mikrofon izni reddedildi. Lütfen mikrofon erişimine izin verin.",
+    emojiTitle: "Emoji ekle",
+    removeFile: "Kaldır",
   },
 };
 
@@ -658,6 +678,26 @@ const VOICE_RECORDER_LABELS: Record<
     unsupported: "Spraakopname wordt niet ondersteund in deze browser.",
     denied: "Microfoontoestemming geweigerd.",
     tooShort: "Opname te kort.",
+  },
+  pl: {
+    record: "Wyślij wiadomość głosową",
+    recording: "Nagrywanie",
+    cancel: "Anuluj",
+    send: "Wyślij audio",
+    attach: "Dołącz audio",
+    unsupported: "Nagrywanie głosu nie jest obsługiwane w tej przeglądarce.",
+    denied: "Odmówiono dostępu do mikrofonu.",
+    tooShort: "Nagranie jest za krótkie.",
+  },
+  tr: {
+    record: "Sesli mesaj gönder",
+    recording: "Kaydediliyor",
+    cancel: "İptal",
+    send: "Ses gönder",
+    attach: "Ses ekle",
+    unsupported: "Ses kaydı bu tarayıcıda desteklenmiyor.",
+    denied: "Mikrofon izni reddedildi.",
+    tooShort: "Kayıt çok kısa.",
   },
 };
 

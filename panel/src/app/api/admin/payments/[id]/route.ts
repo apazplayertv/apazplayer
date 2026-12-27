@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePanelUser, writeAuditLog } from "@/lib/auth";
 import { fulfillCompletedPayment } from "@/lib/payments/fulfillment";
+import { revokePaymentEntitlements } from "@/lib/payments/revocation";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 
 const ActionSchema = z.object({
@@ -75,6 +76,18 @@ export async function POST(
       );
     }
 
+    const revocation = await revokePaymentEntitlements({
+      admin,
+      payment: {
+        id: payment.id,
+        kind: payment.kind,
+        device_id: payment.device_id,
+        metadata: prevMeta,
+      },
+      reason: "manual_refund",
+      nowIso,
+    });
+
     await writeAuditLog({
       actorId: auth.profile.id,
       actorRole: "super_admin",
@@ -86,11 +99,25 @@ export async function POST(
         kind: payment.kind,
         device_id: payment.device_id,
         reseller_id: payment.reseller_id,
-        mac_address: typeof prevMeta.mac_address === "string" ? prevMeta.mac_address : null,
+        mac_address:
+          revocation.primaryDeviceMac ||
+          (typeof prevMeta.mac_address === "string" ? prevMeta.mac_address : null),
+        primary_license_revoked: revocation.primaryLicenseRevoked,
+        unused_vouchers_revoked: revocation.unusedVouchersRevoked,
+        secondary_devices_revoked: revocation.secondaryDevicesRevoked,
       },
     });
 
-    return NextResponse.json({ ok: true, refunded: true });
+    return NextResponse.json({
+      ok: true,
+      refunded: true,
+      revocation: {
+        primary_license_revoked: revocation.primaryLicenseRevoked,
+        unused_vouchers_revoked: revocation.unusedVouchersRevoked,
+        secondary_devices_revoked: revocation.secondaryDevicesRevoked,
+        summary: revocation.summaryLines,
+      },
+    });
   }
 
   if (payment.status !== "pending") {

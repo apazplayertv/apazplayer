@@ -244,6 +244,44 @@ const CHAT_COPY: Record<MailLocale, ChatCopy> = {
     ending: (n, e, h) =>
       `${n ? `Hallo ${n}` : "Hallo"} 👋\n\nKort vriendelijk berichtje: je VIP-pas van ${h} uur loopt binnenkort af${e ? ` (${e})` : ""}.\n\nWe hopen dat je er echt van geniet en dat alles soepel werkt op je apparaat! Wil je het avontuur met ons voortzetten? Kies dan direct een VIP-pas van 3, 6 of 12 maanden in je VIP-omgeving.\n\nAntwoord direct hier als je vragen hebt!`,
   },
+  pl: {
+    receivedSubject: (h) => `VIP Pass ${h} godz. zarezerwowany`,
+    subject: (h) => `VIP Pass ${h} godz. aktywowany`,
+    followupSubject: "Jak oceniasz swój VIP Pass?",
+    nudgeSubject: (h) => `Twój ${h}-godzinny VIP Pass jest aktywny i czeka na Ciebie`,
+    endingSubject: (h) => `Twój ${h}-godzinny VIP Pass wkrótce wygasa`,
+    received: (n, h) =>
+      `${n ? `Cześć ${n}` : "Cześć"} 👋\n\nDziękujemy za zaufanie! Twoja prośba o darmowy ${h}-godzinny VIP Pass została przyjęta.\n\nNasz zespół aktywuje go osobiście bardzo szybko i poinformuje Cię tutaj oraz e-mailem (licznik startuje dopiero po aktywacji).\n\nJeśli masz pytania, napisz bezpośrednio w tej rozmowie!`,
+    activated: (n, e, h) =>
+      `${n ? `Cześć ${n}` : "Cześć"} 👋\n\nTwój darmowy ${h}-godzinny VIP Pass jest już aktywny (do ${e})!\n\nOtwórz lub odśwież ApazPlayer, aby od razu zacząć. W razie pytań odpowiedz tutaj — nasz zespół chętnie pomoże!`,
+    extended: (n, e, h) =>
+      `${n ? `Cześć ${n}` : "Cześć"} 👋\n\nTwój VIP Pass został przedłużony o ${h} godz. (aktywny do ${e})!\n\nNapisz tutaj, jeśli będziesz czegoś potrzebować.`,
+    followup: (n, h) =>
+      `${n ? `Cześć ${n}` : "Cześć"} 👋\n\nTwój darmowy ${h}-godzinny VIP Pass właśnie się zakończył.\n\nJak wrażenia? Czy wszystko działa dobrze na Twoim urządzeniu?\nJeśli Ci się spodobało, możesz przejść na VIP Pass 3, 6 lub 12 miesięcy w swojej Strefie VIP.\n\nOdpowiedz tutaj, jeśli masz jakiekolwiek pytania!`,
+    nudge: (n, e, h) =>
+      `${n ? `Cześć ${n}` : "Cześć"} 👋\n\nKrótkie przypomnienie: Twój ${h}-godzinny VIP Pass jest aktywny${e ? ` (do ${e})` : ""}, ale zauważyliśmy, że nie otworzyłeś jeszcze ApazPlayer od momentu aktywacji!\n\nOtwórz lub odśwież aplikację, aby z niego skorzystać. Potrzebujesz pomocy? Odpowiedz tutaj!`,
+    ending: (n, e, h) =>
+      `${n ? `Cześć ${n}` : "Cześć"} 👋\n\nTwój ${h}-godzinny VIP Pass wkrótce się kończy${e ? ` (${e})` : ""}.\n\nMamy nadzieję, że wszystko działa świetnie! Jeśli chcesz kontynuować, wybierz VIP Pass 3, 6 lub 12 miesięcy w swojej Strefie VIP.\n\nOdpowiedz tutaj w razie pytań!`,
+  },
+  tr: {
+    receivedSubject: (h) => `${h} saatlik VIP Pass ayrıldı`,
+    subject: (h) => `${h} saatlik VIP Pass etkinleştirildi`,
+    followupSubject: "VIP Pass deneyiminiz nasıldı?",
+    nudgeSubject: (h) => `${h} saatlik VIP Pass'ınız aktif ve sizi bekliyor`,
+    endingSubject: (h) => `${h} saatlik VIP Pass'ınız yakında sona eriyor`,
+    received: (n, h) =>
+      `${n ? `Merhaba ${n}` : "Merhaba"} 👋\n\nGüveniniz için teşekkürler! Ücretsiz ${h} saatlik VIP Pass talebiniz alındı.\n\nEkibimiz en kısa sürede sizin için kişisel olarak etkinleştirecek ve hazır olduğunda buradan ve e-postayla bilgi verecektir (sayaç aktivasyonda başlar).\n\nSorunuz olursa doğrudan bu sohbetten yazabilirsiniz!`,
+    activated: (n, e, h) =>
+      `${n ? `Merhaba ${n}` : "Merhaba"} 👋\n\nÜcretsiz ${h} saatlik VIP Pass'ınız artık aktif (${e} tarihine kadar)!\n\nHemen başlamak için ApazPlayer'ı açın veya yenileyin. Sorunuz veya yardıma ihtiyacınız olursa buradan yanıtlayın!`,
+    extended: (n, e, h) =>
+      `${n ? `Merhaba ${n}` : "Merhaba"} 👋\n\nVIP Pass'ınız ${h} saat uzatıldı (${e} tarihine kadar aktif)!\n\nBir şeye ihtiyacınız olursa buradan yazabilirsiniz.`,
+    followup: (n, h) =>
+      `${n ? `Merhaba ${n}` : "Merhaba"} 👋\n\nÜcretsiz ${h} saatlik VIP Pass'ınız az önce sona erdi.\n\nDeneyiminiz nasıldı? Cihazınızda her şey sorunsuz çalıştı mı?\nMemnun kaldıysanız VIP alanınızdan 3, 6 veya 12 aylık VIP Pass'a geçebilirsiniz.\n\nSorularınız için doğrudan buradan yanıtlayın!`,
+    nudge: (n, e, h) =>
+      `${n ? `Merhaba ${n}` : "Merhaba"} 👋\n\nKısa hatırlatma: ${h} saatlik VIP Pass'ınız aktif${e ? ` (${e} tarihine kadar)` : ""}, ancak aktivasyondan sonra ApazPlayer'ı henüz açmadığınızı fark ettik!\n\nKaçırmayın: hemen denemek için uygulamayı açın veya yenileyin. Yardım gerekirse buradan yanıtlayın!`,
+    ending: (n, e, h) =>
+      `${n ? `Merhaba ${n}` : "Merhaba"} 👋\n\n${h} saatlik VIP Pass'ınız yakında sona eriyor${e ? ` (${e})` : ""}.\n\nCihazınızda her şeyin sorunsuz çalıştığını umuyoruz! Devam etmek isterseniz VIP alanınızdan 3, 6 veya 12 aylık bir VIP Pass seçebilirsiniz.\n\nSorularınız için buradan yanıtlayın!`,
+  },
 };
 
 function mapTicketPlatform(platform?: string | null): string {
@@ -275,6 +313,10 @@ const COPY: Record<Kind, Record<MailLocale, Copy>> = {
       text: (n, _e, h) => `Ciao ${n},\n\ngrazie per la fiducia! Il tuo Pass VIP da ${h} ore è prenotato. Il nostro team lo attiverà personalmente a breve e ti avviserà via email. Il conto alla rovescia parte dall'attivazione.\n\nPuoi seguire lo stato del tuo bonus e scriverci in qualsiasi momento dalla tua area VIP.` },
     nl: { subject: (h) => `🎁 Je ${h}-uurs VIP-pas-bonus is gereserveerd`, headline: "Je bonus is gereserveerd", badge: "Gratis VIP-pas", codeLabel: "Je VIP-toegangscode", cta: "Open mijn VIP-omgeving",
       text: (n, _e, h) => `Hallo ${n},\n\nbedankt voor je vertrouwen! Je VIP-pas van ${h} uur is gereserveerd. Ons team activeert hem zeer binnenkort persoonlijk voor je en mailt je zodra het klaar is. De teller start bij activering.\n\nJe kunt de status volgen en ons altijd een bericht sturen vanuit je VIP-omgeving.` },
+    pl: { subject: (h) => `🎁 Twój bonus VIP Pass ${h} godz. jest zarezerwowany`, headline: "Twój bonus jest zarezerwowany", badge: "Darmowy VIP Pass", codeLabel: "Twój kod dostępu VIP", cta: "Otwórz moją strefę VIP",
+      text: (n, _e, h) => `Cześć ${n},\n\ndziękujemy za zaufanie! Twój ${h}-godzinny VIP Pass został zarezerwowany. Nasz zespół aktywuje go osobiście wkrótce i powiadomi Cię e-mailem. Odliczanie zaczyna się po aktywacji.\n\nMożesz śledzić status i pisać do nas w każdej chwili w swojej strefie VIP.` },
+    tr: { subject: (h) => `🎁 ${h} saatlik VIP Pass bonusunuz ayrıldı`, headline: "Bonusunuz ayrıldı", badge: "Ücretsiz VIP Pass", codeLabel: "VIP erişim kodunuz", cta: "VIP alanımı aç",
+      text: (n, _e, h) => `Merhaba ${n},\n\ngüveniniz için teşekkürler! ${h} saatlik VIP Pass'ınız ayrıldı. Ekibimiz çok yakında kişisel olarak etkinleştirecek ve hazır olduğunda e-posta gönderecektir. Sayaç aktivasyonda başlar.\n\nDurumu takip edebilir ve VIP alanınızdan bize istediğiniz zaman yazabilirsiniz.` },
   },
   activated: {
     fr: { subject: (h) => `✨ Votre Pass VIP ${h} h est activé !`, headline: "Votre Pass VIP est activé", badge: "Actif maintenant", codeLabel: "Votre code d'accès VIP", cta: "Accéder à mon espace VIP",
@@ -299,6 +341,10 @@ const COPY: Record<Kind, Record<MailLocale, Copy>> = {
       text: (n, e, h) => `Ciao ${n},\n\nottime notizie: il tuo Pass VIP è ora attivo per ${h} ore (fino al ${e}).\n\nApri ApazPlayer (o aggiorna l'app) e usa il pulsante qui sotto per entrare subito nella tua area VIP.\n\nScrivici direttamente dalla tua area VIP per darci un feedback o chiedere aiuto!` },
     nl: { subject: (h) => `✨ Je ${h}-uurs VIP-pas is nu actief!`, headline: "Je VIP-pas is geactiveerd", badge: "Nu actief", codeLabel: "Je VIP-toegangscode", cta: "Open mijn VIP-omgeving",
       text: (n, e, h) => `Hallo ${n},\n\ngoed nieuws: je VIP-pas is nu ${h} uur actief (tot ${e}).\n\nOpen ApazPlayer (of vernieuw de app) en gebruik de knop hieronder om direct naar je VIP-omgeving te gaan.\n\nStuur ons gerust een berichtje vanuit je VIP-omgeving voor feedback of hulp!` },
+    pl: { subject: (h) => `✨ Twój ${h}-godzinny VIP Pass jest już aktywny!`, headline: "Twój VIP Pass jest aktywny", badge: "Aktywny teraz", codeLabel: "Twój kod dostępu VIP", cta: "Otwórz moją strefę VIP",
+      text: (n, e, h) => `Cześć ${n},\n\nświetna wiadomość: Twój VIP Pass jest aktywny przez ${h} godz. (do ${e}).\n\nOtwórz lub odśwież ApazPlayer i kliknij przycisk poniżej, aby przejść bezpośrednio do swojej strefy VIP.\n\nNapisz do nas ze strefy VIP, jeśli chcesz podzielić się opinią lub potrzebujesz pomocy!` },
+    tr: { subject: (h) => `✨ ${h} saatlik VIP Pass'ınız artık aktif!`, headline: "VIP Pass'ınız etkinleştirildi", badge: "Şimdi aktif", codeLabel: "VIP erişim kodunuz", cta: "VIP alanımı aç",
+      text: (n, e, h) => `Merhaba ${n},\n\nharika haber: VIP Pass'ınız ${h} saat boyunca aktif (${e} tarihine kadar).\n\nApazPlayer'ı açın veya yenileyin ve aşağıdaki düğmeyle doğrudan VIP alanınıza gidin.\n\nGeri bildiriminiz veya yardım için VIP alanınızdan bize yazabilirsiniz!` },
   },
   ending: {
     fr: { subject: () => "⏳ Il vous reste quelques heures de Pass VIP", headline: "Dernières heures de votre Pass VIP", badge: "Bientôt terminé", codeLabel: "Votre code d'accès VIP", cta: "Ouvrir mon espace VIP",
@@ -323,6 +369,10 @@ const COPY: Record<Kind, Record<MailLocale, Copy>> = {
       text: (n, e) => `Ciao ${n},\n\nil tuo Pass VIP gratuito scade il ${e}. Approfittane per completare la configurazione. Per proseguire, i nostri Pass VIP da 3, 6 o 12 mesi sono disponibili nella tua area VIP.` },
     nl: { subject: () => "⏳ Nog maar enkele uren voor je VIP-pas", headline: "Laatste uren van je VIP-pas", badge: "Loopt bijna af", codeLabel: "Je VIP-toegangscode", cta: "Open VIP-omgeving",
       text: (n, e) => `Hallo ${n},\n\nje gratis VIP-pas eindigt op ${e}. Gebruik de tijd om alles in te stellen. Om verder te gaan zijn onze VIP-passen van 3, 6 of 12 maanden beschikbaar in je VIP-omgeving.` },
+    pl: { subject: () => "⏳ Zostało już tylko kilka godzin VIP Pass", headline: "Ostatnie godziny Twojego VIP Pass", badge: "Wkrótce wygasa", codeLabel: "Twój kod dostępu VIP", cta: "Otwórz strefę VIP",
+      text: (n, e) => `Cześć ${n},\n\nTwój darmowy VIP Pass kończy się ${e}. Wykorzystaj ten czas, aby wszystko skonfigurować. Aby kontynuować, nasze pakiety VIP Pass 3, 6 lub 12 miesięcy są dostępne w strefie VIP.` },
+    tr: { subject: () => "⏳ VIP Pass'ınızın bitmesine birkaç saat kaldı", headline: "VIP Pass'ınızın son saatleri", badge: "Yakında sona eriyor", codeLabel: "VIP erişim kodunuz", cta: "VIP alanını aç",
+      text: (n, e) => `Merhaba ${n},\n\nücretsiz VIP Pass'ınız ${e} tarihinde sona eriyor. Tüm ayarlarınızı tamamlamak için bu süreyi değerlendirin. Devam etmek için 3, 6 veya 12 aylık VIP Pass seçeneklerimiz VIP alanınızda mevcut.` },
   },
   followup: {
     fr: { subject: (h) => `💬 Comment s'est passé votre Pass VIP ${h} h ?`, headline: "Votre retour compte pour nous", badge: "Bilan 24 h", codeLabel: "Votre code d'accès VIP", cta: "Voir les Pass VIP",
@@ -347,6 +397,10 @@ const COPY: Record<Kind, Record<MailLocale, Copy>> = {
       text: (n, _e, h) => `Ciao ${n},\n\nil tuo Pass VIP gratuito da ${h} ore è appena terminato.\n\nCom'è stata la tua esperienza sul tuo dispositivo? Se ti è piaciuto, puoi ora continuare con un Pass VIP da 3, 6 o 12 mesi dalla tua area VIP, oppure risponderci a questa email per qualsiasi domanda.` },
     nl: { subject: (h) => `💬 Hoe was je ${h}-uurs VIP-pas?`, headline: "Jouw feedback telt", badge: "24-uurs check-in", codeLabel: "Je VIP-toegangscode", cta: "Bekijk VIP-passen",
       text: (n, _e, h) => `Hallo ${n},\n\nje gratis VIP-pas van ${h} uur is zojuist afgelopen.\n\nHoe beviel het gebruik op je apparaat? Als het je beviel, kun je nu doorgaan met een VIP-pas van 3, 6 of 12 maanden via je VIP-omgeving — of deze e-mail beantwoorden als je vragen hebt.` },
+    pl: { subject: (h) => `💬 Jak oceniasz swój ${h}-godzinny VIP Pass?`, headline: "Twoja opinia jest dla nas ważna", badge: "Podsumowanie 24 godz.", codeLabel: "Twój kod dostępu VIP", cta: "Zobacz VIP Pass",
+      text: (n, _e, h) => `Cześć ${n},\n\nTwój darmowy ${h}-godzinny VIP Pass właśnie się zakończył.\n\nJak oceniasz działanie na swoim urządzeniu? Jeśli Ci się podobało, możesz kontynuować z pakietem VIP Pass 3, 6 lub 12 miesięcy w swojej strefie VIP lub odpowiedzieć na tę wiadomość.` },
+    tr: { subject: (h) => `💬 ${h} saatlik VIP Pass deneyiminiz nasıldı?`, headline: "Görüşünüz bizim için önemli", badge: "24 saat kontrolü", codeLabel: "VIP erişim kodunuz", cta: "VIP Pass'ları gör",
+      text: (n, _e, h) => `Merhaba ${n},\n\nücretsiz ${h} saatlik VIP Pass'ınız az önce sona erdi.\n\nCihazınızdaki kullanım deneyiminiz nasıldı? Beğendiyseniz VIP alanınızdan 3, 6 veya 12 aylık VIP Pass ile devam edebilir veya sorularınız için bu e-postayı yanıtlayabilirsiniz.` },
   },
   nudge: {
     fr: { subject: (h) => `👋 Votre Pass VIP ${h} h est actif et vous attend !`, headline: "Votre Pass VIP est prêt", badge: "Rappel Pass VIP", codeLabel: "Votre code d'accès VIP", cta: "Ouvrir mon espace VIP",
@@ -371,6 +425,10 @@ const COPY: Record<Kind, Record<MailLocale, Copy>> = {
       text: (n, e, h) => `Ciao ${n || ""},\n\nun piccolo promemoria: il tuo Pass VIP da ${h} ore è attivo${e ? ` (fino al ${e})` : ""}, ma abbiamo notato che non hai ancora aperto ApazPlayer dopo l'attivazione.\n\nNon sprecarlo! Apri o aggiorna semplicemente l'app per approfittarne subito. Se ti serve aiuto, rispondi a questa email o scrivici dalla tua area VIP.` },
     nl: { subject: (h) => `👋 Je ${h}-uurs VIP-pas is actief en wacht op je!`, headline: "Je 24-uurs VIP-pas staat klaar", badge: "VIP-pas herinnering", codeLabel: "Je VIP-toegangscode", cta: "Open mijn VIP-omgeving",
       text: (n, e, h) => `Hallo ${n || ""},\n\neen korte herinnering: je VIP-pas van ${h} uur is actief${e ? ` (tot ${e})` : ""}, maar we zagen dat je ApazPlayer sinds de activering nog niet hebt geopend.\n\nLaat hem niet verloren gaan! Open of vernieuw de app om er direct van te genieten. Hulp nodig? Beantwoord deze e-mail of stuur ons een bericht vanuit je VIP-omgeving.` },
+    pl: { subject: (h) => `👋 Twój ${h}-godzinny VIP Pass jest aktywny i czeka!`, headline: "Twój VIP Pass 24 godz. jest gotowy", badge: "Przypomnienie VIP", codeLabel: "Twój kod dostępu VIP", cta: "Otwórz moją strefę VIP",
+      text: (n, e, h) => `Cześć ${n || ""},\n\nkrótkie przypomnienie: Twój ${h}-godzinny VIP Pass jest aktywny${e ? ` (do ${e})` : ""}, ale zauważyliśmy, że nie otwierałeś jeszcze ApazPlayer od aktywacji.\n\nNie przegap go! Otwórz lub odśwież aplikację, aby od razu zacząć. Potrzebujesz pomocy? Odpowiedz na tę wiadomość lub napisz ze strefy VIP.` },
+    tr: { subject: (h) => `👋 ${h} saatlik VIP Pass'ınız aktif ve sizi bekliyor!`, headline: "24 saatlik VIP Pass'ınız hazır", badge: "VIP Pass hatırlatması", codeLabel: "VIP erişim kodunuz", cta: "VIP alanımı aç",
+      text: (n, e, h) => `Merhaba ${n || ""},\n\nkısa bir hatırlatma: ${h} saatlik VIP Pass'ınız aktif${e ? ` (${e} tarihine kadar)` : ""}, ancak aktivasyondan beri ApazPlayer'ı henüz açmadığınızı fark ettik.\n\nBoşa gitmesin! Hemen yararlanmak için uygulamayı açın veya yenileyin. Yardım gerekirse bu e-postayı yanıtlayın veya VIP alanınızdan yazın.` },
   },
 };
 

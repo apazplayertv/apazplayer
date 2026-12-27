@@ -143,11 +143,19 @@
       }
     }
 
+    const removedHistoryKeys = Array.isArray(meta.removedHistoryKeys) ? meta.removedHistoryKeys.slice(-100) : [];
+    const removedResumeKeys = Array.isArray(meta.removedResumeKeys) ? meta.removedResumeKeys.slice(-100) : [];
+    const removedMyListKeys = Array.isArray(meta.removedMyListKeys) ? meta.removedMyListKeys.slice(-100) : [];
+    const removedLiveFavKeys = Array.isArray(meta.removedLiveFavKeys) ? meta.removedLiveFavKeys.slice(-100) : [];
     return {
       my_list: readJsonArray('apaz-my-list').slice(0, 100),
+      ...(removedMyListKeys.length ? { removed_my_list_keys: removedMyListKeys } : {}),
       live_favorites: cleanLiveFavorites(readJsonArray('apaz-live-favorites')),
-      watch_history: readJsonArray('apaz-watch-history').slice(0, 50),
+      ...(removedLiveFavKeys.length ? { removed_live_favorite_keys: removedLiveFavKeys } : {}),
+      watch_history: readJsonArray('apaz-watch-history').slice(0, 100),
+      ...(removedHistoryKeys.length ? { removed_history_keys: removedHistoryKeys } : {}),
       resume_positions: resumePositions,
+      ...(removedResumeKeys.length ? { removed_resume_keys: removedResumeKeys } : {}),
       series_progress: seriesProgress,
     };
   }
@@ -168,11 +176,26 @@
           const k = itemKey(it);
           if (k) map.set(k, it);
         }
+        const removedLocal = new Set(Array.isArray(meta.removedMyListKeys) ? meta.removedMyListKeys : []);
         let listChanged = false;
         for (const it of data.my_list) {
           const k = itemKey(it);
           if (!k) continue;
-          if (!map.has(k)) {
+          const prev = map.get(k);
+          const isDel = Boolean(it && it.deleted);
+          if (isDel) {
+            if (prev) {
+              const rTs = itemTimestamp(it);
+              const lTs = itemTimestamp(prev);
+              if (rTs >= lTs) {
+                map.delete(k);
+                listChanged = true;
+              }
+            }
+            removedLocal.add(k);
+            continue;
+          }
+          if (!prev && !removedLocal.has(k)) {
             map.set(k, it);
             listChanged = true;
           }
@@ -183,7 +206,7 @@
             origSetItem.call(
               localStorage,
               'apaz-my-list',
-              JSON.stringify(Array.from(map.values()).slice(0, 100))
+              JSON.stringify(Array.from(map.values()).filter((x) => !x?.deleted).slice(0, 100))
             );
           } catch {}
         }
@@ -196,11 +219,26 @@
           const k = favKey(entry);
           if (k) map.set(k, entry);
         }
+        const removedFavLocal = new Set(Array.isArray(meta.removedLiveFavKeys) ? meta.removedLiveFavKeys : []);
         let favChanged = false;
         for (const entry of data.live_favorites) {
           const k = favKey(entry);
           if (!k) continue;
-          if (!map.has(k)) {
+          const prev = map.get(k);
+          const isDel = typeof entry === 'object' && Boolean(entry && entry.deleted);
+          if (isDel) {
+            if (prev) {
+              const rTs = itemTimestamp(entry);
+              const lTs = itemTimestamp(prev);
+              if (rTs >= lTs) {
+                map.delete(k);
+                favChanged = true;
+              }
+            }
+            removedFavLocal.add(k);
+            continue;
+          }
+          if (!prev && !removedFavLocal.has(k)) {
             map.set(k, entry);
             favChanged = true;
           }
@@ -211,7 +249,7 @@
             origSetItem.call(
               localStorage,
               'apaz-live-favorites',
-              JSON.stringify(Array.from(map.values()).slice(0, 200))
+              JSON.stringify(Array.from(map.values()).filter((x) => !(typeof x === 'object' && x?.deleted)).slice(0, 200))
             );
           } catch {}
         }
@@ -231,16 +269,19 @@
           const prev = map.get(k);
           const rTs = itemTimestamp(it);
           const lTs = itemTimestamp(prev);
-          if (!prev || rTs > lTs) {
+          if (!prev || rTs > lTs || (it.deleted && !prev.deleted && rTs >= lTs)) {
             map.set(k, prev ? { ...prev, ...it } : it);
             historyChanged = true;
           }
         }
         if (historyChanged) {
           changed = true;
-          const merged = Array.from(map.values())
-            .sort((a, b) => itemTimestamp(b) - itemTimestamp(a))
-            .slice(0, 50);
+          const all = Array.from(map.values())
+            .sort((a, b) => itemTimestamp(b) - itemTimestamp(a));
+          const merged = [
+            ...all.filter((x) => !x.deleted).slice(0, 50),
+            ...all.filter((x) => Boolean(x.deleted)).slice(0, 50),
+          ];
           try {
             origSetItem.call(localStorage, 'apaz-watch-history', JSON.stringify(merged));
           } catch {}
@@ -402,10 +443,79 @@
   // Initial pull + periodic gentle refresh
   window.setTimeout(() => {
     void pull();
-  }, 2500);
+  }, 1500);
   window.setInterval(() => {
     if (document.visibilityState === 'visible') void pull();
   }, PULL_INTERVAL_MS);
 
-  window.ApazLibrarySync = { pull, pushNow };
+  function removeResume(item) {
+    const k = itemKey(item);
+    if (!k) return;
+    const posKey = 'apaz-position:' + item.source + ':' + item.kind + ':' + item.id + ':' + (item.episode || '');
+    const meta = readMeta();
+    const hSet = new Set(Array.isArray(meta.removedHistoryKeys) ? meta.removedHistoryKeys : []);
+    hSet.add(k);
+    const rSet = new Set(Array.isArray(meta.removedResumeKeys) ? meta.removedResumeKeys : []);
+    rSet.add(posKey);
+    meta.removedHistoryKeys = Array.from(hSet).slice(-100);
+    meta.removedResumeKeys = Array.from(rSet).slice(-100);
+    meta.posTimes = meta.posTimes || {};
+    meta.posTimes[posKey] = Date.now();
+    saveMeta(meta);
+    schedulePush();
+  }
+
+  function removeMyList(item) {
+    const k = itemKey(item);
+    if (!k) return;
+    const meta = readMeta();
+    const set = new Set(Array.isArray(meta.removedMyListKeys) ? meta.removedMyListKeys : []);
+    set.add(k);
+    meta.removedMyListKeys = Array.from(set).slice(-100);
+    saveMeta(meta);
+    schedulePush();
+  }
+
+  function addMyList(item) {
+    const k = itemKey(item);
+    if (!k) return;
+    const meta = readMeta();
+    if (Array.isArray(meta.removedMyListKeys)) {
+      meta.removedMyListKeys = meta.removedMyListKeys.filter((x) => x !== k);
+      saveMeta(meta);
+    }
+    schedulePush();
+  }
+
+  function removeLiveFavorite(entry) {
+    const k = favKey(entry);
+    if (!k) return;
+    const meta = readMeta();
+    const set = new Set(Array.isArray(meta.removedLiveFavKeys) ? meta.removedLiveFavKeys : []);
+    set.add(k);
+    meta.removedLiveFavKeys = Array.from(set).slice(-100);
+    saveMeta(meta);
+    schedulePush();
+  }
+
+  function addLiveFavorite(entry) {
+    const k = favKey(entry);
+    if (!k) return;
+    const meta = readMeta();
+    if (Array.isArray(meta.removedLiveFavKeys)) {
+      meta.removedLiveFavKeys = meta.removedLiveFavKeys.filter((x) => x !== k);
+      saveMeta(meta);
+    }
+    schedulePush();
+  }
+
+  window.ApazLibrarySync = {
+    pull,
+    pushNow,
+    removeResume,
+    removeMyList,
+    addMyList,
+    removeLiveFavorite,
+    addLiveFavorite,
+  };
 })();

@@ -7,7 +7,7 @@ import { resolveWelcomeLocale } from "@/lib/welcome-email";
 
 export const runtime = "nodejs";
 
-const VALID_LOCALES = new Set<MailLocale>(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"]);
+const VALID_LOCALES = new Set<MailLocale>(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl", "pl", "tr"]);
 
 const BADGE_BY_LOCALE: Record<MailLocale, string> = {
   fr: "Support Client",
@@ -21,6 +21,8 @@ const BADGE_BY_LOCALE: Record<MailLocale, string> = {
   de: "Kundensupport",
   it: "Supporto Clienti",
   nl: "Klantenservice",
+  pl: "Obsługa Klienta",
+  tr: "Müşteri Desteği",
 };
 
 const PORTAL_CTA_BY_LOCALE: Record<MailLocale, string> = {
@@ -35,6 +37,8 @@ const PORTAL_CTA_BY_LOCALE: Record<MailLocale, string> = {
   de: "Mein ApazPlayer-Portal öffnen",
   it: "Apri il mio portale ApazPlayer",
   nl: "Open mijn ApazPlayer-portaal",
+  pl: "Otwórz mój portal ApazPlayer",
+  tr: "ApazPlayer Portalımı Aç",
 };
 
 export async function POST(

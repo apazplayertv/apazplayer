@@ -168,6 +168,32 @@ const HEADER_COPY: Record<
     menu: "Menu",
     close: "Sluiten",
   },
+  pl: {
+    portal: "Aktywuj",
+    member: "Członek",
+    support: "Pomoc",
+    reseller: "Partnerzy",
+    admin: "Super-Admin",
+    logout: "Wyloguj",
+    pin: "Przypnij pasek menu",
+    unpin: "Automatycznie ukrywaj pasek",
+    reveal: "Pokaż pasek menu",
+    menu: "Menu",
+    close: "Zamknij",
+  },
+  tr: {
+    portal: "Etkinleştir",
+    member: "Üye",
+    support: "Destek",
+    reseller: "Bayiler",
+    admin: "Süper Yönetici",
+    logout: "Çıkış",
+    pin: "Menü çubuğunu sabitle",
+    unpin: "Menü çubuğunu otomatik gizle",
+    reveal: "Menü çubuğunu göster",
+    menu: "Menü",
+    close: "Kapat",
+  },
 };
 
 interface BrandHeaderProps {

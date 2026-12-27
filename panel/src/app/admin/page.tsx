@@ -3727,7 +3727,7 @@ export default function AdminPage() {
                       }`}
                     >
                       <td className="py-3 pr-4">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             title={
                               getDeviceTotalSources(d) > 0
@@ -3740,13 +3740,13 @@ export default function AdminPage() {
                                 : "bg-white/15"
                             }`}
                           />
-                          <div className="mac-mono font-bold text-white transition group-hover:text-[#7dede5]">
+                          <div className="mac-mono whitespace-nowrap font-bold text-white transition group-hover:text-[#7dede5]">
                             {d.mac_address}
                           </div>
                           {d.member_code && (
                             <span
                               title="Code Membre de cet appareil"
-                              className="rounded border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200"
+                              className="whitespace-nowrap rounded border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200"
                             >
                               {d.member_code}
                             </span>
@@ -3754,20 +3754,20 @@ export default function AdminPage() {
                           {(d.vip_login_count || 0) > 0 && (
                             <span
                               title={`Connecté à l'espace membre ${d.vip_login_count} fois${d.vip_last_login_at ? ` — dernier accès : ${formatRelativeSeen(d.vip_last_login_at)}` : ""}`}
-                              className="rounded border border-[#7dede5]/35 bg-[#7dede5]/12 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#7dede5]"
+                              className="whitespace-nowrap rounded border border-[#7dede5]/35 bg-[#7dede5]/12 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#7dede5]"
                             >
                               VIP ×{d.vip_login_count}
                             </span>
                           )}
                           {unseenDeviceIds.has(d.id) && (
-                            <span className="rounded-full bg-[#7dede5]/15 px-1.5 py-0.2 text-[9px] font-extrabold uppercase tracking-wider text-[#7dede5]">
+                            <span className="whitespace-nowrap rounded-full bg-[#7dede5]/15 px-1.5 py-0.2 text-[9px] font-extrabold uppercase tracking-wider text-[#7dede5]">
                               Nouveau
                             </span>
                           )}
                           {d.is_review_bot && (
                             <span
                               title={d.review_bot_reason || "Passage détecté d'un store (review / datacenter)"}
-                              className="inline-flex items-center gap-1 rounded border border-violet-400/35 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-bold text-violet-200"
+                              className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-violet-400/35 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-bold text-violet-200"
                             >
                               🤖 Review {d.review_bot_vendor || "Store"}
                             </span>
@@ -3775,7 +3775,7 @@ export default function AdminPage() {
                           {trialResetSuspectMap.has(d.id) && (
                             <span
                               title={trialResetSuspectMap.get(d.id)?.reason}
-                              className="inline-flex items-center gap-1 rounded border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-200"
+                              className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-200"
                             >
                               ⚠️ Reset essai ×{trialResetSuspectMap.get(d.id)?.count}
                             </span>
@@ -3809,13 +3809,13 @@ export default function AdminPage() {
                           </div>
                         )}
                       </td>
-                      <td className="py-3 pr-4">
+                      <td className="whitespace-nowrap py-3 pr-4">
                         <div className="flex items-center gap-1.5">
                           <span className="font-semibold uppercase text-[#c5d9e8]">
                             {/vega/i.test(d.app_version || "") ? "VEGA OS" : d.platform}
                           </span>
                           {d.app_version && (
-                            <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-[#7dede5]">
+                            <span className="whitespace-nowrap rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-[#7dede5]">
                               v{d.app_version}
                             </span>
                           )}
@@ -3824,7 +3824,7 @@ export default function AdminPage() {
                           <div className="mt-0.5 text-[11px] text-[#8e9bb5]">{d.device_model}</div>
                         )}
                       </td>
-                      <td className="py-3 pr-4">
+                      <td className="whitespace-nowrap py-3 pr-4">
                         {d.country_code || d.city ? (
                           <div className="flex items-center gap-1.5 text-[#c5d9e8]">
                             <CountryFlag code={d.country_code} />
@@ -3836,18 +3836,18 @@ export default function AdminPage() {
                           <span className="text-[11px] text-[#8e9bb5]">En attente de reconnexion</span>
                         )}
                       </td>
-                      <td className="py-3 pr-4">
+                      <td className="whitespace-nowrap py-3 pr-4">
                         {(() => {
                           const src = formatDeviceSources(d);
                           const diag = getDeviceBehaviorDiagnostic(d);
                           return (
                             <>
-                              <div className="flex flex-wrap items-center gap-1.5">
+                              <div className="flex items-center gap-1.5">
                                 <span className="text-[#c5d9e8]">{formatRelativeSeen(d.last_seen_at)}</span>
                                 {diag?.label && (
                                   <span
                                     title={diag.title}
-                                    className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold tracking-tight ${diag.tone}`}
+                                    className={`whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[9px] font-bold tracking-tight ${diag.tone}`}
                                   >
                                     {diag.label}
                                   </span>
@@ -3883,13 +3883,13 @@ export default function AdminPage() {
                           }
                         />
                       </td>
-                      <td className="py-3 pr-4 text-[#c5d9e8]">
+                      <td className="whitespace-nowrap py-3 pr-4 text-[#c5d9e8]">
                         {d.effective_status === "active_lifetime"
                           ? "À vie"
                           : formatDateFr(d.license_expires_at || d.trial_ends_at)}
                       </td>
-                      <td className="py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="inline-flex flex-wrap justify-end gap-1.5">
+                      <td className="whitespace-nowrap py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="inline-flex flex-nowrap justify-end gap-1.5">
                           <button
                             type="button"
                             disabled={busy}
@@ -3899,7 +3899,7 @@ export default function AdminPage() {
                                 `${d.mac_address} activé 1 An`
                               )
                             }
-                            className="rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50"
+                            className="whitespace-nowrap rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50"
                           >
                             +1 An
                           </button>
@@ -3912,7 +3912,7 @@ export default function AdminPage() {
                                 `${d.mac_address} activé À vie`
                               )
                             }
-                            className="rounded-lg bg-[#7dede5]/15 px-2 py-1 text-[11px] font-semibold text-[#7dede5] hover:bg-[#7dede5]/25 disabled:opacity-50"
+                            className="whitespace-nowrap rounded-lg bg-[#7dede5]/15 px-2 py-1 text-[11px] font-semibold text-[#7dede5] hover:bg-[#7dede5]/25 disabled:opacity-50"
                           >
                             À Vie
                           </button>
@@ -3925,7 +3925,7 @@ export default function AdminPage() {
                                 `Essai prolongé de 30 jours`
                               )
                             }
-                            className="rounded-lg bg-sky-500/15 px-2 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-50"
+                            className="whitespace-nowrap rounded-lg bg-sky-500/15 px-2 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-50"
                           >
                             +30j essai
                           </button>
@@ -3946,7 +3946,7 @@ export default function AdminPage() {
                                 isBanned ? "Appareil débanni" : "Appareil banni"
                               );
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 px-2 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25 disabled:opacity-50"
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-rose-500/15 px-2 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25 disabled:opacity-50"
                           >
                             <Ban className="h-3 w-3" />
                             {d.effective_status === "banned" ? "Débannir" : "Bannir"}

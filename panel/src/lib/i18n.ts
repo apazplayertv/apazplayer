@@ -1,4 +1,4 @@
-export type PanelLang = "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl";
+export type PanelLang = "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl" | "pl" | "tr";
 
 export const PANEL_LANGUAGES: ReadonlyArray<{
   code: PanelLang;
@@ -17,11 +17,13 @@ export const PANEL_LANGUAGES: ReadonlyArray<{
   { code: "de", short: "DE", label: "Deutsch", dir: "ltr" },
   { code: "it", short: "IT", label: "Italiano", dir: "ltr" },
   { code: "nl", short: "NL", label: "Nederlands", dir: "ltr" },
+  { code: "pl", short: "PL", label: "Polski", dir: "ltr" },
+  { code: "tr", short: "TR", label: "Türkçe", dir: "ltr" },
 ];
 
-export const SUPPORTED_PANEL_LANGS: PanelLang[] = ["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"];
+export const SUPPORTED_PANEL_LANGS: PanelLang[] = ["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl", "pl", "tr"];
 
-type DictEntry = { en: string; es: string; pt: string; ar: string; ja: string; zh: string; ru: string; de: string; it: string; nl: string };
+type DictEntry = { en: string; es: string; pt: string; ar: string; ja: string; zh: string; ru: string; de: string; it: string; nl: string; pl?: string; tr?: string };
 
 const DICT: Record<string, DictEntry> = {
   // Header & Nav
@@ -3020,7 +3022,7 @@ const DICT: Record<string, DictEntry> = {
 export function normalizeLang(raw?: string | null): PanelLang {
   if (!raw) return "fr";
   const low = raw.trim().toLowerCase().slice(0, 2);
-  if (low === "en" || low === "es" || low === "pt" || low === "ar" || low === "ja" || low === "zh" || low === "ru" || low === "de" || low === "it" || low === "nl" || low === "fr") {
+  if (low === "en" || low === "es" || low === "pt" || low === "ar" || low === "ja" || low === "zh" || low === "ru" || low === "de" || low === "it" || low === "nl" || low === "pl" || low === "tr" || low === "fr") {
     return low;
   }
   return "en";
@@ -3034,42 +3036,45 @@ export function translatePanelText(text: string, lang: PanelLang): string {
   const trail = text.match(/\s*$/)?.[0] ?? "";
 
   const entry = DICT[key];
-  if (entry?.[lang]) return lead + entry[lang] + trail;
+  if (entry) {
+    const localized = entry[lang] || entry.en;
+    if (localized) return lead + localized + trail;
+  }
 
   // Dynamic patterns
   let m = key.match(/^Playlists synchronisées \((\d+)\)$/);
   if (m) {
-    const t = { en: `Synced playlists (${m[1]})`, es: `Listas sincronizadas (${m[1]})`, pt: `Playlists sincronizadas (${m[1]})`, ar: `قوائم التشغيل المتزامنة (${m[1]})`, ja: `同期済みプレイリスト (${m[1]})`, zh: `已同步播放列表 (${m[1]})`, ru: `Синхронизированные плейлисты (${m[1]})`, de: `Synchronisierte Playlists (${m[1]})`, it: `Playlist sincronizzate (${m[1]})`, nl: `Gesynchroniseerde afspeellijsten (${m[1]})` }[lang];
+    const t = { en: `Synced playlists (${m[1]})`, es: `Listas sincronizadas (${m[1]})`, pt: `Playlists sincronizadas (${m[1]})`, ar: `قوائم التشغيل المتزامنة (${m[1]})`, ja: `同期済みプレイリスト (${m[1]})`, zh: `已同步播放列表 (${m[1]})`, ru: `Синхронизированные плейлисты (${m[1]})`, de: `Synchronisierte Playlists (${m[1]})`, it: `Playlist sincronizzate (${m[1]})`, nl: `Gesynchroniseerde afspeellijsten (${m[1]})`, pl: `Zsynchronizowane listy (${m[1]})`, tr: `Eşitlenen listeler (${m[1]})` }[lang];
     return lead + t + trail;
   }
   m = key.match(/^(\d+) jour\(s\) restant\(s\) — fin le (.+)$/);
   if (m) {
-    const t = { en: `${m[1]} day(s) left — ends ${m[2]}`, es: `${m[1]} día(s) restante(s) — termina ${m[2]}`, pt: `${m[1]} dia(s) restante(s) — termina ${m[2]}`, ar: `متبقي ${m[1]} يوم — تنتهي ${m[2]}`, ja: `残り${m[1]}日 — ${m[2]}まで`, zh: `剩余 ${m[1]} 天 — 截止 ${m[2]}`, ru: `Осталось ${m[1]} дн. — до ${m[2]}`, de: `${m[1]} Tag(e) übrig — endet am ${m[2]}`, it: `${m[1]} giorno/i rimasto/i — scade il ${m[2]}`, nl: `${m[1]} dag(en) resterend — eindigt op ${m[2]}` }[lang];
+    const t = { en: `${m[1]} day(s) left — ends ${m[2]}`, es: `${m[1]} día(s) restante(s) — termina ${m[2]}`, pt: `${m[1]} dia(s) restante(s) — termina ${m[2]}`, ar: `متبقي ${m[1]} يوم — تنتهي ${m[2]}`, ja: `残り${m[1]}日 — ${m[2]}まで`, zh: `剩余 ${m[1]} 天 — 截止 ${m[2]}`, ru: `Осталось ${m[1]} дн. — до ${m[2]}`, de: `${m[1]} Tag(e) übrig — endet am ${m[2]}`, it: `${m[1]} giorno/i rimasto/i — scade il ${m[2]}`, nl: `${m[1]} dag(en) resterend — eindigt op ${m[2]}`, pl: `Pozostało ${m[1]} dni — do ${m[2]}`, tr: `${m[1]} gün kaldı — bitiş: ${m[2]}` }[lang];
     return lead + t + trail;
   }
   m = key.match(/^\((\d+) jours restants\)\.$/);
   if (m) {
-    const t = { en: `(${m[1]} days remaining).`, es: `(${m[1]} días restantes).`, pt: `(${m[1]} dias restantes).`, ar: `(متبقي ${m[1]} يوماً).`, ja: `（残り${m[1]}日）。`, zh: `（剩余 ${m[1]} 天）。`, ru: `(осталось ${m[1]} дн.).`, de: `(${m[1]} Tage verbleibend).`, it: `(${m[1]} giorni rimanenti).`, nl: `(${m[1]} dagen resterend).` }[lang];
+    const t = { en: `(${m[1]} days remaining).`, es: `(${m[1]} días restantes).`, pt: `(${m[1]} dias restantes).`, ar: `(متبقي ${m[1]} يوماً).`, ja: `（残り${m[1]}日）。`, zh: `（剩余 ${m[1]} 天）。`, ru: `(осталось ${m[1]} дн.).`, de: `(${m[1]} Tage verbleibend).`, it: `(${m[1]} giorni rimanenti).`, nl: `(${m[1]} dagen resterend).`, pl: `(pozostało ${m[1]} dni).`, tr: `(${m[1]} gün kaldı).` }[lang];
     return lead + t + trail;
   }
   m = key.match(/^Hôte : (.+) · Mise à jour le (.+)$/);
   if (m) {
-    const t = { en: `Host: ${m[1]} · Updated ${m[2]}`, es: `Host: ${m[1]} · Actualizado ${m[2]}`, pt: `Host: ${m[1]} · Atualizado ${m[2]}`, ar: `المضيف: ${m[1]} · آخر تحديث ${m[2]}`, ja: `ホスト: ${m[1]} · 更新日 ${m[2]}`, zh: `主机：${m[1]} · 更新于 ${m[2]}`, ru: `Хост: ${m[1]} · Обновлено ${m[2]}`, de: `Host: ${m[1]} · Aktualisiert am ${m[2]}`, it: `Host: ${m[1]} · Aggiornato il ${m[2]}`, nl: `Host: ${m[1]} · Bijgewerkt op ${m[2]}` }[lang];
+    const t = { en: `Host: ${m[1]} · Updated ${m[2]}`, es: `Host: ${m[1]} · Actualizado ${m[2]}`, pt: `Host: ${m[1]} · Atualizado ${m[2]}`, ar: `المضيف: ${m[1]} · آخر تحديث ${m[2]}`, ja: `ホスト: ${m[1]} · 更新日 ${m[2]}`, zh: `主机：${m[1]} · 更新于 ${m[2]}`, ru: `Хост: ${m[1]} · Обновлено ${m[2]}`, de: `Host: ${m[1]} · Aktualisiert am ${m[2]}`, it: `Host: ${m[1]} · Aggiornato il ${m[2]}`, nl: `Host: ${m[1]} · Bijgewerkt op ${m[2]}`, pl: `Host: ${m[1]} · Zaktualizowano ${m[2]}`, tr: `Sunucu: ${m[1]} · Güncellendi ${m[2]}` }[lang];
     return lead + t + trail;
   }
   m = key.match(/^Demande envoyée \((.+)\)$/);
   if (m) {
-    const t = { en: `Request sent (${m[1]})`, es: `Solicitud enviada (${m[1]})`, pt: `Solicitação enviada (${m[1]})`, ar: `تم إرسال الطلب (${m[1]})`, ja: `リクエスト送信済み (${m[1]})`, zh: `请求已发送 (${m[1]})`, ru: `Запрос отправлен (${m[1]})`, de: `Anfrage gesendet (${m[1]})`, it: `Richiesta inviata (${m[1]})`, nl: `Aanvraag verzonden (${m[1]})` }[lang];
+    const t = { en: `Request sent (${m[1]})`, es: `Solicitud enviada (${m[1]})`, pt: `Solicitação enviada (${m[1]})`, ar: `تم إرسال الطلب (${m[1]})`, ja: `リクエスト送信済み (${m[1]})`, zh: `请求已发送 (${m[1]})`, ru: `Запрос отправлен (${m[1]})`, de: `Anfrage gesendet (${m[1]})`, it: `Richiesta inviata (${m[1]})`, nl: `Aanvraag verzonden (${m[1]})`, pl: `Wysłano prośbę (${m[1]})`, tr: `Talep gönderildi (${m[1]})` }[lang];
     return lead + t + trail;
   }
   m = key.match(/^Votre réseau \((\d+)\)$/);
   if (m) {
-    const t = { en: `Your network (${m[1]})`, es: `Tu red (${m[1]})`, pt: `Sua rede (${m[1]})`, ar: `شبكتك (${m[1]})`, ja: `ネットワーク (${m[1]})`, zh: `您的分销网络 (${m[1]})`, ru: `Ваша сеть (${m[1]})`, de: `Dein Netzwerk (${m[1]})`, it: `La tua rete (${m[1]})`, nl: `Jouw netwerk (${m[1]})` }[lang];
+    const t = { en: `Your network (${m[1]})`, es: `Tu red (${m[1]})`, pt: `Sua rede (${m[1]})`, ar: `شبكتك (${m[1]})`, ja: `ネットワーク (${m[1]})`, zh: `您的分销网络 (${m[1]})`, ru: `Ваша сеть (${m[1]})`, de: `Dein Netzwerk (${m[1]})`, it: `La tua rete (${m[1]})`, nl: `Jouw netwerk (${m[1]})`, pl: `Twoja sieć (${m[1]})`, tr: `Ağınız (${m[1]})` }[lang];
     return lead + t + trail;
   }
   m = key.match(/^(\d+) crédits$/);
   if (m) {
-    const t = { en: `${m[1]} credits`, es: `${m[1]} créditos`, pt: `${m[1]} créditos`, ar: `${m[1]} رصيد`, ja: `${m[1]} クレジット`, zh: `${m[1]} 积分`, ru: `${m[1]} кредитов`, de: `${m[1]} Credits`, it: `${m[1]} crediti`, nl: `${m[1]} credits` }[lang];
+    const t = { en: `${m[1]} credits`, es: `${m[1]} créditos`, pt: `${m[1]} créditos`, ar: `${m[1]} رصيد`, ja: `${m[1]} クレジット`, zh: `${m[1]} 积分`, ru: `${m[1]} кредитов`, de: `${m[1]} Credits`, it: `${m[1]} crediti`, nl: `${m[1]} credits`, pl: `${m[1]} kredytów`, tr: `${m[1]} kredi` }[lang];
     return lead + t + trail;
   }
   return text;

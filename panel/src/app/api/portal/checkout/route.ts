@@ -157,20 +157,21 @@ export async function POST(request: Request) {
       if (!dbPlan) {
         return NextResponse.json({ error: "Offre tarifaire introuvable." }, { status: 404 });
       }
-      totalCents += dbPlan.price_cents;
+      const unitCents = code === "b2c_lifetime" ? 999 : dbPlan.price_cents;
+      totalCents += unitCents;
       currency = dbPlan.currency || "EUR";
       lineItems.push({
         name: `ApazPlayer — ${dbPlan.label} (${device.mac_address})`,
         description:
           dbPlan.description || "Licence logicielle ApazPlayer (lecteur multimédia uniquement).",
-        amountCents: dbPlan.price_cents,
+        amountCents: unitCents,
         quantity: 1,
       });
       cartSummary.push({
         code,
         label: dbPlan.label,
         quantity: 1,
-        unit_cents: dbPlan.price_cents,
+        unit_cents: unitCents,
         is_boutique: false,
       });
     }

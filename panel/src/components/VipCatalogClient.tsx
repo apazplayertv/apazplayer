@@ -25,7 +25,7 @@ import {
   type CartEntry,
 } from "@/components/PortalCartDrawer";
 import { VipCatalogueModal } from "@/components/VipCatalogueModal";
-import { VipCatalogueInline } from "@/components/VipCatalogueInline";
+import { VipCatalogueSpotlightTeaser } from "@/components/VipCatalogueSpotlightTeaser";
 import { VipActivationTab } from "@/components/VipActivationTab";
 import { VipChristmasSnow } from "@/components/VipChristmasSnow";
 import { VipMfaModal } from "@/components/VipMfaModal";
@@ -253,6 +253,40 @@ const UI: Record<
     errWrongCode: "Onjuiste code.",
     errNetwork: "Netwerkfout. Probeer het opnieuw.",
   },
+  pl: {
+    privateBadge: "Prywatny dostęp członkowski",
+    lockTitle: "Strefa Członkowska ApazPlayer",
+    lockSubtitle:
+      "Wpisz swój osobisty kod członkowski (APZ-XXXXXX), widoczny w Ustawieniach aplikacji ApazPlayer.",
+    passwordPlaceholder: "Twój kod członkowski (APZ-XXXXXX)",
+    unlockBtn: "Wejdź do mojej strefy",
+    unlocking: "Logowanie…",
+    lockBtn: "Zablokuj",
+    backPortal: "Portal Klienta",
+    homeTab: "Start",
+    activationTab: "Aktywacja",
+    messagesTab: "Wiadomości",
+    errInvalidCode: "Nieprawidłowy lub wygasły kod.",
+    errWrongCode: "Błędny kod.",
+    errNetwork: "Błąd sieci. Spróbuj ponownie.",
+  },
+  tr: {
+    privateBadge: "Özel Üyelik Erişimi",
+    lockTitle: "ApazPlayer Üye Alanı",
+    lockSubtitle:
+      "ApazPlayer uygulamanızın Ayarlar bölümünde görünen kişisel Üye Kodunuzu (APZ-XXXXXX) girin.",
+    passwordPlaceholder: "Üye Kodunuz (APZ-XXXXXX)",
+    unlockBtn: "Alanıma gir",
+    unlocking: "Giriş yapılıyor…",
+    lockBtn: "Kilitle",
+    backPortal: "Müşteri Portalı",
+    homeTab: "Ana Sayfa",
+    activationTab: "Aktivasyon",
+    messagesTab: "Mesajlar",
+    errInvalidCode: "Geçersiz veya süresi dolmuş kod.",
+    errWrongCode: "Hatalı kod.",
+    errNetwork: "Ağ hatası. Tekrar deneyin.",
+  },
 };
 
 export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps) {
@@ -291,6 +325,28 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
   const [openAiSignal, setOpenAiSignal] = useState(0);
   const [vipIntroMode, setVipIntroMode] = useState(false);
   const hasAutoScrolledToVipPassRef = useRef(false);
+  const [headerHidden, setHeaderHidden] = useState(false);
+  const lastScrollYRef = useRef(0);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY || 0;
+      const last = lastScrollYRef.current;
+      const delta = y - last;
+      if (y <= 24) {
+        setHeaderHidden(false);
+      } else if (y > 40 && delta > 6) {
+        setHeaderHidden(true);
+      } else if (delta < -6) {
+        setHeaderHidden(false);
+      }
+      if (Math.abs(delta) >= 6 || y <= 24) {
+        lastScrollYRef.current = y;
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const [activationVoucherDraft, setActivationVoucherDraft] = useState<string | null>(null);
   const [externalVoucherOpenSignal, setExternalVoucherOpenSignal] = useState(0);
   const [messageDraft, setMessageDraft] = useState<{ subject: string; body: string } | null>(null);
@@ -503,7 +559,14 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
         isLicense: false,
       });
     }
+    setCatalogueOpen(false);
     setCartOpen(true);
+    trackVipEvent({
+      event_name: "cart_open",
+      category: "commerce",
+      label: pack.code,
+      metadata: { source: "catalogue" },
+    });
   }
 
   // Track active session duration & page views on /vip
@@ -968,7 +1031,13 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
   return (
     <div data-no-i18n className="min-h-screen pb-24">
       <VipChristmasSnow />
-      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#02050d]/85 backdrop-blur-2xl">
+      <header
+        className={`sticky top-0 z-40 border-b border-white/[0.08] bg-[#02050d]/85 backdrop-blur-2xl transition-[opacity,transform] duration-300 ease-out will-change-[opacity,transform] ${
+          headerHidden
+            ? "pointer-events-none -translate-y-full opacity-0"
+            : "translate-y-0 opacity-100"
+        }`}
+      >
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3 sm:gap-3 sm:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <Link
@@ -1216,14 +1285,10 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
             }}
           />
           {canShowVipPasses && (
-            <div className="mt-5 scroll-mt-8">
-              <VipCatalogueInline
+            <div id="vip-messages-catalogue" className="mt-5 scroll-mt-8">
+              <VipCatalogueSpotlightTeaser
                 lang={lang}
-                countryCode={memberMe?.visitor_country || memberMe?.device?.country_code || null}
-                cartItems={cartItems}
-                eligibleForFree1yLicense={eligibleForFree1yLicense}
-                onOrderPack={handleOrderFromCatalogue}
-                onOpenFullscreen={(packCode) => handleOpenCatalogue(packCode)}
+                onOpen={() => handleOpenCatalogue("b2c_home_10")}
               />
             </div>
           )}
@@ -1271,6 +1336,7 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
         stripeEnabled={true}
         paypalEnabled={false}
         eligibleForFree1yLicense={eligibleForFree1yLicense}
+        hidePill={catalogueOpen}
         countryCode={memberMe?.visitor_country || memberMe?.device?.country_code || null}
         initialContact={{
           name: memberMe?.contact?.name || "",

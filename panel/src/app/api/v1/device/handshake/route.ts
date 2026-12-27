@@ -48,7 +48,7 @@ const HandshakeSchema = z.object({
     ])
     .default("unknown"),
   app_version: z.string().max(32).default(""),
-  lang: z.enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"]).optional(),
+  lang: z.enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl", "pl", "tr"]).optional(),
   reason: z.enum(["startup", "refresh", "sources"]).optional(),
   local_sources_count: z.number().int().min(0).max(500).optional(),
   local_xtream_count: z.number().int().min(0).max(500).optional(),

@@ -1084,6 +1084,45 @@ html[data-admin-particles="off"] .apaz-portal-canvas {
   animation: apazChatSpark 2.5s ease-in-out 1.6s infinite;
 }
 
+/* ── Home Catalogue Spotlight Teaser (Loupe / Projecteur) ── */
+@keyframes vipSpotlightMaskDrift {
+  0% {
+    -webkit-mask-image: radial-gradient(circle 118px at 22% 48%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.65) 42%, rgba(0, 0, 0, 0) 100%);
+    mask-image: radial-gradient(circle 118px at 22% 48%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.65) 42%, rgba(0, 0, 0, 0) 100%);
+  }
+  50% {
+    -webkit-mask-image: radial-gradient(circle 118px at 78% 42%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.65) 42%, rgba(0, 0, 0, 0) 100%);
+    mask-image: radial-gradient(circle 118px at 78% 42%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.65) 42%, rgba(0, 0, 0, 0) 100%);
+  }
+  100% {
+    -webkit-mask-image: radial-gradient(circle 118px at 22% 48%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.65) 42%, rgba(0, 0, 0, 0) 100%);
+    mask-image: radial-gradient(circle 118px at 22% 48%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.65) 42%, rgba(0, 0, 0, 0) 100%);
+  }
+}
+
+@keyframes vipSpotlightGlowDrift {
+  0% {
+    background: radial-gradient(circle 145px at 22% 48%, rgba(255, 255, 255, 0.13) 0%, rgba(125, 237, 229, 0.08) 40%, transparent 72%);
+  }
+  50% {
+    background: radial-gradient(circle 145px at 78% 42%, rgba(255, 255, 255, 0.13) 0%, rgba(125, 237, 229, 0.08) 40%, transparent 72%);
+  }
+  100% {
+    background: radial-gradient(circle 145px at 22% 48%, rgba(255, 255, 255, 0.13) 0%, rgba(125, 237, 229, 0.08) 40%, transparent 72%);
+  }
+}
+
+.vip-spotlight-auto {
+  -webkit-mask-image: radial-gradient(circle 118px at 50% 45%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.65) 42%, rgba(0, 0, 0, 0) 100%);
+  mask-image: radial-gradient(circle 118px at 50% 45%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.65) 42%, rgba(0, 0, 0, 0) 100%);
+  animation: vipSpotlightMaskDrift 9.5s ease-in-out infinite;
+}
+
+.vip-spotlight-glow-auto {
+  background: radial-gradient(circle 145px at 50% 45%, rgba(255, 255, 255, 0.12) 0%, rgba(125, 237, 229, 0.07) 40%, transparent 72%);
+  animation: vipSpotlightGlowDrift 9.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bonus-shimmer::after, .bonus-glow, .bonus-pop, .bonus-spark, .bonus-loadbar,
   .voucher-glow, .cta-sweep::after,
@@ -1101,7 +1140,8 @@ html[data-admin-particles="off"] .apaz-portal-canvas {
   .apaz-loader-halo, .apaz-loader-ring, .apaz-loader-ring-2,
   .apaz-loader-bar, .apaz-loader-trail,
   .apaz-chat-bird-flight, .apaz-chat-wing, .apaz-chat-trail-sweep,
-  .apaz-chat-spark-1, .apaz-chat-spark-2, .apaz-chat-spark-3 {
+  .apaz-chat-spark-1, .apaz-chat-spark-2, .apaz-chat-spark-3,
+  .vip-spotlight-auto, .vip-spotlight-glow-auto {
     animation: none;
   }
   .apaz-chat-bird-flight {

@@ -335,7 +335,7 @@ export default function HomePage() {
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-lg font-semibold tracking-tight text-white">Licence À Vie</h3>
                   <span className="rounded-full bg-[#7dede5]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#7dede5]">
-                    Le plus populaire · -38%
+                    Le plus populaire
                   </span>
                 </div>
                 <div className="mt-4 flex items-baseline gap-2">

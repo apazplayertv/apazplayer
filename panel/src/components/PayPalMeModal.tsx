@@ -235,6 +235,44 @@ const PAYPAL_MODAL_COPY: Record<
     success: (a, h) =>
       `PayPal-betaling (${a}) gerapporteerd! Ons team controleert de ontvangst op paypal.me/${h} en zal je account binnenkort activeren.`,
   },
+  pl: {
+    close: "Zamknij",
+    subtitle:
+      "Zapłać bezpośrednio przez nasz oficjalny link PayPal, a następnie potwierdź poniżej, aby aktywować dostęp.",
+    step1: "1. Skopiuj swój numer referencyjny (wklej w notatce PayPal)",
+    copy: "Kopiuj",
+    copied: "Skopiowano!",
+    step2: (a) => `2. Wyślij ${a} przez PayPal`,
+    openBtn: (h, a) => `Otwórz paypal.me/${h} (${a})`,
+    step3: "3. Potwierdź po wysłaniu płatności",
+    emailPh: "Twój e-mail PayPal lub nazwa konta (zalecane)",
+    notePh: "ID transakcji PayPal lub notatka (opcjonalne)",
+    submit: "Zakończyłem płatność PayPal",
+    submitting: "Wysyłanie…",
+    errGeneric: "Nie udało się zapisać płatności.",
+    errNetwork: "Błąd sieci. Spróbuj ponownie.",
+    success: (a, h) =>
+      `Płatność PayPal (${a}) zgłoszona! Nasz zespół sprawdzi wpływ na paypal.me/${h} i wkrótce aktywuje Twoje konto.`,
+  },
+  tr: {
+    close: "Kapat",
+    subtitle:
+      "Resmi PayPal bağlantımız üzerinden doğrudan ödeme yapın ve erişiminizi etkinleştirmek için aşağıdan onaylayın.",
+    step1: "1. Referansınızı kopyalayın (PayPal notuna yapıştırın)",
+    copy: "Kopyala",
+    copied: "Kopyalandı!",
+    step2: (a) => `2. PayPal ile ${a} gönderin`,
+    openBtn: (h, a) => `paypal.me/${h} aç (${a})`,
+    step3: "3. Ödeme gönderildiğinde onaylayın",
+    emailPh: "PayPal e-postanız veya hesap adınız (önerilir)",
+    notePh: "PayPal işlem kimliği veya not (isteğe bağlı)",
+    submit: "PayPal ödemesini tamamladım",
+    submitting: "Gönderiliyor…",
+    errGeneric: "Ödemeniz kaydedilemedi.",
+    errNetwork: "Ağ hatası. Lütfen tekrar deneyin.",
+    success: (a, h) =>
+      `PayPal ödemesi (${a}) bildirildi! Ekibimiz paypal.me/${h} üzerinde ödemeyi kontrol edip hesabınızı yakında etkinleştirecektir.`,
+  },
 };
 
 export interface PayPalMeSession {

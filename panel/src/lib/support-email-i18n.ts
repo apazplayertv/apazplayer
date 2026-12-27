@@ -111,6 +111,22 @@ export const TICKET_REPLY_COPY: Record<MailLocale, TicketReplyEmailCopy> = {
     outro: "Je kunt direct op deze e-mail reageren of het gesprek voortzetten op https://panel.apazplayer.com.",
     ctaLabel: "Open ApazPlayer Panel",
   },
+  pl: {
+    subjectPrefix: "Nowa odpowiedź",
+    badgePrefix: "Odpowiedź wsparcia",
+    greeting: "Cześć,",
+    intro: (c) => `Nasz zespół wsparcia ApazPlayer właśnie odpowiedział na Twoje zgłoszenie ${c}:`,
+    outro: "Możesz odpowiedzieć bezpośrednio na tę wiadomość lub kontynuować rozmowę na https://panel.apazplayer.com.",
+    ctaLabel: "Otwórz Panel ApazPlayer",
+  },
+  tr: {
+    subjectPrefix: "Yeni yanıt",
+    badgePrefix: "Destek Yanıtı",
+    greeting: "Merhaba,",
+    intro: (c) => `ApazPlayer Destek ekibimiz ${c} numaralı talebinize yanıt verdi:`,
+    outro: "Bu e-postayı doğrudan yanıtlayabilir veya görüşmeye https://panel.apazplayer.com adresinden devam edebilirsiniz.",
+    ctaLabel: "ApazPlayer Panelini Aç",
+  },
 };
 
 type TicketStatusKey = "open" | "in_progress" | "resolved";
@@ -171,6 +187,16 @@ const STATUS_META: Record<MailLocale, Record<TicketStatusKey, Omit<TicketStatusE
     in_progress: { label: "In behandeling", subjectPrefix: "In behandeling genomen", headline: "In behandeling genomen", bodyLine: "Goed nieuws: ons supportteam behandelt je verzoek momenteel. We komen snel bij je terug." },
     resolved: { label: "Opgelost", subjectPrefix: "Verzoek opgelost", headline: "Verzoek opgelost", bodyLine: "Je verzoek is gemarkeerd als \"Opgelost\". Heb je nog vragen, reageer dan op deze e-mail of heropen je ticket via https://panel.apazplayer.com." },
   },
+  pl: {
+    open: { label: "Otwarte", subjectPrefix: "Zgłoszenie ponownie otwarte", headline: "Zgłoszenie ponownie otwarte", bodyLine: "Twoje zgłoszenie ma ponownie status „Otwarte” i jest monitorowane przez nasz zespół." },
+    in_progress: { label: "W trakcie", subjectPrefix: "W trakcie realizacji", headline: "W trakcie realizacji", bodyLine: "Dobra wiadomość: nasz zespół wsparcia zajmuje się obecnie Twoją sprawą. Wkrótce wrócimy z odpowiedzią." },
+    resolved: { label: "Rozwiązane", subjectPrefix: "Sprawa rozwiązana", headline: "Sprawa rozwiązana", bodyLine: "Twoje zgłoszenie zostało oznaczone jako „Rozwiązane”. Jeśli masz kolejne pytania, odpowiedz na tę wiadomość lub otwórz je ponownie na https://panel.apazplayer.com." },
+  },
+  tr: {
+    open: { label: "Açık", subjectPrefix: "Talep yeniden açıldı", headline: "Talep yeniden açıldı", bodyLine: "Talebiniz yeniden «Açık» durumuna alındı ve ekibimiz tarafından takip ediliyor." },
+    in_progress: { label: "İşlemde", subjectPrefix: "İnceleniyor", headline: "İnceleniyor", bodyLine: "Güzel haber: destek ekibimiz şu anda talebinizle ilgileniyor. Kısa süre içinde size dönüş yapacağız." },
+    resolved: { label: "Çözüldü", subjectPrefix: "Talep çözüldü", headline: "Talep çözüldü", bodyLine: "Talebiniz «Çözüldü» olarak işaretlendi. Başka sorularınız varsa bu e-postayı yanıtlayabilir veya https://panel.apazplayer.com adresinden yeniden açabilirsiniz." },
+  },
 };
 
 const STATUS_TEMPLATE_LINES: Record<
@@ -223,6 +249,14 @@ const STATUS_TEMPLATE_LINES: Record<
   nl: {
     updatedLine: (c, s) => `Update voor je ticket ${c} ("${s}"):`,
     statusLine: (l) => `Nieuwe status: ${l}`,
+  },
+  pl: {
+    updatedLine: (c, s) => `Aktualizacja zgłoszenia ${c} („${s}”):`,
+    statusLine: (l) => `Nowy status: ${l}`,
+  },
+  tr: {
+    updatedLine: (c, s) => `${c} («${s}») numaralı talebinizle ilgili güncelleme:`,
+    statusLine: (l) => `Yeni durum: ${l}`,
   },
 };
 
@@ -322,6 +356,22 @@ export const TICKET_CREATED_COPY: Record<MailLocale, TicketCreatedEmailCopy> = {
     body: (c, s) =>
       `Hallo,\n\nbedankt voor je bericht!\nJe supportverzoek is geregistreerd onder referentie ${c} ("${s}").\n\nOns team bekijkt je bericht en reageert zo snel mogelijk.\nJe kunt het gesprek volgen via de supportknop op https://panel.apazplayer.com of direct op deze e-mail reageren om extra details toe te voegen.\n\nBedankt voor je vertrouwen,`,
     ctaLabel: "Open Klantenportaal",
+  },
+  pl: {
+    subject: (c) => `[${c}] Otrzymaliśmy Twoje zgłoszenie — Wsparcie ApazPlayer`,
+    badge: (c) => `Zgłoszenie · ${c}`,
+    headline: "Otrzymaliśmy Twoje zgłoszenie",
+    body: (c, s) =>
+      `Cześć,\n\ndziękujemy za kontakt!\nTwoje zgłoszenie zostało zarejestrowane pod numerem ${c} („${s}”).\n\nNasz zespół analizuje wiadomość i odpowie najszybciej, jak to możliwe.\nMożesz śledzić rozmowę na https://panel.apazplayer.com lub odpowiedzieć bezpośrednio na tę wiadomość.\n\nDziękujemy za zaufanie,`,
+    ctaLabel: "Otwórz Portal Klienta",
+  },
+  tr: {
+    subject: (c) => `[${c}] Talebiniz bize ulaştı — ApazPlayer Destek`,
+    badge: (c) => `Destek Talebi · ${c}`,
+    headline: "Talebiniz bize ulaştı",
+    body: (c, s) =>
+      `Merhaba,\n\nbizimle iletişime geçtiğiniz için teşekkür ederiz!\nDestek talebiniz ${c} («${s}») referansıyla kaydedildi.\n\nEkibimiz mesajınızı inceliyor ve en kısa sürede dönüş yapacaktır.\nGörüşmeyi https://panel.apazplayer.com adresinden takip edebilir veya ek detaylar için bu e-postayı doğrudan yanıtlayabilirsiniz.\n\nGüveniniz için teşekkür ederiz,`,
+    ctaLabel: "Müşteri Portalını Aç",
   },
 };
 

@@ -181,7 +181,7 @@ function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-export type MailLocale = "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl";
+export type MailLocale = "fr" | "en" | "es" | "pt" | "ar" | "ja" | "zh" | "ru" | "de" | "it" | "nl" | "pl" | "tr";
 
 const MAIL_CHROME: Record<
   MailLocale,
@@ -358,6 +358,36 @@ const MAIL_CHROME: Record<
       "Website: https://apazplayer.com",
       "Portaal: https://panel.apazplayer.com",
       "E-mail: support@apazplayer.com",
+    ].join("\n"),
+  },
+  pl: {
+    tagline: "Dodaj skrzydeł swojej rozrywce.",
+    officialBadge: "Oficjalne wsparcie",
+    teamLabel: "Zespół wsparcia",
+    disclaimer: "ApazPlayer jest wyłącznie odtwarzaczem multimedialnym. Nie dostarcza kanałów ani treści.",
+    dir: "ltr",
+    plainSig: [
+      "",
+      "--",
+      "Zespół wsparcia ApazPlayer",
+      "Strona: https://apazplayer.com",
+      "Portal: https://panel.apazplayer.com",
+      "E-mail: support@apazplayer.com",
+    ].join("\n"),
+  },
+  tr: {
+    tagline: "Eğlencenize kanat verin.",
+    officialBadge: "Resmi Destek",
+    teamLabel: "Destek Ekibi",
+    disclaimer: "ApazPlayer yalnızca bir yazılım medya oynatıcısıdır. Hiçbir kanal veya içerik sağlanmaz.",
+    dir: "ltr",
+    plainSig: [
+      "",
+      "--",
+      "ApazPlayer Destek Ekibi",
+      "Web sitesi: https://apazplayer.com",
+      "Portal: https://panel.apazplayer.com",
+      "E-posta: support@apazplayer.com",
     ].join("\n"),
   },
 };

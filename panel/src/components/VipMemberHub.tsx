@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -41,7 +42,7 @@ import {
 } from "lucide-react";
 import type { PanelLang } from "@/lib/i18n";
 import { trackVipEvent } from "@/lib/vip-analytics";
-import { normalizePlaylistUrl } from "@/lib/playlist-url";
+import { classifyPlaylistUrlHint, normalizePlaylistUrl, type PlaylistUrlHint } from "@/lib/playlist-url";
 import {
   MessageAttachmentsView,
   PendingAttachmentsStrip,
@@ -73,6 +74,8 @@ import type { BonusState } from "@/components/VipBonusBubble";
 import { VipFreeYearCard } from "@/components/VipFreeYearCard";
 import { VipSyncPlaylistBanner } from "@/components/VipSyncPlaylistBanner";
 import { VipPassPodiumCarousel } from "@/components/VipPassPodiumCarousel";
+import { VipCatalogueSpotlightTeaser } from "@/components/VipCatalogueSpotlightTeaser";
+import { AppDownloadsSection } from "@/components/AppDownloadsSection";
 import { isChristmasSeason } from "@/components/VipChristmasSnow";
 import type { ExternalVoucherState } from "@/lib/vip-external-voucher";
 import { VipAvatarBadge, VipBoutiqueGate } from "@/components/VipBoutiqueGate";
@@ -970,6 +973,134 @@ const HUB_COPY: Record<
     statusProgress: "In behandeling",
     statusResolved: "Opgelost"
   },
+  pl: {
+    heroBadge: "PRYWATNA STREFA CZŁONKOWSKA · APAZPLAYER",
+    welcomeTitle: "Witamy w Twojej Strefie Członkowskiej",
+    welcomeSub:
+      "Twoje osobiste centrum: sprawdzaj status urządzenia, zarządzaj listami i kontaktuj się z naszym zespołem wsparcia.",
+    memberCodeLabel: "Kod członkowski",
+    macLabel: "Adres MAC",
+    licenseLabel: "Licencja aplikacji",
+    playlistsLabel: "Listy odtwarzania",
+    statusLifetime: "Licencja dożywotnia",
+    status1y: "Licencja 1 rok",
+    statusTrial: "Okres próbny",
+    statusExpired: "Wygasła",
+    playlistsActive: "aktywne",
+    playlistsNone: "Jeszcze nie dodano",
+    shopBtn: "Narzędzia członka",
+    msgQuickBtn: "Wyślij wiadomość do zespołu",
+    unreadBanner: "Nasz zespół odpowiedział na Twoją wiadomość!",
+    unreadBtn: "Przeczytaj odpowiedź",
+    universesTitle: "Możliwości Twojego odtwarzacza",
+    universesSub: "Korzystaj z własnych list M3U / Xtream w 4K HDR na wszystkich ekranach.",
+    uSportsTitle: "Płynne odtwarzanie 4K",
+    uSportsSub: "Sprzętowe dekodowanie transmisji na żywo",
+    uCinemaTitle: "Kino i 4K HDR",
+    uCinemaSub: "Obsługa wielu ścieżek audio i napisów",
+    uSeriesTitle: "Organizacja seriali",
+    uSeriesSub: "Grupowanie sezonów, wznawianie i ulubione",
+    uFamilyTitle: "Kontrola rodzicielska",
+    uFamilySub: "Ochrona PIN i zarządzanie wieloma ekranami",
+    platformsStripLabel: "Zgodność z wieloma ekranami",
+    servicesTitle: "Twoje narzędzia i usługi",
+    msgCardTitle: "Wiadomości bezpośrednie",
+    msgCardSub: "Pytanie o konfigurację, listy lub licencję? Napisz bezpośrednio do naszego zespołu 7/7.",
+    msgCardBtn: "Otwórz wiadomości",
+    portalCardTitle: "Portal list i licencji",
+    portalCardSub: "Dodaj lub zaktualizuj listy M3U / Xtream w 20 sekund.",
+    portalCardBtn: "Otwórz mój portal",
+    updateCardTitle: "Najnowsza wersja ApazPlayer",
+    updateCardSub: "Pobierz najnowszą wersję na Windows, Android TV, PlayStation 5 lub Smart TV.",
+    updateCardBtn: "Zobacz pobieranie",
+    guideTitle: "Szybki start w 3 krokach",
+    step1Title: "1. Aplikacja połączona",
+    step1Desc: "Twoje urządzenie jest rozpoznane i powiązane z kodem członkowskim.",
+    step2Title: "2. Twoje listy M3U / Xtream",
+    step2DescEmpty: "Nie wykryto listy: dodaj link M3U lub konto Xtream w Portalu.",
+    step2DescReady: "Lista aktywna na urządzeniu — wszystko gotowe do oglądania w 4K.",
+    step3Title: "3. Priorytetowe wsparcie",
+    step3Desc: "Potrzebujesz pomocy z instalacją lub licencją? Napisz w Wiadomościach.",
+    inboxTitle: "Wiadomości ApazPlayer",
+    inboxSub: "Rozmawiaj bezpośrednio z zespołem. Wiadomości są powiązane z Twoim urządzeniem.",
+    newMsgBtn: "Nowa wiadomość",
+    noThreads: "Brak rozmów. Kliknij „Nowa wiadomość”, aby napisać do zespołu!",
+    subjectPlaceholder: "Temat (np. Pomoc w konfiguracji, licencja, urządzenie…)",
+    emailPlaceholder: "Twój e-mail (opcjonalnie, do powiadomień)",
+    messagePlaceholder: "Napisz wiadomość…",
+    replyPlaceholder: "Napisz odpowiedź…",
+    sendBtn: "Wyślij",
+    sending: "Wysyłanie…",
+    teamName: "Zespół ApazPlayer",
+    youLabel: "Ty",
+    statusOpen: "Otwarte",
+    statusProgress: "W trakcie",
+    statusResolved: "Rozwiązane"
+  },
+  tr: {
+    heroBadge: "ÖZEL ÜYE ALANI · APAZPLAYER",
+    welcomeTitle: "Üye Alanınıza Hoş Geldiniz",
+    welcomeSub:
+      "Kişisel merkeziniz: cihaz durumunuzu kontrol edin, listelerinizi yönetin ve destek ekibimizle doğrudan iletişime geçin.",
+    memberCodeLabel: "Üye kodu",
+    macLabel: "MAC Adresi",
+    licenseLabel: "Uygulama lisansı",
+    playlistsLabel: "Oynatma listeleri",
+    statusLifetime: "Ömür boyu lisans",
+    status1y: "1 Yıllık lisans",
+    statusTrial: "Ücretsiz deneme",
+    statusExpired: "Süresi doldu",
+    playlistsActive: "aktif",
+    playlistsNone: "Henüz eklenmedi",
+    shopBtn: "Üye araçları",
+    msgQuickBtn: "Ekibimize mesaj gönder",
+    unreadBanner: "Ekibimiz mesajınızı yanıtladı!",
+    unreadBtn: "Yanıtı oku",
+    universesTitle: "Oynatıcınızın özellikleri",
+    universesSub: "Kendi M3U / Xtream listelerinizi tüm ekranlarınızda 4K HDR izleyin.",
+    uSportsTitle: "Akıcı 4K oynatma",
+    uSportsSub: "Canlı yayınlar için donanım hızlandırmalı kod çözme",
+    uCinemaTitle: "Sinema ve 4K HDR",
+    uCinemaSub: "Çoklu ses ve altyazı desteği",
+    uSeriesTitle: "Dizi düzenleme",
+    uSeriesSub: "Sezon gruplama, kaldığın yerden devam ve favoriler",
+    uFamilyTitle: "Ebeveyn denetimi",
+    uFamilySub: "PIN koruması ve çoklu ekran yönetimi",
+    platformsStripLabel: "Çoklu ekran uyumluluğu",
+    servicesTitle: "Üye araçlarınız ve hizmetleriniz",
+    msgCardTitle: "Doğrudan mesajlar",
+    msgCardSub: "Kurulum, liste veya lisans hakkında sorunuz mu var? Ekibimize 7/7 yazın.",
+    msgCardBtn: "Mesajları aç",
+    portalCardTitle: "Listeler ve lisans portalı",
+    portalCardSub: "M3U / Xtream listelerinizi 20 saniyede ekleyin veya güncelleyin.",
+    portalCardBtn: "Portalımı aç",
+    updateCardTitle: "En son ApazPlayer sürümü",
+    updateCardSub: "Windows, Android TV, PlayStation 5 veya Smart TV için en son sürümü indirin.",
+    updateCardBtn: "İndirmeleri gör",
+    guideTitle: "3 adımda hızlı başlangıç",
+    step1Title: "1. Uygulama bağlı",
+    step1Desc: "Cihazınız tanındı ve kişisel Üye Kodunuza bağlandı.",
+    step2Title: "2. M3U / Xtream listeleriniz",
+    step2DescEmpty: "Liste bulunamadı: Portalda M3U bağlantınızı veya Xtream hesabınızı ekleyin.",
+    step2DescReady: "Liste cihazınızda aktif — 4K izlemeye hazırsınız.",
+    step3Title: "3. Öncelikli destek",
+    step3Desc: "Kurulum veya lisans için yardım mı gerekiyor? Mesajlardan bize yazın.",
+    inboxTitle: "ApazPlayer Doğrudan Mesajlar",
+    inboxSub: "Destek ekibimizle doğrudan sohbet edin. Mesajlar cihazınıza otomatik bağlanır.",
+    newMsgBtn: "Yeni mesaj",
+    noThreads: "Henüz sohbet yok. Ekibimize ulaşmak için “Yeni mesaj”a tıklayın!",
+    subjectPlaceholder: "Konu (ör. Kurulum yardımı, lisans, cihaz…)",
+    emailPlaceholder: "E-postanız (isteğe bağlı, yanıt bildirimleri için)",
+    messagePlaceholder: "Mesajınızı buraya yazın…",
+    replyPlaceholder: "Bir yanıt yazın…",
+    sendBtn: "Gönder",
+    sending: "Gönderiliyor…",
+    teamName: "ApazPlayer Ekibi",
+    youLabel: "Siz",
+    statusOpen: "Açık",
+    statusProgress: "İşlemde",
+    statusResolved: "Çözüldü"
+  },
 };
 
 function formatTimeShort(iso: string): string {
@@ -997,6 +1128,90 @@ interface VipPlaylistItem {
   username?: string;
   updated_at?: string;
 }
+
+const URL_HINT_LABELS: Record<
+  PanelLang,
+  Record<Exclude<PlaylistUrlHint, "empty" | "ok">, string>
+> = {
+  fr: {
+    invalid: "Lien http(s):// invalide",
+    shortener: "Lien raccourci déconseillé",
+    local: "Adresse locale inaccessible",
+    non_iptv: "Source non compatible IPTV",
+  },
+  en: {
+    invalid: "Invalid http(s):// URL",
+    shortener: "Shortened link not recommended",
+    local: "Local address unreachable",
+    non_iptv: "Not an IPTV playlist",
+  },
+  es: {
+    invalid: "Enlace http(s):// inválido",
+    shortener: "Enlace acortado no recomendado",
+    local: "Dirección local inaccesible",
+    non_iptv: "No compatible con IPTV",
+  },
+  pt: {
+    invalid: "Link http(s):// inválido",
+    shortener: "Link encurtado não recomendado",
+    local: "Endereço local inacessível",
+    non_iptv: "Não compatível com IPTV",
+  },
+  ar: {
+    invalid: "رابط http(s):// غير صالح",
+    shortener: "الرابط المختصر غير موصى به",
+    local: "عنوان محلي غير متاح",
+    non_iptv: "مصدر غير متوافق مع IPTV",
+  },
+  ja: {
+    invalid: "無効な http(s):// URL",
+    shortener: "短縮URLは非推奨です",
+    local: "ローカルアドレスは接続不可",
+    non_iptv: "IPTV非対応のリンクです",
+  },
+  zh: {
+    invalid: "无效的 http(s):// 链接",
+    shortener: "不建议使用短链接",
+    local: "无法访问本地地址",
+    non_iptv: "非兼容的 IPTV 源",
+  },
+  ru: {
+    invalid: "Некорректная ссылка http(s)://",
+    shortener: "Короткие ссылки не рекомендуются",
+    local: "Локальный адрес недоступен",
+    non_iptv: "Несовместимый с IPTV источник",
+  },
+  de: {
+    invalid: "Ungültige http(s):// URL",
+    shortener: "Kurzlink nicht empfohlen",
+    local: "Lokale Adresse nicht erreichbar",
+    non_iptv: "Nicht IPTV-kompatibel",
+  },
+  it: {
+    invalid: "Link http(s):// non valido",
+    shortener: "Link abbreviato sconsigliato",
+    local: "Indirizzo locale non raggiungibile",
+    non_iptv: "Non compatibile con IPTV",
+  },
+  nl: {
+    invalid: "Ongeldige http(s):// URL",
+    shortener: "Verkorte link niet aanbevolen",
+    local: "Lokaal adres niet bereikbaar",
+    non_iptv: "Niet compatibel met IPTV",
+  },
+  pl: {
+    invalid: "Nieprawidłowy adres http(s)://",
+    shortener: "Skrócony link nie jest zalecany",
+    local: "Adres lokalny niedostępny",
+    non_iptv: "Niekompatybilne z IPTV",
+  },
+  tr: {
+    invalid: "Geçersiz http(s):// URL",
+    shortener: "Kısaltılmış bağlantı önerilmez",
+    local: "Yerel adrese erişilemiyor",
+    non_iptv: "IPTV ile uyumlu değil",
+  },
+};
 
 const PLAYLIST_COPY: Record<
   PanelLang,
@@ -1452,6 +1667,80 @@ const PLAYLIST_COPY: Record<
     deletedOk: "Afspeellijst verwijderd.",
     errorGeneric: "Er is iets misgegaan. Controleer je gegevens.",
   },
+  pl: {
+    title: "Moje listy",
+    subtitle: "Dodawaj, edytuj lub usuwaj listy M3U / Xtream — automatyczna synchronizacja z urządzeniem.",
+    addBtn: "Dodaj listę",
+    emptyTitle: "Brak list",
+    emptySub: "Dodaj swój link M3U lub Xtream, aby zsynchronizować aplikację.",
+    localBadge: "Lokalna · Urządzenie",
+    localCardTitle: (n) => `${n} lokalnych list aktywnych na urządzeniu`,
+    localCardSub: "Dodane bezpośrednio w aplikacji ApazPlayer. Tutaj możesz też dodać listy z chmury.",
+    typeXtream: "Xtream Codes",
+    typeM3u: "Link M3U",
+    nameLabel: "Nazwa listy",
+    namePlaceholder: "np. Salon 4K, Sport…",
+    urlLabel: "Pełny adres URL M3U",
+    urlPlaceholder: "http://server.com/get.php?username=...",
+    serverLabel: "URL serwera",
+    serverPlaceholder: "http://server.com:8080",
+    userLabel: "Nazwa użytkownika",
+    passLabel: "Hasło",
+    passKeepPlaceholder: "Zostaw puste, aby zachować obecne hasło",
+    pinLabel: "PIN rodzicielski (opcjonalnie)",
+    pinPlaceholder: "4 do 6 cyfr",
+    saveAdd: "Zapisz listę",
+    saveEdit: "Zaktualizuj listę",
+    saving: "Zapisywanie…",
+    cancel: "Anuluj",
+    editBtn: "Edytuj",
+    deleteBtn: "Usuń",
+    confirmDelete: "Potwierdzić?",
+    lockedBadge: "Chroniona",
+    pinBadge: "PIN",
+    syncHint: "Synchronizacja automatyczna przy kolejnym uruchomieniu lub odświeżeniu ApazPlayer.",
+    addedOk: "Lista dodana i zsynchronizowana z urządzeniem.",
+    updatedOk: "Lista zaktualizowana.",
+    deletedOk: "Lista usunięta.",
+    errorGeneric: "Coś poszło nie tak. Sprawdź wprowadzone dane.",
+  },
+  tr: {
+    title: "Listelerim",
+    subtitle: "M3U / Xtream listelerinizi ekleyin, düzenleyin veya silin — cihazınızla otomatik eşitlenir.",
+    addBtn: "Liste ekle",
+    emptyTitle: "Henüz liste yok",
+    emptySub: "Uygulamayı eşitlemek için M3U veya Xtream bağlantınızı ekleyin.",
+    localBadge: "Yerel · Cihaz",
+    localCardTitle: (n) => `Cihazınızda ${n} yerel liste aktif`,
+    localCardSub: "Doğrudan ApazPlayer uygulamasında eklendi. Buradan bulut listeleri de ekleyebilirsiniz.",
+    typeXtream: "Xtream Codes",
+    typeM3u: "M3U bağlantısı",
+    nameLabel: "Liste adı",
+    namePlaceholder: "ör. Salon 4K, Spor…",
+    urlLabel: "Tam M3U URL'si",
+    urlPlaceholder: "http://server.com/get.php?username=...",
+    serverLabel: "Sunucu URL'si",
+    serverPlaceholder: "http://server.com:8080",
+    userLabel: "Kullanıcı adı",
+    passLabel: "Şifre",
+    passKeepPlaceholder: "Mevcut şifreyi korumak için boş bırakın",
+    pinLabel: "Ebeveyn PIN'i (isteğe bağlı)",
+    pinPlaceholder: "4 ila 6 rakam",
+    saveAdd: "Listeyi kaydet",
+    saveEdit: "Listeyi güncelle",
+    saving: "Kaydediliyor…",
+    cancel: "İptal",
+    editBtn: "Düzenle",
+    deleteBtn: "Sil",
+    confirmDelete: "Onayla?",
+    lockedBadge: "Korumalı",
+    pinBadge: "PIN",
+    syncHint: "ApazPlayer bir sonraki açılışında veya yenilendiğinde otomatik eşitlenir.",
+    addedOk: "Liste eklendi ve cihazınızla eşitlendi.",
+    updatedOk: "Liste güncellendi.",
+    deletedOk: "Liste silindi.",
+    errorGeneric: "Bir sorun oluştu. Bilgilerinizi kontrol edin.",
+  },
 };
 
 function MemberPlaylistsSection({
@@ -1596,6 +1885,24 @@ function MemberPlaylistsSection({
           playlist_not_found: "Плейлист не найден.",
           device_not_found: "К этому коду участника не привязано устройство ApazPlayer.",
           auth_required: "Сессия истекла. Войдите снова.",
+        },
+        pl: {
+          invalid_playlist_input:
+            "Nieprawidłowe dane listy. Sprawdź adres URL (http:// lub https://) i wymagane pola.",
+          xtream_password_required: "Wymagane jest hasło Xtream.",
+          reseller_locked: "Ta lista jest zablokowana przez partnera.",
+          playlist_not_found: "Nie znaleziono listy.",
+          device_not_found: "Brak urządzenia ApazPlayer powiązanego z tym kodem.",
+          auth_required: "Sesja wygasła. Zaloguj się ponownie.",
+        },
+        tr: {
+          invalid_playlist_input:
+            "Geçersiz liste bilgileri. Lütfen URL'yi (http:// veya https://) ve zorunlu alanları kontrol edin.",
+          xtream_password_required: "Xtream şifresi gerekli.",
+          reseller_locked: "Bu liste bayiniz tarafından kilitlenmiştir.",
+          playlist_not_found: "Liste bulunamadı.",
+          device_not_found: "Bu üye koduna bağlı ApazPlayer cihazı yok.",
+          auth_required: "Oturum süresi doldu. Lütfen tekrar giriş yapın.",
         },
       };
       const localized = (map[lang] || map.en)[c];
@@ -2601,82 +2908,143 @@ function MemberPlaylistsSection({
               />
             </div>
 
-            {type === "m3u" ? (
-              <div className="col-span-2">
-                <label className="block text-[11px] font-medium text-[#8e9bb5]">{p.urlLabel}</label>
-                <input
-                  type="text"
-                  inputMode="url"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  required={!editingId}
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  placeholder={editingId ? p.passKeepPlaceholder : p.urlPlaceholder}
-                  className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
-                />
-              </div>
-            ) : (
-              <>
+            {type === "m3u" ? (() => {
+              const urlHint = classifyPlaylistUrlHint(url);
+              const warn =
+                urlHint === "invalid" ||
+                urlHint === "shortener" ||
+                urlHint === "local" ||
+                urlHint === "non_iptv";
+              const hintText = warn ? URL_HINT_LABELS[lang]?.[urlHint] || URL_HINT_LABELS.en[urlHint] : "";
+              return (
                 <div className="col-span-2">
-                  <label className="block text-[11px] font-medium text-[#8e9bb5]">
-                    {p.serverLabel}
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="url"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    required
-                    value={server}
-                    onChange={(e) => setServer(e.target.value)}
-                    placeholder={p.serverPlaceholder}
-                    className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
-                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-[11px] font-medium text-[#8e9bb5]">{p.urlLabel}</label>
+                    <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] text-[#6d7c98]">
+                      http(s):// · .m3u
+                    </span>
+                  </div>
+                  <div className="relative mt-1.5">
+                    <input
+                      type="text"
+                      inputMode="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      required={!editingId}
+                      value={url}
+                      onChange={(e) => setUrl(e.target.value)}
+                      placeholder={editingId ? p.passKeepPlaceholder : p.urlPlaceholder}
+                      className={`w-full rounded-xl border bg-white/[0.03] py-2.5 pl-3.5 pr-9 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:bg-white/[0.05] ${
+                        warn
+                          ? "border-amber-400/45 focus:border-amber-400/70"
+                          : urlHint === "ok"
+                            ? "border-emerald-400/35 focus:border-emerald-400/60"
+                            : "border-white/[0.1] focus:border-cyan-300/45"
+                      }`}
+                    />
+                    {urlHint === "ok" && (
+                      <Check
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-emerald-400/85"
+                      />
+                    )}
+                    {warn && (
+                      <AlertCircle
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-amber-400/90"
+                      />
+                    )}
+                  </div>
+                  {warn && (
+                    <p className="mt-1 text-[10px] text-amber-300/85">{hintText}</p>
+                  )}
                 </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-[#8e9bb5]">
-                    {p.userLabel}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-[#8e9bb5]">
-                    {p.passLabel}
-                  </label>
-                  <input
-                    type="password"
-                    required={!editingId}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={editingId ? p.passKeepPlaceholder : "••••••••"}
-                    className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
-                  />
-                </div>
-              </>
-            )}
+              );
+            })() : (() => {
+              const serverHint = classifyPlaylistUrlHint(server);
+              const warn =
+                serverHint === "invalid" ||
+                serverHint === "shortener" ||
+                serverHint === "local" ||
+                serverHint === "non_iptv";
+              const hintText = warn ? URL_HINT_LABELS[lang]?.[serverHint] || URL_HINT_LABELS.en[serverHint] : "";
+              return (
+                <>
+                  <div className="col-span-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-[11px] font-medium text-[#8e9bb5]">
+                        {p.serverLabel}
+                      </label>
+                      <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] text-[#6d7c98]">
+                        http://host:port
+                      </span>
+                    </div>
+                    <div className="relative mt-1.5">
+                      <input
+                        type="text"
+                        inputMode="url"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        required
+                        value={server}
+                        onChange={(e) => setServer(e.target.value)}
+                        placeholder={p.serverPlaceholder}
+                        className={`w-full rounded-xl border bg-white/[0.03] py-2.5 pl-3.5 pr-9 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:bg-white/[0.05] ${
+                          warn
+                            ? "border-amber-400/45 focus:border-amber-400/70"
+                            : serverHint === "ok"
+                              ? "border-emerald-400/35 focus:border-emerald-400/60"
+                              : "border-white/[0.1] focus:border-cyan-300/45"
+                        }`}
+                      />
+                      {serverHint === "ok" && (
+                        <Check
+                          aria-hidden="true"
+                          className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-emerald-400/85"
+                        />
+                      )}
+                      {warn && (
+                        <AlertCircle
+                          aria-hidden="true"
+                          className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-amber-400/90"
+                        />
+                      )}
+                    </div>
+                    {warn && (
+                      <p className="mt-1 text-[10px] text-amber-300/85">{hintText}</p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#8e9bb5]">
+                      {p.userLabel}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#8e9bb5]">
+                      {p.passLabel}
+                    </label>
+                    <input
+                      type="password"
+                      required={!editingId}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={editingId ? p.passKeepPlaceholder : "••••••••"}
+                      className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
+                    />
+                  </div>
+                </>
+              );
+            })()}
 
-            <div className="col-span-2">
-              <label className="block text-[11px] font-medium text-[#8e9bb5]">{p.pinLabel}</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="\d{4,6}"
-                maxLength={6}
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                placeholder={p.pinPlaceholder}
-                className="mt-1.5 w-full max-w-[170px] rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
-              />
-            </div>
           </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -3052,6 +3420,36 @@ const CONTACT_CARD_COPY: Record<
     errRequired: "Voer alsjeblieft minimaal een e-mailadres of een telefoonnummer in.",
     errGeneric: "Je contactgegevens konden op dit moment niet worden opgeslagen.",
   },
+  pl: {
+    badge: "PRIORYTETOWE WSPARCIE I AKTUALIZACJE",
+    title: "Bądź na bieżąco dla swojego urządzenia",
+    subtitle: "Zostaw e-mail (i opcjonalnie imię lub WhatsApp), aby otrzymywać bonusy, aktualizacje i szybką pomoc.",
+    emailPh: "Twój e-mail (zalecane)",
+    namePh: "Imię / Nazwisko (opcjonalnie)",
+    phonePh: "WhatsApp / Telefon (opcjonalnie)",
+    saveBtn: "Zapisz",
+    saving: "Zapisywanie…",
+    laterBtn: "Później",
+    privacy: "Wykorzystywane wyłącznie do wsparcia i obsługi urządzenia — zero spamu.",
+    savedOk: "Dziękujemy! Twoje dane kontaktowe zostały zapisane.",
+    errRequired: "Podaj przynajmniej adres e-mail lub numer telefonu.",
+    errGeneric: "Nie można teraz zapisać danych kontaktowych.",
+  },
+  tr: {
+    badge: "ÖNCELİKLİ DESTEK VE GÜNCELLEMELER",
+    title: "Cihazınız için bağlantıda kalın",
+    subtitle: "Üye avantajları, uygulama güncellemeleri ve hızlı destek için e-postanızı bırakın.",
+    emailPh: "E-posta adresiniz (önerilir)",
+    namePh: "Ad / Soyad (isteğe bağlı)",
+    phonePh: "WhatsApp / Telefon (isteğe bağlı)",
+    saveBtn: "Kaydet",
+    saving: "Kaydediliyor…",
+    laterBtn: "Daha sonra",
+    privacy: "Yalnızca destek ve cihazınız için kullanılır — spam yok.",
+    savedOk: "Teşekkürler! İletişim bilgileriniz kaydedildi.",
+    errRequired: "Lütfen en az bir e-posta veya telefon numarası girin.",
+    errGeneric: "İletişim bilgileriniz şu anda kaydedilemedi.",
+  },
 };
 
 function MemberContactCard({
@@ -3260,6 +3658,7 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeFeatDevices: string;
     licenseLifetimeFeatPlaylists: string;
     licenseLifetimeFeatCatalog: string;
+    licenseFeatCloudSync: string;
     licenseBonusNote: string;
     vipGateBadge: string;
     vipGateDesc: string;
@@ -3311,15 +3710,16 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yFeatCatalog: "Bonus membre & support prioritaire 7j/7",
     licenseLifetimeTitle: "Licence À Vie",
     licenseLifetimeBadge: "Recommandée",
-    licenseLifetimePromo: "-38% · Jusqu'au 31 déc.",
+    licenseLifetimePromo: "",
     licenseLifetimeGift: "1 mois Pass VIP offert",
-    licenseLifetimeGiftPerk: "Cadeau de Noël : 1 mois de Pass VIP offert",
+    licenseLifetimeGiftPerk: "Inclus : 1 mois de Pass VIP offert",
     licenseLifetimeDesc: (mac) =>
       `Lecteur activé à vie · Sans renouvellement.`,
     licenseLifetimeBtn: "Activer À Vie — 9,99 €",
     licenseLifetimeFeatDevices: "4 appareils inclus (cet appareil + 3 clés offertes)",
     licenseLifetimeFeatPlaylists: "Playlists illimitées + ajout local (Mode Privé)",
     licenseLifetimeFeatCatalog: "Bonus membre & support prioritaire 7j/7",
+    licenseFeatCloudSync: "Synchro cloud & reprise de lecture multi-écrans",
     licenseBonusNote:
       "Clés valables sur Windows, Android, Android TV et PS5 (bientôt LG, Samsung, Fire Stick).",
     vipGateBadge: "ACCÈS VIP",
@@ -3373,15 +3773,16 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yFeatCatalog: "Member bonus & priority 7/7 support",
     licenseLifetimeTitle: "Lifetime License",
     licenseLifetimeBadge: "Recommended",
-    licenseLifetimePromo: "-38% · Until Dec 31",
+    licenseLifetimePromo: "",
     licenseLifetimeGift: "1 free month VIP Pass",
-    licenseLifetimeGiftPerk: "Christmas gift: 1 free month of VIP Pass",
+    licenseLifetimeGiftPerk: "Included: 1 free month of VIP Pass",
     licenseLifetimeDesc: (mac) =>
       `Player active for life · No renewal.`,
     licenseLifetimeBtn: "Activate Lifetime — 9.99 €",
     licenseLifetimeFeatDevices: "4 devices included (this device + 3 free keys)",
     licenseLifetimeFeatPlaylists: "Unlimited playlists + local add (Private Mode)",
     licenseLifetimeFeatCatalog: "Member bonus & priority 7/7 support",
+    licenseFeatCloudSync: "Cloud sync & cross-device resume",
     licenseBonusNote:
       "Keys work on Windows, Android, Android TV and PS5 (soon LG, Samsung, Fire Stick).",
     vipGateBadge: "VIP ACCESS",
@@ -3435,15 +3836,16 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yFeatCatalog: "Bono de miembro y soporte prioritario 7/7",
     licenseLifetimeTitle: "Licencia De Por Vida",
     licenseLifetimeBadge: "Recomendada",
-    licenseLifetimePromo: "-38% · Hasta 31 dic.",
+    licenseLifetimePromo: "",
     licenseLifetimeGift: "1 mes Pase VIP gratis",
-    licenseLifetimeGiftPerk: "Regalo de Navidad: 1 mes de Pase VIP gratis",
+    licenseLifetimeGiftPerk: "Incluido: 1 mes de Pase VIP gratis",
     licenseLifetimeDesc: (mac) =>
       `Reproductor activo de por vida · Sin renovación.`,
     licenseLifetimeBtn: "Activar De Por Vida — 9,99 €",
     licenseLifetimeFeatDevices: "4 dispositivos incluidos (este dispositivo + 3 claves gratis)",
     licenseLifetimeFeatPlaylists: "Listas ilimitadas + añadido local (Modo Privado)",
     licenseLifetimeFeatCatalog: "Bono de miembro y soporte prioritario 7/7",
+    licenseFeatCloudSync: "Sincronización en la nube y reanudación multi-pantalla",
     licenseBonusNote:
       "Claves válidas en Windows, Android, Android TV y PS5 (pronto LG, Samsung, Fire Stick).",
     vipGateBadge: "ACCESO VIP",
@@ -3497,15 +3899,16 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yFeatCatalog: "Bônus de membro e suporte prioritário 7/7",
     licenseLifetimeTitle: "Licença Vitalícia",
     licenseLifetimeBadge: "Recomendada",
-    licenseLifetimePromo: "-38% · Até 31 dez.",
+    licenseLifetimePromo: "",
     licenseLifetimeGift: "1 mês Passe VIP grátis",
-    licenseLifetimeGiftPerk: "Presente de Natal: 1 mês de Passe VIP grátis",
+    licenseLifetimeGiftPerk: "Incluído: 1 mês de Passe VIP grátis",
     licenseLifetimeDesc: (mac) =>
       `Player ativo para sempre · Sem renovação.`,
     licenseLifetimeBtn: "Ativar Vitalícia — 9,99 €",
     licenseLifetimeFeatDevices: "4 dispositivos incluídos (este dispositivo + 3 chaves grátis)",
     licenseLifetimeFeatPlaylists: "Playlists ilimitadas + adição local (Modo Privado)",
     licenseLifetimeFeatCatalog: "Bônus de membro e suporte prioritário 7/7",
+    licenseFeatCloudSync: "Sincronização na nuvem e retomada multi-tela",
     licenseBonusNote:
       "Chaves válidas em Windows, Android, Android TV e PS5 (em breve LG, Samsung, Fire Stick).",
     vipGateBadge: "ACESSO VIP",
@@ -3559,15 +3962,16 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yFeatCatalog: "مكافأة العضو ودعم ذو أولوية 7/7",
     licenseLifetimeTitle: "ترخيص مدى الحياة",
     licenseLifetimeBadge: "موصى به",
-    licenseLifetimePromo: "خصم 38% · حتى 31 ديسمبر",
+    licenseLifetimePromo: "",
     licenseLifetimeGift: "شهر VIP مجاناً",
-    licenseLifetimeGiftPerk: "هدية الكريسماس: شهر مجاني من باقة VIP",
+    licenseLifetimeGiftPerk: "مشمول: شهر مجاني من باقة VIP",
     licenseLifetimeDesc: (mac) =>
       `مشغل مفعّل مدى الحياة · بدون تجديد.`,
     licenseLifetimeBtn: "تفعيل مدى الحياة — 9,99 €",
     licenseLifetimeFeatDevices: "4 أجهزة مشمولة (هذا الجهاز + 3 مفاتيح مجانية)",
     licenseLifetimeFeatPlaylists: "قوائم تشغيل غير محدودة + إضافة محلية (الوضع الخاص)",
     licenseLifetimeFeatCatalog: "مكافأة العضو ودعم ذو أولوية 7/7",
+    licenseFeatCloudSync: "مزامنة سحابية واستئناف التشغيل عبر الأجهزة",
     licenseBonusNote:
       "المفاتيح صالحة على Windows وAndroid وAndroid TV وPS5 (وقريباً LG وSamsung وFire Stick).",
     vipGateBadge: "وصول VIP",
@@ -3621,15 +4025,16 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yFeatCatalog: "メンバー特典・7/7 優先サポート",
     licenseLifetimeTitle: "永久ライセンス",
     licenseLifetimeBadge: "おすすめ",
-    licenseLifetimePromo: "38%オフ · 12月31日まで",
+    licenseLifetimePromo: "",
     licenseLifetimeGift: "VIPパス1ヶ月無料",
-    licenseLifetimeGiftPerk: "クリスマス特典：VIPパス1ヶ月分プレゼント",
+    licenseLifetimeGiftPerk: "特典：VIPパス1ヶ月分付き",
     licenseLifetimeDesc: (mac) =>
       `永久有効 · 更新不要`,
     licenseLifetimeBtn: "永久を有効化 — 9.99 €",
     licenseLifetimeFeatDevices: "4台対応（このデバイス + 無料キー3本）",
     licenseLifetimeFeatPlaylists: "無制限プレイリスト + ローカル追加（プライベートモード）",
     licenseLifetimeFeatCatalog: "メンバー特典・7/7 優先サポート",
+    licenseFeatCloudSync: "クラウド同期・複数端末での続き再生",
     licenseBonusNote:
       "キーはWindows・Android・Android TV・PS5対応（LG・Samsung・Fire Stick近日対応）。",
     vipGateBadge: "VIPアクセス",
@@ -3683,15 +4088,16 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yFeatCatalog: "会员福利与 7/7 优先支持",
     licenseLifetimeTitle: "终身许可证",
     licenseLifetimeBadge: "推荐",
-    licenseLifetimePromo: "立省 38% · 截止至 12 月 31 日",
+    licenseLifetimePromo: "",
     licenseLifetimeGift: "赠送 1 个月 VIP 通行证",
-    licenseLifetimeGiftPerk: "圣诞礼遇：免费赠送 1 个月 VIP 通行证",
+    licenseLifetimeGiftPerk: "包含：免费赠送 1 个月 VIP 通行证",
     licenseLifetimeDesc: (mac) =>
       `永久有效 · 无需续费`,
     licenseLifetimeBtn: "激活终身 — 9.99 €",
     licenseLifetimeFeatDevices: "包含 4 台设备（当前设备 + 3 个免费密钥）",
     licenseLifetimeFeatPlaylists: "无限播放列表 + 本地添加（隐私模式）",
     licenseLifetimeFeatCatalog: "会员福利与 7/7 优先支持",
+    licenseFeatCloudSync: "云端同步与多设备断点续播",
     licenseBonusNote:
       "密钥支持 Windows、Android、Android TV、PS5（即将支持 LG、Samsung、Fire Stick）。",
     vipGateBadge: "VIP 访问",
@@ -3743,15 +4149,16 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yFeatCatalog: "Бонус участника и приоритетная поддержка 7/7",
     licenseLifetimeTitle: "Пожизненная лицензия",
     licenseLifetimeBadge: "Рекомендуем",
-    licenseLifetimePromo: "-38% · До 31 дек.",
+    licenseLifetimePromo: "",
     licenseLifetimeGift: "1 месяц VIP-пасса в подарок",
-    licenseLifetimeGiftPerk: "Новогодний подарок: 1 месяц VIP-пасса бесплатно",
+    licenseLifetimeGiftPerk: "Включено: 1 месяц VIP-пасса бесплатно",
     licenseLifetimeDesc: (mac) =>
       `Активен навсегда · Без продлений.`,
     licenseLifetimeBtn: "Активировать навсегда — 9,99 €",
     licenseLifetimeFeatDevices: "4 устройства включено (это устройство + 3 бесплатных ключа)",
     licenseLifetimeFeatPlaylists: "Безлимитные плейлисты + локальное добавление (приватный режим)",
     licenseLifetimeFeatCatalog: "Бонус участника и приоритетная поддержка 7/7",
+    licenseFeatCloudSync: "Облачная синхронизация и продолжение на любом экране",
     licenseBonusNote:
       "Ключи для Windows, Android, Android TV и PS5 (скоро LG, Samsung, Fire Stick).",
     vipGateBadge: "ДОСТУП VIP",
@@ -3803,15 +4210,16 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yFeatCatalog: "Mitgliederbonus & Prioritäts-Support 7/7",
     licenseLifetimeTitle: "Lebenslange Lizenz",
     licenseLifetimeBadge: "Empfohlen",
-    licenseLifetimePromo: "-38% · Bis 31. Dezember",
+    licenseLifetimePromo: "",
     licenseLifetimeGift: "1 Monat VIP-Pass gratis",
-    licenseLifetimeGiftPerk: "Weihnachtsgeschenk: 1 Monat VIP-Pass inklusive",
+    licenseLifetimeGiftPerk: "Inklusive: 1 Monat VIP-Pass gratis",
     licenseLifetimeDesc: (mac) =>
       `Lebenslang aktiv · Ohne Verlängerung.`,
     licenseLifetimeBtn: "Aktiviere lebenslang — 9,99 €",
     licenseLifetimeFeatDevices: "4 Geräte inklusive (dieses Gerät + 3 Gratis-Schlüssel)",
     licenseLifetimeFeatPlaylists: "Unbegrenzte Playlists + lokal hinzufügen (Privatmodus)",
     licenseLifetimeFeatCatalog: "Mitgliederbonus & Prioritäts-Support 7/7",
+    licenseFeatCloudSync: "Cloud-Sync & geräteübergreifendes Weiterspielen",
     licenseBonusNote:
       "Schlüssel für Windows, Android, Android TV und PS5 (bald LG, Samsung, Fire Stick).",
     vipGateBadge: "VIP-ZUGANG",
@@ -3865,15 +4273,16 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yFeatCatalog: "Bonus membro e supporto prioritario 7/7",
     licenseLifetimeTitle: "Licenza a vita",
     licenseLifetimeBadge: "Consigliata",
-    licenseLifetimePromo: "-38% · Fino al 31 dicembre",
+    licenseLifetimePromo: "",
     licenseLifetimeGift: "1 mese Pass VIP omaggio",
-    licenseLifetimeGiftPerk: "Regalo di Natale: 1 mese di Pass VIP in omaggio",
+    licenseLifetimeGiftPerk: "Incluso: 1 mese di Pass VIP in omaggio",
     licenseLifetimeDesc: (mac) =>
       `Attivo a vita · Senza rinnovo.`,
     licenseLifetimeBtn: "Attiva a vita — 9,99 €",
     licenseLifetimeFeatDevices: "4 dispositivi inclusi (questo dispositivo + 3 chiavi omaggio)",
     licenseLifetimeFeatPlaylists: "Playlist illimitate + aggiunta locale (Modalità Privata)",
     licenseLifetimeFeatCatalog: "Bonus membro e supporto prioritario 7/7",
+    licenseFeatCloudSync: "Sincronizzazione cloud e ripresa multi-schermo",
     licenseBonusNote:
       "Chiavi per Windows, Android, Android TV e PS5 (presto LG, Samsung, Fire Stick).",
     vipGateBadge: "ACCESSO VIP",
@@ -3927,15 +4336,16 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yFeatCatalog: "Ledenbonus & prioritaire 7/7 ondersteuning",
     licenseLifetimeTitle: "Levenslange Licentie",
     licenseLifetimeBadge: "Aanbevolen",
-    licenseLifetimePromo: "-38% · Tot 31 dec.",
+    licenseLifetimePromo: "",
     licenseLifetimeGift: "1 maand VIP-pas cadeau",
-    licenseLifetimeGiftPerk: "Kerstcadeau: 1 maand VIP-pas gratis inbegrepen",
+    licenseLifetimeGiftPerk: "Inbegrepen: 1 maand VIP-pas gratis",
     licenseLifetimeDesc: (mac) =>
       `Levenslang actief · Zonder verlenging.`,
     licenseLifetimeBtn: "Activeer Levenslang — 9,99 €",
     licenseLifetimeFeatDevices: "4 apparaten inbegrepen (dit apparaat + 3 gratis sleutels)",
     licenseLifetimeFeatPlaylists: "Onbeperkte afspeellijsten + lokaal toevoegen (Privémodus)",
     licenseLifetimeFeatCatalog: "Ledenbonus & prioritaire 7/7 ondersteuning",
+    licenseFeatCloudSync: "Cloudsync & verderkijken op elk apparaat",
     licenseBonusNote:
       "Sleutels voor Windows, Android, Android TV en PS5 (binnenkort LG, Samsung, Fire Stick).",
     vipGateBadge: "VIP-TOEGANG",
@@ -3966,6 +4376,120 @@ const MEMBER_COMMERCE_COPY: Record<
     errSendMsg: "Fout bij het verzenden van het bericht.",
     errSendReply: "Kan het antwoord niet verzenden.",
     loading: "Laden…"
+  },
+  pl: {
+    heroBoutiqueBtn: "VIP Pass ↓",
+    heroActivateBtn: "Aktywuj moją licencję ↓",
+    copyMemberCodeTitle: "Kopiuj kod członkowski",
+    closeAria: "Zamknij",
+    trialDaysLeft: (d) => `${d} dni zostało`,
+    licensesHeading: "Licencje ApazPlayer",
+    licensesBadge: "Natychmiastowa automatyczna aktywacja",
+    licensePromoBanner: "Oferta specjalna do 31 grudnia",
+    licensesSub: (mac) => `Odblokuj odtwarzacz natychmiast na tym urządzeniu (${mac}) jednorazową płatnością bez automatycznego odnawiania.`,
+    license1yTitle: "Licencja 1 rok",
+    license1yBadge: "2 urządzenia",
+    license1yPromo: "-40% · Do 31 gru.",
+    license1yDesc: (mac) => `Aktywna przez 12 miesięcy · MAC: ${mac}.`,
+    license1yBtn: "Aktywuj 1 rok — 5,99 €",
+    license1yFeatDevices: "2 urządzenia w zestawie (to urządzenie + 1 darmowy klucz)",
+    license1yFeatPlaylists: "Nielimitowane listy + dodawanie lokalne (tryb prywatny)",
+    license1yFeatCatalog: "Bonusy członkowskie i priorytetowe wsparcie 7/7",
+    licenseLifetimeTitle: "Licencja dożywotnia",
+    licenseLifetimeBadge: "Polecana",
+    licenseLifetimePromo: "",
+    licenseLifetimeGift: "1 miesiąc VIP Pass gratis",
+    licenseLifetimeGiftPerk: "W zestawie: 1 miesiąc VIP Pass gratis",
+    licenseLifetimeDesc: () => `Aktywna na zawsze · Bez odnowień.`,
+    licenseLifetimeBtn: "Aktywuj dożywotnią — 9,99 €",
+    licenseLifetimeFeatDevices: "4 urządzenia w zestawie (to urządzenie + 3 darmowe klucze)",
+    licenseLifetimeFeatPlaylists: "Nielimitowane listy + dodawanie lokalne (tryb prywatny)",
+    licenseLifetimeFeatCatalog: "Bonusy członkowskie i priorytetowe wsparcie 7/7",
+    licenseFeatCloudSync: "Synchronizacja w chmurze i wznawianie na każdym urządzeniu",
+    licenseBonusNote: "Klucze działają na Windows, Android, Android TV i PS5 (wkrótce LG, Samsung, Fire Stick).",
+    vipGateBadge: "DOSTĘP VIP",
+    vipGateDesc: "Aktywuj licencję, aby zobaczyć pakiety VIP Pass.",
+    vipGateBtn: "Aktywuj licencję",
+    vipGateFreeMonthBadge: "DOSTĘP VIP",
+    vipGateFreeMonthDesc: "Aktywuj darmowy miesiąc, aby zobaczyć pakiety VIP Pass.",
+    vipGateFreeMonthBtn: "Aktywuj darmowy miesiąc",
+    oneTimePayment: "płatność jednorazowa",
+    redirecting: "Przekierowanie…",
+    boutiqueHeading: "Pomoc techniczna",
+    boutiqueBadge: "Potwierdzone z zespołem przed rejestracją",
+    boutiqueSub: "Dedykowane wsparcie techniczne (3, 6 lub 12 miesięcy).",
+    boutiqueCartBtn: (n) => `Koszyk (${n})`,
+    vouchersHeading: (n) => `Twoje numery referencyjne (${n})`,
+    vouchersSub: "Zachowaj ten numer do bezpośredniego kontaktu z naszym zespołem.",
+    voucherRedeemed: "Pomoc aktywna",
+    voucherPending: "Aktywne zgłoszenie · W trakcie realizacji",
+    copyBtn: "Kopiuj",
+    copiedBtn: "Skopiowano ✓",
+    inCartAddOne: (qty) => `W koszyku (${qty}) · +1`,
+    addToCartPrice: (price) => `Dodaj do koszyka — ${price}`,
+    viewBoutiqueCart: "Zobacz koszyk →",
+    errCheckout: "Nie udało się rozpocząć płatności.",
+    errNetwork: "Błąd sieci. Spróbuj ponownie.",
+    errSendMsg: "Błąd podczas wysyłania wiadomości.",
+    errSendReply: "Nie udało się wysłać odpowiedzi.",
+    loading: "Ładowanie…"
+  },
+  tr: {
+    heroBoutiqueBtn: "VIP Pass ↓",
+    heroActivateBtn: "Lisansımı etkinleştir ↓",
+    copyMemberCodeTitle: "Üye kodunu kopyala",
+    closeAria: "Kapat",
+    trialDaysLeft: (d) => `${d} gün kaldı`,
+    licensesHeading: "ApazPlayer Lisansları",
+    licensesBadge: "Anında otomatik aktivasyon",
+    licensePromoBanner: "31 Aralık'a kadar özel teklif",
+    licensesSub: (mac) => `Otomatik yenileme olmadan tek seferlik ödeme ile bu cihazda (${mac}) oynatıcının kilidini hemen açın.`,
+    license1yTitle: "1 Yıllık Lisans",
+    license1yBadge: "2 cihaz",
+    license1yPromo: "-%40 · 31 Ara'ya kadar",
+    license1yDesc: (mac) => `12 ay aktif · MAC: ${mac}.`,
+    license1yBtn: "1 Yıl Etkinleştir — 5,99 €",
+    license1yFeatDevices: "2 cihaz dahil (bu cihaz + 1 ücretsiz anahtar)",
+    license1yFeatPlaylists: "Sınırsız liste + yerel ekleme (Özel mod)",
+    license1yFeatCatalog: "Üye avantajları ve öncelikli 7/7 destek",
+    licenseLifetimeTitle: "Ömür Boyu Lisans",
+    licenseLifetimeBadge: "Önerilen",
+    licenseLifetimePromo: "",
+    licenseLifetimeGift: "1 ay VIP Pass hediye",
+    licenseLifetimeGiftPerk: "Dahil: 1 ay ücretsiz VIP Pass",
+    licenseLifetimeDesc: () => `Ömür boyu aktif · Yenileme yok.`,
+    licenseLifetimeBtn: "Ömür Boyu Etkinleştir — 9,99 €",
+    licenseLifetimeFeatDevices: "4 cihaz dahil (bu cihaz + 3 ücretsiz anahtar)",
+    licenseLifetimeFeatPlaylists: "Sınırsız liste + yerel ekleme (Özel mod)",
+    licenseLifetimeFeatCatalog: "Üye avantajları ve öncelikli 7/7 destek",
+    licenseFeatCloudSync: "Bulut eşitleme ve her cihazda kaldığın yerden devam",
+    licenseBonusNote: "Anahtarlar Windows, Android, Android TV ve PS5'te geçerlidir (yakında LG, Samsung, Fire Stick).",
+    vipGateBadge: "VIP ERİŞİMİ",
+    vipGateDesc: "VIP Pass'ları görmek için bir lisans etkinleştirin.",
+    vipGateBtn: "Lisans etkinleştir",
+    vipGateFreeMonthBadge: "VIP ERİŞİMİ",
+    vipGateFreeMonthDesc: "VIP Pass'ları görmek için ücretsiz ayınızı etkinleştirin.",
+    vipGateFreeMonthBtn: "Ücretsiz ayı etkinleştir",
+    oneTimePayment: "tek seferlik ödeme",
+    redirecting: "Yönlendiriliyor…",
+    boutiqueHeading: "Kullanıcı desteği",
+    boutiqueBadge: "Kayıt öncesi ekibimizle onaylanır",
+    boutiqueSub: "Özel teknik destek (3, 6 veya 12 ay).",
+    boutiqueCartBtn: (n) => `Sepet (${n})`,
+    vouchersHeading: (n) => `Destek referanslarınız (${n})`,
+    vouchersSub: "Ekibimizle doğrudan takip için bu referansı saklayın.",
+    voucherRedeemed: "Destek aktif",
+    voucherPending: "Aktif talep · Ekip takibi sürüyor",
+    copyBtn: "Kopyala",
+    copiedBtn: "Kopyalandı ✓",
+    inCartAddOne: (qty) => `Sepette (${qty}) · +1`,
+    addToCartPrice: (price) => `Sepete ekle — ${price}`,
+    viewBoutiqueCart: "Sepeti gör →",
+    errCheckout: "Ödeme başlatılamadı.",
+    errNetwork: "Ağ hatası. Lütfen tekrar deneyin.",
+    errSendMsg: "Mesaj gönderilirken hata oluştu.",
+    errSendReply: "Yanıt gönderilemedi.",
+    loading: "Yükleniyor…"
   },
 };
 
@@ -4092,6 +4616,26 @@ const LINK_CODE_COPY: Record<
     errInvalid: "Ongeldige of onbekende lidcode.",
     errNetwork: "Netwerkfout. Probeer het opnieuw.",
   },
+  pl: {
+    title: "Połącz swoje urządzenie",
+    subtitle: "Wpisz kod członkowski widoczny w ustawieniach aplikacji ApazPlayer.",
+    placeholder: "APZ-XXXXXX",
+    btn: "Połącz",
+    loading: "Łączenie…",
+    hint: "ApazPlayer → Ustawienia → Strefa Członkowska",
+    errInvalid: "Nieprawidłowy lub nieznany kod członkowski.",
+    errNetwork: "Błąd sieci. Spróbuj ponownie.",
+  },
+  tr: {
+    title: "Cihazınızı bağlayın",
+    subtitle: "ApazPlayer uygulamanızın ayarlarında gösterilen üye kodunu girin.",
+    placeholder: "APZ-XXXXXX",
+    btn: "Bağlan",
+    loading: "Bağlanıyor…",
+    hint: "ApazPlayer → Ayarlar → Üye Alanı",
+    errInvalid: "Geçersiz veya bilinmeyen üye kodu.",
+    errNetwork: "Ağ hatası. Lütfen tekrar deneyin.",
+  },
 };
 
 const PASS_ASK_COPY: Record<
@@ -4156,6 +4700,16 @@ const PASS_ASK_COPY: Record<
     aria: "Stel een vraag over deze aanbieding",
     subject: (label, price) => `Vraag — ${label} (${price})`,
     body: (label) => `Hallo, ik zou graag meer informatie willen over de ${label}.`,
+  },
+  pl: {
+    aria: "Zadaj pytanie o tę ofertę",
+    subject: (label, price) => `Pytanie — ${label} (${price})`,
+    body: (label) => `Cześć, chciałbym uzyskać więcej informacji o ${label}.`,
+  },
+  tr: {
+    aria: "Bu teklif hakkında soru sor",
+    subject: (label, price) => `Soru — ${label} (${price})`,
+    body: (label) => `Merhaba, ${label} hakkında daha fazla bilgi almak istiyorum.`,
   },
 };
 
@@ -4245,6 +4799,20 @@ const PASS_CATALOGUE_COPY: Record<
     bannerTitle: "VIP-Pas Catalogus",
     bannerSub: "Blader door alle details van aanbiedingen in jouw taal en bestel direct met één klik.",
     bannerBtn: "Bekijk catalogus",
+  },
+  pl: {
+    cardAria: "Zobacz katalog VIP Pass",
+    cardBadge: "Katalog",
+    bannerTitle: "Katalog VIP Pass",
+    bannerSub: "Przeglądaj wszystkie szczegóły ofert w swoim języku i zamów jednym kliknięciem.",
+    bannerBtn: "Zobacz katalog",
+  },
+  tr: {
+    cardAria: "VIP Pass kataloğunu gör",
+    cardBadge: "Katalog",
+    bannerTitle: "VIP Pass Kataloğu",
+    bannerSub: "Tüm teklif detaylarını kendi dilinizde inceleyin ve tek tıkla sipariş verin.",
+    bannerBtn: "Kataloğu gör",
   },
 };
 
@@ -4357,6 +4925,24 @@ const REFUND_GUARANTEE_COPY: Record<
     msgSubject: "Terugbetalingsverzoek (14-dagen garantie)",
     msgBody:
       "Hallo,\n\nIk wil een terugbetaling aanvragen (14-dagen garantie) voor mijn bestelling.\n\nReden / details: ",
+  },
+  pl: {
+    badge: "14-dniowa gwarancja · Prawo odstąpienia",
+    title: "Gwarancja spokoju i zwroty",
+    desc: "Masz problem z aktywacją lub oferta Ci nie odpowiada? Masz 14 dni, aby poprosić o zwrot bezpośrednio w wiadomościach — szybka odpowiedź 7/7.",
+    btn: "Poproś o zwrot",
+    msgSubject: "Prośba o zwrot (14-dniowa gwarancja)",
+    msgBody:
+      "Cześć,\n\nChciałbym zgłosić prośbę o zwrot środków (14-dniowa gwarancja) za moje zamówienie.\n\nPowód / szczegóły: ",
+  },
+  tr: {
+    badge: "14 Gün Garanti · Cayma Hakkı",
+    title: "Güven Garantisi ve İade",
+    desc: "Aktivasyonunuzda sorun mu yaşadınız veya plan size uygun değil mi? Doğrudan mesajlardan 14 gün içinde iade talep edebilirsiniz — 7/7 hızlı yanıt.",
+    btn: "İade talep et",
+    msgSubject: "İade talebi (14 gün garanti)",
+    msgBody:
+      "Merhaba,\n\nSiparişim için 14 günlük garanti kapsamında iade talep etmek istiyorum.\n\nNeden / detaylar: ",
   },
 };
 
@@ -4628,7 +5214,7 @@ export function MemberHomeTab({
       ? {
           validatingBadge: "En cours de validation",
           validatingSub:
-            "Activé par notre équipe dans la journée (7j/7) · Aucun débit avant validation. Votre code voucher Licence 1 An offert apparaîtra ici dès validation.",
+            "Activé par notre équipe dans la journée (7j/7). Votre code voucher Licence 1 An offert apparaîtra ici dès validation.",
           validatedBadge: "Validé & actif",
           validatedSub:
             "Votre Pass VIP est validé et actif sur votre appareil. Relancez ApazPlayer si besoin.",
@@ -4763,7 +5349,7 @@ export function MemberHomeTab({
           previewBadge: "Tarifs privés · Membres identifiés",
           previewTitle: "Débloquez vos tarifs membres cachés",
           previewSub:
-            "Offres 3, 6 et 12 mois dès 7,50 €/mois · 1 Licence App 1 An offerte · 0 € débité avant validation.",
+            "Offres 1, 3, 6 et 12 mois dès 7,50 €/mois · 1 Licence App 1 An offerte · Paiement unique, garantie 14j.",
           previewCta: "Débloquer la Boutique en 10 s",
           previewOrTry24h: "Ou tester d'abord 24 h gratuitement ↑",
           previewLocked: "Tarif membre caché",
@@ -4774,7 +5360,7 @@ export function MemberHomeTab({
           perMonth: (p: string) => `soit ${p} / mois`,
           saveAmount: (a: string) => `Économisez ${a}`,
           choosePass: (p: string) => `Choisir ce Pass · ${p}`,
-          trustNoCharge: "0 € débité avant activation",
+          trustNoCharge: "Paiement unique · Garantie 14j",
           trustGuarantee: "Garantie Sérénité 14 jours",
           trustSecure: "Paiement sécurisé Stripe",
           reviewsPill: "★ Avis membres vérifiés",
@@ -4795,7 +5381,7 @@ export function MemberHomeTab({
             perMonth: (p: string) => `solo ${p} / mes`,
             saveAmount: (a: string) => `Ahorra ${a}`,
             choosePass: (p: string) => `Elegir este Pase · ${p}`,
-            trustNoCharge: "0 € cobrados antes de activar",
+            trustNoCharge: "Pago único · Garantía 14d",
             trustGuarantee: "Garantía 14 días",
             trustSecure: "Pago seguro Stripe",
             reviewsPill: "★ Opiniones verificadas",
@@ -4816,7 +5402,7 @@ export function MemberHomeTab({
               perMonth: (p: string) => `apenas ${p} / mês`,
               saveAmount: (a: string) => `Economize ${a}`,
               choosePass: (p: string) => `Escolher este Passe · ${p}`,
-              trustNoCharge: "0 € cobrados antes de ativar",
+              trustNoCharge: "Pagamento único · Garantia 14d",
               trustGuarantee: "Garantia 14 dias",
               trustSecure: "Pagamento seguro Stripe",
               reviewsPill: "★ Avaliações verificadas",
@@ -4910,7 +5496,7 @@ export function MemberHomeTab({
                         previewBadge: "Mitgliederpreise · Privat",
                         previewTitle: "Entsperre deine versteckten Mitgliederpreise",
                         previewSub:
-                          "3-, 6- & 12-Monats-Pässe ab 7,50 €/Monat · 1-Jahres-Lizenz gratis · 0 € vor Aktivierung.",
+                          "1-, 3-, 6- & 12-Monats-Pässe ab 7,50 €/Monat · 1-Jahres-Lizenz gratis · Einmalzahlung, 14 Tage Garantie.",
                         previewCta: "Shop in 10 Sek. entsperren",
                         previewOrTry24h: "Oder erst 24 h kostenlos testen ↑",
                         previewLocked: "Preis verborgen",
@@ -4921,7 +5507,7 @@ export function MemberHomeTab({
                         perMonth: (p: string) => `nur ${p} / Monat`,
                         saveAmount: (a: string) => `${a} sparen`,
                         choosePass: (p: string) => `Pass wählen · ${p}`,
-                        trustNoCharge: "0 € vor Aktivierung",
+                        trustNoCharge: "Einmalzahlung · 14 Tage Garantie",
                         trustGuarantee: "14 Tage Garantie",
                         trustSecure: "Sichere Stripe-Zahlung",
                         reviewsPill: "★ Verifizierte Bewertungen",
@@ -4952,7 +5538,7 @@ export function MemberHomeTab({
                             previewBadge: "Ledenprijzen · Privé",
                             previewTitle: "Ontgrendel je verborgen ledenprijzen",
                             previewSub:
-                              "3-, 6- & 12-maandenpassen vanaf € 7,50/maand · 1-Jaar App-licentie gratis · € 0 vóór activatie.",
+                              "1-, 3-, 6- & 12-maandenpassen vanaf € 7,50/maand · 1-Jaar App-licentie gratis · Eenmalige betaling, 14 dagen garantie.",
                             previewCta: "Winkel ontgrendelen in 10 sec.",
                             previewOrTry24h: "Of probeer eerst 24 u gratis ↑",
                             previewLocked: "Ledenprijs verborgen",
@@ -4963,7 +5549,7 @@ export function MemberHomeTab({
                             perMonth: (p: string) => `slechts ${p} / maand`,
                             saveAmount: (a: string) => `Bespaar ${a}`,
                             choosePass: (p: string) => `Kies deze pas · ${p}`,
-                            trustNoCharge: "€ 0 vóór activatie",
+                            trustNoCharge: "Eenmalige betaling · 14 dagen garantie",
                             trustGuarantee: "14 dagen garantie",
                             trustSecure: "Veilig betalen via Stripe",
                             reviewsPill: "★ Geverifieerde reviews",
@@ -4972,7 +5558,7 @@ export function MemberHomeTab({
                             previewBadge: "Private rates · Identified members",
                             previewTitle: "Unlock your hidden member prices",
                             previewSub:
-                              "3, 6 & 12-month passes from €7.50/mo · Free 1-Year App License included · €0 charged before confirmation.",
+                              "1, 3, 6 & 12-month passes from €7.50/mo · Free 1-Year App License included · One-time payment, 14-day guarantee.",
                             previewCta: "Unlock Shop in 10 sec",
                             previewOrTry24h: "Or try 24 h free first ↑",
                             previewLocked: "Hidden member price",
@@ -4983,7 +5569,7 @@ export function MemberHomeTab({
                             perMonth: (p: string) => `just ${p} / mo`,
                             saveAmount: (a: string) => `Save ${a}`,
                             choosePass: (p: string) => `Choose this Pass · ${p}`,
-                            trustNoCharge: "€0 charged before activation",
+                            trustNoCharge: "One-time payment · 14-day guarantee",
                             trustGuarantee: "14-day Serenity Guarantee",
                             trustSecure: "Secure Stripe checkout",
                             reviewsPill: "★ Verified member reviews",
@@ -6044,7 +6630,7 @@ export function MemberHomeTab({
               catalogueAriaLabel={catCopy.cardAria}
             />
           ) : (
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {PORTAL_MULTI_PACKS.map((rawPack) => {
               const pack = getLocalizedPortalMultiPack(rawPack, lang);
               const priceStr =
@@ -6117,9 +6703,11 @@ export function MemberHomeTab({
                       >
                         {priceStr}
                       </span>
-                      <span className="text-xs font-normal text-white/35 line-through">
-                        {compareStr}
-                      </span>
+                      {pack.compareAtCents > pack.priceCents && (
+                        <span className="text-xs font-normal text-white/35 line-through">
+                          {compareStr}
+                        </span>
+                      )}
                       {localPrice(pack.priceCents) && (
                         <span className="rounded-full border border-white/12 bg-white/[0.05] px-2 py-0.5 text-[10.5px] font-medium text-white/75">
                           {localPrice(pack.priceCents)}
@@ -6340,13 +6928,7 @@ export function MemberHomeTab({
 
       {/* SECTION 2 : Licences ApazPlayer */}
       {dev && dev.effective_status !== "active_lifetime" && (
-        <section id="member-licenses-section" className="order-7 scroll-mt-6 space-y-4">
-          <div className="flex justify-center px-1 text-center">
-            <h2 className="text-lg font-semibold tracking-tight text-white">
-              {shop.licensesHeading}
-            </h2>
-          </div>
-
+        <section id="member-licenses-section" className="order-8 scroll-mt-6 space-y-4">
           {licenseErr && (
             <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200">
               {licenseErr}
@@ -6372,8 +6954,7 @@ export function MemberHomeTab({
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
                       />
                     </div>
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <h3 className="pt-0.5 text-base font-semibold tracking-tight text-white">{shop.license1yTitle}</h3>
+                    <div className="flex flex-wrap items-center justify-start gap-2">
                       {is1yAlreadyActive ? (
                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
                           <CheckCircle2 className="h-3 w-3" />
@@ -6393,6 +6974,10 @@ export function MemberHomeTab({
                       <li className="flex items-center gap-2">
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300/85" />
                         <span>{shop.license1yFeatPlaylists}</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-sky-300/85" />
+                        <span>{shop.licenseFeatCloudSync}</span>
                       </li>
                       <li className="flex items-center gap-2">
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-amber-300/85" />
@@ -6464,48 +7049,55 @@ export function MemberHomeTab({
                   />
                 </div>
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h3 className="bg-gradient-to-r from-white via-[#d6f5ff] to-[#a7f3d0] bg-clip-text pt-0.5 text-base font-semibold tracking-tight text-transparent">
-                    {shop.licenseLifetimeTitle}
-                  </h3>
-                  <div className="flex shrink-0 flex-col items-end gap-1.5">
-                    <span className="inline-flex items-center rounded-full border border-[#7dede5]/30 bg-[#7dede5]/12 px-2.5 py-0.5 text-[10.5px] font-medium text-[#9ef2eb]">
-                      {shop.licenseLifetimePromo}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-gradient-to-r from-red-600/35 via-amber-500/20 to-red-600/30 px-2.5 py-1 text-[10.5px] font-semibold tracking-tight text-amber-100 shadow-[0_0_20px_-6px_rgba(251,191,36,0.65),inset_0_1px_0_rgba(255,255,255,0.2)]">
-                      <svg
-                        viewBox="0 0 32 32"
-                        fill="none"
-                        aria-hidden="true"
-                        className="h-3.5 w-3.5 shrink-0 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
-                      >
-                        <defs>
-                          <linearGradient id="xmasLicBoxGrad" x1="6" y1="13" x2="26" y2="28" gradientUnits="userSpaceOnUse">
-                            <stop offset="0%" stopColor="#ff5a5f" />
-                            <stop offset="55%" stopColor="#dc2626" />
-                            <stop offset="100%" stopColor="#991b1b" />
-                          </linearGradient>
-                          <linearGradient id="xmasLicLidGrad" x1="4" y1="9" x2="28" y2="15" gradientUnits="userSpaceOnUse">
-                            <stop offset="0%" stopColor="#ff7477" />
-                            <stop offset="60%" stopColor="#ef4444" />
-                            <stop offset="100%" stopColor="#b91c1c" />
-                          </linearGradient>
-                          <linearGradient id="xmasLicGoldGrad" x1="12" y1="4" x2="20" y2="28" gradientUnits="userSpaceOnUse">
-                            <stop offset="0%" stopColor="#fef08a" />
-                            <stop offset="45%" stopColor="#fbbf24" />
-                            <stop offset="100%" stopColor="#d97706" />
-                          </linearGradient>
-                        </defs>
-                        <rect x="6" y="14" width="20" height="13.5" rx="2.5" fill="url(#xmasLicBoxGrad)" />
-                        <rect x="4" y="10.2" width="24" height="5" rx="1.8" fill="url(#xmasLicLidGrad)" />
-                        <rect x="14.1" y="10.2" width="3.8" height="17.3" fill="url(#xmasLicGoldGrad)" />
-                        <rect x="6" y="19.1" width="20" height="3" fill="url(#xmasLicGoldGrad)" opacity="0.92" />
-                        <path d="M16 10.2C14.2 6.2 9.4 5.4 9.2 8.2C9 10.2 12.6 10.6 16 10.2Z" fill="url(#xmasLicGoldGrad)" />
-                        <path d="M16 10.2C17.8 6.2 22.6 5.4 22.8 8.2C23 10.2 19.4 10.6 16 10.2Z" fill="url(#xmasLicGoldGrad)" />
-                        <circle cx="16" cy="10.1" r="1.85" fill="#fde047" />
-                      </svg>
-                      <span>{shop.licenseLifetimeGift}</span>
-                    </span>
-                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
+                    <CheckCircle2 className="h-3 w-3" />
+                    {c.statusLifetime}
+                  </span>
+                  {(shop.licenseLifetimePromo || (totalPl === 0 && !me?.vip_region_blocked && me?.vip_passes_visible !== false)) && (
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      {shop.licenseLifetimePromo && (
+                        <span className="inline-flex items-center rounded-full border border-[#7dede5]/30 bg-[#7dede5]/12 px-2.5 py-0.5 text-[10.5px] font-medium text-[#9ef2eb]">
+                          {shop.licenseLifetimePromo}
+                        </span>
+                      )}
+                      {totalPl === 0 && !me?.vip_region_blocked && me?.vip_passes_visible !== false && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-gradient-to-r from-red-600/35 via-amber-500/20 to-red-600/30 px-2.5 py-1 text-[10.5px] font-semibold tracking-tight text-amber-100 shadow-[0_0_20px_-6px_rgba(251,191,36,0.65),inset_0_1px_0_rgba(255,255,255,0.2)]">
+                          <svg
+                            viewBox="0 0 32 32"
+                            fill="none"
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5 shrink-0 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
+                          >
+                            <defs>
+                              <linearGradient id="xmasLicBoxGrad" x1="6" y1="13" x2="26" y2="28" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stopColor="#ff5a5f" />
+                                <stop offset="55%" stopColor="#dc2626" />
+                                <stop offset="100%" stopColor="#991b1b" />
+                              </linearGradient>
+                              <linearGradient id="xmasLicLidGrad" x1="4" y1="9" x2="28" y2="15" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stopColor="#ff7477" />
+                                <stop offset="60%" stopColor="#ef4444" />
+                                <stop offset="100%" stopColor="#b91c1c" />
+                              </linearGradient>
+                              <linearGradient id="xmasLicGoldGrad" x1="12" y1="4" x2="20" y2="28" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stopColor="#fef08a" />
+                                <stop offset="45%" stopColor="#fbbf24" />
+                                <stop offset="100%" stopColor="#d97706" />
+                              </linearGradient>
+                            </defs>
+                            <rect x="6" y="14" width="20" height="13.5" rx="2.5" fill="url(#xmasLicBoxGrad)" />
+                            <rect x="4" y="10.2" width="24" height="5" rx="1.8" fill="url(#xmasLicLidGrad)" />
+                            <rect x="14.1" y="10.2" width="3.8" height="17.3" fill="url(#xmasLicGoldGrad)" />
+                            <rect x="6" y="19.1" width="20" height="3" fill="url(#xmasLicGoldGrad)" opacity="0.92" />
+                            <path d="M16 10.2C14.2 6.2 9.4 5.4 9.2 8.2C9 10.2 12.6 10.6 16 10.2Z" fill="url(#xmasLicGoldGrad)" />
+                            <path d="M16 10.2C17.8 6.2 22.6 5.4 22.8 8.2C23 10.2 19.4 10.6 16 10.2Z" fill="url(#xmasLicGoldGrad)" />
+                            <circle cx="16" cy="10.1" r="1.85" fill="#fde047" />
+                          </svg>
+                          <span>{shop.licenseLifetimeGift}</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <ul className="mt-3 space-y-1.5 text-xs text-[#c2d8ec]">
                   <li className="flex items-center gap-2">
@@ -6517,12 +7109,12 @@ export function MemberHomeTab({
                     <span>{shop.licenseLifetimeFeatPlaylists}</span>
                   </li>
                   <li className="flex items-center gap-2">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+                    <span>{shop.licenseFeatCloudSync}</span>
+                  </li>
+                  <li className="flex items-center gap-2">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                     <span>{shop.licenseLifetimeFeatCatalog}</span>
-                  </li>
-                  <li className="mt-2 flex items-center gap-2 rounded-xl border border-amber-300/25 bg-gradient-to-r from-red-500/[0.14] via-amber-400/[0.1] to-transparent px-2.5 py-1.5 font-medium text-amber-100">
-                    <Gift className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                    <span>{shop.licenseLifetimeGiftPerk}</span>
                   </li>
                 </ul>
                 <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -6560,7 +7152,30 @@ export function MemberHomeTab({
               </div>
             </div>
           </div>
+          <p className="pt-0.5 text-center text-[11px] tracking-wide text-[#70839e]">
+            PS5 · Android TV · Mobile · Windows
+          </p>
         </section>
+      )}
+
+      {/* Subtle Apple-style collapsed pill for official releases */}
+      <div className="order-[9]">
+        <AppDownloadsSection
+          lang={lang}
+          collapsible
+          defaultOpen={false}
+          compactTrigger
+        />
+      </div>
+
+      {/* Discreet mysterious spotlight teaser to open the VIP Pass catalogue */}
+      {dev && !me?.vip_region_blocked && me?.vip_passes_visible !== false && (
+        <div className="order-6">
+          <VipCatalogueSpotlightTeaser
+            lang={lang}
+            onOpen={() => onOpenCatalogue("b2c_home_10")}
+          />
+        </div>
       )}
 
       {/* Compact centered 14-day refund guarantee row (Reviews section disabled) */}

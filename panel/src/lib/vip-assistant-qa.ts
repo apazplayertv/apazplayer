@@ -191,13 +191,45 @@ export const VIP_ASSISTANT_UI: Record<
       { label: "18+-optie", query: "volwassenen optie 18 pin" },
     ],
   },
+  pl: {
+    title: "Asystent VIP ApazPlayer",
+    online: "Online · Pakiety i przewodnik MAC",
+    welcome:
+      "Cześć! Jestem Twoim asystentem VIP. Zapytaj o pakiety krajowe, elastyczne plany (1, 3, 6 lub 12 miesięcy), zgodność urządzeń lub aktywację po adresie MAC.",
+    fallback:
+      "Nie mam dokładnej odpowiedzi — otwórz zakładkę «Zgłoszenie» powyżej, aby napisać bezpośrednio do naszego zespołu, odpowiadamy tego samego dnia!",
+    chips: [
+      { label: "Plany 1–12 miesięcy", query: "plany 1 miesiąc 3 miesiące 6 miesięcy 1 rok bez zobowiązań" },
+      { label: "Ceny i pakiet Świat", query: "ceny koszt 1 miesiąc 3 miesiące 6 miesięcy 1 rok świat" },
+      { label: "Czas aktywacji", query: "czas aktywacji jak długo trwa" },
+      { label: "Kanały i Netflix/VOD", query: "kanały netflix disney vod w zestawie" },
+      { label: "Urządzenia i instalacja", query: "urządzenia kompatybilne instalacja mac" },
+      { label: "Opcja 18+", query: "opcja dorośli 18 pin" },
+    ],
+  },
+  tr: {
+    title: "ApazPlayer VIP Asistanı",
+    online: "Çevrimiçi · Paketler ve MAC rehberi",
+    welcome:
+      "Merhaba! Ben VIP asistanınızım. Ülke paketleri, esnek süreler (1, 3, 6 veya 12 ay), cihaz uyumluluğu veya MAC adresiyle aktivasyon hakkında her şeyi sorabilirsiniz.",
+    fallback:
+      "Bunun için kesin bir yanıtım yok — ekibimize doğrudan yazmak için yukarıdaki «Destek Talebi» sekmesini açın, aynı gün içinde yanıt veriyoruz!",
+    chips: [
+      { label: "1–12 aylık planlar", query: "planlar 1 ay 3 ay 6 ay 1 yıl taahhütsüz" },
+      { label: "Fiyatlar ve Dünya paketi", query: "fiyatlar ücret 1 ay 3 ay 6 ay 1 yıl dünya" },
+      { label: "Aktivasyon süresi", query: "aktivasyon süresi ne kadar sürer" },
+      { label: "Kanallar ve Netflix/VOD", query: "kanallar netflix disney vod dahil" },
+      { label: "Cihazlar ve kurulum", query: "cihazlar uyumlu kurulum mac" },
+      { label: "+18 seçeneği", query: "yetişkin seçeneği 18 pin" },
+    ],
+  },
 };
 
 export const VIP_QA_ITEMS: VipQaItem[] = [
   {
     keywords: ["essai", "24h", "gratuit", "test", "trial", "free", "prueba", "gratis", "teste", "تجربة", "مجانا", "1 mois", "1 month", "1 mes", "engagement", "commitment", "1个月", "试用", "无合约", "套餐", "1 месяц", "тест", "пробный", "без обязательств", "тарифы"],
     reply: {
-      fr: "Nous ne proposons plus d'essai 24 h : nos Pass VIP sont disponibles en 3 mois, 6 mois ou 1 an, en paiement unique sans engagement ni renouvellement automatique. Rien n'est débité avant l'activation par notre équipe (7j/7) et vous bénéficiez d'une garantie 14 jours.",
+      fr: "Nous ne proposons plus d'essai 24 h : nos Pass VIP sont disponibles en 1 mois, 3 mois, 6 mois ou 1 an, en paiement unique sans engagement ni renouvellement automatique. Activation dans la journée par notre équipe (7j/7) et vous bénéficiez d'une garantie 14 jours.",
       en: "We no longer offer a 24h trial: our VIP Passes are available in 3, 6, or 12-month plans as a one-time payment with no commitment or auto-renewal. Nothing is charged before our team activates your Pass (7/7), and every Pass includes a 14-day guarantee.",
       es: "Ya no ofrecemos prueba de 24 h: nuestros Pases VIP están disponibles en 3, 6 o 12 meses en pago único sin compromiso ni renovación automática. No se cobra nada antes de la activación (7/7) e incluyen garantía de 14 días.",
       pt: "Não oferecemos mais teste de 24 h: os nossos Passes VIP estão disponíveis em 3, 6 ou 12 meses em pagamento único sem fidelização nem renovação automática. Nada é cobrado antes da ativação (7/7) e incluem garantia de 14 dias.",
@@ -208,6 +240,8 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
       de: "Wir bieten keinen 24-Stunden-Test mehr an: Unsere VIP-Pässe sind für 3, 6 oder 12 Monate als Einmalzahlung ohne automatische Verlängerung verfügbar. Vor der Aktivierung (7/7) wird nichts abgebucht, inklusive 14-Tage-Garantie.",
       it: "Non offriamo più la prova gratuita di 24 h: i nostri Pass VIP sono disponibili per 3, 6 o 12 mesi con pagamento unico senza rinnovo automatico. Nessun addebito prima dell'attivazione (7/7) e garanzia di 14 giorni inclusa.",
       nl: "We bieden geen gratis 24-uursproef meer aan: onze VIP-passen zijn beschikbaar voor 3, 6 of 12 maanden als eenmalige betaling zonder automatische verlenging. Er wordt niets afgeschreven vóór activatie (7/7), inclusief 14 dagen garantie.",
+      pl: "Nie oferujemy już 24-godzinnego testu: nasze pakiety VIP Pass są dostępne na 3, 6 lub 12 miesięcy jako jednorazowa płatność bez automatycznego odnawiania. Przed aktywacją (7/7) nie pobieramy żadnej opłaty i zapewniamy 14-dniową gwarancję.",
+      tr: "Artık 24 saatlik deneme sunmuyoruz: VIP Pass paketlerimiz otomatik yenileme olmadan tek seferlik ödeme ile 3, 6 veya 12 aylık olarak sunuluyor. Aktivasyondan önce (7/7) ücret alınmaz ve 14 gün garanti dahildir.",
     },
   },
   {
@@ -224,6 +258,8 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
       de: "Alle VIP-Pässe sind Einmalzahlungen ohne automatische Verlängerung: 3, 6 oder 12 Monate. Die genauen Preise stehen direkt im VIP-Pass-Bereich deines Mitgliederbereichs.",
       it: "Tutti i nostri Pass VIP prevedono un pagamento unico senza rinnovo automatico: 3, 6 o 12 mesi. I prezzi esatti sono visibili direttamente nella sezione Pass VIP della tua area membri.",
       nl: "Al onze pakketten zijn eenmalige betalingen zonder automatische verlenging: 1, 3, 6 of 12 maanden (Landenpakket of Internationaal Full Wereldpakket). De exacte prijzen worden direct in Stap 2 weergegeven zodra je een pakket kiest.",
+      pl: "Wszystkie nasze pakiety VIP Pass to płatność jednorazowa bez automatycznego odnawiania: 3, 6 lub 12 miesięcy. Dokładne ceny są widoczne bezpośrednio w sekcji VIP Pass w Twojej strefie członkowskiej.",
+      tr: "Tüm VIP Pass paketlerimiz otomatik yenileme olmadan tek seferlik ödemedir: 3, 6 veya 12 ay. Kesin fiyatlar üye alanınızdaki VIP Pass bölümünde doğrudan gösterilir.",
     },
   },
   {
@@ -240,6 +276,8 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
       de: "Für maximale Stabilität wird jedes Abonnement individuell von unserem Team für deine MAC-Adresse und dein gewähltes Länderpaket eingerichtet. Die Aktivierung erfolgt noch am selben Tag (meist innerhalb weniger Stunden) und du erhältst eine E-Mail — starte ApazPlayer danach einfach neu!",
       it: "Per garantire la massima stabilità, ogni abbonamento viene configurato manualmente dal nostro team sul tuo indirizzo MAC con il pacchetto Paese scelto. L'attivazione avviene in giornata (spesso in poche ore) e riceverai un'email appena è pronto: ti basterà riavviare ApazPlayer!",
       nl: "Voor optimale stabiliteit wordt elk abonnement handmatig door ons team op jouw MAC-adres ingesteld met het gekozen landenpakket. Activering gebeurt dezelfde dag nog (vaak binnen enkele uren) en je ontvangt een e-mail zodra alles klaarstaat — herstart ApazPlayer daarna gewoon!",
+      pl: "Dla maksymalnej stabilności każda subskrypcja jest konfigurowana ręcznie przez nasz zespół na Twoim adresie MAC z wybranym pakietem krajowym. Aktywacja następuje tego samego dnia (zwykle w ciągu kilku godzin) i otrzymasz e-mail, gdy wszystko będzie gotowe — wystarczy uruchomić ponownie ApazPlayer!",
+      tr: "En yüksek kararlılık için her abonelik ekibimiz tarafından seçtiğiniz ülke paketiyle MAC adresinize özel olarak yapılandırılır. Aktivasyon aynı gün (genellikle birkaç saat içinde) tamamlanır ve hazır olduğunda e-posta alırsınız — ardından ApazPlayer'ı yeniden başlatmanız yeterlidir!",
     },
   },
   {
@@ -256,6 +294,8 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
       de: "Jedes Länderpaket enthält alle beliebten lokalen Sender (Vollprogramm, Live-Sport & PPV, Kino, Nachrichten, Kinder) in 4K/8K sowie vollständige VOD-Bibliotheken (Netflix, Disney+, Prime Video, Apple TV+, HBO Max, Paramount+, Crunchyroll…). Nutze die Suchleiste auf dieser Seite, um jeden Sender zu finden!",
       it: "Ogni pacchetto Paese include tutti i canali locali più popolari (Generalisti, Sport PPV, Cinema, News, Bambini) in 4K/8K e i cataloghi VOD completi (Netflix, Disney+, Prime Video, Apple TV+, HBO Max, Paramount+, Crunchyroll…). Usa la barra di ricerca su questa pagina per trovare qualsiasi canale!",
       nl: "Elk landenpakket bevat alle populaire lokale zenders (Algemeen, Live Sport & PPV, Film, Nieuws, Kinderen) in 4K/8K plus volledige VOD-bibliotheken (Netflix, Disney+, Prime Video, Apple TV+, HBO Max, Paramount+, Crunchyroll…). Gebruik de zoekbalk op deze pagina om elke zender te vinden!",
+      pl: "Każdy pakiet krajowy obejmuje najpopularniejsze kanały lokalne (ogólne, sport na żywo i PPV, film, wiadomości, dla dzieci) w 4K/8K oraz pełne biblioteki VOD (Netflix, Disney+, Prime Video, Apple TV+, HBO Max, Paramount+, Crunchyroll…). Użyj wyszukiwarki na tej stronie, aby znaleźć dowolny kanał!",
+      tr: "Her ülke paketi popüler yerel kanalları (Genel, Canlı Spor ve PPV, Sinema, Haber, Çocuk) 4K/8K kalitesinde ve eksiksiz VOD kütüphanelerini (Netflix, Disney+, Prime Video, Apple TV+, HBO Max, Paramount+, Crunchyroll…) içerir. Herhangi bir kanalı bulmak için bu sayfadaki arama çubuğunu kullanın!",
     },
   },
   {
@@ -272,6 +312,8 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
       de: "ApazPlayer läuft auf Samsung (Tizen) & LG (webOS) Smart TVs, Android TV / Google TV / Fire Stick, PlayStation 5, Windows PC, macOS, Apple TV und Mobilgeräten.\nEinrichtung in 3 Schritten:\n1. Öffne ApazPlayer auf deinem Bildschirm, um deine MAC-Adresse (z. B. AA:BB:CC:DD:EE:FF) zu sehen.\n2. Gib sie in das Formular auf dieser Seite ein.\n3. Sobald du noch am selben Tag unsere Bestätigungs-E-Mail erhältst, starte die App neu — alles wird automatisch geladen!",
       it: "ApazPlayer funziona su Smart TV Samsung (Tizen) e LG (webOS), Android TV / Google TV / Fire Stick, PlayStation 5, PC Windows, macOS, Apple TV e smartphone.\nConfigurazione in 3 passaggi:\n1. Apri ApazPlayer sullo schermo per visualizzare il tuo indirizzo MAC (es. AA:BB:CC:DD:EE:FF).\n2. Inseriscilo nel modulo su questa pagina.\n3. Non appena ricevi la nostra email di conferma in giornata, riavvia l'app: tutto si caricherà automaticamente!",
       nl: "ApazPlayer werkt op Samsung (Tizen) & LG (webOS) Smart TV's, Android TV / Google TV / Fire Stick, PlayStation 5, Windows PC, macOS, Apple TV en mobiel.\nInstellen in 3 stappen:\n1. Open ApazPlayer op je scherm om je MAC-adres (bijv. AA:BB:CC:DD:EE:FF) te zien.\n2. Vul het in op het formulier op deze pagina.\n3. Zodra je dezelfde dag onze bevestigingsmail ontvangt, herstart je de app — alles wordt automatisch geladen!",
+      pl: "ApazPlayer działa na Smart TV Samsung (Tizen) i LG (webOS), Android TV / Google TV / Fire Stick, PlayStation 5, Windows, macOS, Apple TV i telefonach.\nKonfiguracja w 3 krokach:\n1. Otwórz ApazPlayer, aby zobaczyć swój adres MAC (np. AA:BB:CC:DD:EE:FF).\n2. Wpisz go w formularzu na tej stronie.\n3. Po otrzymaniu e-maila potwierdzającego tego samego dnia uruchom ponownie aplikację — wszystko załaduje się automatycznie!",
+      tr: "ApazPlayer; Samsung (Tizen) ve LG (webOS) Smart TV'lerde, Android TV / Google TV / Fire Stick, PlayStation 5, Windows PC, macOS, Apple TV ve mobilde çalışır.\n3 adımda kurulum:\n1. MAC adresinizi (ör. AA:BB:CC:DD:EE:FF) görmek için ApazPlayer'ı açın.\n2. Bu sayfadaki forma girin.\n3. Aynı gün onay e-postamızı aldığınızda uygulamayı yeniden başlatın — her şey otomatik yüklenecektir!",
     },
   },
   {
@@ -288,6 +330,8 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
       de: "Standardmäßig sind alle Pakete 100 % familienfreundlich (ohne Erwachseneninhalte). Auf Wunsch kannst du die optionale Erwachsenen-Option (+18) hinzufügen (+11,99 € für 6 Monate oder +19,99 € für 1 Jahr), die in ApazPlayer mit einer Jugendschutz-PIN gesperrt werden kann.",
       it: "Per impostazione predefinita tutti i pacchetti sono adatti a tutta la famiglia (senza contenuti per adulti). Se vuoi, puoi aggiungere l'opzione Adulti (+18) (+11,99 € per 6 mesi o +19,99 € per 1 anno), proteggibile con un PIN parentale in ApazPlayer.",
       nl: "Standaard zijn alle pakketten 100% gezinsvriendelijk (zonder 18+-content). Indien gewenst kun je de optionele 18+-optie toevoegen (+€11,99 voor 6 maanden of +€19,99 voor 1 jaar), die je in ApazPlayer kunt vergrendelen met een pincode voor ouderlijk toezicht.",
+      pl: "Domyślnie wszystkie pakiety są w 100% rodzinne (bez treści dla dorosłych). Jeśli chcesz, możesz włączyć opcjonalny dodatek dla dorosłych (+18) za +11,99 € (6 miesięcy) lub +19,99 € (1 rok), z blokadą PIN kontroli rodzicielskiej w ApazPlayer.",
+      tr: "Varsayılan olarak tüm paketler %100 aile dostudur (yetişkin içeriği içermez). İsterseniz isteğe bağlı Yetişkin (+18) eklentisini (+11,99 € 6 ay veya +19,99 € 1 yıl) ekleyebilir ve ApazPlayer içinde ebeveyn PIN'iyle kilitleyebilirsiniz.",
     },
   },
   {
@@ -304,6 +348,8 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
       de: "Wenn du deine Anfrage (3, 6 oder 12 Monate) absendest, geht sie direkt als Nachricht an unser Support-Team. Es gibt keine automatische Abbuchung und keine Bindung: Unser Team antwortet dir direkt im Tab „Nachrichten“, um deine Aktivierung abzuschließen.",
       it: "Quando invii la tua richiesta (3, 6 o 12 mesi), viene inoltrata direttamente come messaggio al nostro team di supporto. Nessun rinnovo automatico né vincolo: il nostro team ti risponderà direttamente nella scheda Messaggi per completare l'attivazione.",
       nl: "Wanneer je je aanvraag (3, 6 of 12 maanden) verstuurt, wordt deze rechtstreeks als bericht naar ons supportteam verzonden. Geen automatische incasso of verplichtingen: ons team reageert direct in het tabblad Berichten om je activering af te ronden.",
+      pl: "Po wysłaniu prośby (3, 6 lub 12 miesięcy) trafia ona bezpośrednio jako wiadomość do naszego zespołu wsparcia. Bez automatycznego odnawiania i zobowiązań: nasz zespół odpowie w zakładce Wiadomości, aby dokończyć aktywację.",
+      tr: "Talebinizi (3, 6 veya 12 ay) gönderdiğinizde doğrudan destek ekibimize mesaj olarak iletilir. Otomatik yenileme veya taahhüt yoktur: ekibimiz aktivasyonunuzu tamamlamak için Mesajlar sekmesinden doğrudan yanıt verir.",
     },
   },
   {
@@ -320,6 +366,8 @@ export const VIP_QA_ITEMS: VipQaItem[] = [
       de: "Unsere Anti-Freeze-Server sorgen für flüssiges Streaming ab 10 Mbit/s (Full HD) und 20 Mbit/s (4K/8K). Ethernet oder stabiles 5-GHz-WLAN wird empfohlen. Du möchtest das Länderpaket wechseln oder auf einen neuen Fernseher umziehen? Im 1-Jahres-Tarif erledigt unser 7/7-Support das kostenlos!",
       it: "I nostri server Anti-Freeze garantiscono uno streaming fluido da 10 Mbps (Full HD) e 20 Mbps (4K/8K). Consigliamo cavo Ethernet o un buon Wi-Fi 5 GHz. Devi cambiare pacchetto Paese o trasferire su una nuova TV? Con il piano annuale il nostro supporto 7/7 lo fa gratis!",
       nl: "Onze Anti-Freeze-servers zorgen voor vloeiende streaming vanaf 10 Mbps (Full HD) en 20 Mbps (4K/8K). Een Ethernet-kabel of sterke 5 GHz wifi wordt aanbevolen. Wil je van landenpakket wisselen of overzetten naar een nieuwe tv? Bij het jaarplan regelt onze 7/7-support dit gratis!",
+      pl: "Nasze serwery Anti-Freeze zapewniają płynne odtwarzanie od 10 Mbps (Full HD) i 20 Mbps (4K/8K). Zalecamy kabel Ethernet lub stabilne Wi-Fi 5 GHz. Chcesz zmienić pakiet krajowy lub przenieść na nowy TV? W planie rocznym nasze wsparcie 7/7 zrobi to bezpłatnie!",
+      tr: "Anti-Freeze sunucularımız 10 Mbps (Full HD) ve 20 Mbps'den (4K/8K) itibaren akıcı yayın sağlar. Ethernet veya güçlü 5 GHz Wi-Fi önerilir. Ülke paketi değiştirmek veya yeni TV'ye taşımak mı istiyorsunuz? 1 yıllık planda 7/7 desteğimiz bunu ücretsiz yapar!",
     },
   },
 ];

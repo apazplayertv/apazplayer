@@ -81,7 +81,18 @@ public final class MainActivity extends AppCompatActivity {
                 return !trusted(u);
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){
-                Uri uri=request.getUrl();if(!trusted(uri))return response("text/plain",403,new byte[0]);
+                Uri uri=request.getUrl();
+                if(!trusted(uri)){
+                    String scheme=uri.getScheme();
+                    if("https".equals(scheme)&&"panel.apazplayer.com".equals(uri.getHost()))return null;
+                    if("https".equals(scheme)||"http".equals(scheme)){
+                        Map<String,String> reqHeaders=request.getRequestHeaders();
+                        String accept=reqHeaders!=null?String.valueOf(reqHeaders.get("Accept")):"";
+                        String p=uri.getPath()!=null?uri.getPath().toLowerCase():"";
+                        if(accept.contains("image/")||p.endsWith(".jpg")||p.endsWith(".jpeg")||p.endsWith(".png")||p.endsWith(".webp")||p.endsWith(".gif"))return null;
+                    }
+                    return response("text/plain",403,new byte[0]);
+                }
                 String path=uri.getPath();
                 try{
                     if(path!=null&&path.matches("/api/sources/[a-f0-9]{32}/(movies|series|channels)/[a-f0-9]{24}/(poster|logo)")){
@@ -93,7 +104,7 @@ public final class MainActivity extends AppCompatActivity {
                     if(path.contains("..")||!path.matches("/[A-Za-z0-9_./-]+"))return response("text/plain",403,new byte[0]);
                     InputStream input=getAssets().open("web"+path);
                     String mime=path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":path.endsWith(".svg")?"image/svg+xml":"text/html";
-                    Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");headers.put("X-Content-Type-Options","nosniff");headers.put("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'");
+                    Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");headers.put("X-Content-Type-Options","nosniff");headers.put("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; connect-src 'self' https://panel.apazplayer.com; frame-src 'none'; object-src 'none'; base-uri 'none'");
                     return new WebResourceResponse(mime,"UTF-8",200,"OK",headers,input);
                 }catch(Exception ignored){return response("text/plain",404,new byte[0]);}
             }
@@ -109,7 +120,16 @@ public final class MainActivity extends AppCompatActivity {
         web.loadUrl(ORIGIN+"/index.html");
     }
     private static boolean trusted(Uri uri){return "https".equals(uri.getScheme())&&"appassets.androidplatform.net".equals(uri.getHost())&&(uri.getPort()==-1||uri.getPort()==443);}
-    private static boolean allowedExternalUrl(Uri u){if(u==null||!"https".equals(u.getScheme()))return false;String host=u.getHost();return "apazplayer.com".equals(host)||"www.apazplayer.com".equals(host)||"panel.apazplayer.com".equals(host)||"apazplayer-panel.vercel.app".equals(host);}
+    private static boolean allowedExternalUrl(Uri u){
+        if(u==null||!"https".equals(u.getScheme()))return false;
+        String host=u.getHost();
+        if(BuildConfig.PLAY_DISTRIBUTION){
+            String path=u.getPath();
+            return ("apazplayer.com".equals(host)||"www.apazplayer.com".equals(host))
+                && path!=null && (path.equals("/privacy.html")||path.equals("/privacy"));
+        }
+        return "apazplayer.com".equals(host)||"www.apazplayer.com".equals(host)||"panel.apazplayer.com".equals(host)||"apazplayer-panel.vercel.app".equals(host);
+    }
     private static WebResourceResponse response(String mime,int code,byte[] data){return new WebResourceResponse(mime,"UTF-8",code,code==200?"OK":"Unavailable",Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(data));}
     private static WebResourceResponse imageResponse(String mime,byte[] data){Map<String,String> h=new HashMap<>();h.put("Cache-Control","private, max-age=3600");h.put("X-Content-Type-Options","nosniff");return new WebResourceResponse(mime,"UTF-8",200,"OK",h,new ByteArrayInputStream(data));}
     private byte[] cachedImage(String url)throws Exception {
@@ -142,7 +162,7 @@ public final class MainActivity extends AppCompatActivity {
     private void result(String id,int status,JSONObject value){javascript("window.__apazReply("+JSONObject.quote(id)+","+status+","+value.toString()+");");}
     private static String safe(Exception error){String m=error.getMessage();if(error instanceof IOException&&m!=null&&m.matches("^(Adresse|Le fournisseur|Catalogue|Ce fichier|Aucune vidéo|Trop de|Compte refusé|Donnez|Type de|Source introuvable|Contenu introuvable|Épisode introuvable|Fiche indisponible|Action inconnue|Les rubriques).*"))return m;return "Connexion au fournisseur impossible. Vérifiez le réseau, l’adresse et le compte, puis réessayez.";}
     final class Bridge {
-        @JavascriptInterface public String info(){try{return NativeRepository.obj("platform","android","television",television,"version",getPackageManager().getPackageInfo(getPackageName(),0).versionName,"canSelfUpdate",AppUpdater.canSelfUpdate()).toString();}catch(Exception ignored){return "{\"platform\":\"android\",\"version\":\"Inconnue\",\"canSelfUpdate\":false}";}}
+        @JavascriptInterface public String info(){try{return NativeRepository.obj("platform","android","television",television,"version",getPackageManager().getPackageInfo(getPackageName(),0).versionName,"canSelfUpdate",AppUpdater.canSelfUpdate(),"playStore",BuildConfig.PLAY_DISTRIBUTION).toString();}catch(Exception ignored){return "{\"platform\":\"android\",\"version\":\"Inconnue\",\"canSelfUpdate\":false,\"playStore\":"+BuildConfig.PLAY_DISTRIBUTION+"}";}}
         @JavascriptInterface public void checkUpdate(){io.execute(()->{try{String ver=getPackageManager().getPackageInfo(getPackageName(),0).versionName;JSONObject res=AppUpdater.checkLatest(ver);javascript("window.__apazUpdateResult?.("+res.toString()+")");}catch(Exception ignored){}});}
         @JavascriptInterface public void installUpdate(String url){io.execute(()->AppUpdater.downloadAndInstall(MainActivity.this,url,(state,progress,message)->javascript("window.__apazUpdateProgress?.("+JSONObject.quote(state)+","+progress+","+JSONObject.quote(message)+")")));}
         @JavascriptInterface public void setTextEditing(boolean editing){if(!television)return;main.post(()->{tvEditing=editing;android.view.inputmethod.InputMethodManager keyboard=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(editing){web.requestFocus();keyboard.showSoftInput(web,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);}else keyboard.hideSoftInputFromWindow(web.getWindowToken(),0);});}
@@ -341,9 +361,12 @@ public final class MainActivity extends AppCompatActivity {
                 return;
             }
             try{
-                DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory().setUserAgent("ApazPlayer/0.5.1 Android").setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(15000).setReadTimeoutMs(25000);
+                DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory().setUserAgent("ApazPlayer/"+BuildConfig.VERSION_NAME+" Android").setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(15000).setReadTimeoutMs(25000);
                 DefaultLoadControl buffer=new DefaultLoadControl.Builder().setBufferDurationsMs(15000,45000,2500,5000).setTargetBufferBytes(32*1024*1024).build();
-                player=new ExoPlayer.Builder(this).setMediaSourceFactory(new DefaultMediaSourceFactory(http)).setLoadControl(buffer).build();playerView.setPlayer(player);
+                DefaultRenderersFactory renderers=new DefaultRenderersFactory(this).setEnableDecoderFallback(true);
+                player=new ExoPlayer.Builder(this,renderers).setMediaSourceFactory(new DefaultMediaSourceFactory(http)).setLoadControl(buffer).build();
+                player.setVolume(1.0f);
+                playerView.setPlayer(player);
                 if(playerOverlay!=null)playerOverlay.bindPlayer(player,media.optString("title"));
                 JSONObject prefs=item.optJSONObject("preferences");if(prefs!=null){TrackSelectionParameters.Builder parameters=player.getTrackSelectionParameters().buildUpon();String audio=prefs.optString("audioLanguage"),sub=prefs.optString("subtitleLanguage");if(!audio.equals("auto"))parameters.setPreferredAudioLanguage(audio);if(!sub.equals("auto")&&!sub.equals("off"))parameters.setPreferredTextLanguage(sub);parameters.setTrackTypeDisabled(C.TRACK_TYPE_TEXT,sub.equals("off"));player.setTrackSelectionParameters(parameters.build());}
                 player.setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true);player.setHandleAudioBecomingNoisy(true);
@@ -366,6 +389,16 @@ public final class MainActivity extends AppCompatActivity {
         else getWindow().getDecorView().setSystemUiVisibility(enabled?View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE:View.SYSTEM_UI_FLAG_VISIBLE);
         if(Build.VERSION.SDK_INT>=28){WindowManager.LayoutParams attributes=getWindow().getAttributes();attributes.layoutInDisplayCutoutMode=enabled?WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES:WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;getWindow().setAttributes(attributes);}
         if(enabled)root.setPadding(0,0,0,0);root.requestApplyInsets();
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration newConfig){
+        super.onConfigurationChanged(newConfig);
+        if(playerPanel!=null){
+            configurePlayerScreen(true);
+            playerPanel.requestLayout();
+            if(playerView!=null)playerView.requestLayout();
+        }else if(root!=null){
+            root.requestApplyInsets();
+        }
     }
     @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus&&playerPanel!=null)configurePlayerScreen(true);}
     @Override protected void onStop(){background=true;playVersion++;remember();if(repository!=null)repository.stopHeartbeat();if(castBridge==null||!castBridge.isCasting())release();super.onStop();}

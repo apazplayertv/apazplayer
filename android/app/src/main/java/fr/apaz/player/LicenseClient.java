@@ -23,6 +23,8 @@ final class LicenseClient {
     private volatile int localM3uCount = -1;
     private volatile String liveState = "browsing";
     private volatile String activeSourceType = null;
+    private volatile String activePlaylistId = null;
+    private volatile String activePlaylistName = null;
     private volatile boolean heartbeatRunning = false;
     private Thread heartbeatThread = null;
     private static final long HEARTBEAT_INTERVAL_MS = 60_000L;
@@ -265,14 +267,35 @@ final class LicenseClient {
     }
 
     void setLiveState(String state, String sourceType) {
+        setLiveState(state, sourceType, null, null, false);
+    }
+
+    void setLiveState(String state, String sourceType, String playlistId, String playlistName, boolean updatePlaylist) {
         String normalizedState = (state != null && !state.trim().isEmpty()) ? state.trim() : "browsing";
         String normalizedSource = (sourceType != null && (sourceType.equals("xtream") || sourceType.equals("m3u") || sourceType.equals("portal")))
                 ? sourceType
-                : null;
+                : this.activeSourceType;
+        String nextPlaylistId = this.activePlaylistId;
+        String nextPlaylistName = this.activePlaylistName;
+        if (updatePlaylist) {
+            normalizedSource = (sourceType != null && (sourceType.equals("xtream") || sourceType.equals("m3u") || sourceType.equals("portal")))
+                    ? sourceType
+                    : null;
+            nextPlaylistId = (playlistId != null && !playlistId.trim().isEmpty())
+                    ? playlistId.trim().substring(0, Math.min(playlistId.trim().length(), 64))
+                    : null;
+            nextPlaylistName = (playlistName != null && !playlistName.trim().isEmpty())
+                    ? playlistName.trim().substring(0, Math.min(playlistName.trim().length(), 64))
+                    : null;
+        }
         boolean changed = !normalizedState.equals(this.liveState)
-                || !Objects.equals(normalizedSource, this.activeSourceType);
+                || !Objects.equals(normalizedSource, this.activeSourceType)
+                || !Objects.equals(nextPlaylistId, this.activePlaylistId)
+                || !Objects.equals(nextPlaylistName, this.activePlaylistName);
         this.liveState = normalizedState;
         this.activeSourceType = normalizedSource;
+        this.activePlaylistId = nextPlaylistId;
+        this.activePlaylistName = nextPlaylistName;
         if (changed && heartbeatRunning) {
             Thread t = new Thread(this::sendHeartbeatOnce, "apaz-heartbeat-now");
             t.setDaemon(true);
@@ -321,6 +344,12 @@ final class LicenseClient {
                 body.put("source_type", activeSourceType);
             } else {
                 body.put("source_type", JSONObject.NULL);
+            }
+            if (activePlaylistId != null) {
+                body.put("playlist_id", activePlaylistId);
+            }
+            if (activePlaylistName != null) {
+                body.put("playlist_name", activePlaylistName);
             }
             body.put("platform", platform);
             body.put("app_version", appVersion);

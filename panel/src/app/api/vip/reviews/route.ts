@@ -17,7 +17,7 @@ import {
 
 export const runtime = "nodejs";
 
-const LANGS = ["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"] as const;
+const LANGS = ["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl", "pl", "tr"] as const;
 
 const ReviewSchema = z.object({
   author_name: z

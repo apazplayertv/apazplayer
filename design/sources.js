@@ -118,7 +118,7 @@
       : (canAdd
           ? 'Mode essai : 1 playlist locale ou synchronisée incluse. Activez une licence pour des playlists illimitées.'
           : 'Mode essai : limite d’1 playlist atteinte. Retirez la source actuelle pour la remplacer ou activez une licence pour en ajouter en illimité.');
-    return `<div class="source-heading"><div><h1 class="page-title">Vos sources</h1><p class="page-intro">${intro}</p></div><div class="button-row">${canAdd ? '<button class="primary" data-focus data-zone="content" data-source-action="add">+ Ajouter une source</button>' : ''}<button class="${canAdd ? 'secondary' : 'primary'}" data-focus data-zone="content" data-source-action="sync-cloud">↻ Actualiser</button><button class="secondary" data-focus data-zone="content" data-source-action="open-qr">QR Code · Espace Membre</button></div></div>${!paid && !play ? cloudQrCard() : ''}${state.initializing?'<p role="status" class="source-note">Chargement des sources sauvegardées…</p>':''}${state.error?`<div class="source-error" role="alert">${esc(state.error)} <button class="text-button" data-focus data-source-action="retry">Réessayer</button></div>`:''}<div class="sources-grid">${state.sources.map(s=>`<section class="source-card ${s.id===state.active?'is-active':''}">${summary(s)}<div class="button-row"><button class="${s.id===state.active?'secondary':'primary'}" data-focus data-zone="content" data-source-action="activate" data-id="${s.id}">${s.id===state.active?'Voir les chaînes':'Utiliser cette source'}</button><button class="secondary" data-focus data-source-action="refresh" data-id="${s.id}">Actualiser</button><button class="text-button" data-focus data-source-action="remove" data-id="${s.id}">Retirer</button></div></section>`).join('')}${!state.initializing&&!state.sources.length?'<div class="empty-state"><h2>Votre première source.</h2><p>Une URL M3U, un fichier M3U ou les trois informations de votre compte Xtream suffisent pour commencer.</p><div class="button-row"><button class="primary" data-focus data-zone="content" data-source-action="add">Ajouter ma source</button><button class="secondary" data-focus data-zone="content" data-source-action="open-qr">QR Code · Smartphone / Licence</button></div></div>':''}</div><div class="source-local-note">${note}</div>`;
+    return `<div class="source-heading"><div><h1 class="page-title">Vos sources</h1><p class="page-intro">${intro}</p></div><div class="button-row">${canAdd ? '<button class="primary" data-focus data-zone="content" data-source-action="add">+ Ajouter une source</button>' : ''}<button class="${canAdd ? 'secondary' : 'primary'}" data-focus data-zone="content" data-source-action="sync-cloud">↻ Actualiser</button><button class="secondary" data-focus data-zone="content" data-source-action="open-qr">QR Code · Espace Membre</button></div></div>${!paid && !play ? cloudQrCard() : ''}${state.initializing?'<p role="status" class="source-note">Chargement des sources sauvegardées…</p>':''}${state.error?`<div class="source-error" role="alert">${esc(state.error)} <button class="text-button" data-focus data-source-action="retry">Réessayer</button></div>`:''}<div class="sources-grid">${state.sources.map(s=>`<section class="source-card ${s.id===state.active?'is-active':''}">${summary(s)}<div class="button-row"><button class="${s.id===state.active?'secondary':'primary'}" data-focus data-zone="content" data-source-action="activate" data-id="${s.id}">${s.id===state.active?'Voir les chaînes':'Utiliser cette source'}</button><button class="secondary" data-focus data-source-action="refresh" data-id="${s.id}">Actualiser</button><button class="secondary" data-focus data-source-action="push-cloud" data-id="${s.id}">☁ Cloud</button><button class="text-button" data-focus data-source-action="remove" data-id="${s.id}">Retirer</button></div></section>`).join('')}${!state.initializing&&!state.sources.length?'<div class="empty-state"><h2>Votre première source.</h2><p>Une URL M3U, un fichier M3U ou les trois informations de votre compte Xtream suffisent pour commencer.</p><div class="button-row"><button class="primary" data-focus data-zone="content" data-source-action="add">Ajouter ma source</button><button class="secondary" data-focus data-zone="content" data-source-action="open-qr">QR Code · Smartphone / Licence</button></div></div>':''}</div><div class="source-local-note">${note}</div>`;
   }
   function epgBar(channel){
     const entry=epgCache.get(state.active+':'+channel.id);
@@ -203,7 +203,7 @@
     if(window.ApazComfort?.parental&&category)window.ApazComfort.parental.guard(category,openCh);
     else openCh();
   }
-  function toggleChannelFavorite(id){const channel=state.items.find(i=>i.id===id)||liveFavorites.find(i=>i.source===state.active&&i.id===id);if(!channel)return;const adding=!isLiveFavorite(channel);if(adding)liveFavorites.unshift({source:state.active,id:channel.id,name:channel.name,category:channel.category||'',hasLogo:Boolean(channel.hasLogo)});else liveFavorites=liveFavorites.filter(i=>!(i.source===state.active&&i.id===id));save('apaz-live-favorites',liveFavorites);paint();document.querySelectorAll('.live-favorite-toggle').forEach(b=>{if(b.dataset.id===id&&!document.activeElement?.matches('.live-favorite-toggle'))b.focus({preventScroll:true});});hooks.toast(adding?'Chaîne ajoutée aux favoris':'Chaîne retirée des favoris');}
+  function toggleChannelFavorite(id){const channel=state.items.find(i=>i.id===id)||liveFavorites.find(i=>i.source===state.active&&i.id===id);if(!channel)return;const adding=!isLiveFavorite(channel);const entry={source:state.active,id:channel.id,name:channel.name,category:channel.category||'',hasLogo:Boolean(channel.hasLogo),updated_at:Date.now()};if(adding){liveFavorites.unshift({...entry,deleted:false});window.ApazLibrarySync?.addLiveFavorite?.(entry);}else{liveFavorites=liveFavorites.filter(i=>!(i.source===state.active&&i.id===id));window.ApazLibrarySync?.removeLiveFavorite?.(entry);}save('apaz-live-favorites',liveFavorites);paint();document.querySelectorAll('.live-favorite-toggle').forEach(b=>{if(b.dataset.id===id&&!document.activeElement?.matches('.live-favorite-toggle'))b.focus({preventScroll:true});});hooks.toast(adding?'Chaîne ajoutée aux favoris':'Chaîne retirée des favoris');}
   function emptyCatalogue(){
     if(state.initializing)return '<section class="empty-state" role="status"><h2>Chargement de votre espace…</h2></section>';
     if(state.error)return `<section class="empty-state"><h2>Votre catalogue est indisponible</h2><p role="alert">${esc(state.error)}</p><button class="primary" data-focus data-source-action="retry">Réessayer</button></section>`;
@@ -240,6 +240,19 @@
     else if(action==='input-mode'){state.inputMode=id;sourceForm();}
     else if(action==='activate')await activate(id);
     else if(action==='refresh')await refresh(id);
+    else if(action==='push-cloud'){
+      const lic=window.ApazLicense?.getState?.();
+      const token=lic?.device_token||'';
+      if(!token){hooks.toast('Activez d’abord votre appareil via le QR Code.');return;}
+      button.disabled=true;const prevLabel=button.textContent;button.textContent='Envoi…';
+      try{
+        const res=await request(`/api/sources/${id}/push-cloud`,{method:'POST',body:JSON.stringify({device_token:token})});
+        if(res.already_exists)hooks.toast('Déjà présente dans le cloud.');
+        else if(res.synced)hooks.toast('Envoyée vers le cloud et partagée sur vos appareils.');
+        else hooks.toast('Playlist envoyée vers le cloud.');
+      }catch(err){hooks.toast(err.message||'Impossible d’envoyer vers le cloud.');}
+      finally{button.disabled=false;button.textContent=prevLabel;}
+    }
     else if(action==='remove')askRemove(id);
     else if(action==='confirm-remove')await remove(id);
     else if(action==='demo'){state.abort?.abort();state.active=null;state.items=[];save('apaz-active-source',null);hooks.setPage('accueil');}
@@ -269,5 +282,6 @@
   });
   document.addEventListener('input',event=>{if(event.target.id==='source-channel-search'){state.q=event.target.value;state.page=1;clearTimeout(searchTimer);searchTimer=setTimeout(loadChannels,300);}});
   window.addEventListener('apaz:license-updated',()=>{if(hooks)paint();});
+  window.addEventListener('apaz:library-synced',()=>{liveFavorites=read('apaz-live-favorites',[]);if(hooks)paint();});
   document.addEventListener('change',event=>{if(event.target.id==='source-category'){const val=event.target.value;const apply=()=>{state.category=val;state.page=1;loadChannels();};if(val&&window.ApazComfort?.parental?.isLocked(val)){event.target.value=state.category;window.ApazComfort.parental.guard(val,apply);return;}apply();}else if(event.target.id==='source-quality'){state.quality=event.target.value;state.page=1;loadChannels();}else if(event.target.id==='source-sort'){state.sort=event.target.value;state.page=1;loadChannels();}});
 })();

@@ -299,6 +299,80 @@ const COPY: Record<PanelLang, TrialCopy> = {
     catalogueBadge: "Catalogus",
     catalogueAria: "Bekijk VIP-pas catalogus",
   },
+  pl: {
+    kicker: "Test na życzenie",
+    title: "Test VIP Pass 24 godz.",
+    badge: "Gratis",
+    sub: "Przetestuj dostęp VIP przed wyborem. Ręczna aktywacja przez nasz zespół.",
+    highlights: [
+      "Ręczna aktywacja na Twoim urządzeniu (7/7)",
+      "Bez karty i bez zobowiązań",
+      "24 godz. liczy się dopiero od aktywacji",
+      "Jeden test na urządzenie · Wiadomość tutaj i e-mailem",
+    ],
+    priceLabel: "0,00 €",
+    pricePill: "Gratis · 24 godz.",
+    noteLine: "Prośba trafia bezpośrednio do naszego zespołu",
+    cta: "Poproś o test 24 godz.",
+    pendingBadge: "Oczekuje",
+    pendingTitle: "Prośba wysłana",
+    pendingSub: "Nasz zespół otrzymał prośbę i powiadomi Cię tutaj oraz e-mailem po aktywacji.",
+    activeBadge: "Aktywny",
+    activeTitle: "VIP Pass 24 godz. aktywny",
+    activeSub: (e) => `Aktywny do ${e}. Miłego oglądania!`,
+    expiredBadge: "Zakończony",
+    expiredTitle: "Test 24 godz. wykorzystany",
+    expiredSub: "Wykorzystałeś już test na tym urządzeniu. Wybierz pakiet 3, 6 lub 12 miesięcy, aby kontynuować.",
+    formTitle: "Poproś o test 24 godz.",
+    formSub: "Bez karty i bez zobowiązań. Jeden test na urządzenie.",
+    namePh: "Imię lub pseudonim (opcjonalnie)",
+    emailPh: "Twój e-mail *",
+    phonePh: "WhatsApp / Tel. (opcjonalnie)",
+    submit: "Wyślij prośbę",
+    cancel: "Anuluj",
+    sending: "Wysyłanie…",
+    errGeneric: "Nie udało się wysłać prośby. Spróbuj ponownie.",
+    successToast: "Prośba wysłana!",
+    catalogueBadge: "Katalog",
+    catalogueAria: "Zobacz katalog VIP Pass",
+  },
+  tr: {
+    kicker: "İsteğe bağlı test",
+    title: "24 Saatlik VIP Pass Testi",
+    badge: "Ücretsiz",
+    sub: "Seçim yapmadan önce VIP erişimimizi deneyin. Ekibimiz tarafından manuel olarak etkinleştirilir.",
+    highlights: [
+      "Cihazınızda manuel aktivasyon (7/7)",
+      "Kredi kartı ve taahhüt yok",
+      "24 saat yalnızca aktivasyonda başlar",
+      "Cihaz başına 1 test · Burada ve e-postayla bildirim",
+    ],
+    priceLabel: "0,00 €",
+    pricePill: "Ücretsiz · 24 saat",
+    noteLine: "Talep doğrudan ekibimize iletilir",
+    cta: "24 saatlik test iste",
+    pendingBadge: "Beklemede",
+    pendingTitle: "Talep gönderildi",
+    pendingSub: "Ekibimiz talebinizi aldı ve aktif olduğunda buradan ve e-postayla haber verecektir.",
+    activeBadge: "Aktif",
+    activeTitle: "24 saatlik VIP Pass aktif",
+    activeSub: (e) => `${e} tarihine kadar aktif. İyi seyirler!`,
+    expiredBadge: "Süresi doldu",
+    expiredTitle: "24 saatlik test kullanıldı",
+    expiredSub: "Bu cihazda testinizi zaten kullandınız. Devam etmek için 3, 6 veya 12 aylık paket seçin.",
+    formTitle: "24 saatlik testinizi isteyin",
+    formSub: "Kart ve taahhüt yok. Cihaz başına bir test.",
+    namePh: "Ad veya takma ad (isteğe bağlı)",
+    emailPh: "E-posta adresiniz *",
+    phonePh: "WhatsApp / Tel. (isteğe bağlı)",
+    submit: "Talep gönder",
+    cancel: "İptal",
+    sending: "Gönderiliyor…",
+    errGeneric: "Talep gönderilemedi. Tekrar deneyin.",
+    successToast: "Talep gönderildi!",
+    catalogueBadge: "Katalog",
+    catalogueAria: "VIP Pass kataloğunu gör",
+  },
   ru: {
     kicker: "Тест по запросу",
     title: "VIP-пасс 24 ч тест",
@@ -669,7 +743,7 @@ export function VipTrialRequestCard({
       ? {
           badge: "Complet",
           title: "Victime de son succès",
-          sub: "Les essais gratuits 24 h sont temporairement en pause pendant la Vente Flash de Noël (forte demande sur nos activations clés en main). Reprise le 26 décembre — en attendant, profitez du Pass VIP 3 mois Flash à 24,99 € (0 € débité avant validation · Garantie 14 jours).",
+          sub: "Les essais gratuits 24 h sont temporairement en pause pendant la Vente Flash de Noël (forte demande sur nos activations clés en main). Reprise le 26 décembre — en attendant, profitez du Pass VIP 1 mois à 14,99 € ou 3 mois Flash à 24,99 € (Paiement unique · Garantie 14 jours).",
         }
       : lang === "es"
         ? {
@@ -687,7 +761,7 @@ export function VipTrialRequestCard({
             ? {
                 badge: "Voll",
                 title: "Pausiert (hohe Nachfrage)",
-                sub: "Kostenlose 24h-Tests pausieren während des Weihnachts-Flashs bis 26. Dez. — sichern Sie sich den VIP-Pass 3 Monate für 24,99 € (0 € vor Bestätigung · 14 Tage Garantie).",
+                sub: "Kostenlose 24h-Tests pausieren während des Weihnachts-Flashs bis 26. Dez. — sichern Sie sich den VIP-Pass 1 Monat für 14,99 € oder 3 Monate für 24,99 € (Einmalzahlung · 14 Tage Garantie).",
               }
             : lang === "it"
               ? {
@@ -699,7 +773,7 @@ export function VipTrialRequestCard({
                 ? {
                     badge: "Vol",
                     title: "Gepauzeerd (hoge vraag)",
-                    sub: "Gratis 24u-proefpassen zijn gepauzeerd tijdens de Kerst-Flash tot 26 dec. — pak de VIP-pas 3 mnd. voor €24,99 (€0 vóór bevestiging · 14 dagen garantie).",
+                    sub: "Gratis 24u-proefpassen zijn gepauzeerd tijdens de Kerst-Flash tot 26 dec. — pak de VIP-pas 1 mnd. voor €14,99 of 3 mnd. voor €24,99 (Eenmalige betaling · 14 dagen garantie).",
                   }
                 : lang === "ru"
                   ? {
@@ -728,7 +802,7 @@ export function VipTrialRequestCard({
                         : {
                             badge: "Full",
                             title: "Paused due to high demand",
-                            sub: "Free 24h trials are temporarily paused during the Christmas Flash Sale and resume on December 26. In the meantime, grab the 3-month VIP Pass at €24.99 (€0 charged before confirmation · 14-day guarantee).",
+                            sub: "Free 24h trials are temporarily paused during the Christmas Flash Sale and resume on December 26. In the meantime, grab the 1-month VIP Pass at €14.99 or 3-month at €24.99 (One-time payment · 14-day guarantee).",
                           };
 
   const statusBadge = isPending

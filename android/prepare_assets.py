@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 import shutil
 import html
+import subprocess
 
 project=Path(__file__).resolve().parent
 design=project.parent/'design'
@@ -10,7 +11,7 @@ out=project/'app/src/main/assets/web'
 out.mkdir(parents=True,exist_ok=True)
 for retired in ('auth.js','auth.css','admin.html','admin.js','admin.css','cloud.js','cloud-config.js','device-player.js'):
     (out/retired).unlink(missing_ok=True)
-names=['browse.css','categories.js','comfort.js','index.html','styles.css','sources.css','library.css','player.css','cinema.css','brand.css','mobile.css','navigation-motion.css','license.css','app.js','sources.js','library.js','experience.js','navigation-motion.js','license.js']
+names=['browse.css','categories.js','comfort.js','index.html','styles.css','sources.css','library.css','player.css','cinema.css','brand.css','mobile.css','navigation-motion.css','license.css','app.js','sources.js','library.js','experience.js','navigation-motion.js','license.js','library-sync.js']
 for name in names:
     text=(design/name).read_text(encoding='utf-8')
     if name=='index.html':
@@ -38,4 +39,13 @@ shutil.copyfile(design/'assets/apaz-bird.svg',out/'assets/apaz-bird.svg')
 policy=(project/'play-store/CONFIDENTIALITE.md').read_text(encoding='utf-8')
 policy_body=''.join('<h'+str(min(3,len(line)-len(line.lstrip('#'))))+'>'+html.escape(line.lstrip('#').strip())+'</h'+str(min(3,len(line)-len(line.lstrip('#'))))+'>' if line.startswith('#') else '<p>'+html.escape(line.replace('**',''))+'</p>' for line in policy.splitlines() if line.strip())
 (out/'privacy.html').write_text('<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confidentialité ApazPlayer</title><style>body{background:#00050d;color:#dcebf5;font:16px/1.7 system-ui;max-width:820px;margin:auto;padding:24px}a{color:#8edaff}h1,h2{line-height:1.2}</style><a href="index.html">Retour à ApazPlayer</a>'+policy_body+'</html>',encoding='utf-8')
-print('Interface Android préparée : aucun secret du PC copié.')
+# Minify JS/CSS assets with local esbuild when available
+esbuild_candidates=[project.parent/'node_modules'/'.bin'/'esbuild.cmd',project.parent/'node_modules'/'.bin'/'esbuild']
+esbuild=next((p for p in esbuild_candidates if p.exists()),None)
+if esbuild:
+    targets=[str(p) for p in out.iterdir() if p.is_file() and p.suffix in ('.js','.css')]
+    if targets:
+        subprocess.run([str(esbuild),*targets,'--minify','--legal-comments=none','--allow-overwrite','--outdir='+str(out)],check=True)
+    print(f'Interface Android préparée et minifiée ({len(targets)} fichiers JS/CSS) : aucun secret du PC copié.')
+else:
+    print('Interface Android préparée (esbuild absent, minification ignorée) : aucun secret du PC copié.')

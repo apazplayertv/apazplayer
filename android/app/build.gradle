@@ -2,17 +2,25 @@ plugins { id 'com.android.application' }
 android {
     namespace 'fr.apaz.player'
     compileSdk 36
-    defaultConfig { applicationId 'fr.apaz.player'; minSdk 26; targetSdk 36; versionCode 41; versionName '1.0.28'; testInstrumentationRunner 'android.test.InstrumentationTestRunner' }
+    defaultConfig { applicationId 'fr.apaz.player'; minSdk 26; targetSdk 36; versionCode 66; versionName '1.0.53'; testInstrumentationRunner 'android.test.InstrumentationTestRunner' }
     buildFeatures { buildConfig true }
     flavorDimensions 'distribution'
     productFlavors {
         sideload {
             dimension 'distribution'
             buildConfigField 'boolean', 'ALLOW_SELF_UPDATE', 'true'
+            buildConfigField 'boolean', 'PLAY_DISTRIBUTION', 'false'
         }
         play {
             dimension 'distribution'
             buildConfigField 'boolean', 'ALLOW_SELF_UPDATE', 'false'
+            buildConfigField 'boolean', 'PLAY_DISTRIBUTION', 'true'
+        }
+        amazon {
+            dimension 'distribution'
+            applicationId 'com.apazplayer.vega'
+            buildConfigField 'boolean', 'ALLOW_SELF_UPDATE', 'false'
+            buildConfigField 'boolean', 'PLAY_DISTRIBUTION', 'true'
         }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
@@ -37,7 +45,9 @@ android {
     buildTypes {
         debug { debuggable false }
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (uploadKeystore) signingConfig signingConfigs.playUpload
         }
     }

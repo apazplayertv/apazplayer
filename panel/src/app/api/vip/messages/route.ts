@@ -309,6 +309,8 @@ export async function POST(request: Request) {
       de: "Das Gespräch wurde an unser menschliches Team übergeben. Ein Berater antwortet in Kürze.",
       it: "Conversazione trasferita al nostro team umano. Un consulente risponderà a breve.",
       nl: "Gesprek doorgestuurd naar ons menselijke team. Een adviseur antwoordt je binnenkort.",
+      pl: "Rozmowa została przekazana naszemu zespołowi. Doradca wkrótce odpowie.",
+      tr: "Görüşme destek ekibimize aktarıldı. Bir danışman kısa süre içinde yanıt verecektir.",
     };
 
     const { data: existingMsgs } = await admin

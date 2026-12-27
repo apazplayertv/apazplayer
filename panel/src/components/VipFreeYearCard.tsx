@@ -234,6 +234,44 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     hoursLeft: (h) => `nog ${h}u`,
     daysLeft: (d) => `nog ${d}d`,
   },
+  pl: {
+    badge: (plat) => `BONUS ${plat.toUpperCase()}`,
+    heroTitle: (plat) => `+1 darmowy miesiąc na ${plat}`,
+    cta: "Aktywuj darmowy miesiąc",
+    activating: "Aktywowanie…",
+    trustLine: "Bez karty · 1 lista w zestawie · Natychmiast aktywny",
+    successBadge: "+1 DARMOWY MIESIĄC AKTYWNY",
+    successTitle: (plat) => `Twój ${plat} został przedłużony o 1 miesiąc!`,
+    successSub: (dateStr) =>
+      `Ważny do ${dateStr}. Dodaj swoją listę poniżej.`,
+    successVipHint:
+      "Katalog VIP Pass odblokowany (start po darmowym miesiącu).",
+    successPlaylistCta: "Dodaj moją listę",
+    successCta: "Odkryj VIP Pass",
+    errorGeneric: "Nie można teraz aktywować darmowego miesiąca.",
+    errorNetwork: "Błąd sieci. Spróbuj ponownie.",
+    hoursLeft: (h) => `zostało ${h} godz.`,
+    daysLeft: (d) => `zostało ${d} dni`,
+  },
+  tr: {
+    badge: (plat) => `${plat.toUpperCase()} BONUSU`,
+    heroTitle: (plat) => `${plat} cihazınızda +1 ücretsiz ay`,
+    cta: "Ücretsiz ayımı etkinleştir",
+    activating: "Etkinleştiriliyor…",
+    trustLine: "Kart gerekmez · 1 liste dahil · Anında aktif",
+    successBadge: "+1 ÜCRETSİZ AY AKTİF",
+    successTitle: (plat) => `${plat} cihazınız 1 ay uzatıldı!`,
+    successSub: (dateStr) =>
+      `${dateStr} tarihine kadar geçerli. Listenizi aşağıdan ekleyin.`,
+    successVipHint:
+      "VIP Pass kataloğu açıldı (ücretsiz ayınızdan sonra başlar).",
+    successPlaylistCta: "Listemi ekle",
+    successCta: "VIP Pass'ları keşfet",
+    errorGeneric: "Ücretsiz ay şu anda etkinleştirilemiyor.",
+    errorNetwork: "Ağ hatası. Tekrar deneyin.",
+    hoursLeft: (h) => `${h} sa kaldı`,
+    daysLeft: (d) => `${d} g kaldı`,
+  },
 };
 
 function formatDateByLang(iso: string, lang: PanelLang): string {

@@ -154,6 +154,22 @@ const FOLLOWUP_COPY: Record<PanelLang, FollowupCopy> = {
     j2Body: (name) =>
       `${name ? `Hallo ${name}` : "Hallo"},\n\nJe hebt je gratis maand geactiveerd, maar er is nog geen afspeellijst toegevoegd.\n\nVoeg je M3U- / Xtream-link toe op het tabblad Home — of als je er nog geen hebt, vind je onze kant-en-klare VIP-passen (1, 3, 6 of 12 maanden) in je Ledenomgeving (eenmalige betaling · 14 dagen garantie · start na je gratis maand).\n\nVragen? Antwoord gewoon hier.`,
   },
+  pl: {
+    j5Subject: "Twój darmowy miesiąc wkrótce się kończy",
+    j5Body: (name, endLabel) =>
+      `${name ? `Cześć ${name}` : "Cześć"},\n\nKrótkie przypomnienie: Twój darmowy miesiąc próbny kończy się ${endLabel}.\n\nAby kontynuować bez przerw, aktywuj licencję 1 rok / dożywotnią lub sprawdź gotowe pakiety VIP Pass (3, 6 lub 12 miesięcy) w zakładce Start.\n\nPotrzebujesz pomocy? Odpowiedz tutaj.`,
+    j2Subject: "Potrzebujesz pomocy na start?",
+    j2Body: (name) =>
+      `${name ? `Cześć ${name}` : "Cześć"},\n\nAktywowałeś darmowy miesiąc, ale żadna lista nie została jeszcze dodana.\n\nDodaj swój link M3U / Xtream w zakładce Start — lub jeśli go jeszcze nie masz, nasze gotowe pakiety VIP Pass (1, 3, 6 lub 12 miesięcy) czekają w Strefie Członkowskiej (jednorazowa płatność · 14 dni gwarancji · start po darmowym miesiącu).\n\nPytania? Odpowiedz tutaj.`,
+  },
+  tr: {
+    j5Subject: "Ücretsiz ayınız yakında sona eriyor",
+    j5Body: (name, endLabel) =>
+      `${name ? `Merhaba ${name}` : "Merhaba"},\n\nKısa hatırlatma: ücretsiz deneme ayınız ${endLabel} tarihinde sona eriyor.\n\nKesintisiz devam etmek için Ana Sayfa sekmesinden 1 Yıllık / Ömür Boyu lisansınızı etkinleştirin veya hazır VIP Pass (3, 6 veya 12 ay) seçeneklerimize göz atın.\n\nYardıma mı ihtiyacınız var? Buradan yanıtlamanız yeterli.`,
+    j2Subject: "Başlarken yardıma mı ihtiyacınız var?",
+    j2Body: (name) =>
+      `${name ? `Merhaba ${name}` : "Merhaba"},\n\nÜcretsiz ayınızı etkinleştirdiniz ancak henüz bir liste eklenmedi.\n\nAna Sayfa sekmesinden M3U / Xtream bağlantınızı ekleyin — veya henüz yoksa hazır VIP Pass (1, 3, 6 veya 12 ay) seçeneklerimiz Üye Alanınızda sizi bekliyor (tek seferlik ödeme · 14 gün garanti · ücretsiz ayınızdan sonra başlar).\n\nSorunuz mu var? Buradan yanıtlayın.`,
+  },
 };
 
 /**

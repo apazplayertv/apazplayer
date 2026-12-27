@@ -33,12 +33,16 @@ const PositionEntrySchema = z.object({
 
 const PushLibrarySchema = z.object({
   my_list: z.array(z.record(z.string(), z.unknown())).max(100).optional(),
+  removed_my_list_keys: z.array(z.string().max(220)).max(100).optional(),
   live_favorites: z
     .array(z.union([z.string().max(120), z.record(z.string(), z.unknown())]))
     .max(200)
     .optional(),
+  removed_live_favorite_keys: z.array(z.string().max(220)).max(100).optional(),
   watch_history: z.array(z.record(z.string(), z.unknown())).max(100).optional(),
+  removed_history_keys: z.array(z.string().max(220)).max(100).optional(),
   resume_positions: z.record(z.string().max(180), PositionEntrySchema).optional(),
+  removed_resume_keys: z.array(z.string().max(180)).max(100).optional(),
   series_progress: z
     .record(
       z.string().max(180),
@@ -134,6 +138,11 @@ function favoriteKey(entry: string | Record<string, unknown>): string | null {
   return null;
 }
 
+function favTimestamp(entry: string | Record<string, unknown> | undefined): number {
+  if (!entry || typeof entry !== "object") return 0;
+  return itemTimestamp(entry);
+}
+
 function mergeLiveFavorites(
   existing: Array<string | Record<string, unknown>>,
   incoming: Array<string | Record<string, unknown>>,
@@ -147,11 +156,29 @@ function mergeLiveFavorites(
   for (const entry of incoming) {
     const key = favoriteKey(entry);
     if (!key) continue;
-    if (!map.has(key) || typeof entry === "object") {
+    const prev = map.get(key);
+    if (!prev) {
+      map.set(key, entry);
+      continue;
+    }
+    const prevDeleted = typeof prev === "object" && Boolean(prev.deleted);
+    const nextDeleted = typeof entry === "object" && Boolean(entry.deleted);
+    const prevTs = favTimestamp(prev);
+    const nextTs = favTimestamp(entry);
+    if (nextDeleted && !prevDeleted && nextTs >= prevTs) {
+      map.set(key, entry);
+    } else if (prevDeleted && !nextDeleted) {
+      if (nextTs > prevTs) {
+        map.set(key, typeof entry === "object" ? { ...entry, deleted: false } : entry);
+      }
+    } else if (nextTs >= prevTs && (typeof entry === "object" || typeof prev !== "object")) {
       map.set(key, entry);
     }
   }
-  return Array.from(map.values()).slice(0, limit);
+  const all = Array.from(map.values());
+  const active = all.filter((e) => !(typeof e === "object" && e.deleted)).slice(0, limit);
+  const tombstones = all.filter((e) => typeof e === "object" && Boolean(e.deleted)).slice(0, 100);
+  return [...active, ...tombstones];
 }
 
 function mergeArrayByKey(
@@ -169,15 +196,39 @@ function mergeArrayByKey(
     const key = itemKey(item);
     if (key === "::") continue;
     const prev = map.get(key);
-    if (!prev || itemTimestamp(item) >= itemTimestamp(prev)) {
-      map.set(key, prev ? { ...prev, ...item } : item);
+    if (!prev) {
+      map.set(key, item);
+      continue;
+    }
+    const prevTs = itemTimestamp(prev);
+    const nextTs = itemTimestamp(item);
+    const prevDeleted = Boolean(prev.deleted);
+    const nextDeleted = Boolean(item.deleted);
+    if (nextDeleted && !prevDeleted && nextTs >= prevTs) {
+      map.set(key, {
+        ...prev,
+        ...item,
+        completed: true,
+        deleted: true,
+        position: 0,
+      });
+    } else if (prevDeleted && !nextDeleted) {
+      // Only resurrect a deleted resume item on a strictly newer playback event
+      if (nextTs > prevTs) {
+        map.set(key, { ...prev, ...item, deleted: false });
+      }
+    } else if (nextTs >= prevTs) {
+      map.set(key, { ...prev, ...item });
     }
   }
   const merged = Array.from(map.values());
   if (sortByTime) {
     merged.sort((a, b) => itemTimestamp(b) - itemTimestamp(a));
   }
-  return merged.slice(0, limit);
+  // Keep tombstones up to limit without letting them crowd out active items
+  const active = merged.filter((x) => !x.deleted).slice(0, limit);
+  const tombstones = merged.filter((x) => Boolean(x.deleted)).slice(0, 50);
+  return [...active, ...tombstones];
 }
 
 /**
@@ -274,35 +325,119 @@ export async function POST(request: Request) {
 
   const prev = existingData as LibraryStateRow | null;
 
-  const myList = body.my_list
-    ? mergeArrayByKey(
-        Array.isArray(prev?.my_list) ? prev.my_list : [],
-        body.my_list,
-        100,
-        false
-      )
-    : Array.isArray(prev?.my_list)
-      ? prev.my_list
-      : [];
+  const nowMs = Date.now();
+  const removedMyListKeys = new Set(body.removed_my_list_keys || []);
+  const incomingMyList = (body.my_list || []).map((item) => {
+    const k = itemKey(item);
+    if (k !== "::" && (removedMyListKeys.has(k) || Boolean(item.deleted))) {
+      return { ...item, deleted: true, at: Math.max(itemTimestamp(item), nowMs) };
+    }
+    return item;
+  });
+  for (const key of removedMyListKeys) {
+    const parts = key.split(":");
+    if (parts.length < 3) continue;
+    const [source, kind, id, ...epParts] = parts;
+    const episode = epParts.join(":");
+    if (!incomingMyList.some((it) => itemKey(it) === key)) {
+      incomingMyList.push({
+        source,
+        kind,
+        id,
+        ...(episode ? { episode } : {}),
+        deleted: true,
+        at: nowMs,
+      });
+    }
+  }
+  const myList =
+    body.my_list || removedMyListKeys.size > 0
+      ? mergeArrayByKey(
+          Array.isArray(prev?.my_list) ? prev.my_list : [],
+          incomingMyList,
+          100,
+          false
+        )
+      : Array.isArray(prev?.my_list)
+        ? prev.my_list
+        : [];
 
-  const liveFavorites = body.live_favorites
-    ? mergeLiveFavorites(
-        Array.isArray(prev?.live_favorites) ? prev.live_favorites : [],
-        body.live_favorites,
-        200
-      )
-    : mergeLiveFavorites(Array.isArray(prev?.live_favorites) ? prev.live_favorites : [], [], 200);
+  const removedLiveFavKeys = new Set(body.removed_live_favorite_keys || []);
+  const incomingLiveFavs = (body.live_favorites || []).map((entry) => {
+    const fk = favoriteKey(entry);
+    if (fk && removedLiveFavKeys.has(fk)) {
+      return typeof entry === "object"
+        ? { ...entry, deleted: true, updated_at: Math.max(favTimestamp(entry), nowMs) }
+        : { id: entry, deleted: true, updated_at: nowMs };
+    }
+    return entry;
+  });
+  for (const fk of removedLiveFavKeys) {
+    if (incomingLiveFavs.some((e) => favoriteKey(e) === fk)) continue;
+    if (fk.startsWith("obj:")) {
+      const rest = fk.slice(4);
+      const colon = rest.indexOf(":");
+      const source = colon > -1 ? rest.slice(0, colon) : "";
+      const id = colon > -1 ? rest.slice(colon + 1) : rest;
+      incomingLiveFavs.push({ ...(source ? { source } : {}), id, deleted: true, updated_at: nowMs });
+    } else if (fk.startsWith("str:")) {
+      incomingLiveFavs.push({ id: fk.slice(4), deleted: true, updated_at: nowMs });
+    }
+  }
+  const liveFavorites =
+    body.live_favorites || removedLiveFavKeys.size > 0
+      ? mergeLiveFavorites(
+          Array.isArray(prev?.live_favorites) ? prev.live_favorites : [],
+          incomingLiveFavs,
+          200
+        )
+      : mergeLiveFavorites(Array.isArray(prev?.live_favorites) ? prev.live_favorites : [], [], 200);
 
-  const watchHistory = body.watch_history
-    ? mergeArrayByKey(
-        Array.isArray(prev?.watch_history) ? prev.watch_history : [],
-        body.watch_history,
-        50,
-        true
-      )
-    : Array.isArray(prev?.watch_history)
-      ? prev.watch_history
-      : [];
+  const removedHistoryKeys = new Set(body.removed_history_keys || []);
+  const incomingWatchHistory = (body.watch_history || []).map((item) => {
+    const k = itemKey(item);
+    if (k !== "::" && (removedHistoryKeys.has(k) || Boolean(item.deleted))) {
+      return {
+        ...item,
+        completed: true,
+        deleted: true,
+        position: 0,
+        at: Math.max(itemTimestamp(item), nowMs),
+      };
+    }
+    return item;
+  });
+
+  for (const key of removedHistoryKeys) {
+    const parts = key.split(":");
+    if (parts.length < 3) continue;
+    const [source, kind, id, ...epParts] = parts;
+    const episode = epParts.join(":");
+    if (!incomingWatchHistory.some((it) => itemKey(it) === key)) {
+      incomingWatchHistory.push({
+        source,
+        kind,
+        id,
+        ...(episode ? { episode } : {}),
+        completed: true,
+        deleted: true,
+        position: 0,
+        at: nowMs,
+      });
+    }
+  }
+
+  const watchHistory =
+    body.watch_history || removedHistoryKeys.size > 0
+      ? mergeArrayByKey(
+          Array.isArray(prev?.watch_history) ? prev.watch_history : [],
+          incomingWatchHistory,
+          50,
+          true
+        )
+      : Array.isArray(prev?.watch_history)
+        ? prev.watch_history
+        : [];
 
   // Last-write-wins per resume key
   const resumePositions: Record<string, { position: number; duration?: number; updated_at: number }> = {
@@ -314,6 +449,11 @@ export async function POST(request: Request) {
       if (!cur || entry.updated_at >= cur.updated_at) {
         resumePositions[k] = entry;
       }
+    }
+  }
+  if (body.removed_resume_keys) {
+    for (const k of body.removed_resume_keys) {
+      resumePositions[k] = { position: 0, updated_at: nowMs };
     }
   }
   // Keep at most 300 most recent resume entries

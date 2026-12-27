@@ -19,6 +19,7 @@ export const runtime = "nodejs";
 const PlanCodeEnum = z.enum([
   "b2c_1y",
   "b2c_lifetime",
+  "b2c_vip_1m",
   "b2c_family_5",
   "b2c_home_10",
   "b2c_pro_20",
@@ -235,20 +236,21 @@ export async function POST(request: Request) {
       if (!dbPlan) {
         return NextResponse.json({ error: "Offre tarifaire introuvable." }, { status: 404 });
       }
-      totalCents += dbPlan.price_cents;
+      const unitCents = code === "b2c_lifetime" ? 999 : dbPlan.price_cents;
+      totalCents += unitCents;
       currency = dbPlan.currency || "EUR";
       lineItems.push({
         name: `ApazPlayer — ${dbPlan.label} (${device.mac_address})`,
         description:
           dbPlan.description || "Licence logicielle ApazPlayer (lecteur multimédia uniquement).",
-        amountCents: dbPlan.price_cents,
+        amountCents: unitCents,
         quantity: 1,
       });
       cartSummary.push({
         code,
         label: dbPlan.label,
         quantity: 1,
-        unit_cents: dbPlan.price_cents,
+        unit_cents: unitCents,
         is_boutique: false,
       });
     }
@@ -330,7 +332,6 @@ export async function POST(request: Request) {
               order_voucher: true,
               extra_vouchers_count: 1,
               gift_1y_voucher: true,
-              manual_capture: true,
             }
           : {}),
         ...(cleanContact.name ? { contact_name: cleanContact.name } : {}),
@@ -360,10 +361,9 @@ export async function POST(request: Request) {
         device_id: device.id,
         mac_address: device.mac_address,
         lang: clientLang,
-        ...(hasBoutique ? { manual_capture: "true" } : {}),
       },
       lineItems,
-      captureMethod: hasBoutique ? "manual" : "automatic",
+      captureMethod: "automatic",
     });
 
     await admin

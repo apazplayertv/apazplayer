@@ -391,6 +391,70 @@ const SUPPORT_COPY: Record<PanelLang, SupportCopy> = {
     ],
     resellerLink: "Reseller-omgeving",
   },
+  pl: {
+    status: "Wsparcie online",
+    title: "Moje konto i wsparcie",
+    subtitle: "Otwórz strefę członkowską lub skontaktuj się z naszym zespołem.",
+    vipTitle: "Strefa Członkowska VIP",
+    vipSubtitle: "Wpisz swój osobisty kod z ustawień aplikacji.",
+    vipPlaceholder: "APZ-XXXXXX",
+    vipBtn: "Kontynuuj",
+    vipHint: "ApazPlayer → Ustawienia → Strefa Członkowska",
+    tgTitle: "Telegram",
+    tgSub: "Szybka odpowiedź · @apazplayer",
+    portalTitle: "Portal Klienta",
+    portalSub: "Listy i licencje MAC",
+    mailTitle: "E-mail",
+    mailSub: "support@apazplayer.com",
+    faqTitle: "Najczęściej zadawane pytania",
+    faqs: [
+      {
+        q: "Jak dodać listę bez wpisywania na telewizorze?",
+        a: "Zeskanuj kod QR telefonem, aby otworzyć Portal Klienta, dodaj link Xtream lub M3U i odśwież ApazPlayer.",
+      },
+      {
+        q: "Jak aktywować licencję na 1 rok lub dożywotnią?",
+        a: "Otwórz Portal Klienta i aktywuj od razu kartą (Stripe), PayPal lub kodem przedpłaconym.",
+      },
+      {
+        q: "Czy ApazPlayer dostarcza kanały TV lub subskrypcje?",
+        a: "Nie. ApazPlayer jest wyłącznie odtwarzaczem multimedialnym i nie dostarcza żadnych treści.",
+      },
+    ],
+    resellerLink: "Strefa Partnerów",
+  },
+  tr: {
+    status: "Destek çevrimiçi",
+    title: "Hesabım ve destek",
+    subtitle: "Üye alanınızı açın veya ekibimizle iletişime geçin.",
+    vipTitle: "VIP Üye Alanı",
+    vipSubtitle: "Uygulama ayarlarında gösterilen kişisel kodunuzu girin.",
+    vipPlaceholder: "APZ-XXXXXX",
+    vipBtn: "Devam et",
+    vipHint: "ApazPlayer → Ayarlar → Üye Alanı",
+    tgTitle: "Telegram",
+    tgSub: "Hızlı yanıt · @apazplayer",
+    portalTitle: "Müşteri Portalı",
+    portalSub: "Listeler ve MAC lisansları",
+    mailTitle: "E-posta",
+    mailSub: "support@apazplayer.com",
+    faqTitle: "Sıkça sorulan sorular",
+    faqs: [
+      {
+        q: "TV'de yazmadan listemi nasıl eklerim?",
+        a: "Müşteri Portalını açmak için QR kodu telefonunuzla tarayın, Xtream veya M3U bağlantınızı ekleyin ve ApazPlayer'ı yenileyin.",
+      },
+      {
+        q: "1 yıllık veya ömür boyu lisansı nasıl etkinleştiririm?",
+        a: "Müşteri Portalını açıp kart (Stripe), PayPal veya ön ödemeli kod ile anında etkinleştirin.",
+      },
+      {
+        q: "ApazPlayer TV kanalları veya abonelik sağlıyor mu?",
+        a: "Hayır. ApazPlayer yalnızca bir yazılım medya oynatıcısıdır ve hiçbir içerik sağlamaz.",
+      },
+    ],
+    resellerLink: "Bayi Alanı",
+  },
 };
 
 export default function SupportPage() {

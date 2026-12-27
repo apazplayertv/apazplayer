@@ -197,8 +197,32 @@ export async function ensureAccountForDevice(
   return account as ApazAccountRow;
 }
 
+function playlistDedupeKey(row: {
+  name: string;
+  payload_enc: string;
+  payload_iv: string;
+  payload_tag: string;
+}): string {
+  try {
+    const p = decryptJson<PlaylistPayload>(row.payload_enc, row.payload_iv, row.payload_tag);
+    if (p.type === "xtream") {
+      const server = String(p.server || "").trim().toLowerCase().replace(/\/+$/, "");
+      const user = String(p.username || "").trim();
+      if (server && user) return `xtream|${server}|${user}`;
+    } else if (p.type === "m3u") {
+      const url = String(p.url || "").trim().replace(/\/+$/, "");
+      if (url) return `m3u|${url}`;
+    }
+  } catch {
+    // Fallback par nom si le payload ne peut pas être déchiffré.
+  }
+  return `name|${String(row.name || "").trim().toLowerCase()}`;
+}
+
 /**
- * Lie un appareil supplémentaire à un compte existant.
+ * Lie un appareil supplémentaire à un compte existant et fusionne de manière
+ * additive ses `device_playlists` manquantes dans `account_playlists` afin
+ * qu'aucune playlist ne disparaisse après la liaison.
  * Refuse si l'appareil est banni ou déjà rattaché à un autre compte.
  */
 export async function linkDeviceToAccount(
@@ -228,6 +252,82 @@ export async function linkDeviceToAccount(
 
   if (error) {
     return { ok: false, error: "Impossible de lier cet appareil pour le moment." };
+  }
+
+  // Fusion additive des playlists locales de l'appareil lié vers le compte partagé
+  try {
+    const { data: localPlaylists } = await admin
+      .from("device_playlists")
+      .select("name, payload_enc, payload_iv, payload_tag, sort_order, pin_hash, is_locked_by_reseller")
+      .eq("device_id", targetDevice.id)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
+
+    if (localPlaylists && localPlaylists.length > 0) {
+      const { data: existingRows } = await admin
+        .from("account_playlists")
+        .select("name, payload_enc, payload_iv, payload_tag, sort_order")
+        .eq("account_id", accountId)
+        .is("deleted_at", null);
+
+      const existingKeys = new Set(
+        (existingRows || []).map((row) => playlistDedupeKey(row))
+      );
+      let nextOrder = (existingRows || []).reduce(
+        (max, r) => Math.max(max, Number(r.sort_order || 0) + 1),
+        0
+      );
+
+      const toInsert = localPlaylists
+        .filter((row) => {
+          const key = playlistDedupeKey(row);
+          if (existingKeys.has(key)) return false;
+          existingKeys.add(key);
+          return true;
+        })
+        .map((row) => ({
+          account_id: accountId,
+          ...row,
+          sort_order: nextOrder++,
+        }));
+
+      if (toInsert.length > 0) {
+        await admin.from("account_playlists").insert(toInsert);
+
+        const { data: account } = await admin
+          .from("apaz_accounts")
+          .select("id, playlists_version")
+          .eq("id", accountId)
+          .maybeSingle();
+
+        if (account) {
+          const nextVersion = Number(account.playlists_version || 1) + 1;
+          await admin
+            .from("apaz_accounts")
+            .update({
+              playlists_version: nextVersion,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", accountId);
+
+          const { data: peers } = await admin
+            .from("account_devices")
+            .select("device_id")
+            .eq("account_id", accountId)
+            .eq("sync_enabled", true);
+
+          const peerIds = (peers || []).map((p) => p.device_id);
+          if (peerIds.length > 0) {
+            await admin
+              .from("devices")
+              .update({ playlists_version: nextVersion })
+              .in("id", peerIds);
+          }
+        }
+      }
+    }
+  } catch {
+    // La liaison reste valide même si la fusion additive échoue temporairement.
   }
 
   return { ok: true };

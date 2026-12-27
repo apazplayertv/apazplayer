@@ -18,7 +18,7 @@ const CreateCodeSchema = z.object({
   max_uses: z.number().int().min(1).max(1000).nullable().optional().default(null),
   client_email: z.string().trim().max(160).optional().default(""),
   mac_address: z.string().trim().max(24).optional().default(""),
-  lang: z.enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"]).optional().default("fr"),
+  lang: z.enum(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl", "pl", "tr"]).optional().default("fr"),
   send_email: z.boolean().optional().default(false),
 });
 

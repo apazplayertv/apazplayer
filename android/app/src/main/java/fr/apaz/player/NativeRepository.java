@@ -133,17 +133,23 @@ final class NativeRepository {
     }
     void setLiveState(String state, String sourceId){
         String sourceType=null;
+        String playlistId=null;
+        String playlistName=null;
+        boolean updatePlaylist=false;
         if(sourceId!=null&&!sourceId.isEmpty()){
+            updatePlaylist=true;
             for(int i=0;i<sources.length();i++){
                 JSONObject s=sources.optJSONObject(i);if(s==null)continue;
                 if(sourceId.equals(s.optString("id",""))){
                     String t=s.optString("type","");
-                    if("xtream".equals(t)||"m3u".equals(t))sourceType=t;
+                    if("xtream".equals(t)||"m3u".equals(t)||"portal".equals(t))sourceType=t;
+                    playlistId=s.optString("id","");
+                    playlistName=s.optString("name","");
                     break;
                 }
             }
         }
-        license.setLiveState(state,sourceType);
+        license.setLiveState(state,sourceType,playlistId,playlistName,updatePlaylist);
     }
     private SecretKey key()throws Exception {
         if(injectedKey!=null)return injectedKey;
@@ -156,7 +162,26 @@ final class NativeRepository {
         try{stream.write(cipher.getIV());stream.write(encrypted);file.finishWrite(stream);}catch(Exception e){file.failWrite(stream);throw e;}
     }
     static JSONObject obj(Object... pairs)throws JSONException {JSONObject o=new JSONObject();for(int i=0;i<pairs.length;i+=2)o.put((String)pairs[i],pairs[i+1]);return o;}
-    static String hash(String value)throws Exception {byte[] bytes=MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));StringBuilder b=new StringBuilder();for(byte v:bytes)b.append(String.format(Locale.ROOT,"%02x",v&255));return b.substring(0,24);}
+    static String sha256Hex(String value)throws Exception {byte[] bytes=MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));StringBuilder b=new StringBuilder();for(byte v:bytes)b.append(String.format(Locale.ROOT,"%02x",v&255));return b.toString();}
+    static String hash(String value)throws Exception {return sha256Hex(value).substring(0,24);}
+    static String canonicalSourceId(JSONObject p)throws Exception {
+        String type=p.optString("type","");
+        String key;
+        if("xtream".equals(type)){
+            String server=http(p.optString("server","")).replaceAll("(?:player_api|panel_api|get)\\.php.*$","").trim().toLowerCase(Locale.ROOT);
+            if(!server.isEmpty()&&!server.endsWith("/"))server+="/";
+            String username=p.optString("username","").trim();
+            String password=p.optString("password","");
+            key="apaz-src:xtream|"+server+"|"+username+"|"+password;
+        }else if("m3u".equals(type)){
+            String url=p.optString("url","").trim();
+            if(!url.isEmpty())key="apaz-src:m3u|"+url;
+            else key="apaz-src:m3u-file|"+sha256Hex(p.optString("text",""));
+        }else{
+            key="apaz-src:other|"+type+"|"+p.toString();
+        }
+        return sha256Hex(key).substring(0,32);
+    }
     static String norm(String s){return Normalizer.normalize(s,Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT);}
     static String http(String value)throws Exception {
         URI uri=new URI(value.trim());String scheme=uri.getScheme();
@@ -330,9 +355,10 @@ final class NativeRepository {
                         if("m3u".equals(rType))sp.put("url",r.optString("url",""));
                         else if("xtream".equals(rType)){sp.put("server",r.optString("server",""));sp.put("username",r.optString("username",""));sp.put("password",r.optString("password",""));}
                         else continue;
+                        String syncId=canonicalSourceId(sp);
                         String existingId=null;
-                        for(int j=0;j<sources.length();j++){JSONObject ex=sources.getJSONObject(j);if(ex.optString("name").equals(sp.optString("name"))&&ex.optString("type").equals(rType)){existingId=ex.getString("id");break;}}
-                        JSONObject imported=importSource(sp,existingId!=null?existingId:UUID.randomUUID().toString().replace("-",""));
+                        for(int j=0;j<sources.length();j++){JSONObject ex=sources.getJSONObject(j);if(ex.optString("id").equals(syncId)||(ex.optString("name").equals(sp.optString("name"))&&ex.optString("type").equals(rType))){existingId=ex.getString("id");break;}}
+                        JSONObject imported=importSource(sp,existingId!=null?existingId:syncId);
                         if(existingId!=null){for(int j=0;j<sources.length();j++)if(sources.getJSONObject(j).getString("id").equals(existingId)){sources.put(j,imported);break;}}
                         else sources.put(imported);
                         save();synced++;
@@ -345,7 +371,7 @@ final class NativeRepository {
         if(path.size()==2&&path.get(1).equals("sources")){
             if(method.equals("GET")){JSONArray out=new JSONArray();for(int i=0;i<sources.length();i++)out.put(metadata(sources.getJSONObject(i)));return obj("sources",out,"storage","android-keystore");}
             if(!method.equals("POST"))throw new IOException("Action invalide.");
-            JSONObject imported=importSource(p,UUID.randomUUID().toString().replace("-",""));sources.put(imported);try{save();}catch(Exception e){sources.remove(sources.length()-1);throw e;}syncLicenseSourceCounts(true);return obj("source",metadata(imported));
+            JSONObject imported=importSource(p,canonicalSourceId(p));sources.put(imported);try{save();}catch(Exception e){sources.remove(sources.length()-1);throw e;}syncLicenseSourceCounts(true);return obj("source",metadata(imported));
         }
         if(path.size()<4||!path.get(0).equals("api")||!path.get(1).equals("sources"))throw new IOException("Action inconnue.");
         JSONObject s=source(path.get(2));String kind=path.get(3);

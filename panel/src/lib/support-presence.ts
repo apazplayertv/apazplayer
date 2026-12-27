@@ -148,7 +148,7 @@ export async function setSupportPresenceConfig(params: {
       actor_role: params.actorRole ?? "super_admin",
       action: SUPPORT_PRESENCE_ACTION,
       target_type: SUPPORT_PRESENCE_TARGET,
-      target_id: null,
+      target_id: SUPPORT_PRESENCE_TARGET,
       metadata: {
         mode,
         returnAt,

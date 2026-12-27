@@ -141,6 +141,8 @@ const LOCALE_BY_LANG: Record<PanelLang, string> = {
   de: "de-DE",
   it: "it-IT",
   nl: "nl-NL",
+  pl: "pl-PL",
+  tr: "tr-TR",
 };
 
 /**
@@ -199,6 +201,8 @@ export const LOCAL_CURRENCY_NOTE: Record<PanelLang, (currency: string) => string
   de: (cur) => `Ca. in ${cur} · Abrechnung in EUR`,
   it: (cur) => `Circa in ${cur} · Addebito in EUR`,
   nl: (cur) => `Ca. in ${cur} · Betaling in EUR`,
+  pl: (cur) => `Ok. w ${cur} · Płatność w EUR`,
+  tr: (cur) => `Yaklaşık ${cur} · EUR olarak tahsil edilir`,
 };
 
 export const LOCAL_CURRENCY_CHECKOUT_NOTE: Record<PanelLang, (currency: string) => string> = {
@@ -224,4 +228,8 @@ export const LOCAL_CURRENCY_CHECKOUT_NOTE: Record<PanelLang, (currency: string) 
     `Addebito sicuro in EUR · La tua banca converte automaticamente in ${cur} al cambio del giorno, senza costi nascosti.`,
   nl: (cur) =>
     `Veilig afgerekend in EUR · Uw bank rekent automatisch om naar ${cur} tegen de dagkoers, zonder verborgen kosten.`,
+  pl: (cur) =>
+    `Bezpieczna płatność w EUR · Twój bank automatycznie przeliczy kwotę na ${cur} po kursie dnia bez ukrytych opłat.`,
+  tr: (cur) =>
+    `EUR olarak güvenle tahsil edilir · Bankanız gizli ücret olmadan günlük kurdan otomatik olarak ${cur} para birimine çevirir.`,
 };

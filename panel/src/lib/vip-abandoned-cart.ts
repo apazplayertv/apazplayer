@@ -95,7 +95,7 @@ function buildCopy(params: {
   if (locale === "en") {
     return {
       lang: locale,
-      subject: `Your ${params.packLabel} is still waiting (€0 charged)`,
+      subject: `Your ${params.packLabel} is still waiting`,
       badge: "Reminder · VIP Cart",
       headline: `Finish activating your ${params.packLabel}`,
       text: [
@@ -120,7 +120,7 @@ function buildCopy(params: {
   // Default: French
   return {
     lang: "fr" as const,
-    subject: `Votre ${params.packLabel} vous attend (0 € débité)`,
+    subject: `Votre ${params.packLabel} vous attend`,
     badge: "Rappel · Panier VIP",
     headline: `Finalisez votre ${params.packLabel}`,
     text: [

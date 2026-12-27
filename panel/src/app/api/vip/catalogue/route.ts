@@ -13,7 +13,7 @@ import { getVipPassesVisibilityState } from "@/lib/vip-visibility";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const ALLOWED_LANGS = new Set(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl"]);
+const ALLOWED_LANGS = new Set(["fr", "en", "es", "pt", "ar", "ja", "zh", "ru", "de", "it", "nl", "pl", "tr"]);
 const CATALOGUES_ROOT = path.join(process.cwd(), "private", "catalogues");
 
 interface PageMeta {
@@ -147,7 +147,7 @@ export async function GET(req: NextRequest) {
         headers: {
           "Content-Type": "image/webp",
           "Content-Length": String(buf.byteLength),
-          "Cache-Control": "private, max-age=86400",
+          "Cache-Control": "private, max-age=300, must-revalidate",
           "X-Robots-Tag": "noindex, nofollow",
         },
       });

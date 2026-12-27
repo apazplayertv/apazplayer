@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Bot,
   Check,
   CheckCheck,
   CheckCircle2,
@@ -30,6 +31,7 @@ import {
   Wand2,
   X,
 } from "lucide-react";
+import { AdminAiCopilotPanel } from "@/components/AdminAiCopilotPanel";
 import { AdminOfflineReminderBanner } from "@/components/AdminSupportPresenceControl";
 import {
   MessageAttachmentsView,
@@ -400,6 +402,7 @@ export function AdminSupportTab({
 
   // AI Copilot state
   const [aiBusy, setAiBusy] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [showTranslations, setShowTranslations] = useState(true);
   const [translatedSubject, setTranslatedSubject] = useState<string | null>(null);
@@ -1619,6 +1622,42 @@ export function AdminSupportTab({
 
             {/* AI Copilot bar */}
             <div className="space-y-2 border-t border-white/10 pt-3">
+              {copilotOpen && selected && (
+                <AdminAiCopilotPanel
+                  key={selected.id}
+                  ticketId={selected.id}
+                  subject={selected.subject}
+                  macAddress={selected.mac_address}
+                  platform={selected.platform}
+                  clientEmail={selected.email}
+                  presence={(() => {
+                    const vip = getPresenceInfo(selected.presence?.vip_last_login_at);
+                    const app = getPresenceInfo(selected.presence?.app_last_seen_at);
+                    return {
+                      vip_state: vip.state,
+                      vip_label: vip.label,
+                      app_state: app.state,
+                      app_label: app.label,
+                      playlists_count: selected.presence?.playlists_count ?? 0,
+                      device_status: selected.presence?.device_status ?? null,
+                    };
+                  })()}
+                  conversation={messages.map((m) => ({
+                    sender: m.sender === "admin" ? "admin" : "client",
+                    text: m.body,
+                  }))}
+                  onClose={() => setCopilotOpen(false)}
+                  onInsertReply={({ reply: nextReply, lang, replyFr }) => {
+                    setReply(nextReply);
+                    if (lang) setAiDetectedLang(lang);
+                    setAiReplyFr(replyFr || null);
+                    setDraftAlreadyTranslated(
+                      Boolean(autoTranslateLang && lang === autoTranslateLang)
+                    );
+                  }}
+                />
+              )}
+
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -1632,6 +1671,21 @@ export function AdminSupportTab({
                     <Sparkles className="h-3.5 w-3.5 text-[#7dede5]" />
                   )}
                   {aiBusy ? "Rédaction IA…" : "Proposer une réponse IA"}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={messages.length === 0}
+                  onClick={() => setCopilotOpen((v) => !v)}
+                  title="Ouvrir ton assistant IA privé pour analyser cette conversation"
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold transition disabled:opacity-50 ${
+                    copilotOpen
+                      ? "border-violet-400/60 bg-violet-500/28 text-white shadow-[0_0_16px_rgba(139,92,246,0.28)]"
+                      : "border-violet-400/35 bg-violet-500/12 text-violet-200 hover:bg-violet-500/22"
+                  }`}
+                >
+                  <Bot className="h-3.5 w-3.5 text-violet-300" />
+                  Copilote IA
                 </button>
 
                 <div ref={updateMenuRef} className="relative">

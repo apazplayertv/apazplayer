@@ -3,7 +3,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { PORTAL_MULTI_PACKS } from "../src/lib/portal-packs.ts";
+import { PORTAL_MULTI_PACKS, YEAR_END_SOFT_PRICES } from "../src/lib/portal-packs.ts";
 import {
   VIP_PLANS,
   STREAMING_PLATFORMS,
@@ -18,8 +18,8 @@ const PANEL_DIR = path.resolve(__dirname, "..");
 const PUBLIC_DIR = path.join(PANEL_DIR, "public");
 const OUTPUT_DIR = path.resolve(PANEL_DIR, "..", "livraison", "catalogues");
 
-const ALL_LANGS = ["fr", "en", "es", "pt", "ar", "ja", "ru", "zh", "de", "it", "nl"];
-const TOTAL_PAGES = 5;
+const ALL_LANGS = ["fr", "en", "es", "pt", "ar", "ja", "ru", "zh", "de", "it", "nl", "pl", "tr"];
+const TOTAL_PAGES = 2;
 
 function toDataUri(relPublicPath) {
   const clean = relPublicPath.replace(/^\/+/, "");
@@ -65,6 +65,8 @@ function fmtMonthly(cents, months, lang) {
   if (lang === "de") return `${perMonth.replace(".", ",")} €/Monat`;
   if (lang === "it") return `${perMonth.replace(".", ",")} €/mese`;
   if (lang === "nl") return `${perMonth.replace(".", ",")} €/mnd`;
+  if (lang === "pl") return `${perMonth.replace(".", ",")} €/mies.`;
+  if (lang === "tr") return `${perMonth.replace(".", ",")} €/ay`;
   return `${perMonth.replace(".", ",")} €/mois`;
 }
 
@@ -2518,6 +2520,270 @@ const EDITIONS = {
     ctaSub:
       "Log in op je Ledenomgeving met je persoonlijke code of neem 7 dagen per week contact met ons op.",
   },
+  pl: {
+    dir: "ltr",
+    docTitle: "Katalog ApazPlayer VIP — Edycja Polska",
+    editionTop: "Edycja Polska",
+    editionPill: "Edycja Polska · Europa",
+    footerRight: "Bez zobowiązań · Płatność jednorazowa · Wsparcie 7/7",
+    coverEyebrow: "KATALOG VIP",
+    coverH1A: "Cała Twoja rozrywka.",
+    coverH1B: "Jedna aplikacja.",
+    coverLead:
+      "TVP, Polsat, TVN, Canal+ Sport, Eleven Sports, Polsat Sport, Netflix, Disney+, Prime Video i ponad 80 000 filmów i seriali w 4K / 8K — na Twoim TV, konsoli lub komputerze.",
+    coverCaption: "Jakość kinowa 4K HDR i 8K · Technologia Anti-Freeze 99,9%",
+    pillars: [
+      { v: "Od 7,50 €", u: " / mies.", l: "Plany 1, 3, 6 lub 12 miesięcy" },
+      { v: "100% swobody", u: "", l: "Bez automatycznego odnawiania" },
+      { v: "W 24 godz.", u: "", l: "Szybka aktywacja po adresie MAC" },
+    ],
+    devicesOneLine:
+      "Samsung TV · LG TV · Android TV · Fire Stick · PS5 · Windows · macOS · Apple TV · Telefon",
+    p2Header: "Pakiet Polska i Europa",
+    p2Eyebrow: "KOMPLETNY POLSKI PAKIET",
+    p2H2A: "Twoje ulubione kanały.",
+    p2H2B: "Zawsze pod ręką.",
+    p2Lead:
+      "Przygotowany dla Polski i Polonii: TVP, Polsat, TVN, Canal+ Sport, Eleven Sports i Eurosport — przejrzyście uporządkowane w Full HD, 4K i 8K.",
+    categories: [
+      {
+        kicker: "OGÓLNE I ROZRYWKA",
+        title: "Codzienna telewizja",
+        desc: "Wszystkie popularne polskie kanały w ostrym Full HD i 4K.",
+        items: ["TVP 1 · TVP 2 · TVP Info", "Polsat · TV4 · TV6", "TVN · TVN7 · TTV", "Canal+ Premium", "Puls · Stopklatka", "Comedy Central PL"],
+      },
+      {
+        kicker: "SPORT NA ŻYWO I PPV",
+        title: "Każdy wielki mecz na żywo",
+        desc: "Ekstraklasa, Liga Mistrzów, LaLiga, Premier League, F1, UFC i tenis płynnie w 60 FPS.",
+        items: ["Canal+ Sport 1–5", "Eleven Sports 1–4", "Polsat Sport 1–3", "Eurosport 1 & 2 PL", "TVP Sport HD/4K", "PPV & Wydarzenia na żywo"],
+      },
+      {
+        kicker: "FILMY, SERIALE I PREMIUM",
+        title: "Kino w Twoim domu",
+        desc: "HBO, Canal+ Film, Cinemax i kanały 24/7 z polskim lektorem i napisami.",
+        items: ["HBO 1–3 · Cinemax", "Canal+ Film & Seriale", "FilmBox Premium", "AXN · Ale kino+", "Netflix PL 24/7", "Box Office 4K PL"],
+      },
+      {
+        kicker: "WIADOMOŚCI, DOKUMENTY I DZIECI",
+        title: "Dla całej rodziny",
+        desc: "Wiadomości 24/7, dokumenty 4K i kanały dziecięce — 100% rodzinne.",
+        items: ["TVN24 · Polsat News", "National Geographic", "Discovery PL · History", "Nickelodeon · Nick Jr.", "Disney Channel PL", "Cartoon Network PL"],
+      },
+    ],
+    wnKicker: "POTRZEBUJESZ WIĘCEJ KRAJÓW?",
+    wnTitle: "20 innych pakietów krajowych i International Full Pack",
+    wnDesc: "Niemcy, UK, Francja, Holandia, USA, Kanada… lub cały świat (211 pakietów Live i 262 kategorie VOD).",
+    wnStat1Val: "12",
+    wnStat1Lbl: "Pakiety Live PL",
+    wnStat2Val: "27",
+    wnStat2Lbl: "Kategorie VOD PL",
+    p3Header: "Filmy, seriale i VOD",
+    p3Eyebrow: "BIBLIOTEKA NA ŻĄDANIE · CODZIENNIE AKTUALIZOWANA",
+    p3H2A: "Wszystkie platformy.",
+    p3H2B: "W jednym miejscu.",
+    p3Lead: "Ponad <strong>80 000 filmów i seriali</strong> z polskim lektorem i napisami w 4K HDR Dolby Vision i 8K.",
+    platBadgeOverride: { "Films & Séries": "Filmy i Seriale", "Docs & Séries": "Dokumenty", "Anime VOST/VF": "Anime Napisy" },
+    showcase: [
+      { tag: "Dolby Vision & 8K", title: "Filmy i hity kinowe", desc: "Najnowsze premiery, klasyki i hity z polskimi napisami i lektorem." },
+      { tag: "Codzienne aktualizacje", title: "Seriale i oryginały", desc: "Pełne sezony z Netflix, Prime Video, Disney+, Apple TV+ i HBO Max." },
+      { tag: "4K · 60 FPS", title: "Sport i powtórki", desc: "Ekstraklasa, Liga Mistrzów, F1, NBA, UFC i tenis na żywo." },
+    ],
+    cmpEyebrow: "OSZCZĘDŹ DO 90%",
+    cmpTitle: "Po co płacić za 5 osobnych subskrypcji?",
+    cmpSub: "Sport na żywo, polskie kanały TV i katalogi VOD razem w jednym pakiecie.",
+    cmpOldLbl: "Osobne subskrypcje",
+    cmpOldVal: "100+ €",
+    cmpUnit: "/ mies.",
+    cmpNewLbl: "ApazPlayer VIP",
+    cmpNewVal: "7,50 €",
+    p4Header: "Pakiety i ceny",
+    p4Eyebrow: "PRZEJRZYSTE CENY · JEDNORAZOWA PŁATNOŚĆ",
+    p4H2A: "Wybierz czas trwania.",
+    p4H2B: "Bez automatycznego odnawiania.",
+    p4Lead: "Wszystkie pakiety obejmują kompletny pakiet Polska oraz platformy VOD 4K/8K.",
+    monthlyPrefix: "tylko",
+    oneTimeSuffix: "· jednorazowo",
+    shortDurs: { sub_1m: "1 Miesiąc", sub_3m: "3 Miesiące", sub_6m: "6 Miesięcy", sub_12m: "1 Rok" },
+    optWorldPill: "CAŁY ŚWIAT",
+    optWorldTitle: "International Full Pack",
+    optWorldDesc: "Dostęp do wszystkich krajów (211 pakietów Live i 262 kategorie VOD).",
+    optAdultPill: "OPCJA +18",
+    optAdultTitle: "Domyślnie 100% rodzinny",
+    optAdultDesc: "Bez treści 18+ w standardzie. Opcjonalny dodatek z blokadą <strong>PIN rodzicielski</strong>.",
+    pinSuffix: "Ochrona PIN",
+    reassurance: [
+      ["Płatność jednorazowa", "Bez automatycznego odnawiania"],
+      ["Aktywacja w 24 godz.", "Na Twoim adresie MAC"],
+      ["Anti-Freeze 99,9%", "Stabilne serwery Full HD / 4K / 8K"],
+      ["Wsparcie 7/7", "Darmowa zmiana pakietu (1 Rok)"],
+    ],
+    p5Header: "Instalacja i kontakt",
+    p5Eyebrow: "SZYBKI START",
+    p5H2A: "Gotowe w 3 krokach.",
+    p5H2B: "Na każdym ekranie.",
+    steps: [
+      { t: "Otwórz ApazPlayer", d: "Uruchom aplikację: Twój <strong>adres MAC</strong> pojawi się na ekranie." },
+      { t: "Wybierz pakiet", d: "Podaj MAC i czas trwania (1, 3, 6 lub 12 mies.) w <strong>Strefie Członkowskiej</strong>." },
+      { t: "Oglądaj dziś", d: "Po potwierdzeniu uruchom ponownie ApazPlayer: <strong>wszystko załaduje się automatycznie</strong>." },
+    ],
+    devices: [
+      ["Samsung Smart TV", "Tizen OS"],
+      ["LG Smart TV", "webOS"],
+      ["Android TV & Fire Stick", "Google TV / Box"],
+      ["PlayStation 5", "Natywna aplikacja"],
+      ["Windows & macOS", "PC & Mac"],
+      ["Apple TV & Telefon", "iOS & Android"],
+    ],
+    revHead: "OPINIE NASZYCH CZŁONKÓW",
+    revSub: "Polska · Europa",
+    reviews: [
+      { name: "Tomasz K.", loc: "Warszawa, Polska", quote: "Liga Mistrzów i Ekstraklasa w 4K na Samsung TV bez zacięć. Od razu wziąłem plan roczny." },
+      { name: "Anna W.", loc: "Kraków, Polska", quote: "Polskie kanały i wszystkie seriale VOD w jednej aplikacji. Aktywacja tego samego dnia!" },
+      { name: "Marek N.", loc: "Wrocław, Polska", quote: "Świetna jakość i bardzo szybkie wsparcie. Polecam każdemu." },
+    ],
+    faqHead: "NAJCZĘŚCIEJ ZADAWANE PYTANIA",
+    faqSub: "Zalecane łącze: 10 Mbps (FHD) · 20 Mbps (4K)",
+    faqs: [
+      { q: "Czy pakiet odnawia się automatycznie?", a: "Nigdy. Płacisz jednorazowo za wybrany okres bez ukrytych kosztów." },
+      { q: "Jaka prędkość internetu jest wymagana?", a: "10 Mbps dla Full HD oraz 20 Mbps dla 4K / 8K." },
+      { q: "Czy mogę zmienić pakiet później?", a: "Tak! W planie rocznym zmiana pakietu jest bezpłatna przez wsparcie 7/7." },
+    ],
+    ctaTitle: "Gotowy aktywować dostęp ApazPlayer VIP?",
+    ctaSub: "Zaloguj się do Strefy Członkowskiej swoim kodem lub napisz do nas 7 dni w tygodniu.",
+  },
+  tr: {
+    dir: "ltr",
+    docTitle: "ApazPlayer VIP Kataloğu — Türkiye Sürümü",
+    editionTop: "Türkiye Sürümü",
+    editionPill: "Türkiye · Avrupa · Dünya",
+    footerRight: "Taahhütsüz · Tek seferlik ödeme · 7/7 Destek",
+    coverEyebrow: "VIP KATALOG",
+    coverH1A: "Tüm eğlenceniz.",
+    coverH1B: "Tek bir uygulama.",
+    coverLead:
+      "beIN Sports Süper Lig, TRT, ATV, Show TV, Star TV, Kanal D, Exxen Spor, Netflix, Disney+, Prime Video ve 80.000+ film & dizi 4K / 8K — TV, konsol veya bilgisayarınızda.",
+    coverCaption: "4K HDR & 8K Sinema Kalitesi · Anti-Freeze %99,9",
+    pillars: [
+      { v: "7,50 €'dan", u: " / ay", l: "1, 3, 6 veya 12 aylık planlar" },
+      { v: "%100 Özgür", u: "", l: "Otomatik yenileme yok" },
+      { v: "24 saatte", u: "", l: "MAC adresiyle hızlı aktivasyon" },
+    ],
+    devicesOneLine:
+      "Samsung TV · LG TV · Android TV · Fire Stick · PS5 · Windows · macOS · Apple TV · Mobil",
+    p2Header: "Türkiye ve Avrupa Paketi",
+    p2Eyebrow: "EKSİKSİZ TÜRKİYE PAKETİ",
+    p2H2A: "Favori kanallarınız.",
+    p2H2B: "Tek dokunuşta.",
+    p2Lead:
+      "Türkiye ve Avrupa'daki Türkler için: beIN Sports, Exxen, TRT, ATV, Show TV, Star TV ve Kanal D — Full HD, 4K ve 8K kalitesinde düzenli.",
+    categories: [
+      {
+        kicker: "ULUSAL VE EĞLENCE",
+        title: "Tüm günlük kanallarınız",
+        desc: "Tüm popüler Türk kanalları net Full HD ve 4K kalitesinde.",
+        items: ["TRT 1 · TRT Haber · TRT Belgesel", "ATV · Show TV · Star TV", "Kanal D · NOW · TV8", "Kanal 7 · Beyaz TV", "TLC · DMAX TR", "360 · Teve2"],
+      },
+      {
+        kicker: "CANLI SPOR VE PPV",
+        title: "Her büyük maç canlı",
+        desc: "Süper Lig, Şampiyonlar Ligi, Premier League, NBA, F1, UFC ve tenis 60 FPS akıcı.",
+        items: ["beIN Sports 1–5 (Süper Lig)", "Exxen Spor 1–8", "S Sport 1 & 2", "Tivibu Spor 1–4", "TRT Spor & Tabii Spor", "Eurosport 1 & 2 TR"],
+      },
+      {
+        kicker: "FİLM, DİZİ VE PREMİUM",
+        title: "Evinizde sinema keyfi",
+        desc: "Türkçe dublaj ve altyazılı 24/7 sinema ve dizi kanalları.",
+        items: ["beIN Movies Premiere", "beIN Movies Action & Stars", "Sinema TV 1–2", "FX · DiziSmart", "Netflix TR 24/7", "Box Office 4K TR"],
+      },
+      {
+        kicker: "HABER, BELGESEL VE ÇOCUK",
+        title: "Tüm aile için",
+        desc: "24/7 haber, 4K belgesel ve çocuk kanalları — %100 aile dostu.",
+        items: ["NTV · CNN Türk · Habertürk", "National Geographic TR", "Discovery TR · BBC Earth", "TRT Çocuk · Minika", "Disney Junior TR", "Cartoon Network TR"],
+      },
+    ],
+    wnKicker: "DAHA FAZLA ÜLKE Mİ GEREKİYOR?",
+    wnTitle: "20 diğer ülke paketi ve International Full Pack mevcut",
+    wnDesc: "Almanya, Fransa, Hollanda, İngiltere, ABD… veya tüm dünya (211 Canlı paket ve 262 VOD kategorisi).",
+    wnStat1Val: "12",
+    wnStat1Lbl: "Canlı paket TR",
+    wnStat2Val: "27",
+    wnStat2Lbl: "VOD kategori TR",
+    p3Header: "Filmler, Diziler ve VOD",
+    p3Eyebrow: "İSTEĞE BAĞLI KÜTÜPHANE · GÜNLÜK GÜNCELLENİR",
+    p3H2A: "Tüm platformlarınız.",
+    p3H2B: "Tek bir yerde.",
+    p3Lead: "Türkçe dublaj ve altyazılı <strong>80.000+ film ve dizi</strong>, 4K HDR Dolby Vision ve 8K kalitesinde.",
+    platBadgeOverride: { "Films & Séries": "Film ve Dizi", "Docs & Séries": "Belgesel", "Anime VOST/VF": "Altyazılı Anime" },
+    showcase: [
+      { tag: "Dolby Vision & 8K", title: "Filmler ve gişe hitleri", desc: "En yeni sinema filmleri ve klasikler Türkçe dublaj ve altyazılı." },
+      { tag: "Günlük yeni bölümler", title: "Diziler ve orijinaller", desc: "Netflix, Prime Video, Disney+, Apple TV+ ve HBO Max tam sezonları." },
+      { tag: "4K · 60 FPS", title: "Spor ve tekrarlar", desc: "Süper Lig, Şampiyonlar Ligi, F1, NBA, UFC ve tenis canlı." },
+    ],
+    cmpEyebrow: "%90'A KADAR TASARRUF",
+    cmpTitle: "Neden 5 ayrı aboneliğe ödeyesiniz?",
+    cmpSub: "Canlı spor, Türk TV kanalları ve VOD katalogları tek uygun pakette.",
+    cmpOldLbl: "Ayrı abonelikler",
+    cmpOldVal: "100+ €",
+    cmpUnit: "/ ay",
+    cmpNewLbl: "ApazPlayer VIP",
+    cmpNewVal: "7,50 €",
+    p4Header: "Paketler ve Fiyatlar",
+    p4Eyebrow: "NET FİYATLAR · TEK SEFERLİK ÖDEME",
+    p4H2A: "Sürenizi seçin.",
+    p4H2B: "Otomatik yenileme yok.",
+    p4Lead: "Tüm paketler eksiksiz Türkiye paketini ve tüm 4K/8K VOD platformlarını içerir.",
+    monthlyPrefix: "sadece",
+    oneTimeSuffix: "· tek seferlik",
+    shortDurs: { sub_1m: "1 Ay", sub_3m: "3 Ay", sub_6m: "6 Ay", sub_12m: "1 Yıl" },
+    optWorldPill: "DÜNYA ÇAPINDA",
+    optWorldTitle: "International Full Pack",
+    optWorldDesc: "Tüm ülkelere sınırsız erişim (211 Canlı paket ve 262 VOD kategorisi).",
+    optAdultPill: "+18 SEÇENEĞİ",
+    optAdultTitle: "Varsayılan %100 aile dostu",
+    optAdultDesc: "Varsayılan olarak +18 içerik yoktur. İsteğe bağlı <strong>ebeveyn PIN</strong> kilidi ile.",
+    pinSuffix: "PIN koruması",
+    reassurance: [
+      ["Tek seferlik ödeme", "Otomatik yenileme yok"],
+      ["24 saatte aktif", "Doğrudan MAC adresinizde"],
+      ["Anti-Freeze %99,9", "Kararlı Full HD / 4K / 8K sunucular"],
+      ["7/7 Destek", "Ücretsiz paket değişimi (1 Yıl)"],
+    ],
+    p5Header: "Kurulum ve İletişim",
+    p5Eyebrow: "HIZLI BAŞLANGIÇ",
+    p5H2A: "3 adımda hazır.",
+    p5H2B: "Tüm ekranlarınızda.",
+    steps: [
+      { t: "ApazPlayer'ı açın", d: "Uygulamayı başlatın: <strong>MAC adresiniz</strong> ekranda otomatik görünür." },
+      { t: "Paketinizi seçin", d: "<strong>Üye Alanınızda</strong> MAC adresinizi ve sürenizi (1, 3, 6 veya 12 ay) seçin." },
+      { t: "Bugün izleyin", d: "Onay e-postasından sonra uygulamayı yeniden başlatın: <strong>her şey otomatik yüklenir</strong>." },
+    ],
+    devices: [
+      ["Samsung Smart TV", "Tizen OS"],
+      ["LG Smart TV", "webOS"],
+      ["Android TV & Fire Stick", "Google TV / Box"],
+      ["PlayStation 5", "Yerel uygulama"],
+      ["Windows & macOS", "PC & Mac"],
+      ["Apple TV & Mobil", "iOS & Android"],
+    ],
+    revHead: "ÜYE YORUMLARI",
+    revSub: "Türkiye · Avrupa",
+    reviews: [
+      { name: "Emre Y.", loc: "İstanbul, Türkiye", quote: "Süper Lig ve Şampiyonlar Ligi 4K olarak donmadan çalışıyor. Hemen yıllık pakete geçtim." },
+      { name: "Elif A.", loc: "Berlin, Almanya", quote: "Türk ve Alman kanalları tek uygulamada. Aynı gün MAC adresime aktive edildi!" },
+      { name: "Burak T.", loc: "Ankara, Türkiye", quote: "Görüntü kalitesi çok net ve destek ekibi hızlı yanıt veriyor." },
+    ],
+    faqHead: "SIKÇA SORULAN SORULAR",
+    faqSub: "Önerilen hız: 10 Mbps (FHD) · 20 Mbps (4K)",
+    faqs: [
+      { q: "Paket otomatik yenilenir mi?", a: "Asla. Seçtiğiniz süre için gizli ücret olmadan tek seferlik ödersiniz." },
+      { q: "Hangi internet hızı gerekir?", a: "Full HD için 10 Mbps, 4K / 8K için 20 Mbps yeterlidir." },
+      { q: "Paketimi daha sonra değiştirebilir miyim?", a: "Evet! 1 yıllık planda 7/7 destek üzerinden ücretsiz değiştirilebilir." },
+    ],
+    ctaTitle: "ApazPlayer VIP erişiminizi etkinleştirmeye hazır mısınız?",
+    ctaSub: "Kişisel kodunuzla Üye Alanınıza giriş yapın veya haftanın 7 günü bize ulaşın.",
+  },
 };
 
 function buildHtml(lang) {
@@ -2558,10 +2824,15 @@ function buildHtml(lang) {
     `;
   }
 
-  // PAGE 1
+  // PAGE 1 (High-conversion mobile-readable cover)
+  const cv = CONVERSION_COPY[lang] || CONVERSION_COPY.fr;
+  const p3m = resolveEffectivePackPrice(3);
+  const p6m = resolveEffectivePackPrice(6);
+  const p12m = resolveEffectivePackPrice(12);
+  const lowestMonthlyStr = fmtMonthly(p12m.priceCents, 12, lang);
   const page1 = `
   <section class="page cover-page">
-    <div class="cover-wrap">
+    <div class="cover-wrap-v2">
       <div class="cover-nav">
         <div class="cover-brand">
           <img src="${birdLogoUri}" alt="ApazPlayer" class="cover-logo" />
@@ -2570,41 +2841,52 @@ function buildHtml(lang) {
         <span class="cover-pill">${esc(ed.editionPill)}</span>
       </div>
 
-      <div class="cover-center">
-        <div class="eyebrow">${esc(ed.coverEyebrow)}</div>
-        <h1 class="hero-h1">
-          ${esc(ed.coverH1A)}<br />
-          <span class="hero-accent">${esc(ed.coverH1B)}</span>
+      <div class="cv2-top">
+        <div class="eyebrow">${esc(cv.coverEyebrow)}</div>
+        <h1 class="cv2-h1">
+          ${esc(cv.coverH1A)}<br />
+          <span class="hero-accent">${esc(cv.coverFrom)} ${esc(lowestMonthlyStr)}${lowestMonthlyStr.endsWith(".") ? "" : "."}</span>
         </h1>
-        <p class="hero-lead">${esc(ed.coverLead)}</p>
+        <p class="cv2-lead">${esc(ed.coverLead)}</p>
+        <div class="cv2-bonus-pill">${esc(cv.bonusPill)}</div>
+      </div>
 
-        <div class="cover-visual">
-          <img src="${heroCinemaUri}" alt="" />
-          <div class="cover-visual-fade"></div>
-          <div class="cover-visual-caption">
-            <span class="cv-dot"></span>
-            <span>${esc(ed.coverCaption)}</span>
-          </div>
+      <div class="cv2-visual">
+        <img src="${heroCinemaUri}" alt="" />
+        <div class="cover-visual-fade"></div>
+        <div class="cover-visual-caption">
+          <span class="cv-dot"></span>
+          <span>${esc(ed.coverCaption)}</span>
         </div>
       </div>
 
-      <div class="cover-footer">
-        <div class="cover-pillars">
-          ${ed.pillars
-            .map(
-              (p) => `
-            <div class="pillar">
-              <div class="pillar-val">${esc(p.v)}${p.u ? `<span>${esc(p.u)}</span>` : ""}</div>
-              <div class="pillar-lbl">${esc(p.l)}</div>
+      <div class="cv2-trust-list">
+        ${cv.trustRows
+          .map(
+            ([t, s]) => `
+          <div class="cv2-trust-row">
+            <div class="cv2-check">✓</div>
+            <div>
+              <strong>${esc(t)}</strong>
+              <span>${esc(s)}</span>
             </div>
-          `
-            )
-            .join("")}
+          </div>
+        `
+          )
+          .join("")}
+      </div>
+
+      <div class="cv2-price-strip">
+        <div class="cv2-ps-left">
+          <strong>${esc(cv.priceStripTitle)}</strong>
+          <span dir="ltr">${esc(fmtPrice(p3m.priceCents, lang))} · ${esc(fmtPrice(p6m.priceCents, lang))} · <u>${esc(fmtPrice(p12m.priceCents, lang))}</u> ${p12m.discountPct > 0 ? `<small class="cv2-old">${esc(fmtPrice(p12m.compareAtCents, lang))}</small>` : ""} (${esc(cv.priceStripSub)})</span>
         </div>
-        <div class="cover-meta">
-          <span>${esc(ed.devicesOneLine)}</span>
-          <strong dir="ltr">panel.apazplayer.com/vip</strong>
-        </div>
+        <div class="cv2-ps-right">${esc(cv.priceStripCta)}</div>
+      </div>
+
+      <div class="cover-meta">
+        <span>${esc(ed.devicesOneLine)}</span>
+        <strong dir="ltr">panel.apazplayer.com/vip</strong>
       </div>
     </div>
   </section>
@@ -2729,7 +3011,7 @@ function buildHtml(lang) {
           <div class="cmp-sep">${isRtl ? "←" : "→"}</div>
           <div class="cmp-new">
             <span>${esc(ed.cmpNewLbl)}</span>
-            <strong>${esc(ed.cmpNewVal)} <small>${esc(ed.cmpUnit)}</small></strong>
+            <strong>${esc(fmtPrice(Math.round(p12m.priceCents / 12), lang))} <small>${esc(ed.cmpUnit)}</small></strong>
           </div>
         </div>
       </div>
@@ -2738,77 +3020,79 @@ function buildHtml(lang) {
   </section>
   `;
 
-  // PAGE 4
+  // PAGE 4 (High-conversion pricing page with live promo + license bonus value + slim +18 bar)
   const MONTHS_MAP = { sub_1m: 1, sub_3m: 3, sub_6m: 6, sub_12m: 12 };
   const page4 = `
   <section class="page">
-    ${renderTopBar(ed.p4Header, 4)}
+    ${renderTopBar(ed.p4Header, 2)}
     <main class="body">
-      <div class="page-intro">
-        <div class="eyebrow">${esc(ed.p4Eyebrow)}</div>
-        <h2 class="h2">${esc(ed.p4H2A)}<br />${esc(ed.p4H2B)}</h2>
-        <p class="lead">${esc(ed.p4Lead)}</p>
+      <div class="page-intro" style="margin-bottom: 12px;">
+        <div class="eyebrow">${esc(cv.p4Eyebrow)}</div>
+        <h2 class="h2" style="font-size: ${lang === "ja" || lang === "zh" ? "24pt" : "28pt"};">${esc(cv.p4Title)}</h2>
       </div>
 
-      <div class="pricing-grid">
+      <div class="cv4-guard-banner">
+        ${cv.guardItems.map((it) => `<span>✓ ${esc(it)}</span>`).join('<span class="cv4-sep">•</span>')}
+      </div>
+
+      <div class="cv4-grid">
         ${VIP_PLANS.filter((plan) => plan.id !== "sub_1m").map((plan) => {
           const months = MONTHS_MAP[plan.id];
-          const livePack = PORTAL_MULTI_PACKS.find((pk) => pk.months === months);
-          const fallback = computeVipPricing({ bouquetId: "france", planId: plan.id });
-          const baseCents = livePack?.priceCents ?? fallback.baseCents;
-          const publicBaseCents = livePack?.compareAtCents ?? fallback.publicBaseCents;
-          const discountPercent =
-            publicBaseCents > 0
-              ? Math.round(((publicBaseCents - baseCents) / publicBaseCents) * 100)
-              : fallback.discountPercent;
-          const p = { baseCents, publicBaseCents, discountPercent };
+          const p = resolveEffectivePackPrice(months);
           const isHi = Boolean(plan.highlighted);
           const customPlan = ed.planCopy?.[plan.id];
-          const badgeText = customPlan?.badge ?? plan.badge?.[lang] ?? "";
+          const badgeText =
+            p.discountPct > 0
+              ? cv.offerBadge
+              : customPlan?.badge ?? plan.badge?.[lang] ?? "";
           const titleText = customPlan?.title ?? plan.title[lang] ?? plan.title.fr;
-          const featList = customPlan?.features ?? plan.features[lang] ?? plan.features.fr;
-          const feats = featList
-            .slice(0, 4)
+          const bonusHtml = esc(cv.bonusByPlan[plan.id] || "").replace(/\n/g, "<br/>");
+          const feats = (cv.cardFeats[plan.id] || [])
             .map((f) => `<li><span class="ck">✓</span><span>${esc(f)}</span></li>`)
             .join("");
           return `
-            <div class="price-card ${isHi ? "price-card-hi" : ""}">
-              <div class="pc-head">
-                <span class="pc-badge ${isHi ? "pc-badge-hi" : ""}">${esc(badgeText)}</span>
-                <span class="pc-disc" dir="ltr">-${p.discountPercent}%</span>
+            <div class="cv4-card ${isHi ? "cv4-card-hi" : ""}">
+              <div class="cv4-head">
+                <span class="cv4-badge ${isHi ? "cv4-badge-hi" : ""}">${esc(badgeText)}</span>
+                ${p.discountPct > 0 ? `<span class="cv4-disc" dir="ltr">-${p.discountPct}%</span>` : ""}
               </div>
-              <h3 class="pc-title">${esc(titleText)}</h3>
-              <div class="pc-price-wrap" dir="ltr">
-                <span class="pc-price">${esc(fmtPrice(p.baseCents, lang))}</span>
-                <span class="pc-old">${esc(fmtPrice(p.publicBaseCents, lang))}</span>
+              <h3 class="cv4-title">${esc(titleText)}</h3>
+              <div class="cv4-price-wrap" dir="ltr">
+                <span class="cv4-price">${esc(fmtPrice(p.priceCents, lang))}</span>
+                ${p.compareAtCents > p.priceCents ? `<span class="cv4-old">${esc(fmtPrice(p.compareAtCents, lang))}</span>` : ""}
               </div>
-              <div class="pc-monthly">${esc(ed.monthlyPrefix)} <strong>${esc(fmtMonthly(p.baseCents, months, lang))}</strong> ${esc(ed.oneTimeSuffix)}</div>
-              <ul class="pc-list">${feats}</ul>
+              ${INDICATIVE_FX_BY_LANG[lang] ? `<div class="cv4-fx" dir="ltr">${esc(fmtIndicativeFx(p.priceCents, lang))}</div>` : ""}
+              <div class="cv4-monthly">${esc(ed.monthlyPrefix)} <strong>${esc(fmtMonthly(p.priceCents, months, lang))}</strong></div>
+              <div class="cv4-bonus">${bonusHtml}</div>
+              <ul class="cv4-list">${feats}</ul>
+              <div class="cv4-cta-note">${esc(cv.ctaNote)}</div>
             </div>
           `;
         }).join("")}
       </div>
 
-      <div class="options-grid" style="grid-template-columns: 1fr;">
-        <div class="glass-panel opt-card">
-          <div class="opt-head">
-            <span class="opt-pill opt-pill-pink">${esc(ed.optAdultPill)}</span>
-            <h3>${esc(ed.optAdultTitle)}</h3>
-          </div>
-          <p class="opt-desc">${ed.optAdultDesc}</p>
-          <div class="opt-rows">
-            ${VIP_PLANS.filter((plan) => plan.id !== "sub_1m").map((plan) => `
-              <div class="opt-row">
-                <span class="opt-dur">${esc(ed.shortDurs[plan.id])}</span>
-                <span class="opt-val"><strong dir="ltr">+${esc(fmtPrice(ADULT_ADDON_CENTS[plan.id], lang))}</strong> <small>· ${esc(ed.pinSuffix)}</small></span>
-              </div>
-            `).join("")}
-          </div>
+      <div class="cv4-vouchers-strip">
+        <div>
+          <div class="cv4-vs-title">${esc(cv.vouchersTitle)}</div>
+          <div class="cv4-vs-desc">${esc(cv.vouchersDesc)}</div>
+        </div>
+        <div class="cv4-vs-pill">${esc(cv.vouchersPill).replace(/\n/g, "<br/>")}</div>
+      </div>
+
+      <div class="cv4-adult-slim">
+        <div class="cv4-adult-left">
+          <span class="cv4-adult-tag">${esc(cv.adultTag)}</span>
+          <span>${esc(cv.adultText)}</span>
+        </div>
+        <div class="cv4-adult-prices" dir="ltr">
+          ${VIP_PLANS.filter((plan) => plan.id !== "sub_1m")
+            .map((plan) => `${MONTHS_MAP[plan.id]}m +${esc(fmtPrice(ADULT_ADDON_CENTS[plan.id], lang))}`)
+            .join(" · ")}
         </div>
       </div>
 
       <div class="reassurance-bar">
-        ${ed.reassurance
+        ${cv.reassurance
           .map(
             ([t, s]) => `
           <div class="rb-item">
@@ -3038,9 +3322,10 @@ function buildHtml(lang) {
   /* PAGE 1 */
   .cover-page {
     background:
-      radial-gradient(ellipse 90% 50% at 50% -5%, rgba(64, 186, 255, 0.16), transparent 60%),
-      radial-gradient(ellipse 60% 40% at 85% 95%, rgba(125, 237, 229, 0.08), transparent 60%),
-      #050811;
+      radial-gradient(ellipse 85% 48% at 80% 10%, rgba(236, 72, 153, 0.24), transparent 58%),
+      radial-gradient(ellipse 75% 45% at 15% 58%, rgba(168, 85, 247, 0.20), transparent 56%),
+      radial-gradient(ellipse 65% 40% at 82% 94%, rgba(64, 186, 255, 0.14), transparent 58%),
+      #060712;
   }
   .cover-wrap {
     height: 100%;
@@ -3093,7 +3378,9 @@ function buildHtml(lang) {
   .cover-visual-fade {
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, rgba(5, 8, 17, 0.06) 35%, rgba(5, 8, 17, 0.86) 100%);
+    background:
+      linear-gradient(155deg, rgba(236, 72, 153, 0.12) 0%, rgba(168, 85, 247, 0.14) 36%, rgba(190, 24, 93, 0.52) 100%),
+      linear-gradient(180deg, rgba(6, 7, 18, 0.08) 28%, rgba(12, 8, 26, 0.80) 100%);
   }
   .cover-visual-caption {
     position: absolute;
@@ -3427,14 +3714,259 @@ function buildHtml(lang) {
     border-radius: 999px;
   }
   .fc-links { font-size: 7.2pt; color: #8b99b2; margin-top: 5px; }
+
+  /* V2 CONVERSION PAGES 1 & 4 */
+  .cover-wrap-v2 {
+    height: 100%;
+    padding: 13mm 12mm 11mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .cv2-top { margin-top: 2px; }
+  .cv2-h1 {
+    font-size: ${lang === "ja" || lang === "zh" ? "28pt" : lang === "ru" || lang === "de" ? "31pt" : "36pt"};
+    line-height: 1.04;
+    font-weight: 800;
+    letter-spacing: ${isRtl ? "0" : "-0.032em"};
+    color: #ffffff;
+    margin-bottom: 8px;
+  }
+  .cv2-lead {
+    font-size: ${lang === "ja" || lang === "zh" ? "11pt" : "12.4pt"};
+    line-height: 1.38;
+    color: #d6dff0;
+    margin-bottom: 11px;
+  }
+  .cv2-bonus-pill {
+    display: inline-flex;
+    align-items: center;
+    background: linear-gradient(90deg, rgba(16,185,129,0.28), rgba(236,72,153,0.20));
+    border: 1.5px solid rgba(52,211,153,0.65);
+    color: #ecfdf5;
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 11.4pt;
+    font-weight: 700;
+    box-shadow: 0 8px 24px rgba(16,185,129,0.16);
+  }
+  .cv2-visual {
+    position: relative;
+    height: 86mm;
+    border-radius: 22px;
+    overflow: hidden;
+    border: 1.5px solid rgba(236,72,153,0.38);
+    background: #0d0a1a;
+    box-shadow: 0 18px 46px rgba(190,24,93,0.22);
+    flex-shrink: 0;
+  }
+  .cv2-visual img { width: 100%; height: 100%; object-fit: cover; filter: saturate(1.18) brightness(1.06); }
+  .cv2-trust-list { display: flex; flex-direction: column; gap: 10px; }
+  .cv2-trust-row {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    background: rgba(255,255,255,0.055);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 16px;
+    padding: 13px 16px;
+  }
+  .cv2-check {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: rgba(52,211,153,0.22);
+    border: 1.5px solid #34d399;
+    color: #34d399;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14pt;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .cv2-trust-row strong { display: block; font-size: 13.2pt; color: #ffffff; font-weight: 700; line-height: 1.16; }
+  .cv2-trust-row span { display: block; font-size: 9.8pt; color: #b9c6da; margin-top: 2px; }
+  .cv2-price-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: #ffffff;
+    color: #060911;
+    border-radius: 18px;
+    padding: 14px 19px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.45);
+  }
+  .cv2-ps-left strong { font-size: 18.5pt; font-weight: 800; letter-spacing: -0.02em; display: block; }
+  .cv2-ps-left span { font-size: 10.4pt; color: #334155; font-weight: 600; display: block; margin-top: 2px; }
+  .cv2-ps-left u { text-decoration: none; font-weight: 800; color: #059669; }
+  .cv2-old { text-decoration: line-through; color: #64748b; font-size: 9pt; margin-inline-start: 3px; }
+  .cv2-ps-right {
+    background: #060911;
+    color: #ffffff;
+    padding: 10px 17px;
+    border-radius: 999px;
+    font-size: 10.2pt;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .page:not(.cover-page) {
+    background:
+      radial-gradient(ellipse 80% 42% at 88% 12%, rgba(236, 72, 153, 0.18), transparent 55%),
+      radial-gradient(ellipse 68% 40% at 14% 72%, rgba(168, 85, 247, 0.16), transparent 56%),
+      radial-gradient(ellipse 60% 35% at 75% 96%, rgba(64, 186, 255, 0.14), transparent 55%),
+      #060712;
+  }
+
+  .cv4-guard-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: linear-gradient(90deg, rgba(16,185,129,0.26), rgba(236,72,153,0.18), rgba(16,185,129,0.26));
+    border: 1.5px solid rgba(52,211,153,0.65);
+    border-radius: 15px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    font-size: 10.6pt;
+    font-weight: 700;
+    color: #ecfdf5;
+    white-space: nowrap;
+  }
+  .cv4-sep { color: #34d399; font-weight: 800; }
+  .cv4-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+  .cv4-card {
+    background: rgba(255,255,255,0.048);
+    border: 1.5px solid rgba(255,255,255,0.14);
+    border-radius: 20px;
+    padding: 17px 13px 15px;
+    display: flex;
+    flex-direction: column;
+  }
+  .cv4-card-hi {
+    background: #ffffff;
+    color: #060911;
+    border-color: #ffffff;
+    box-shadow: 0 20px 48px rgba(236,72,153,0.24);
+  }
+  .cv4-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; min-height: 22px; }
+  .cv4-badge {
+    font-size: 7.4pt;
+    font-weight: 700;
+    letter-spacing: ${isRtl || lang === "ja" || lang === "zh" ? "0.01em" : "0.05em"};
+    text-transform: uppercase;
+    padding: 3.5px 9px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.12);
+    color: #e2e8f0;
+  }
+  .cv4-badge-hi { background: #060911; color: #ffffff; }
+  .cv4-disc { font-size: 9.8pt; font-weight: 800; color: #34d399; }
+  .cv4-card-hi .cv4-disc { color: #059669; }
+  .cv4-title { font-size: 13pt; font-weight: 800; color: #ffffff; margin-bottom: 6px; }
+  .cv4-card-hi .cv4-title { color: #060911; }
+  .cv4-price-wrap { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; justify-content: ${isRtl ? "flex-end" : "flex-start"}; }
+  .cv4-price { font-size: 24pt; font-weight: 800; letter-spacing: -0.03em; color: #ffffff; }
+  .cv4-card-hi .cv4-price { color: #060911; }
+  .cv4-old { font-size: 10pt; color: #94a3b8; text-decoration: line-through; }
+  .cv4-fx {
+    font-size: 8.4pt;
+    font-weight: 700;
+    color: #fbbf24;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+    text-align: ${isRtl ? "right" : "left"};
+  }
+  .cv4-card-hi .cv4-fx { color: #b45309; }
+  .cv4-monthly { font-size: 9.5pt; color: #b9c6da; margin: 2px 0 11px; font-weight: 500; }
+  .cv4-monthly strong { color: #7dede5; }
+  .cv4-card-hi .cv4-monthly { color: #334155; }
+  .cv4-card-hi .cv4-monthly strong { color: #060911; }
+  .cv4-bonus {
+    background: rgba(52,211,153,0.18);
+    border: 1.5px solid rgba(52,211,153,0.58);
+    color: #a7f3d0;
+    border-radius: 12px;
+    padding: 10px 8px;
+    text-align: center;
+    font-size: 9pt;
+    font-weight: 800;
+    line-height: 1.28;
+    margin-bottom: 12px;
+  }
+  .cv4-card-hi .cv4-bonus { background: #ecfdf5; border-color: #10b981; color: #065f46; }
+  .cv4-list { list-style: none; display: flex; flex-direction: column; gap: 9px; font-size: 9.1pt; line-height: 1.32; color: #e2e8f0; }
+  .cv4-card-hi .cv4-list { color: #1e293b; }
+  .cv4-list li { display: flex; gap: 6px; align-items: flex-start; }
+  .cv4-cta-note {
+    margin-top: auto;
+    padding-top: 11px;
+    border-top: 1px solid rgba(255,255,255,0.12);
+    font-size: 8.1pt;
+    font-weight: 600;
+    color: #a4b4cc;
+    text-align: center;
+  }
+  .cv4-card-hi .cv4-cta-note { border-top-color: rgba(6,9,17,0.12); color: #475569; }
+  .cv4-vouchers-strip {
+    background: rgba(255,255,255,0.035);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 16px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .cv4-vs-title { font-size: 10.5pt; font-weight: 700; color: #ffffff; margin-bottom: 3px; }
+  .cv4-vs-desc { font-size: 8.6pt; color: #a9b8cf; line-height: 1.38; }
+  .cv4-vs-pill {
+    flex-shrink: 0;
+    background: rgba(64,186,255,0.16);
+    border: 1px solid rgba(125,237,229,0.4);
+    color: #7dede5;
+    padding: 8px 13px;
+    border-radius: 12px;
+    font-size: 8.8pt;
+    font-weight: 700;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .cv4-adult-slim {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 13px;
+    border-radius: 11px;
+    background: rgba(255,255,255,0.025);
+    border: 1px solid rgba(255,255,255,0.07);
+    font-size: 7.9pt;
+    color: #8f9db5;
+    margin-bottom: 14px;
+  }
+  .cv4-adult-left { display: flex; align-items: center; gap: 7px; }
+  .cv4-adult-tag {
+    font-size: 6.9pt;
+    font-weight: 700;
+    color: #f9a8d4;
+    background: rgba(244,114,182,0.12);
+    border: 1px solid rgba(244,114,182,0.28);
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .cv4-adult-prices { white-space: nowrap; color: #b9c6da; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
   ${page1}
-  ${page2}
-  ${page3}
   ${page4}
-  ${page5}
 </body>
 </html>`;
 }
@@ -3466,6 +3998,563 @@ if (langs.length === 0) {
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 const chromePath = findChrome();
 
+// Conversion-focused localized copy for the redesigned Pages 1 & 4 across all 11 languages
+const CONVERSION_COPY = {
+  fr: {
+    coverEyebrow: "CATALOGUE VIP OFFICIEL · 01 / 02",
+    coverH1A: "TV 4K + 80 000 Films & Séries.",
+    coverFrom: "Dès",
+    bonusPill: "🎁 Jusqu'à 3 licences ApazPlayer offertes (valeur 29,97 €)",
+    trustRows: [
+      ["Garantie 14 jours incluse", "Paiement unique sécurisé · Aucun renouvellement automatique"],
+      ["Activé à distance sur votre TV / PS5", "Clé en main dans la journée (7j/7) · Zéro configuration"],
+      ["Garantie 14 jours + Support prioritaire 7j/7", "Remboursement accessible depuis votre espace membre"],
+    ],
+    priceStripTitle: "3 mois · 6 mois · 12 mois",
+    priceStripSub: "paiement unique",
+    priceStripCta: "Voir les offres p. 2 →",
+    p4Eyebrow: "PAIEMENT UNIQUE · ZÉRO PRÉLÈVEMENT AUTOMATIQUE",
+    p4Title: "Choisissez votre Pass VIP.",
+    guardItems: ["Paiement unique", "Garantie 14 jours", "Sans engagement"],
+    offerBadge: "Offre spéciale",
+    bonusByPlan: {
+      sub_3m: "🎁 + 1 licence App 1 An OFFERTE\n(valeur 5,99 € · 2e écran)",
+      sub_6m: "🎁 + 2 licences App 1 An OFFERTES\n(valeur 11,98 € · autres écrans)",
+      sub_12m: "🎁 + 3 licences App À VIE OFFERTES\n(valeur 29,97 € · 4 écrans)",
+    },
+    cardFeats: {
+      sub_3m: ["Activé à distance dans la journée (7j/7)", "Bouquet complet + 80 000 VOD 4K / 8K", "Anti-Freeze 99,9 % & Support 7j/7"],
+      sub_6m: ["Activé à distance dans la journée (7j/7)", "Bouquet complet + 80 000 VOD 4K / 8K", "Mises à jour quotidiennes & Support 7j/7"],
+      sub_12m: ["Activé à distance dans la journée (7j/7)", "Bouquet + Sports PPV + VOD 4K / 8K", "Support prioritaire & changement offert"],
+    },
+    ctaNote: "Paiement unique · Garantie 14 jours",
+    vouchersTitle: "Des licences ApazPlayer offertes pour vos autres écrans",
+    vouchersDesc: "Chaque Pass VIP inclut des codes d'activation gratuits à utiliser sur une seconde TV, un téléphone, un PC ou une console — directement depuis votre espace membre.",
+    vouchersPill: "Jusqu'à 29,97 €\nde licences offertes",
+    adultTag: "+18 FACULTATIF",
+    adultText: "Aucun contenu adulte par défaut · Verrouillable par PIN parental",
+    reassurance: [
+      ["Garantie 14 jours", "Activation le jour même"],
+      ["Garantie 14 jours", "Depuis l'espace membre"],
+      ["Anti-Freeze 99,9 %", "Serveurs 4K & 8K"],
+      ["Support 7j/7", "Messagerie directe VIP"],
+    ],
+  },
+  en: {
+    coverEyebrow: "OFFICIAL VIP CATALOGUE · 01 / 02",
+    coverH1A: "4K TV + 80,000 Movies & Series.",
+    coverFrom: "From",
+    bonusPill: "🎁 Up to 3 free ApazPlayer licenses included (€29.97 value)",
+    trustRows: [
+      ["14-day guarantee included", "One-time secure payment · Zero auto-renewal"],
+      ["Activated remotely on your TV / PS5", "Turnkey same-day setup (7/7) · Zero configuration"],
+      ["14-day guarantee + Priority 7/7 support", "Refund available directly from your member area"],
+    ],
+    priceStripTitle: "3 mo · 6 mo · 12 mo",
+    priceStripSub: "one-time payment",
+    priceStripCta: "See pricing p. 2 →",
+    p4Eyebrow: "ONE-TIME PAYMENT · NO AUTO-RENEWAL",
+    p4Title: "Choose your VIP Pass.",
+    guardItems: ["One-time payment", "14-day guarantee", "No commitment"],
+    offerBadge: "Special Offer",
+    bonusByPlan: {
+      sub_3m: "🎁 + 1 FREE 1-Year App License\n(€5.99 value · 2nd screen)",
+      sub_6m: "🎁 + 2 FREE 1-Year App Licenses\n(€11.98 value · extra screens)",
+      sub_12m: "🎁 + 3 FREE Lifetime App Licenses\n(€29.97 value · 4 screens)",
+    },
+    cardFeats: {
+      sub_3m: ["Turnkey same-day remote setup (7/7)", "Full bouquet + 80,000 4K / 8K VOD", "99.9% Anti-Freeze & 7/7 Support"],
+      sub_6m: ["Turnkey same-day remote setup (7/7)", "Full bouquet + 80,000 4K / 8K VOD", "Daily updates & 7/7 Support"],
+      sub_12m: ["Turnkey same-day remote setup (7/7)", "Bouquet + PPV Sports + 4K / 8K VOD", "Priority support & free switch"],
+    },
+    ctaNote: "One-time payment · 14-day guarantee",
+    vouchersTitle: "Free ApazPlayer licenses for your extra screens",
+    vouchersDesc: "Every VIP Pass includes free activation codes for a second TV, phone, PC, or console — ready inside your member area.",
+    vouchersPill: "Up to €29.97\nin free licenses",
+    adultTag: "18+ OPTIONAL",
+    adultText: "No adult content by default · Lockable with parental PIN",
+    reassurance: [
+      ["14-day guarantee", "Same-day setup"],
+      ["14-day guarantee", "In member area"],
+      ["99.9% Anti-Freeze", "4K & 8K servers"],
+      ["7/7 Support", "Direct VIP chat"],
+    ],
+  },
+  es: {
+    coverEyebrow: "CATÁLOGO VIP OFICIAL · 01 / 02",
+    coverH1A: "TV 4K + 80.000 Películas y Series.",
+    coverFrom: "Desde",
+    bonusPill: "🎁 Hasta 3 licencias ApazPlayer gratis (valor 29,97 €)",
+    trustRows: [
+      ["Garantía 14 días incluida", "Pago único seguro · Sin renovación automática"],
+      ["Activado a distancia en tu TV / PS5", "Listo en el día (7/7) · Cero configuración"],
+      ["Garantía de 14 días + Soporte 7/7", "Reembolso disponible desde tu espacio miembro"],
+    ],
+    priceStripTitle: "3 meses · 6 meses · 12 meses",
+    priceStripSub: "pago único",
+    priceStripCta: "Ver precios pág. 2 →",
+    p4Eyebrow: "PAGO ÚNICO · SIN RENOVACIÓN AUTOMÁTICA",
+    p4Title: "Elige tu Pase VIP.",
+    guardItems: ["0 € antes de validar", "Garantía 14 días", "Sin permanencia"],
+    offerBadge: "Oferta especial",
+    bonusByPlan: {
+      sub_3m: "🎁 + 1 licencia App 1 Año GRATIS\n(valor 5,99 € · 2ª pantalla)",
+      sub_6m: "🎁 + 2 licencias App 1 Año GRATIS\n(valor 11,98 € · otras pantallas)",
+      sub_12m: "🎁 + 3 licencias App DE POR VIDA\n(valor 29,97 € · 4 pantallas)",
+    },
+    cardFeats: {
+      sub_3m: ["Activación remota el mismo día (7/7)", "Paquete completo + 80.000 VOD 4K / 8K", "Anti-Freeze 99,9 % y Soporte 7/7"],
+      sub_6m: ["Activación remota el mismo día (7/7)", "Paquete completo + 80.000 VOD 4K / 8K", "Actualizaciones diarias y Soporte 7/7"],
+      sub_12m: ["Activación remota el mismo día (7/7)", "Paquete + Deportes PPV + VOD 4K / 8K", "Soporte prioritario y cambio gratis"],
+    },
+    ctaNote: "Pago único · 0 € antes de validar",
+    vouchersTitle: "Licencias ApazPlayer gratis para otras pantallas",
+    vouchersDesc: "Cada Pase VIP incluye códigos gratuitos para una segunda TV, móvil, PC o consola desde tu espacio miembro.",
+    vouchersPill: "Hasta 29,97 €\nen licencias gratis",
+    adultTag: "+18 OPCIONAL",
+    adultText: "Sin contenido adulto por defecto · Bloqueo con PIN parental",
+    reassurance: [
+      ["0 € antes de validar", "Activado primero"],
+      ["Garantía 14 días", "En espacio miembro"],
+      ["Anti-Freeze 99,9 %", "Servidores 4K / 8K"],
+      ["Soporte 7/7", "Mensajería VIP"],
+    ],
+  },
+  pt: {
+    coverEyebrow: "CATÁLOGO VIP OFICIAL · 01 / 02",
+    coverH1A: "TV 4K + 80.000 Filmes e Séries.",
+    coverFrom: "A partir de",
+    bonusPill: "🎁 Até 3 licenças ApazPlayer grátis (valor 29,97 €)",
+    trustRows: [
+      ["Garantia 14 dias incluída", "Pagamento único seguro · Sem renovação automática"],
+      ["Ativado à distância na sua TV / PS5", "Pronto no mesmo dia (7/7) · Zero configuração"],
+      ["Garantia de 14 dias + Suporte 7/7", "Reembolso direto pela sua área de membro"],
+    ],
+    priceStripTitle: "3 meses · 6 meses · 12 meses",
+    priceStripSub: "pagamento único",
+    priceStripCta: "Ver preços pág. 2 →",
+    p4Eyebrow: "PAGAMENTO ÚNICO · SEM RENOVAÇÃO AUTOMÁTICA",
+    p4Title: "Escolha seu Passe VIP.",
+    guardItems: ["0 € antes de validar", "Garantia 14 dias", "Sem fidelidade"],
+    offerBadge: "Oferta especial",
+    bonusByPlan: {
+      sub_3m: "🎁 + 1 licença App 1 Ano GRÁTIS\n(valor 5,99 € · 2ª tela)",
+      sub_6m: "🎁 + 2 licenças App 1 Ano GRÁTIS\n(valor 11,98 € · outras telas)",
+      sub_12m: "🎁 + 3 licenças App VITALÍCIAS\n(valor 29,97 € · 4 telas)",
+    },
+    cardFeats: {
+      sub_3m: ["Ativação remota no mesmo dia (7/7)", "Pacote completo + 80.000 VOD 4K / 8K", "Anti-Freeze 99,9 % e Suporte 7/7"],
+      sub_6m: ["Ativação remota no mesmo dia (7/7)", "Pacote completo + 80.000 VOD 4K / 8K", "Atualizações diárias e Suporte 7/7"],
+      sub_12m: ["Ativação remota no mesmo dia (7/7)", "Pacote + Esportes PPV + VOD 4K / 8K", "Suporte prioritário e troca grátis"],
+    },
+    ctaNote: "Pagamento único · 0 € antes de validar",
+    vouchersTitle: "Licenças ApazPlayer grátis para outras telas",
+    vouchersDesc: "Cada Passe VIP inclui códigos gratuitos para uma segunda TV, celular, PC ou console na sua área de membro.",
+    vouchersPill: "Até 29,97 €\nem licenças grátis",
+    adultTag: "+18 OPCIONAL",
+    adultText: "Sem conteúdo adulto por padrão · Bloqueio por PIN parental",
+    reassurance: [
+      ["0 € antes de validar", "Ativado primeiro"],
+      ["Garantia 14 dias", "Área de membro"],
+      ["Anti-Freeze 99,9 %", "Servidores 4K / 8K"],
+      ["Suporte 7/7", "Mensagens VIP"],
+    ],
+  },
+  ar: {
+    coverEyebrow: "كتالوج VIP الرسمي · 01 / 02",
+    coverH1A: "قنوات 4K + 80,000 فيلم ومسلسل.",
+    coverFrom: "ابتداءً من",
+    bonusPill: "🎁 حتى 3 تراخيص ApazPlayer مجانية (بقيمة 29.97 €)",
+    trustRows: [
+      ["0 € يتم خصمها قبل تأكيد الفريق", "دفع آمن لمرة واحدة · بدون تجديد تلقائي"],
+      ["تفعيل عن بُعد على التلفاز أو PS5", "جاهز في نفس اليوم (7/7) · بدون أي إعدادات"],
+      ["ضمان 14 يوماً + دعم فني 7/7", "طلب الاسترداد متاح مباشرة من حسابك"],
+    ],
+    priceStripTitle: "3 أشهر · 6 أشهر · 12 شهراً",
+    priceStripSub: "دفع لمرة واحدة",
+    priceStripCta: "عرض الأسعار ص 2 ←",
+    p4Eyebrow: "دفع لمرة واحدة · بدون تجديد تلقائي",
+    p4Title: "اختر باقة VIP الخاصة بك.",
+    guardItems: ["0 € قبل التأكيد", "ضمان 14 يوماً", "بدون التزام"],
+    offerBadge: "عرض خاص",
+    bonusByPlan: {
+      sub_3m: "🎁 + ترخيص تطبيق سنة مجاناً\n(بقيمة 5.99 € · شاشة ثانية)",
+      sub_6m: "🎁 + ترخيصان سنة مجاناً\n(بقيمة 11.98 € · شاشات إضافية)",
+      sub_12m: "🎁 + 3 تراخيص مدى الحياة مجاناً\n(بقيمة 29.97 € · 4 شاشات)",
+    },
+    cardFeats: {
+      sub_3m: ["تفعيل عن بُعد في نفس اليوم (7/7)", "باقة كاملة + 80,000 فيلم ومسلسل 4K", "ثبات 99.9% ودعم فني 7/7"],
+      sub_6m: ["تفعيل عن بُعد في نفس اليوم (7/7)", "باقة كاملة + 80,000 فيلم ومسلسل 4K", "تحديثات يومية ودعم فني 7/7"],
+      sub_12m: ["تفعيل عن بُعد في نفس اليوم (7/7)", "باقة + رياضة PPV + مكتبة 4K / 8K", "دعم أولوية وتغيير باقة مجاناً"],
+    },
+    ctaNote: "دفع واحد · 0 € قبل التأكيد",
+    vouchersTitle: "تراخيص ApazPlayer مجانية لبقية أجهزتك",
+    vouchersDesc: "كل باقة VIP تتضمن أكواد تفعيل مجانية لتلفاز ثانٍ أو هاتف أو كمبيوتر أو منصة ألعاب داخل مساحتك الخاصة.",
+    vouchersPill: "تراخيص مجانية\nبقيمة 29.97 €",
+    adultTag: "+18 اختياري",
+    adultText: "بدون محتوى للبالغين افتراضياً · قفل برمز PIN",
+    reassurance: [
+      ["0 € قبل التأكيد", "تفعيل أولاً"],
+      ["ضمان 14 يوماً", "من حسابك"],
+      ["ثبات 99.9%", "خوادم 4K و 8K"],
+      ["دعم 7/7", "رسائل VIP"],
+    ],
+  },
+  ja: {
+    coverEyebrow: "公式VIPカタログ · 01 / 02",
+    coverH1A: "4Kテレビ + 80,000本以上の映画・ドラマ。",
+    coverFrom: "月額",
+    bonusPill: "🎁 ApazPlayerライセンス最大3本無料（29.97 €相当）",
+    trustRows: [
+      ["チーム確認前の請求は 0 €", "一回払い・自動更新なし"],
+      ["TV / PS5へ遠隔アクティベーション", "当日中に設定完了 (7/7) · 手動設定不要"],
+      ["14日間返金保証 + 毎日サポート", "会員ページから直接リクエスト可能"],
+    ],
+    priceStripTitle: "3ヶ月 · 6ヶ月 · 12ヶ月",
+    priceStripSub: "一回払い",
+    priceStripCta: "料金を見る p.2 →",
+    p4Eyebrow: "一回払い · 自動更新なし",
+    p4Title: "VIPパスをお選びください。",
+    guardItems: ["確認前 0 €", "14日間保証", "縛りなし"],
+    offerBadge: "特別オファー",
+    bonusByPlan: {
+      sub_3m: "🎁 1年ライセンス1本無料\n(5.99 €相当 · 2台目)",
+      sub_6m: "🎁 1年ライセンス2本無料\n(11.98 €相当 · 追加端末)",
+      sub_12m: "🎁 永久ライセンス3本無料\n(29.97 €相当 · 4画面)",
+    },
+    cardFeats: {
+      sub_3m: ["当日中の遠隔設定 (7/7)", "全チャンネル + VOD 80,000本以上", "99.9%安定再生 & 毎日サポート"],
+      sub_6m: ["当日中の遠隔設定 (7/7)", "全チャンネル + VOD 80,000本以上", "毎日更新 & 毎日サポート"],
+      sub_12m: ["当日中の遠隔設定 (7/7)", "全チャンネル + PPVスポーツ + 4K/8K", "優先サポート & 無料変更"],
+    },
+    ctaNote: "一回払い · 確認前 0 €",
+    vouchersTitle: "他の端末用 ApazPlayer 無料ライセンス付き",
+    vouchersDesc: "各VIPパスには、2台目のテレビ・スマホ・PC・コンソールで使える無料コードが含まれています。",
+    vouchersPill: "最大29.97 €分の\n無料ライセンス",
+    adultTag: "+18 オプション",
+    adultText: "初期状態はオフ · ペアレンタルPIN対応",
+    reassurance: [
+      ["確認前 0 €", "先に有効化"],
+      ["14日間保証", "会員ページ対応"],
+      ["99.9%安定", "4K/8Kサーバー"],
+      ["7/7サポート", "VIPチャット"],
+    ],
+  },
+  ru: {
+    coverEyebrow: "ОФИЦИАЛЬНЫЙ VIP-КАТАЛОГ · 01 / 02",
+    coverH1A: "ТВ 4K + 80 000 фильмов и сериалов.",
+    coverFrom: "От",
+    bonusPill: "🎁 До 3 бесплатных лицензий ApazPlayer (ценность 29,97 €)",
+    trustRows: [
+      ["0 € списывается до подтверждения", "Разовый безопасный платёж · Без автопродления"],
+      ["Удалённая активация на ТВ / PS5", "Готово в тот же день (7/7) · Без настройки"],
+      ["Гарантия 14 дней + поддержка 7/7", "Возврат доступен прямо в личном кабинете"],
+    ],
+    priceStripTitle: "3 мес · 6 мес · 12 мес",
+    priceStripSub: "разовый платёж",
+    priceStripCta: "Тарифы на стр. 2 →",
+    p4Eyebrow: "РАЗОВЫЙ ПЛАТЁЖ · БЕЗ АВТОПРОДЛЕНИЯ",
+    p4Title: "Выберите свой VIP-пасс.",
+    guardItems: ["0 € до проверки", "Гарантия 14 дней", "Без обязательств"],
+    offerBadge: "Спецпредложение",
+    bonusByPlan: {
+      sub_3m: "🎁 + 1 лицензия на 1 год БЕСПЛАТНО\n(ценность 5,99 € · 2-й экран)",
+      sub_6m: "🎁 + 2 лицензии на 1 год БЕСПЛАТНО\n(ценность 11,98 € · доп. экраны)",
+      sub_12m: "🎁 + 3 лицензии НАВСЕГДА\n(ценность 29,97 € · 4 экрана)",
+    },
+    cardFeats: {
+      sub_3m: ["Удалённая активация в тот же день (7/7)", "Полный пакет + 80 000 VOD 4K / 8K", "Anti-Freeze 99,9 % и поддержка 7/7"],
+      sub_6m: ["Удалённая активация в тот же день (7/7)", "Полный пакет + 80 000 VOD 4K / 8K", "Ежедневные обновления и поддержка 7/7"],
+      sub_12m: ["Удалённая активация в тот же день (7/7)", "Пакет + Спорт PPV + VOD 4K / 8K", "Приоритетная поддержка и смена"],
+    },
+    ctaNote: "Разовый платёж · 0 € до проверки",
+    vouchersTitle: "Бесплатные лицензии ApazPlayer для других экранов",
+    vouchersDesc: "Каждый VIP-пасс включает бесплатные коды для второго ТВ, телефона, ПК или консоли в вашем личном кабинете.",
+    vouchersPill: "Лицензии на\n29,97 € бесплатно",
+    adultTag: "+18 ОПЦИЯ",
+    adultText: "Без контента для взрослых по умолчанию · Защита PIN-кодом",
+    reassurance: [
+      ["0 € до проверки", "Сначала активация"],
+      ["Гарантия 14 дней", "В личном кабинете"],
+      ["Anti-Freeze 99,9%", "Серверы 4K и 8K"],
+      ["Поддержка 7/7", "VIP-чат"],
+    ],
+  },
+  zh: {
+    coverEyebrow: "官方 VIP 目录 · 01 / 02",
+    coverH1A: "4K 电视 + 80,000 部电影和剧集。",
+    coverFrom: "低至",
+    bonusPill: "🎁 最高赠送 3 个 ApazPlayer 授权（价值 29.97 €）",
+    trustRows: [
+      ["团队确认前扣款 0 €", "安全一次性付款 · 无自动续费"],
+      ["远程激活您的电视 / PS5", "当天一站式开通 (7/7) · 零配置"],
+      ["14天退款保证 + 7/7 客服支持", "可在会员中心直接申请退款"],
+    ],
+    priceStripTitle: "3个月 · 6个月 · 12个月",
+    priceStripSub: "一次性付款",
+    priceStripCta: "查看价格 p.2 →",
+    p4Eyebrow: "一次性付款 · 无自动续费",
+    p4Title: "选择您的 VIP 通行证。",
+    guardItems: ["确认前 0 €", "14天保障", "无合约绑定"],
+    offerBadge: "限时特惠",
+    bonusByPlan: {
+      sub_3m: "🎁 赠送 1 个 1年期授权\n(价值 5.99 € · 第2台设备)",
+      sub_6m: "🎁 赠送 2 个 1年期授权\n(价值 11.98 € · 更多设备)",
+      sub_12m: "🎁 赠送 3 个终身授权\n(价值 29.97 € · 4台设备)",
+    },
+    cardFeats: {
+      sub_3m: ["当天远程一站式开通 (7/7)", "完整频道包 + 80,000 VOD 4K / 8K", "99.9% 防卡顿 & 7/7 客服"],
+      sub_6m: ["当天远程一站式开通 (7/7)", "完整频道包 + 80,000 VOD 4K / 8K", "每日片库更新 & 7/7 客服"],
+      sub_12m: ["当天远程一站式开通 (7/7)", "完整频道 + PPV体育 + 4K / 8K", "优先客服 & 免费更换"],
+    },
+    ctaNote: "一次性付款 · 确认前 0 €",
+    vouchersTitle: "赠送其他设备的 ApazPlayer 授权",
+    vouchersDesc: "每张 VIP 通行证均附赠免费激活码，可在第二台电视、手机、电脑或主机上直接激活。",
+    vouchersPill: "最高赠送\n29.97 € 授权",
+    adultTag: "+18 可选",
+    adultText: "默认不含成人内容 · 支持家长 PIN 锁",
+    reassurance: [
+      ["确认前 0 €", "先激活后确认"],
+      ["14天保障", "会员中心直办"],
+      ["99.9% 防卡顿", "4K/8K 服务器"],
+      ["7/7 支持", "VIP 直连客服"],
+    ],
+  },
+  de: {
+    coverEyebrow: "OFFIZIELLER VIP-KATALOG · 01 / 02",
+    coverH1A: "4K TV + 80.000 Filme & Serien.",
+    coverFrom: "Ab",
+    bonusPill: "🎁 Bis zu 3 ApazPlayer-Lizenzen gratis (Wert 29,97 €)",
+    trustRows: [
+      ["0 € Belastung vor Bestätigung", "Sichere Einmalzahlung · Kein Abo"],
+      ["Aus der Ferne auf TV / PS5 aktiviert", "Am selben Tag einsatzbereit (7/7) · Kein Aufwand"],
+      ["14-Tage-Garantie + 7/7 Support", "Erstattung direkt im Mitgliederbereich"],
+    ],
+    priceStripTitle: "3 Monate · 6 Monate · 12 Monate",
+    priceStripSub: "Einmalzahlung",
+    priceStripCta: "Preise ansehen S. 2 →",
+    p4Eyebrow: "EINMALZAHLUNG · KEINE AUTOMATISCHE VERLÄNGERUNG",
+    p4Title: "Wählen Sie Ihren VIP-Pass.",
+    guardItems: ["Einmalzahlung", "14-Tage-Garantie", "Keine Bindung"],
+    offerBadge: "Sonderangebot",
+    bonusByPlan: {
+      sub_3m: "🎁 + 1 App-Lizenz 1 Jahr GRATIS\n(Wert 5,99 € · 2. Bildschirm)",
+      sub_6m: "🎁 + 2 App-Lizenzen 1 Jahr GRATIS\n(Wert 11,98 € · weitere Geräte)",
+      sub_12m: "🎁 + 3 Lifetime-App-Lizenzen GRATIS\n(Wert 29,97 € · 4 Geräte)",
+    },
+    cardFeats: {
+      sub_3m: ["Fernaktivierung am selben Tag (7/7)", "Komplettpaket + 80.000 VOD 4K / 8K", "99,9 % Anti-Freeze & 7/7 Support"],
+      sub_6m: ["Fernaktivierung am selben Tag (7/7)", "Komplettpaket + 80.000 VOD 4K / 8K", "Tägliche Updates & 7/7 Support"],
+      sub_12m: ["Fernaktivierung am selben Tag (7/7)", "Paket + PPV-Sport + VOD 4K / 8K", "Prioritäts-Support & Gratis-Wechsel"],
+    },
+    ctaNote: "Einmalzahlung · 14-Tage-Garantie",
+    vouchersTitle: "Kostenlose ApazPlayer-Lizenzen für weitere Geräte",
+    vouchersDesc: "Jeder VIP-Pass enthält kostenlose Codes für einen zweiten Fernseher, Smartphone, PC oder Konsole im Mitgliederbereich.",
+    vouchersPill: "Bis zu 29,97 €\nLizenzen gratis",
+    adultTag: "+18 OPTIONAL",
+    adultText: "Standardmäßig ohne Inhalte für Erwachsene · PIN-Schutz",
+    reassurance: [
+      ["14-Tage-Garantie", "Schnelle Aktivierung"],
+      ["14-Tage-Garantie", "Im Mitgliederbereich"],
+      ["99,9 % Anti-Freeze", "4K- & 8K-Server"],
+      ["7/7 Support", "Direkter VIP-Chat"],
+    ],
+  },
+  it: {
+    coverEyebrow: "CATALOGO VIP UFFICIALE · 01 / 02",
+    coverH1A: "TV 4K + 80.000 Film e Serie.",
+    coverFrom: "Da",
+    bonusPill: "🎁 Fino a 3 licenze ApazPlayer gratis (valore 29,97 €)",
+    trustRows: [
+      ["Garanzia 14 giorni inclusa", "Pagamento unico sicuro · Nessun rinnovo"],
+      ["Attivato da remoto su TV / PS5", "Pronto in giornata (7/7) · Zero configurazione"],
+      ["Garanzia 14 giorni + Supporto 7/7", "Rimborso disponibile dall'area membri"],
+    ],
+    priceStripTitle: "3 mesi · 6 mesi · 12 mesi",
+    priceStripSub: "pagamento unico",
+    priceStripCta: "Vedi prezzi p. 2 →",
+    p4Eyebrow: "PAGAMENTO UNICO · NESSUN RINNOVO AUTOMATICO",
+    p4Title: "Scegli il tuo Pass VIP.",
+    guardItems: ["0 € prima della conferma", "Garanzia 14 giorni", "Senza vincoli"],
+    offerBadge: "Offerta speciale",
+    bonusByPlan: {
+      sub_3m: "🎁 + 1 licenza App 1 Anno GRATIS\n(valore 5,99 € · 2° schermo)",
+      sub_6m: "🎁 + 2 licenze App 1 Anno GRATIS\n(valore 11,98 € · altri schermi)",
+      sub_12m: "🎁 + 3 licenze App A VITA GRATIS\n(valore 29,97 € · 4 schermi)",
+    },
+    cardFeats: {
+      sub_3m: ["Attivazione remota in giornata (7/7)", "Pacchetto completo + 80.000 VOD 4K / 8K", "Anti-Freeze 99,9% e Supporto 7/7"],
+      sub_6m: ["Attivazione remota in giornata (7/7)", "Pacchetto completo + 80.000 VOD 4K / 8K", "Aggiornamenti giornalieri e Supporto 7/7"],
+      sub_12m: ["Attivazione remota in giornata (7/7)", "Pacchetto + Sport PPV + VOD 4K / 8K", "Supporto prioritario e cambio gratis"],
+    },
+    ctaNote: "Pagamento unico · 0 € prima della conferma",
+    vouchersTitle: "Licenze ApazPlayer gratis per gli altri schermi",
+    vouchersDesc: "Ogni Pass VIP include codici gratuiti per una seconda TV, smartphone, PC o console nella tua area membri.",
+    vouchersPill: "Fino a 29,97 €\ndi licenze gratis",
+    adultTag: "+18 OPZIONALE",
+    adultText: "Nessun contenuto per adulti di default · Blocco PIN",
+    reassurance: [
+      ["0 € prima della conferma", "Attivato prima"],
+      ["Garanzia 14 giorni", "In area membri"],
+      ["Anti-Freeze 99,9%", "Server 4K e 8K"],
+      ["Supporto 7/7", "Chat VIP"],
+    ],
+  },
+  nl: {
+    coverEyebrow: "OFFICIËLE VIP-CATALOGUS · 01 / 02",
+    coverH1A: "4K TV + 80.000 Films & Series.",
+    coverFrom: "Vanaf",
+    bonusPill: "🎁 Tot 3 gratis ApazPlayer-licenties (waarde € 29,97)",
+    trustRows: [
+      ["14 dagen garantie inbegrepen", "Veilige eenmalige betaling · Geen abonnement"],
+      ["Op afstand geactiveerd op TV / PS5", "Dezelfde dag klaar (7/7) · Geen instellingen"],
+      ["14 dagen garantie + 7/7 ondersteuning", "Terugbetaling direct in je ledenzone"],
+    ],
+    priceStripTitle: "3 mnd · 6 mnd · 12 mnd",
+    priceStripSub: "eenmalig",
+    priceStripCta: "Bekijk prijzen p. 2 →",
+    p4Eyebrow: "EENMALIGE BETALING · GEEN AUTOMATISCHE VERLENGING",
+    p4Title: "Kies je VIP-Pas.",
+    guardItems: ["Eenmalige betaling", "14 dagen garantie", "Vrijblijvend"],
+    offerBadge: "Speciale aanbieding",
+    bonusByPlan: {
+      sub_3m: "🎁 + 1 App-licentie 1 Jaar GRATIS\n(waarde € 5,99 · 2e scherm)",
+      sub_6m: "🎁 + 2 App-licenties 1 Jaar GRATIS\n(waarde € 11,98 · extra schermen)",
+      sub_12m: "🎁 + 3 Lifetime App-licenties GRATIS\n(waarde € 29,97 · 4 schermen)",
+    },
+    cardFeats: {
+      sub_3m: ["Activatie op afstand dezelfde dag (7/7)", "Volledig pakket + 80.000 VOD 4K / 8K", "99,9% Anti-Freeze & 7/7 Support"],
+      sub_6m: ["Activatie op afstand dezelfde dag (7/7)", "Volledig pakket + 80.000 VOD 4K / 8K", "Dagelijkse updates & 7/7 Support"],
+      sub_12m: ["Activatie op afstand dezelfde dag (7/7)", "Pakket + PPV Sport + VOD 4K / 8K", "Prioriteitssupport & gratis wissel"],
+    },
+    ctaNote: "Eenmalige betaling · 14 dagen garantie",
+    vouchersTitle: "Gratis ApazPlayer-licenties voor extra schermen",
+    vouchersDesc: "Elke VIP-Pas bevat gratis codes voor een tweede tv, telefoon, pc of console direct in je ledenzone.",
+    vouchersPill: "Tot € 29,97\naan licenties gratis",
+    adultTag: "+18 OPTIONEEL",
+    adultText: "Standaard geen 18+-content · Ouderlijk PIN-slot",
+    reassurance: [
+      ["14 dagen garantie", "Snelle activatie"],
+      ["14 dagen garantie", "In ledenzone"],
+      ["99,9% Anti-Freeze", "4K & 8K servers"],
+      ["7/7 Support", "Directe VIP-chat"],
+    ],
+  },
+  pl: {
+    coverEyebrow: "OFICJALNY KATALOG VIP · 01 / 02",
+    coverH1A: "TV 4K + 80 000 Filmów i Seriali.",
+    coverFrom: "Od",
+    bonusPill: "🎁 Do 3 darmowych licencji ApazPlayer (wartość 29,97 €)",
+    trustRows: [
+      ["14 dni gwarancji w zestawie", "Jednorazowa płatność · Bez subskrypcji"],
+      ["Zdalna aktywacja na TV / PS5", "Gotowe tego samego dnia (7/7) · Bez konfiguracji"],
+      ["14 dni gwarancji + wsparcie 7/7", "Zwrot bezpośrednio w Strefie Członkowskiej"],
+    ],
+    priceStripTitle: "3 mies. · 6 mies. · 12 mies.",
+    priceStripSub: "jednorazowo",
+    priceStripCta: "Zobacz ceny str. 2 →",
+    p4Eyebrow: "PŁATNOŚĆ JEDNORAZOWA · BEZ AUTOMATYCZNEGO ODNAWIANIA",
+    p4Title: "Wybierz swój VIP Pass.",
+    guardItems: ["Jednorazowa płatność", "14 dni gwarancji", "Bez zobowiązań"],
+    offerBadge: "Oferta specjalna",
+    bonusByPlan: {
+      sub_3m: "🎁 + 1 licencja App 1 Rok GRATIS\n(wartość 5,99 € · 2. ekran)",
+      sub_6m: "🎁 + 2 licencje App 1 Rok GRATIS\n(wartość 11,98 € · dodatkowe ekrany)",
+      sub_12m: "🎁 + 3 licencje Lifetime GRATIS\n(wartość 29,97 € · 4 ekrany)",
+    },
+    cardFeats: {
+      sub_3m: ["Zdalna aktywacja tego samego dnia (7/7)", "Pełny pakiet + 80 000 VOD 4K / 8K", "99,9% Anti-Freeze i wsparcie 7/7"],
+      sub_6m: ["Zdalna aktywacja tego samego dnia (7/7)", "Pełny pakiet + 80 000 VOD 4K / 8K", "Codzienne aktualizacje i wsparcie 7/7"],
+      sub_12m: ["Zdalna aktywacja tego samego dnia (7/7)", "Pakiet + Sport PPV + VOD 4K / 8K", "Priorytetowe wsparcie i zmiana pakietu"],
+    },
+    ctaNote: "Płatność jednorazowa · 14 dni gwarancji",
+    vouchersTitle: "Darmowe licencje ApazPlayer na dodatkowe ekrany",
+    vouchersDesc: "Każdy VIP Pass zawiera darmowe kody na drugi TV, telefon, PC lub konsolę.",
+    vouchersPill: "Do 29,97 €\ndarmowych licencji",
+    adultTag: "+18 OPCJONALNIE",
+    adultText: "Bez treści 18+ w standardzie · Blokada PIN",
+    reassurance: [
+      ["14 dni gwarancji", "Szybka aktywacja"],
+      ["14 dni gwarancji", "W Strefie Członkowskiej"],
+      ["99,9% Anti-Freeze", "Serwery 4K i 8K"],
+      ["Wsparcie 7/7", "Czat VIP"],
+    ],
+  },
+  tr: {
+    coverEyebrow: "RESMİ VIP KATALOG · 01 / 02",
+    coverH1A: "4K TV + 80.000 Film ve Dizi.",
+    coverFrom: "Başlangıç",
+    bonusPill: "🎁 3 adede kadar ücretsiz ApazPlayer lisansı (29,97 € değerinde)",
+    trustRows: [
+      ["14 gün garanti dahil", "Güvenli tek seferlik ödeme · Abonelik yok"],
+      ["TV / PS5 üzerinde uzaktan aktivasyon", "Aynı gün hazır (7/7) · Kurulum yok"],
+      ["14 gün garanti + 7/7 destek", "Doğrudan Üye Alanında iade"],
+    ],
+    priceStripTitle: "3 ay · 6 ay · 12 ay",
+    priceStripSub: "tek seferlik",
+    priceStripCta: "Fiyatları gör s. 2 →",
+    p4Eyebrow: "TEK SEFERLİK ÖDEME · OTOMATİK YENİLEME YOK",
+    p4Title: "VIP Pass'ınızı seçin.",
+    guardItems: ["Tek seferlik ödeme", "14 gün garanti", "Taahhütsüz"],
+    offerBadge: "Özel teklif",
+    bonusByPlan: {
+      sub_3m: "🎁 + 1 Yıllık Uygulama Lisansı ÜCRETSİZ\n(5,99 € değerinde · 2. ekran)",
+      sub_6m: "🎁 + 2 adet 1 Yıllık Lisans ÜCRETSİZ\n(11,98 € değerinde · ek ekranlar)",
+      sub_12m: "🎁 + 3 adet Ömür Boyu Lisans ÜCRETSİZ\n(29,97 € değerinde · 4 ekran)",
+    },
+    cardFeats: {
+      sub_3m: ["Aynı gün uzaktan aktivasyon (7/7)", "Tam paket + 80.000 VOD 4K / 8K", "%99,9 Anti-Freeze ve 7/7 Destek"],
+      sub_6m: ["Aynı gün uzaktan aktivasyon (7/7)", "Tam paket + 80.000 VOD 4K / 8K", "Günlük güncellemeler ve 7/7 Destek"],
+      sub_12m: ["Aynı gün uzaktan aktivasyon (7/7)", "Paket + PPV Spor + VOD 4K / 8K", "Öncelikli destek ve ücretsiz değişim"],
+    },
+    ctaNote: "Tek seferlik ödeme · 14 gün garanti",
+    vouchersTitle: "Ek ekranlar için ücretsiz ApazPlayer lisansları",
+    vouchersDesc: "Her VIP Pass, ikinci TV, telefon, PC veya konsol için ücretsiz kodlar içerir.",
+    vouchersPill: "29,97 €'ya kadar\nücretsiz lisans",
+    adultTag: "+18 İSTEĞE BAĞLI",
+    adultText: "Varsayılan olarak +18 içerik yok · Ebeveyn PIN",
+    reassurance: [
+      ["14 gün garanti", "Hızlı aktivasyon"],
+      ["14 gün garanti", "Üye Alanında"],
+      ["%99,9 Anti-Freeze", "4K ve 8K sunucular"],
+      ["7/7 Destek", "Doğrudan VIP sohbet"],
+    ],
+  },
+};
+
+function resolveEffectivePackPrice(months) {
+  const base = PORTAL_MULTI_PACKS.find((pk) => pk.months === months);
+  if (!base) return { priceCents: 0, compareAtCents: 0, discountPct: 0 };
+  const promo = YEAR_END_SOFT_PRICES[base.code];
+  if (promo && promo.discountPct > 0) {
+    return promo;
+  }
+  return { priceCents: base.priceCents, compareAtCents: base.compareAtCents, discountPct: 0 };
+}
+
+// Indicative FX rates aligned with src/lib/local-currency.ts (shown as subtle ≈ line on non-EUR editions)
+const INDICATIVE_FX_BY_LANG = {
+  en: { code: "USD", symbol: "$", rate: 1.09, decimals: 2, prefix: true },
+  es: { code: "USD", symbol: "$", rate: 1.09, decimals: 2, prefix: true },
+  ar: { code: "USD", symbol: "$", rate: 1.09, decimals: 2, prefix: true },
+  zh: { code: "CNY", symbol: "¥", rate: 7.85, decimals: 0, prefix: true },
+  ja: { code: "JPY", symbol: "¥", rate: 165, decimals: 0, prefix: true },
+  ru: { code: "RUB", symbol: "₽", rate: 105, decimals: 0, prefix: false },
+  pl: { code: "PLN", symbol: "zł", rate: 4.28, decimals: 0, prefix: false },
+  tr: { code: "TRY", symbol: "₺", rate: 37.5, decimals: 0, prefix: false },
+};
+
+function fmtIndicativeFx(eurCents, lang) {
+  const fx = INDICATIVE_FX_BY_LANG[lang];
+  if (!fx) return "";
+  const val = (eurCents / 100) * fx.rate;
+  const formatted =
+    fx.decimals === 0
+      ? Math.round(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")
+      : val.toFixed(fx.decimals);
+  return fx.prefix ? `≈ ${fx.symbol}${formatted} ${fx.code}` : `≈ ${formatted} ${fx.symbol} (${fx.code})`;
+}
+
 const FILENAME_PREFIX = {
   fr: "Catalogue",
   en: "Catalog",
@@ -3478,6 +4567,8 @@ const FILENAME_PREFIX = {
   de: "Katalog",
   it: "Catalogo",
   nl: "Catalogus",
+  pl: "Katalog",
+  tr: "Katalog",
 };
 
 for (const lang of langs) {

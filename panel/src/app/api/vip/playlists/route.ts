@@ -9,6 +9,7 @@ import {
   FREE_OFFER_DURATION_DAYS,
   FREE_OFFER_NOTE_TAG,
   getMaxPlaylistsForStatus,
+  isDeviceLicensePaid,
 } from "@/lib/free-offer";
 import { normalizeLang, type PanelLang } from "@/lib/i18n";
 import { isValidHttpUrl, maskPlaylistUrl, normalizePlaylistUrl } from "@/lib/playlist-url";
@@ -21,119 +22,197 @@ export const runtime = "nodejs";
 
 interface PlaylistAddedCopy {
   subject: (autoMonth: boolean) => string;
-  body: (params: { name: string; playlistName: string; autoMonth: boolean; expiresLabel?: string }) => string;
+  body: (params: {
+    name: string;
+    playlistName: string;
+    autoMonth: boolean;
+    expiresLabel?: string;
+    isPaid: boolean;
+  }) => string;
 }
 
 const PLAYLIST_ADDED_MSG: Record<PanelLang, PlaylistAddedCopy> = {
   fr: {
     subject: (autoMonth) =>
       autoMonth ? "Playlist ajoutée · +1 mois offert activé" : "Playlist ajoutée",
-    body: ({ name, playlistName, autoMonth, expiresLabel }) =>
+    body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Bonjour ${name},` : "Bonjour,"}\n\nVotre playlist « ${playlistName} » a bien été ajoutée et synchronisée avec votre appareil.${
         autoMonth && expiresLabel
           ? `\nVotre +1 mois d'essai offert est également actif jusqu'au ${expiresLabel}.`
           : ""
-      }\n\nActualisez ApazPlayer si nécessaire pour la charger.\n\nBesoin de playlists plus complètes ou de plusieurs playlists ? Activez la version complète depuis votre espace membre.\n\nSi vous avez la moindre question, répondez directement ici.`,
+      }\n\nActualisez ApazPlayer si nécessaire pour la charger.${
+        isPaid
+          ? ""
+          : "\n\nBesoin de playlists plus complètes ou de plusieurs playlists ? Activez la version complète depuis votre espace membre."
+      }\n\nSi vous avez la moindre question, répondez directement ici.`,
   },
   en: {
     subject: (autoMonth) =>
       autoMonth ? "Playlist added · +1 free month activated" : "Playlist added",
-    body: ({ name, playlistName, autoMonth, expiresLabel }) =>
+    body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Hello ${name},` : "Hello,"}\n\nYour playlist "${playlistName}" has been added and synced with your device.${
         autoMonth && expiresLabel
           ? `\nYour +1 free trial month is also active until ${expiresLabel}.`
           : ""
-      }\n\nRefresh ApazPlayer if needed to load it.\n\nNeed more complete playlists or multiple playlists? Activate the full version from your member dashboard.\n\nIf you have any questions, simply reply right here.`,
+      }\n\nRefresh ApazPlayer if needed to load it.${
+        isPaid
+          ? ""
+          : "\n\nNeed more complete playlists or multiple playlists? Activate the full version from your member dashboard."
+      }\n\nIf you have any questions, simply reply right here.`,
   },
   es: {
     subject: (autoMonth) =>
       autoMonth ? "Lista añadida · +1 mes gratis activado" : "Lista añadida",
-    body: ({ name, playlistName, autoMonth, expiresLabel }) =>
+    body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Hola ${name},` : "Hola,"}\n\nTu lista "${playlistName}" se ha añadido y sincronizado con tu dispositivo.${
         autoMonth && expiresLabel
           ? `\nTu +1 mes gratis también está activo hasta el ${expiresLabel}.`
           : ""
-      }\n\nActualiza ApazPlayer si hace falta para cargarla.\n\n¿Necesitas listas más completas o varias listas? Activa la versión completa desde tu espacio miembro.\n\nSi tienes cualquier duda, responde directamente aquí.`,
+      }\n\nActualiza ApazPlayer si hace falta para cargarla.${
+        isPaid
+          ? ""
+          : "\n\n¿Necesitas listas más completas o varias listas? Activa la versión completa desde tu espacio miembro."
+      }\n\nSi tienes cualquier duda, responde directamente aquí.`,
   },
   pt: {
     subject: (autoMonth) =>
       autoMonth ? "Playlist adicionada · +1 mês grátis ativado" : "Playlist adicionada",
-    body: ({ name, playlistName, autoMonth, expiresLabel }) =>
+    body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Olá ${name},` : "Olá,"}\n\nA sua playlist "${playlistName}" foi adicionada e sincronizada com o seu aparelho.${
         autoMonth && expiresLabel
           ? `\nO seu +1 mês grátis também está ativo até ${expiresLabel}.`
           : ""
-      }\n\nAtualize o ApazPlayer se necessário para carregá-la.\n\nPrecisa de playlists mais completas ou de várias playlists? Ative a versão completa na sua área de membro.\n\nSe tiver dúvidas, responda diretamente aqui.`,
+      }\n\nAtualize o ApazPlayer se necessário para carregá-la.${
+        isPaid
+          ? ""
+          : "\n\nPrecisa de playlists mais completas ou de várias playlists? Ative a versão completa na sua área de membro."
+      }\n\nSe tiver dúvidas, responda diretamente aqui.`,
   },
   ar: {
     subject: (autoMonth) =>
       autoMonth ? "تمت إضافة القائمة · تفعيل شهر مجاني" : "تمت إضافة قائمة التشغيل",
-    body: ({ name, playlistName, autoMonth, expiresLabel }) =>
+    body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `مرحباً ${name}،` : "مرحباً،"}\n\nتمت إضافة قائمة التشغيل "${playlistName}" ومزامنتها مع جهازك بنجاح.${
         autoMonth && expiresLabel
           ? `\nكما تم تفعيل شهر مجاني إضافي حتى ${expiresLabel}.`
           : ""
-      }\n\nقم بتحديث ApazPlayer إذا لزم الأمر لتحميلها.\n\nهل تحتاج إلى قوائم أكثر شمولاً أو عدة قوائم؟ فعّل النسخة الكاملة من مساحتك الخاصة.\n\nلأي سؤال، يمكنك الرد مباشرة هنا.`,
+      }\n\nقم بتحديث ApazPlayer إذا لزم الأمر لتحميلها.${
+        isPaid
+          ? ""
+          : "\n\nهل تحتاج إلى قوائم أكثر شمولاً أو عدة قوائم؟ فعّل النسخة الكاملة من مساحتك الخاصة."
+      }\n\nلأي سؤال، يمكنك الرد مباشرة هنا.`,
   },
   ja: {
     subject: (autoMonth) =>
       autoMonth ? "プレイリスト追加完了 · +1ヶ月無料有効" : "プレイリスト追加完了",
-    body: ({ name, playlistName, autoMonth, expiresLabel }) =>
+    body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `${name} 様、` : ""}こんにちは。\n\nプレイリスト「${playlistName}」が追加され、デバイスと同期されました。${
         autoMonth && expiresLabel
           ? `\n+1ヶ月無料トライアルも ${expiresLabel} まで有効です。`
           : ""
-      }\n\n必要に応じて ApazPlayer を更新して読み込んでください。\n\nより充実したプレイリストや複数リストが必要な場合は、メンバー画面からフルバージョンを有効化してください。\n\nご不明点はこのままご返信ください。`,
+      }\n\n必要に応じて ApazPlayer を更新して読み込んでください。${
+        isPaid
+          ? ""
+          : "\n\nより充実したプレイリストや複数リストが必要な場合は、メンバー画面からフルバージョンを有効化してください。"
+      }\n\nご不明点はこのままご返信ください。`,
   },
   zh: {
     subject: (autoMonth) =>
       autoMonth ? "播放列表已添加 · +1个月免费已激活" : "播放列表已添加",
-    body: ({ name, playlistName, autoMonth, expiresLabel }) =>
+    body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `您好 ${name}，` : "您好，"}\n\n您的播放列表“${playlistName}”已成功添加并同步至您的设备。${
         autoMonth && expiresLabel
           ? `\n您的 +1 个月免费试用也已激活，有效期至 ${expiresLabel}。`
           : ""
-      }\n\n如有需要，请刷新 ApazPlayer 以加载。\n\n如需更完整的播放列表或多个列表，请在会员中心激活完整版。\n\n如有任何疑问，请直接在此回复。`,
+      }\n\n如有需要，请刷新 ApazPlayer 以加载。${
+        isPaid
+          ? ""
+          : "\n\n如需更完整的播放列表或多个列表，请在会员中心激活完整版。"
+      }\n\n如有任何疑问，请直接在此回复。`,
   },
   ru: {
     subject: (autoMonth) =>
       autoMonth ? "Плейлист добавлен · +1 бесплатный месяц" : "Плейлист добавлен",
-    body: ({ name, playlistName, autoMonth, expiresLabel }) =>
+    body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Здравствуйте, ${name}!` : "Здравствуйте!"}\n\nВаш плейлист «${playlistName}» успешно добавлен и синхронизирован с устройством.${
         autoMonth && expiresLabel
           ? `\nТакже активирован +1 бесплатный месяц до ${expiresLabel}.`
           : ""
-      }\n\nПри необходимости обновите ApazPlayer.\n\nНужны более полные или несколько плейлистов? Активируйте полную версию в личном кабинете.\n\nЕсли есть вопросы, просто ответьте здесь.`,
+      }\n\nПри необходимости обновите ApazPlayer.${
+        isPaid
+          ? ""
+          : "\n\nНужны более полные или несколько плейлистов? Активируйте полную версию в личном кабинете."
+      }\n\nЕсли есть вопросы, просто ответьте здесь.`,
   },
   de: {
     subject: (autoMonth) =>
       autoMonth ? "Playlist hinzugefügt · +1 Gratis-Monat aktiv" : "Playlist hinzugefügt",
-    body: ({ name, playlistName, autoMonth, expiresLabel }) =>
+    body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Hallo ${name},` : "Hallo,"}\n\nDeine Playlist „${playlistName}“ wurde hinzugefügt und mit deinem Gerät synchronisiert.${
         autoMonth && expiresLabel
           ? `\nDein +1 Gratis-Monat ist ebenfalls bis zum ${expiresLabel} aktiv.`
           : ""
-      }\n\nAktualisiere ApazPlayer bei Bedarf, um sie zu laden.\n\nDu brauchst umfangreichere oder mehrere Playlists? Aktiviere die Vollversion in deinem Mitgliederbereich.\n\nBei Fragen antworte einfach direkt hier.`,
+      }\n\nAktualisiere ApazPlayer bei Bedarf, um sie zu laden.${
+        isPaid
+          ? ""
+          : "\n\nDu brauchst umfangreichere oder mehrere Playlists? Aktiviere die Vollversion in deinem Mitgliederbereich."
+      }\n\nBei Fragen antworte einfach direkt hier.`,
   },
   it: {
     subject: (autoMonth) =>
       autoMonth ? "Playlist aggiunta · +1 mese gratis attivo" : "Playlist aggiunta",
-    body: ({ name, playlistName, autoMonth, expiresLabel }) =>
+    body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Ciao ${name},` : "Ciao,"}\n\nLa tua playlist "${playlistName}" è stata aggiunta e sincronizzata con il tuo dispositivo.${
         autoMonth && expiresLabel
           ? `\nIl tuo +1 mese gratis è attivo fino al ${expiresLabel}.`
           : ""
-      }\n\nAggiorna ApazPlayer se necessario per caricarla.\n\nHai bisogno di playlist più complete o di più playlist? Attiva la versione completa dalla tua area membri.\n\nPer qualsiasi domanda, rispondi direttamente qui.`,
+      }\n\nAggiorna ApazPlayer se necessario per caricarla.${
+        isPaid
+          ? ""
+          : "\n\nHai bisogno di playlist più complete o di più playlist? Attiva la versione completa dalla tua area membri."
+      }\n\nPer qualsiasi domanda, rispondi direttamente qui.`,
   },
   nl: {
     subject: (autoMonth) =>
       autoMonth ? "Afspeellijst toegevoegd · +1 gratis maand actief" : "Afspeellijst toegevoegd",
-    body: ({ name, playlistName, autoMonth, expiresLabel }) =>
+    body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Hallo ${name},` : "Hallo,"}\n\nJe afspeellijst "${playlistName}" is toegevoegd en gesynchroniseerd met je apparaat.${
         autoMonth && expiresLabel
           ? `\nJe +1 gratis maand is ook actief tot ${expiresLabel}.`
           : ""
-      }\n\nVernieuw ApazPlayer indien nodig om deze te laden.\n\nMeer of uitgebreidere afspeellijsten nodig? Activeer de volledige versie vanuit je ledengebied.\n\nBij vragen kun je direct hier antwoorden.`,
+      }\n\nVernieuw ApazPlayer indien nodig om deze te laden.${
+        isPaid
+          ? ""
+          : "\n\nMeer of uitgebreidere afspeellijsten nodig? Activeer de volledige versie vanuit je ledengebied."
+      }\n\nBij vragen kun je direct hier antwoorden.`,
+  },
+  pl: {
+    subject: (autoMonth) =>
+      autoMonth ? "Lista dodana · +1 darmowy miesiąc aktywny" : "Lista dodana",
+    body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
+      `${name ? `Cześć ${name},` : "Cześć,"}\n\nTwoja lista „${playlistName}” została dodana i zsynchronizowana z Twoim urządzeniem.${
+        autoMonth && expiresLabel
+          ? `\nTwój +1 darmowy miesiąc próbny jest również aktywny do ${expiresLabel}.`
+          : ""
+      }\n\nW razie potrzeby odśwież ApazPlayer, aby ją wczytać.${
+        isPaid
+          ? ""
+          : "\n\nPotrzebujesz pełniejszej lub dodatkowej listy? Aktywuj pełną wersję w swojej Strefie Członkowskiej."
+      }\n\nJeśli masz pytania, odpowiedz bezpośrednio tutaj.`,
+  },
+  tr: {
+    subject: (autoMonth) =>
+      autoMonth ? "Liste eklendi · +1 ücretsiz ay aktif" : "Liste eklendi",
+    body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
+      `${name ? `Merhaba ${name},` : "Merhaba,"}\n\n"${playlistName}" listeniz başarıyla eklendi ve cihazınızla eşitlendi.${
+        autoMonth && expiresLabel
+          ? `\n+1 ücretsiz deneme ayınız da ${expiresLabel} tarihine kadar aktif.`
+          : ""
+      }\n\nYüklemek için gerekirse ApazPlayer'ı yenileyin.${
+        isPaid
+          ? ""
+          : "\n\nDaha fazla listeye mi ihtiyacınız var? Üye Alanınızdan tam sürümü etkinleştirin."
+      }\n\nSorunuz varsa doğrudan buradan yanıtlayabilirsiniz.`,
   },
 };
 
@@ -152,6 +231,8 @@ function resolveMessageLang(rawLang: unknown, request: Request, countryCode?: st
   if (cc === "DE" || cc === "AT") return "de";
   if (cc === "IT") return "it";
   if (cc === "NL") return "nl";
+  if (cc === "PL") return "pl";
+  if (cc === "TR") return "tr";
   if (cc === "JP") return "ja";
   if (cc === "CN" || cc === "TW" || cc === "HK") return "zh";
   if (cc === "RU" || cc === "UA" || cc === "KZ") return "ru";
@@ -527,6 +608,7 @@ export async function POST(request: Request) {
         playlistName: body.name,
         autoMonth: freeMonthAutoActivated,
         expiresLabel,
+        isPaid: isDeviceLicensePaid(eff.status),
       }),
       category: "activation",
     });

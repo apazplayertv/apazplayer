@@ -268,6 +268,44 @@ const PORTAL_CHECKOUT_COPY: Record<
     voucherBusy: "Valideren…",
     voucherBtn: "Activeer mijn code",
   },
+  pl: {
+    sectionTitle: "Aktywuj licencję (opcjonalne w okresie próbnym)",
+    methodsLabel: "Akceptowane metody płatności:",
+    methodsList: "Karta · Apple Pay · Google Pay · Link · PayPal",
+    emailHint: "Bezpieczna jednorazowa płatność przez Stripe (bez subskrypcji). Opcjonalny e-mail do potwierdzenia:",
+    emailPh: "ty@email.com (opcjonalnie)",
+    activeBadge: "Aktywna",
+    oneTime: "płatność jednorazowa",
+    already1y: "Licencja 1 rok jest już aktywna",
+    stripeBusy: "Przekierowanie do Stripe…",
+    stripePay: "Zapłać (Karta · PayPal · Apple Pay)",
+    paypalBusy: "Przekierowanie do PayPal…",
+    paypalPay: "Zapłać przez PayPal",
+    instantNote: "Natychmiastowa aktywacja · Wyłącznie odtwarzacz multimedialny",
+    voucherTitle: "Kod aktywacyjny",
+    voucherDesc: "Masz kod przedpłacony (Voucher) od partnera lub sprzedawcy?",
+    voucherBusy: "Sprawdzanie…",
+    voucherBtn: "Aktywuj mój kod",
+  },
+  tr: {
+    sectionTitle: "Lisansınızı etkinleştirin (deneme süresince isteğe bağlı)",
+    methodsLabel: "Kabul edilen ödeme yöntemleri:",
+    methodsList: "Kart · Apple Pay · Google Pay · Link · PayPal",
+    emailHint: "Stripe üzerinden güvenli tek seferlik ödeme (abonelik yok). Makbuz için isteğe bağlı e-posta:",
+    emailPh: "siz@email.com (isteğe bağlı)",
+    activeBadge: "Aktif",
+    oneTime: "tek seferlik ödeme",
+    already1y: "1 yıllık lisans zaten aktif",
+    stripeBusy: "Stripe'a yönlendiriliyor…",
+    stripePay: "Öde (Kart · PayPal · Apple Pay)",
+    paypalBusy: "PayPal'a yönlendiriliyor…",
+    paypalPay: "PayPal ile öde",
+    instantNote: "Anında aktivasyon · Yalnızca yazılım medya oynatıcısı",
+    voucherTitle: "Aktivasyon kodu",
+    voucherDesc: "Bir bayiden veya ortaktan ön ödemeli kodunuz (Voucher) var mı?",
+    voucherBusy: "Doğrulanıyor…",
+    voucherBtn: "Kodumu etkinleştir",
+  },
 };
 
 interface PortalData {
@@ -986,16 +1024,16 @@ function PortalContent() {
                           <ShieldCheck className="h-3 w-3" />
                           {checkoutT.activeBadge}
                         </span>
-                      ) : (
+                      ) : !isLifetime ? (
                         <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-[#c5d9e8]">
-                          {isLifetime ? "-38%" : "-40%"}
+                          -40%
                         </span>
-                      )}
+                      ) : null}
                     </div>
                     <p className="mt-1.5 text-xs leading-relaxed text-[#8e9bb5]">{plan.description}</p>
                     <div className="mt-5 flex items-baseline gap-2">
                       <span className="text-3xl font-semibold tracking-tight text-white">
-                        {formatPrice(plan.price_cents, plan.currency, lang)}
+                        {formatPrice(isLifetime ? 999 : plan.price_cents, plan.currency, lang)}
                       </span>
                       <span className="text-sm text-[#6e7e99] line-through">
                         {isLifetime ? "15,99 €" : "9,99 €"}
@@ -1212,15 +1250,6 @@ function PortalContent() {
                 </>
               )}
 
-              <input
-                type="text"
-                inputMode="numeric"
-                value={plPin}
-                onChange={(e) => setPlPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                placeholder="Code PIN parental (optionnel, 4-6 chiffres)"
-                className="w-full rounded-2xl border border-white/12 bg-black/30 px-4 py-3 text-sm text-white placeholder:text-[#5d6b85] outline-none transition focus:border-white/30 focus:bg-black/45"
-              />
-
               <button
                 type="submit"
                 disabled={plSaving}
@@ -1307,6 +1336,22 @@ function PortalContent() {
                 Vos liens M3U et identifiants Xtream sont transmis en HTTPS et chiffrés (AES-256-GCM) en base de données. Le mot de passe est masqué et l&apos;accès est strictement limité à votre appareil authentifié.
               </div>
             )}
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-3 text-xs text-[#9fb0cc]">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Tv className="h-4 w-4 shrink-0 text-[#7dede5]/85" />
+                <p className="leading-relaxed">
+                  Liez vos autres écrans dans l&apos;Espace Membre pour retrouver automatiquement vos playlists et vos reprises partout.
+                </p>
+              </div>
+              <a
+                href="/vip"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.1] bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-white transition hover:border-[#7dede5]/40 hover:bg-white/[0.08]"
+              >
+                <span>Espace Membre</span>
+                <ArrowRight className="h-3 w-3 text-[#7dede5]" />
+              </a>
+            </div>
 
             {playlists.length === 0 ? (
               <div className="mt-6 rounded-2xl border border-dashed border-white/[0.1] p-10 text-center text-sm text-[#8e9bb5]">

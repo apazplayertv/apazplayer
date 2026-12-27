@@ -80,6 +80,16 @@ const FREE_YEAR_ACTIVATION_MSG: Record<PanelLang, FreeYearActivationCopy> = {
     body: ({ name, plat, code, expiresLabel }) =>
       `${name ? `Hallo ${name}` : "Hallo"} 👋\n\nJe +1 gratis maand op ${plat} (${code}) is actief tot ${expiresLabel} ✅\n\nHeb je al een afspeellijst om toe te voegen, of zoek je iets om te beginnen? Antwoord gewoon hier!`,
   },
+  pl: {
+    subject: (plat) => `+1 darmowy miesiąc aktywowany (${plat})`,
+    body: ({ name, plat, code, expiresLabel }) =>
+      `${name ? `Cześć ${name}` : "Cześć"} 👋\n\nTwój +1 darmowy miesiąc na ${plat} (${code}) jest aktywny do ${expiresLabel} ✅\n\nMasz już listę do dodania, czy szukasz czegoś na start? Odpowiedz tutaj!`,
+  },
+  tr: {
+    subject: (plat) => `+1 ücretsiz ay etkinleştirildi (${plat})`,
+    body: ({ name, plat, code, expiresLabel }) =>
+      `${name ? `Merhaba ${name}` : "Merhaba"} 👋\n\n${plat} (${code}) üzerindeki +1 ücretsiz ayınız ${expiresLabel} tarihine kadar aktif ✅\n\nEklemek istediğiniz bir listeniz var mı, yoksa başlamak için bir öneri mi arıyorsunuz? Buradan yanıtlayın!`,
+  },
 };
 
 function resolveActivationLang(rawBodyLang: unknown, request: Request, countryCode?: string | null): PanelLang {
@@ -97,6 +107,8 @@ function resolveActivationLang(rawBodyLang: unknown, request: Request, countryCo
   if (cc === "DE" || cc === "AT") return "de";
   if (cc === "IT") return "it";
   if (cc === "NL") return "nl";
+  if (cc === "PL") return "pl";
+  if (cc === "TR") return "tr";
   if (cc === "JP") return "ja";
   if (cc === "CN" || cc === "TW" || cc === "HK") return "zh";
   if (cc === "RU" || cc === "UA" || cc === "KZ") return "ru";

@@ -12,6 +12,8 @@ export const SUPPORT_AI_LANG_NAME: Record<PanelLang, string> = {
   de: "German",
   it: "Italian",
   nl: "Dutch",
+  pl: "Polish",
+  tr: "Turkish",
 };
 
 const LATIN_LANG_CUES: Array<{ lang: PanelLang; re: RegExp; weight?: number }> = [
@@ -45,10 +47,18 @@ const LATIN_LANG_CUES: Array<{ lang: PanelLang; re: RegExp; weight?: number }> =
     lang: "nl",
     re: /\b(hallo|hoi|bedankt|dank\s+je|ja|nee|alsjeblieft|ik|mijn|jij|jouw|u|uw|wij|ons|voor|met|op|het|een|is|ben|zijn|heb|wil|graag|zoek|nodig|proef|gratis|maand|maanden|dag|dagen|zender|zenders|hoe|wat|wanneer|waar|waarom|maar|heel|ook|niet|werkt|probleem|hulp|nederland|nederlands)\b/gi,
   },
+  {
+    lang: "pl",
+    re: /\b(czesc|dzien\s+dobry|witam|dziekuje|dzieki|tak|nie|prosze|ja|moj|moja|moje|twoj|twoja|my|nasz|dla|z|w|na|jest|jestem|mam|chce|potrzebuje|szukam|test|proba|darmowy|darmowa|miesiac|miesiace|dzien|dni|kanal|kanaly|lista|playlista|film|filmy|seriale|jak|co|kiedy|gdzie|dlaczego|ale|bardzo|tez|dziala|problem|pomoc|polska|polski)\b/gi,
+  },
+  {
+    lang: "tr",
+    re: /\b(merhaba|selam|gunaydin|iyi\s+gunler|tesekkur|tesekkurler|sagol|evet|hayir|lutfen|ben|benim|sen|senin|biz|bizim|icin|ile|ve|bu|var|yok|istiyorum|lazim|ariyorum|test|deneme|ucretsiz|ay|gun|kanal|kanallar|liste|film|filmler|dizi|diziler|nasil|ne|zaman|nerede|neden|ama|cok|de|calisiyor|sorun|yardim|turkiye|turkce)\b/gi,
+  },
 ];
 
 const STRONG_SINGLE_WORD_RE =
-  /^(bonjour|bonsoir|salut|merci|hello|thanks|hola|gracias|ola|obrigado|obrigada|hallo|danke|ciao|grazie|bedankt)$/i;
+  /^(bonjour|bonsoir|salut|merci|hello|thanks|hola|gracias|ola|obrigado|obrigada|hallo|danke|ciao|grazie|bedankt|czesc|witam|dziekuje|dzieki|merhaba|selam|tesekkurler|tesekkur)$/i;
 
 interface DetectedLangResult {
   lang: PanelLang;
@@ -100,6 +110,12 @@ function detectTextLangDetailed(rawText: string): DetectedLangResult | null {
   }
   if (/[äöüß]/i.test(text)) {
     scores.set("de", (scores.get("de") || 0) + 3);
+  }
+  if (/[ąćęłńśźż]/i.test(text)) {
+    scores.set("pl", (scores.get("pl") || 0) + 3);
+  }
+  if (/[ğşıİ]/i.test(text)) {
+    scores.set("tr", (scores.get("tr") || 0) + 3);
   }
 
   let bestLang: PanelLang | null = null;

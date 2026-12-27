@@ -34,6 +34,8 @@ const LOSE_SHORT: Record<PanelLang, [string, string]> = {
   de: ["Leider", "nichts"],
   it: ["Ritenta", "domani"],
   nl: ["Geen", "geluk"],
+  pl: ["Brak", "szczęścia"],
+  tr: ["Şanssız", "gün"],
 };
 
 const LOSE_TITLE: Record<PanelLang, string> = {
@@ -48,6 +50,8 @@ const LOSE_TITLE: Record<PanelLang, string> = {
   de: "Heute leider kein Glück",
   it: "Niente fortuna oggi",
   nl: "Vandaag geen geluk",
+  pl: "Brak szczęścia dzisiaj",
+  tr: "Bugün şansınız yaver gitmedi",
 };
 
 export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
@@ -69,6 +73,8 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       de: ["Lebenslange", "Lizenz"],
       it: ["Licenza", "a vita"],
       nl: ["Levenslange", "licentie"],
+      pl: ["Licencja", "dożywotnia"],
+      tr: ["Ömür boyu", "lisans"],
     },
     title: {
       fr: "Licence ApazPlayer À Vie",
@@ -82,6 +88,8 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       de: "ApazPlayer Lebenslange Lizenz",
       it: "Licenza ApazPlayer a vita",
       nl: "ApazPlayer Levenslange licentie",
+      pl: "Dożywotnia licencja ApazPlayer",
+      tr: "ApazPlayer Ömür Boyu Lisans",
     },
   },
   {
@@ -111,6 +119,8 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       de: ["TV-Paket", "3 Monate"],
       it: ["Pack TV", "3 Mesi"],
       nl: ["TV-pakket", "3 Maanden"],
+      pl: ["Pakiet TV", "3 miesiące"],
+      tr: ["TV Paketi", "3 Ay"],
     },
     title: {
       fr: "Bouquet TV VIP · 3 Mois offerts",
@@ -124,6 +134,8 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       de: "VIP-TV-Paket · 3 Monate gratis",
       it: "Pacchetto TV VIP · 3 Mesi gratis",
       nl: "VIP TV-pakket · 3 Maanden gratis",
+      pl: "Pakiet TV VIP · 3 miesiące gratis",
+      tr: "VIP TV Paketi · 3 Ay Ücretsiz",
     },
   },
   {
@@ -153,6 +165,8 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       de: ["1-Jahres-", "Lizenz"],
       it: ["Licenza", "1 Anno"],
       nl: ["1-Jaar", "licentie"],
+      pl: ["Licencja", "1 rok"],
+      tr: ["1 Yıllık", "lisans"],
     },
     title: {
       fr: "Licence ApazPlayer 1 An",
@@ -166,6 +180,8 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       de: "ApazPlayer 1-Jahres-Lizenz",
       it: "Licenza ApazPlayer 1 Anno",
       nl: "ApazPlayer 1-Jaar licentie",
+      pl: "Licencja ApazPlayer na 1 rok",
+      tr: "ApazPlayer 1 Yıllık Lisans",
     },
   },
   {
@@ -195,6 +211,8 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       de: ["TV-Paket", "1 Monat"],
       it: ["Pack TV", "1 Mese"],
       nl: ["TV-pakket", "1 Maand"],
+      pl: ["Pakiet TV", "1 miesiąc"],
+      tr: ["TV Paketi", "1 Ay"],
     },
     title: {
       fr: "Bouquet TV VIP · 1 Mois offert",
@@ -208,6 +226,8 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       de: "VIP-TV-Paket · 1 Monat gratis",
       it: "Pacchetto TV VIP · 1 Mese gratis",
       nl: "VIP TV-pakket · 1 Maand gratis",
+      pl: "Pakiet TV VIP · 1 miesiąc gratis",
+      tr: "VIP TV Paketi · 1 Ay Ücretsiz",
     },
   },
   {
@@ -237,6 +257,8 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       de: ["Android /", "Windows"],
       it: ["Android /", "Windows"],
       nl: ["Android /", "Windows"],
+      pl: ["Android /", "Windows"],
+      tr: ["Android /", "Windows"],
     },
     title: {
       fr: "Activation Android / Windows (1 An)",
@@ -250,6 +272,8 @@ export const VIP_WHEEL_SEGMENTS: ReadonlyArray<WheelSegment> = [
       de: "Android- / Windows-Aktivierung (1 Jahr)",
       it: "Attivazione Android / Windows (1 Anno)",
       nl: "Android / Windows activering (1 jaar)",
+      pl: "Aktywacja Android / Windows (1 rok)",
+      tr: "Android / Windows Aktivasyonu (1 Yıl)",
     },
   },
   {

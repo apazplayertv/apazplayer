@@ -729,6 +729,49 @@ class Handler(SimpleHTTPRequestHandler):
             if epg_batch:
                 ids = payload.get("ids") if isinstance(payload.get("ids"), list) else []
                 return self.send_json({"items": self.server.guide.batch(epg_batch[1], [str(x) for x in ids[:24]])})
+            push_cloud = re.fullmatch(r"/api/sources/([a-f0-9]{32})/push-cloud", route)
+            if push_cloud:
+                device_token = str(payload.get("device_token") or "").strip()
+                if not device_token:
+                    raise SourceError("Appareil non authentifié auprès du portail.", "unauthorized", 401)
+                source = self.server.store.get(push_cloud[1])
+                creds = source.get("credentials") or {}
+                body = {"name": source.get("name") or "Playlist", "type": source.get("type")}
+                if body["type"] == "xtream":
+                    body["server"] = str(creds.get("server") or "").strip()
+                    body["username"] = str(creds.get("username") or "").strip()
+                    body["password"] = str(creds.get("password") or "")
+                elif body["type"] == "m3u":
+                    url = str(creds.get("url") or "").strip()
+                    if not url:
+                        raise SourceError("Les fichiers M3U locaux sans URL ne peuvent pas être envoyés vers le cloud.", "unsupported", 400)
+                    body["url"] = url
+                else:
+                    raise SourceError("Type de source non pris en charge pour le cloud.", "unsupported", 400)
+                panel_url = (os.environ.get("APAZ_PANEL_URL") or "https://panel.apazplayer.com").rstrip("/")
+                req = urllib.request.Request(
+                    f"{panel_url}/api/v1/device/playlists",
+                    data=json.dumps(body).encode("utf-8"),
+                    headers={
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                        "Authorization": f"Bearer {device_token}",
+                    },
+                    method="POST",
+                )
+                try:
+                    with urllib.request.urlopen(req, timeout=12) as resp:
+                        data = json.loads(resp.read().decode("utf-8") or "{}")
+                        return self.send_json(data, 200)
+                except urllib.error.HTTPError as exc:
+                    try:
+                        err_body = json.loads(exc.read().decode("utf-8") or "{}")
+                        msg = err_body.get("error") or f"Erreur cloud (HTTP {exc.code})."
+                    except Exception:
+                        msg = f"Erreur cloud (HTTP {exc.code})."
+                    raise SourceError(msg, "cloud_error", exc.code if 400 <= exc.code < 600 else 502)
+                except Exception:
+                    raise SourceError("Impossible de joindre le cloud ApazPlayer.", "cloud_unreachable", 502)
             match = re.fullmatch(r"/api/sources/([a-f0-9]{32})/(refresh|remove)", route)
             if match and match[2] == "remove":
                 with self.server.store.lock:

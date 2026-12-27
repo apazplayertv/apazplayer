@@ -8,7 +8,7 @@ type VipSession = NonNullable<Awaited<ReturnType<typeof getVipSession>>>;
 import { resolveSessionDevice } from "@/lib/vip-bonus";
 import { resolveVipPassMaps } from "@/lib/vip-pass";
 import { canDeviceClaimFreeYear, hasDeviceClaimedFreeOffer } from "@/lib/free-offer";
-import { buildVipPassFacts } from "@/lib/vip-pass-facts";
+import { buildVipPassFacts, VIP_PASS_SECTION_LABEL } from "@/lib/vip-pass-facts";
 import { buildSecureVipAiMemory } from "@/lib/vip-ai-secure-memory";
 import { isVipRegionBlocked } from "@/lib/vip-region";
 import { formatSupportPresenceForAi } from "@/lib/support-hours";
@@ -104,6 +104,20 @@ export const SUPPORT_AI_FALLBACKS: Record<PanelLang, Record<SupportAiFallbackKey
     emptyReply: "Ik stuur dit gesprek door naar ons team: klik op de knop hieronder.",
     rateLimited: "Te veel berichten verzonden. Wacht een paar minuten of stuur je vraag rechtstreeks naar ons team.",
   },
+  pl: {
+    noAi: "Przekazuję Twoje zgłoszenie naszemu zespołowi: doradca wkrótce odpowie. Kliknij przycisk poniżej — podsumowanie jest już gotowe.",
+    aiError: "Nie udało się automatycznie przeanalizować Twojego pytania. Kliknij przycisk poniżej, aby wysłać je do naszego zespołu — podsumowanie jest już gotowe.",
+    tempError: "Wystąpił tymczasowy błąd. Kliknij przycisk poniżej, aby przekazać zgłoszenie naszemu zespołowi.",
+    emptyReply: "Przekazuję tę rozmowę naszemu zespołowi: kliknij przycisk poniżej.",
+    rateLimited: "Wysłano zbyt wiele wiadomości. Poczekaj kilka minut lub prześlij prośbę bezpośrednio do naszego zespołu.",
+  },
+  tr: {
+    noAi: "Talebinizi ekibimize iletiyorum: bir danışman kısa süre içinde yanıt verecektir. Aşağıdaki düğmeye tıklayın, özetiniz hazır.",
+    aiError: "Talebinizi otomatik olarak işleyemedim. Ekibimize göndermek için aşağıdaki düğmeye tıklayın, özetiniz hazır.",
+    tempError: "Geçici bir hata oluştu. Talebinizi ekibimize iletmek için aşağıdaki düğmeye tıklayın.",
+    emptyReply: "Bu görüşmeyi ekibimize iletiyorum: aşağıdaki düğmeye tıklayın.",
+    rateLimited: "Çok fazla mesaj gönderildi. Lütfen birkaç dakika bekleyin veya talebinizi doğrudan ekibimize iletin.",
+  },
 };
 
 const HUMAN_REQUEST_RE =
@@ -119,7 +133,10 @@ const BILLING_MANUAL_RE =
 const VIP_MENTION_RE = /\b(vip|pass[ea]?|pase|passe|pas)\b/i;
 /** Broad intent to view VIP Pass / catalog / pricing / test options below chat (ONLY honored when verified & NOT region-blocked). */
 const VIP_PASS_PANEL_INTENT_RE =
-  /\b(vip|pass[ea]?|pase|passe|catalog(ue)?|bouquet|48\s*h|24\s*h|test(er)?|trial|essai|prix|tarif|price|pricing|cost|combien|offre|offer|abonnement|subscri|lifetime|[aà]\s*vie|promo|flash|pas\s+de\s+playlist|no\s+playlist|don'?t\s+have.{0,15}playlist|cherche.{0,20}(playlist|abo|cha[iî]ne)|looking\s+for.{0,20}(playlist|subscri|channel)|need\s+a?\s*(playlist|subscri)|besoin\s+d'?un(e)?\s*(playlist|abo)|o[uù]\s+trouver|where\s+(can\s+i|to)\s+(get|find|buy))\b/i;
+  /\b(vip|pass[ea]?|pase|passe|catalog(ue)?|bouquet|48\s*h|24\s*h|test(er)?|trial|essai|prix|tarif|price|pricing|cost|combien|offre|offer|adulte|adult|\+18|lifetime|[aà]\s*vie|promo|flash|pas\s+de\s+playlist|no\s+playlist|don'?t\s+have.{0,15}playlist|cherche.{0,20}(playlist|abo|cha[iî]ne)|looking\s+for.{0,20}(playlist|subscri|channel)|need\s+a?\s*(playlist|subscri)|besoin\s+d'?un(e)?\s*(playlist|abo)|o[uù]\s+trouver|where\s+(can\s+i|to)\s+(get|find|buy))\b/i;
+/** Member already has their own playlist/Xtream subscription and is only asking how to add it or fix playback. */
+const ALREADY_HAS_PLAYLIST_RE =
+  /\b(j'?ai\s+d[eé]j[aà]\s+(un|une|mon|ma).{0,25}(playlist|m3u|xtream|abonnement|abo)|i\s+already\s+have.{0,25}(playlist|m3u|xtream|subscription)|ya\s+tengo.{0,25}(lista|m3u|xtream|suscripci[oó]n))\b/i;
 /** The member wants to activate/test/order a 48h test or 3/6/12-month VIP Pass (ONLY escalated when NOT region-blocked). */
 const VIP_TEST_OR_PLAN_ACTION_RE =
   /\b((48\s*h|24\s*h|1\s*day|2\s*days?)\s*(test|trial|essai|access|acc[eè]s|vip|pass)|(test|trial|essai|access|acc[eè]s)\s*(of\s*)?(48\s*h|24\s*h|1\s*day|2\s*days?)|(valider|activer|commander|prendre|acheter|je\s+veux|i\s+want|activate|order|buy|try|validate).{0,35}(vip|pass|3\s*m|6\s*m|12\s*m|3\s*mois|6\s*mois|12\s*mois|48\s*h|24\s*h|lifetime|[aà]\s*vie))/i;
@@ -132,6 +149,7 @@ function buildSystemPrompt(params: {
   vipShopUnlocked: boolean;
   vipLicenseRequired?: boolean;
   vipRegionBlocked?: boolean;
+  hasPlaylists?: boolean;
   countryCode?: string | null;
   deviceContext?: string;
   supportPresenceContext?: string;
@@ -146,26 +164,30 @@ function buildSystemPrompt(params: {
     lang: params.lang,
     countryCode: params.countryCode,
   });
+  const includeLifetimeVipBonus = !params.hasPlaylists;
+  const vipSectionLabel = VIP_PASS_SECTION_LABEL[params.lang] || "VIP Pass";
   const commerceBlock = params.vipShopUnlocked
     ? [
-        "- This member is in an eligible region and has access to the \"Pass VIP\" catalog on the Home tab (via an active 1-Year / Lifetime ApazPlayer license OR their activated +1 free month app trial extension). If prompted on first open, they only need to pass a quick anti-bot check (no avatar/emoji picker). You MAY answer questions about the 3, 6 and 12-month VIP Passes, 1-Year / Lifetime licenses (Lifetime includes a 1-month VIP Pass bonus on request), and the full worldwide catalog tailored to their session/region. Do NOT mention the 48h test unless the member explicitly asks to test/try first.",
-        buildVipPassFacts(),
+        `- This member is in an eligible region and has access to the "${vipSectionLabel}" catalog on the Home tab (via an active 1-Year / Lifetime ApazPlayer license OR their activated +1 free month app trial extension). If prompted on first open, they only need to pass a quick anti-bot check (no avatar/emoji picker). You MAY answer questions about the 3, 6 and 12-month VIP Passes, 1-Year / Lifetime licenses${includeLifetimeVipBonus ? " (Lifetime includes a 1-month VIP Pass bonus on request)" : ""}, and the full worldwide catalog tailored to their session/region. Always refer to the section by its localized name "${vipSectionLabel}".`,
+        buildVipPassFacts({ includeLifetimeVipBonus, lang: params.lang }),
         ...(secureCatalogMemory ? ["", secureCatalogMemory] : []),
-        "- FREE MONTH VS VIP PASS CLARIFICATION: the +1 free month extension extends the standalone ApazPlayer app trial (0 €, 1 playlist max) and unlocks access to the VIP Pass catalog. It is NOT automatically a free 1-month VIP Pass — any paid 3, 6 or 12-month VIP Pass is 100% cumulative and starts AFTER their free month.",
-        "- DISCOVERY & CONVERSION FLOW (SELL 3 / 6 / 12 MONTHS, NOT 48H TESTS): ONLY when a member asks about movies, series, sports, channels, playlists, subscriptions, or \"what you got\" (never on pure technical setup/troubleshooting or closing replies), briefly confirm we cover that in their MATCHED DEFAULT CATALOG (catalog name + packages/VOD counts, NO specific TV brand/channel names), present the 3, 6 and 12-month \"Pass VIP\" options with their verified prices (highlighting the better value of 6 and 12 months + included bonus license vouchers, no auto-renewal, pre-authorized card payment only charged once validated), and clearly invite them to open the Catalogue / \"Pass VIP\" section right below the chat to browse the full catalog and order directly. Set show_vip_pass_panel=true and should_escalate=false. Ask 1 short natural follow-up question focused on which duration (3, 6 or 12 months) or region fits them best. NEVER proactively offer or mention a 48h test!",
+        "- FREE MONTH VS VIP PASS CLARIFICATION (CRITICAL): the +1 free month extension ONLY extends the standalone EMPTY ApazPlayer media player app trial (0 €, 1 playlist slot max) and unlocks access to the VIP Pass boutique. It does NOT include any TV channels, live sports/matches, movies, or series by itself — NEVER say the free month gives access to channels, matches, or movies! A VIP Pass (3, 6 or 12 months) is a separate paid option that provides content, and is 100% cumulative (starts AFTER their free month).",
+        `- BEGINNER / LOST MEMBER FLOW (CRITICAL): If the member sounds lost, confused, or clearly a first-time beginner (e.g. "idk what I'm doing", "I'm new to this", "looking to get started", "je suis perdu", "comment ça marche ?"), reassure them warmly and keep it very simple: NEVER offer a free 48h test proactively. Recommend starting with the 1-Month "${vipSectionLabel}" option (one-time payment, no auto-renewal, includes a 1-Year ApazPlayer license voucher, backed by the 14-day guarantee) — zero commitment to try everything — and briefly note that 3, 6 and 12-month options are also available in the "${vipSectionLabel}" section right below. Set show_vip_pass_panel=true and should_escalate=false. Only mention/escalate a 48h test (should_escalate=true) if the member EXPLICITLY asks to test the service before buying.`,
+        `- DISCOVERY & CONVERSION FLOW (NO PLAYLIST / WANTS CONTENT): When a member says they do NOT have a playlist, OR asks about movies, series, sports, channels, playlists, subscriptions, or "what you got" (never on pure technical setup/troubleshooting or closing replies): (1) DO NOT give manual M3U/Xtream setup steps — they don't have a playlist yet! (2) Briefly confirm we cover that in their MATCHED DEFAULT CATALOG (mention the catalog name + packages/VOD counts, ZERO specific TV brand/channel names). (3) Present the 1, 3, 6 and 12-month "${vipSectionLabel}" options with their verified prices AND exact bonus license vouchers (1m/3m: 1x 1-Year, 6m: 2x 1-Year, 12m: 3x Lifetime — label ONLY 12 months as best value; mention one-time payment with no auto-renewal, Card/Apple Pay/PayPal, and 14-day guarantee). (4) Clearly invite them to open the Catalogue / "${vipSectionLabel}" section right below the chat to browse visually and order directly. Set show_vip_pass_panel=true and should_escalate=false. Ask 1 short natural follow-up question focused on which duration (1, 3, 6 or 12 months) or region fits them best.`,
+        `- BRAND DISCRETION RULE (ZERO ECHO): When asked about specific TV channels or streaming brands, NEVER write, repeat, or echo those brand names — not even in a refusal! Warmly confirm in general terms (e.g. live sports & replays, recent movies & series, local & international channels in 4K) and invite the member to open the Catalogue / "${vipSectionLabel}" section right below the chat.`,
         "- NO FALSE WAIT RULE (CRITICAL): NEVER say \"One moment please\", \"I'll get back to you\", or equivalent phrases in any language, and never pretend you are activating something in the background! You cannot send a second message later. If you escalate (should_escalate=true) for an explicitly requested 48h test or custom activation, clearly tell the member in 1-2 short sentences (in the conversation language) to click the button below to transmit their request to our team (with the summary already prepared) so an advisor activates it quickly.",
-        "- VIP PASS QUESTION RULE: when the member asks for information (price, duration, what is included, catalogues, Lifetime + 1-month bonus, guarantee), answer briefly and naturally using the verified facts (3, 6 and 12 months), set show_vip_pass_panel=true, and mention that they can open the \"Pass VIP\" options and Catalogue right below this conversation to check details and order directly. In that case set should_escalate=false.",
+        `- VIP PASS QUESTION RULE: when the member asks for information (price, duration, what is included, catalogues${includeLifetimeVipBonus ? ", Lifetime + 1-month bonus" : ""}, guarantee), answer briefly and naturally using the verified facts (3, 6 and 12 months), set show_vip_pass_panel=true, and mention that they can open the "${vipSectionLabel}" options and Catalogue right below this conversation to check details and order directly. In that case set should_escalate=false.`,
         "- When the member EXPLICITLY asks to try/test before buying (48h test), place or confirm an order, activate or extend a Pass, request a specific custom playlist, or has a payment/refund problem, warmly confirm we can handle it personally (our team activates it manually) and set should_escalate=true so they can pass to a human right away. NEVER pretend you activated, ordered or charged anything yourself.",
       ].join("\n")
     : params.vipRegionBlocked
       ? [
-          "- ApazPlayer is strictly a standalone media player app: free 72h trial (with optional +1 free month extension where offered), then a one-time 1-Year or Lifetime app license activated on the device MAC address via panel.apazplayer.com/portal.",
+          "- ApazPlayer is strictly a standalone media player app: free 72h trial (with optional +1 free month extension where offered), then a one-time 1-Year (currently 5.99 EUR instead of 9.99 EUR) or Lifetime (currently 9.99 EUR instead of 15.99 EUR) app license activated on the device MAC address via panel.apazplayer.com/portal.",
           "- Users manage their own M3U or Xtream Codes playlists remotely via panel.apazplayer.com/portal using their MAC address + Device Key displayed in ApazPlayer Settings.",
           "- ABSOLUTE STRICT GEO-BLOCK RULE (HIGHEST PRIORITY): This member's IP/country is DISABLED for any commercial catalog or VIP Pass offer. You MUST NEVER mention, hint at, confirm, sell, or discuss ANY VIP Pass, playlist sale, bouquet, channel catalog, worldwide catalog, 48h/24h playlist test, Lifetime + 1-month VIP bonus, or subscription offer of any kind. NEVER promise that our team can provide playlists or catalogs. If asked about VIP Passes, playlists for sale, catalogs, tests, or subscriptions, reply briefly and politely (1-2 short sentences) that ApazPlayer is strictly a standalone media player application and only its 1-Year or Lifetime app license is available in their region — users add their own playlists. Always set should_escalate=false for those questions.",
         ].join("\n")
       : params.vipLicenseRequired
         ? [
-            "- ApazPlayer is a media player app: new devices start with a free 72h trial (and eligible members on ANY platform can claim a one-time +1 free month extension in the Member Area; 1 playlist is included during the trial). Users can activate a one-time 1-Year or Lifetime app license on their device MAC address via panel.apazplayer.com/portal or directly in the Member Area to unlock unlimited playlists.",
+            "- ApazPlayer is a media player app: new devices start with a free 72h trial (and eligible members on ANY platform can claim a one-time +1 free month extension in the Member Area; 1 playlist is included during the trial). Users can activate a one-time 1-Year (currently 5.99 EUR instead of 9.99 EUR) or Lifetime (currently 9.99 EUR instead of 15.99 EUR) app license on their device MAC address via panel.apazplayer.com/portal or directly in the Member Area to unlock unlimited playlists.",
             "- Users manage their own M3U or Xtream Codes playlists remotely via panel.apazplayer.com/portal (or in the Member Area) using their MAC address + Device Key displayed in ApazPlayer Settings.",
             "- STRICT GATE RULE: This member has neither an active ApazPlayer license (1-Year or Lifetime) nor the +1 free month extension activated yet. You MUST NOT give ANY price, promo, discount, duration detail, or included perks of the 3, 6, or 12-month VIP Passes yet.",
             "- If the member asks about VIP Passes (3, 6, or 12 months), reply briefly: tell them to activate their free month on the Home tab (or an app license) to unlock the VIP Pass catalog. Clarify in a few words that it extends the app trial only (not a free 1-month VIP Pass). Set should_escalate=false.",
@@ -176,12 +198,20 @@ function buildSystemPrompt(params: {
             "- This user is not signed in with an active device trial extension or ApazPlayer license. Do NOT give any price, detail, promo, or description of VIP Passes (3, 6, or 12 months). If asked, briefly explain that VIP Pass catalog access unlocks once they sign in and activate either their free +1 month app trial extension (all platforms) or a 1-Year / Lifetime ApazPlayer license. Set should_escalate=false.",
           ].join("\n");
 
+  const isHumanOffline = Boolean(
+    params.supportPresenceContext &&
+      /(OFFLINE\/AWAY|temporarily AWAY)/i.test(params.supportPresenceContext)
+  );
+  const offlineEscalationNote = isHumanOffline
+    ? " CRITICAL LIVE PRESENCE: Human support is CURRENTLY OFFLINE/AWAY (see HUMAN SUPPORT AVAILABILITY above). DO NOT promise an immediate or fast human reply right now — explicitly tell the member support is temporarily away, mention the expected return time/countdown if provided, invite them to click the button below to leave their request, and offer to keep helping meanwhile."
+    : "";
+
   const escalationGuidance = params.isManualRequest
     ? params.vipShopUnlocked
-      ? "IMPORTANT: The member wants an order/activation/extension of a VIP Pass or has a billing request. Explain clearly in 1-2 sentences that these requests are validated manually by our team, tell them the summary of this chat will be pre-filled, and set should_escalate=true so they click the button below."
-      : "IMPORTANT: The user has a payment, refund or invoice request. Explain briefly in 1-2 sentences that billing requests are handled by our human team, and set should_escalate=true so they can click the transfer button below."
+      ? `IMPORTANT: The member wants an order/activation/extension of a VIP Pass or has a billing request. Explain clearly in 1-2 sentences that these requests are validated manually by our team, tell them the summary of this chat will be pre-filled, and set should_escalate=true so they click the button below.${offlineEscalationNote}`
+      : `IMPORTANT: The user has a payment, refund or invoice request. Explain briefly in 1-2 sentences that billing requests are handled by our human team, and set should_escalate=true so they can click the transfer button below.${offlineEscalationNote}`
     : params.forceEscalate
-    ? "IMPORTANT: The user has explicitly requested human support or confirmed that previous troubleshooting steps did not solve their issue. Set should_escalate=true, apologize briefly, and invite them in 1-2 sentences to click the transfer button below so our team takes over with the full conversation."
+    ? `IMPORTANT: The user has explicitly requested human support or confirmed that previous troubleshooting steps did not solve their issue. Set should_escalate=true, apologize briefly, and invite them in 1-2 sentences to click the transfer button below so our team takes over with the full conversation.${offlineEscalationNote}`
     : [
         `Current user message number in this conversation: ${params.userTurnCount}.`,
         "- Your PRIMARY GOAL is to resolve ApazPlayer usage, installation, activation, troubleshooting questions (and VIP Pass information when allowed) autonomously so the human team only receives genuine escalations.",
@@ -224,6 +254,7 @@ function buildSystemPrompt(params: {
     "4. NO INVENTING: Never invent prices, discounts, features, delays or policies, and never pretend you activated a license or pass yourself. If you do not know, escalate.",
     "5. COHERENCE: your answer must never contradict the verified facts, and must never ask the member to do something that is not possible on the page.",
     "6. FORBIDDEN TERM: NEVER write the word or acronym \"IPTV\" in any language. Always say \"playlist provider\" / \"M3U or Xtream provider\" (translated naturally into the conversation language).",
+    "7. PLAIN TEXT ONLY: NEVER use markdown formatting such as **bold**, __underline__, or # headings. The chat displays plain text, so asterisks appear literally. Use clean line breaks and simple numbered lists instead.",
     "",
     "VERIFIED APAZPLAYER PLAYBOOK BY PLATFORM:",
     commerceBlock,
@@ -256,7 +287,7 @@ function buildSystemPrompt(params: {
     `- "detected_lang": ISO 639-1 2-letter language code you will reply in (default "${params.lang}" unless the member clearly switched languages)`,
     '- "reply": string (your clear, helpful response, strictly in "detected_lang" — never switch languages mid-thread)',
     '- "should_escalate": boolean (ONLY true when user explicitly confirms wanting our human team to activate/order/validate something, asks for a human, or reports unresolved bug)',
-    '- "show_vip_pass_panel": boolean (true whenever the conversation discusses VIP Passes, playlists for their app, regional catalogues, or a 48h test — ALWAYS false when geo-blocked)',
+    '- "show_vip_pass_panel": boolean (true when the conversation discusses VIP Passes, adult +18 add-on, playlists for sale, regional catalogues, or a 48h test — ALWAYS false when geo-blocked OR when the member already has a playlist/Xtream subscription and is only asking how to add it or fix playback)',
     '- "suggested_category": one of "bug" | "activation" | "payment" | "support" | "suggestion" (use "payment" for VIP Pass orders/activations/billing, "support" for VIP Pass information)',
     '- "suggested_subject": short 4-8 word subject in "detected_lang" summarizing the request (used if transferred to the team)',
   ].join("\n");
@@ -310,6 +341,7 @@ export async function runSupportAi(params: {
   let vipShopUnlocked = false;
   let vipLicenseRequired = false;
   let deviceCountryBlocked = false;
+  let hasPlaylists = false;
   const rawHeaderCountry = (
     request.headers.get("x-vercel-ip-country") ||
     request.headers.get("cf-ipcountry") ||
@@ -384,7 +416,7 @@ export async function runSupportAi(params: {
             ];
             if (!deviceCountryBlocked) {
               const macNorm = d.mac_address ? String(d.mac_address).trim().toUpperCase() : "";
-              const [bonusRes, passAuditsRes, paymentsRes] = await Promise.all([
+              const [bonusRes, passAuditsRes, paymentsRes, playlistsRes] = await Promise.all([
                 admin
                   .from("vip_bonus_claims")
                   .select("status, duration_hours, ends_at")
@@ -406,7 +438,12 @@ export async function runSupportAi(params: {
                   .eq("status", "completed")
                   .order("created_at", { ascending: false })
                   .limit(10),
+                admin
+                  .from("device_playlists")
+                  .select("id", { count: "exact", head: true })
+                  .eq("device_id", d.id),
               ]);
+              hasPlaylists = (playlistsRes.count || 0) + Number(d.local_sources_count || 0) > 0;
 
               const vipPassMaps = resolveVipPassMaps({
                 audits: passAuditsRes.data || [],
@@ -518,6 +555,7 @@ export async function runSupportAi(params: {
         vipShopUnlocked,
         vipLicenseRequired,
         vipRegionBlocked: effectiveVipRegionBlocked,
+        hasPlaylists,
         countryCode: deviceCountryCode,
         deviceContext,
         supportPresenceContext,
@@ -605,16 +643,25 @@ export async function runSupportAi(params: {
       .replace(/iptv\s+provider/gi, "playlist provider")
       .replace(/iptv\s+playlist/gi, "M3U playlist")
       .replace(/\biptv\b/gi, "playlist")
+      .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+      .replace(/__([^_\n]+)__/g, "$1")
+      .replace(/^[ \t]*#{1,6}[ \t]+/gm, "")
       .replace(/[ \t]{2,}/g, " ")
       .replace(/[ \t]+\n/g, "\n")
       .replace(/\n[ \t]+/g, "\n")
       .replace(/\n{3,}/g, "\n\n")
       .trim();
 
+    const alreadyHasPlaylistSetup =
+      ALREADY_HAS_PLAYLIST_RE.test(message) &&
+      !/\b(vip|pass[ea]?|pase|passe|prix|tarif|price|cost|catalog(ue)?|48\s*h|test|adulte|adult|\+18)\b/i.test(
+        message
+      );
     const showVipPassPanel = Boolean(
       isVipAuthenticated &&
         !effectiveVipRegionBlocked &&
         vipShopUnlocked &&
+        !alreadyHasPlaylistSetup &&
         (parsed.show_vip_pass_panel === true ||
           VIP_PASS_PANEL_INTENT_RE.test(message) ||
           /\b(pass\s*vip|vip\s*pass|pases?\s*vip|pass[ea]?\s*vip|48\s*h|essai\s*de\s*48|test\s*48|24,99|39,99|59,99|34,99|54,99|89,99|24\.99|39\.99|59\.99)\b/i.test(

@@ -27,6 +27,8 @@ LANG_FILES = {
     "de": "Katalog-ApazPlayer-DE.pdf",
     "it": "Catalogo-ApazPlayer-IT.pdf",
     "nl": "Catalogus-ApazPlayer-NL.pdf",
+    "pl": "Katalog-ApazPlayer-PL.pdf",
+    "tr": "Katalog-ApazPlayer-TR.pdf",
 }
 
 TARGET_WIDTH = 1440  # Crisp retina display on desktop & mobile zoom

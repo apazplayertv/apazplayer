@@ -352,6 +352,64 @@ const COPY: Record<PanelLang, TriageCopy> = {
     ],
     vipChip: { label: "VIP-pas (3, 6 of 12 maanden)", query: "Ik heb een vraag over de VIP-passen van 3, 6 en 12 maanden" },
   },
+  pl: {
+    badge: "Asystent AI · Natychmiastowa pomoc",
+    title: "Potrzebujesz pomocy z ApazPlayer?",
+    subtitle:
+      "Zapytaj najpierw naszego asystenta AI (Smart TV, PS5, Windows, aktywacja, listy…). Jeśli nie rozwiąże problemu, przełączymy Cię do naszego zespołu.",
+    subtitleUnlocked:
+      "Zapytaj najpierw naszego asystenta AI (Smart TV, PS5, Windows, aktywacja, listy, pakiety VIP Pass…). W razie potrzeby przekażemy rozmowę naszemu zespołowi.",
+    welcome:
+      "Cześć! Jestem asystentem AI ApazPlayer. Podaj swoje urządzenie (PS5, Smart TV, Windows, Android…) i opisz problem — przeprowadzę Cię krok po kroku.",
+    placeholder: "Opisz problem z ApazPlayer (TV, PS5, Windows, lista…)",
+    sendLabel: "Wyślij",
+    escalateTitle: "Potrzebujesz kontaktu z zespołem?",
+    escalateSub: "Otwórz formularz wiadomości do doradcy z gotowym podsumowaniem.",
+    escalateBtn: "Skontaktuj się z zespołem",
+    transferIntro: "Cześć,\n\nchciałbym porozmawiać z doradcą w sprawie:",
+    transferAiNote: "Kontekst: najpierw pytałem asystenta AI.",
+    transferTranscriptHeader: "--- Podsumowanie rozmowy z asystentem AI ---",
+    directTeamLink: "Napisz bezpośrednio do zespołu",
+    clientLabel: "Klient",
+    assistantLabel: "Asystent AI",
+    errNetwork: "Błąd sieci. Spróbuj ponownie.",
+    chips: [
+      { label: "PS5 · Aktywacja / Lista", query: "Jak aktywować ApazPlayer i dodać listę na PS5?" },
+      { label: "Smart TV · Konfiguracja", query: "Mam problem z aktywacją lub odtwarzaniem na Smart TV" },
+      { label: "Windows · Konfiguracja", query: "Jak zainstalować i aktywować ApazPlayer na Windows?" },
+      { label: "Lista M3U / Xtream", query: "Moja lista M3U lub Xtream nie ładuje się w ApazPlayer" },
+    ],
+    vipChip: { label: "VIP Pass (3, 6 lub 12 mies.)", query: "Mam pytanie o pakiety VIP Pass na 3, 6 i 12 miesięcy" },
+  },
+  tr: {
+    badge: "AI Asistanı · Anında yardım",
+    title: "ApazPlayer ile yardıma mı ihtiyacınız var?",
+    subtitle:
+      "Önce AI asistanımıza sorun (Smart TV, PS5, Windows, aktivasyon, listeler…). Çözemezse sizi ekibimize yönlendireceğiz.",
+    subtitleUnlocked:
+      "Önce AI asistanımıza sorun (Smart TV, PS5, Windows, aktivasyon, listeler, VIP Pass…). Gerekirse doğrudan ekibimize aktarılırsınız.",
+    welcome:
+      "Merhaba! Ben ApazPlayer AI asistanıyım. Cihazınızı (PS5, Smart TV, Windows, Android…) ve sorununuzu yazın — size adım adım yardımcı olayım.",
+    placeholder: "ApazPlayer sorununuzu yazın (TV, PS5, Windows, liste…)",
+    sendLabel: "Gönder",
+    escalateTitle: "Ekibimizle görüşmek ister misiniz?",
+    escalateSub: "Sorunuz önceden doldurulmuş şekilde danışman mesaj formunu açın.",
+    escalateBtn: "Ekiple iletişime geç",
+    transferIntro: "Merhaba,\n\nşu konuda bir danışmanla görüşmek istiyorum:",
+    transferAiNote: "Bağlam: önce AI asistanına sordum.",
+    transferTranscriptHeader: "--- AI asistanı sohbet özeti ---",
+    directTeamLink: "Doğrudan ekibimize yaz",
+    clientLabel: "Müşteri",
+    assistantLabel: "AI asistanı",
+    errNetwork: "Ağ hatası. Lütfen tekrar deneyin.",
+    chips: [
+      { label: "PS5 · Aktivasyon / Liste", query: "PS5'te ApazPlayer nasıl etkinleştirilir ve liste eklenir?" },
+      { label: "Smart TV · Kurulum / Sorun", query: "Smart TV'mde aktivasyon veya oynatma sorunu yaşıyorum" },
+      { label: "Windows · Kurulum", query: "Windows'ta ApazPlayer nasıl kurulur ve etkinleştirilir?" },
+      { label: "M3U / Xtream Listesi", query: "M3U veya Xtream listem ApazPlayer'da yüklenmiyor" },
+    ],
+    vipChip: { label: "VIP Pass (3, 6 veya 12 ay)", query: "3, 6 ve 12 aylık VIP Pass paketleri hakkında sorum var" },
+  },
 };
 
 const URL_TOKEN_RE = /(https?:\/\/[^\s<>"']+|(?:panel\.apazplayer\.com|apazplayer\.com)(?:\/[^\s<>"']*)?)/gi;
