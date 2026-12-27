@@ -2294,8 +2294,16 @@ export default function AdminPage() {
     { id: "audit", label: "Audit", title: "Journal d'Audit", icon: Shield },
   ];
 
+  const isSupportTab = tab === "support";
+
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <div
+      className={
+        isSupportTab
+          ? "flex h-[100dvh] flex-col overflow-hidden overflow-x-clip"
+          : "min-h-screen overflow-x-clip"
+      }
+    >
       {reloading && <ApazBirdLoader variant="gold" fullScreen label="Actualisation en cours…" />}
       <BrandHeader
         userLabel={data.profile.display_name}
@@ -2330,14 +2338,14 @@ export default function AdminPage() {
       />
 
       <main
-        className={`mx-auto space-y-4 px-3 pt-3 sm:px-6 ${
-          tab === "support"
-            ? "max-w-[1680px] pb-3 sm:space-y-4 sm:pb-4 sm:pt-4"
-            : "max-w-7xl pb-24 sm:space-y-6 sm:pt-6"
+        className={`mx-auto w-full px-3 pt-2.5 sm:px-6 ${
+          isSupportTab
+            ? "flex min-h-0 max-w-[1680px] flex-1 flex-col gap-2.5 overflow-hidden pb-2.5 sm:gap-3 sm:pb-3 sm:pt-3"
+            : "max-w-7xl space-y-4 pb-24 pt-3 sm:space-y-6 sm:pt-6"
         }`}
       >
         {/* Full-width Frosted Top Navigation (Apple-style swipe rail on smartphone, full single line on desktop) */}
-        <nav aria-label="Navigation Super-Admin" className="relative z-30">
+        <nav aria-label="Navigation Super-Admin" className="relative z-30 shrink-0">
           <div className="admin-nav-bar relative overflow-hidden rounded-full border border-white/[0.1] p-1 backdrop-blur-2xl sm:p-1.5">
             <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[var(--mint)]/40 to-transparent" />
             <div className="admin-nav-scroll admin-nav-fade no-scrollbar flex w-full flex-nowrap items-center gap-1 overflow-x-auto px-1 xl:justify-between xl:overflow-visible xl:px-0">
@@ -2416,7 +2424,9 @@ export default function AdminPage() {
         {/* Action feedback banner */}
         {banner && (
           <div
-            className={`rounded-2xl border px-5 py-3.5 text-sm ${
+            className={`shrink-0 rounded-2xl border ${
+              isSupportTab ? "px-3.5 py-2 text-xs" : "px-5 py-3.5 text-sm"
+            } ${
               banner.kind === "ok"
                 ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
                 : "border-rose-500/30 bg-rose-500/10 text-rose-200"
@@ -2427,6 +2437,39 @@ export default function AdminPage() {
         )}
 
         {/* VIP-style live alert banners (crisp amber/cyan pill with white CTA button) */}
+        {isSupportTab && (pendingVipOrdersCount > 0 || mailUnread > 0) && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {pendingVipOrdersCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setTab("home")}
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--mint)]/30 bg-[var(--mint)]/[0.09] px-3 py-1.5 text-xs font-medium text-[var(--ice)] transition hover:bg-[var(--mint)]/[0.16]"
+              >
+                <CreditCard className="h-3.5 w-3.5 shrink-0 text-[var(--mint)]" />
+                <span>
+                  {pendingVipOrdersCount === 1
+                    ? "1 commande VIP en attente"
+                    : `${pendingVipOrdersCount} commandes VIP en attente`}
+                </span>
+                <ArrowRight className="h-3 w-3 shrink-0" />
+              </button>
+            )}
+            {mailUnread > 0 && (
+              <button
+                type="button"
+                onClick={() => setTab("mail")}
+                className="inline-flex items-center gap-2 rounded-full border border-white/[0.14] bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-white/90 transition hover:bg-white/[0.12]"
+              >
+                <Mail className="h-3.5 w-3.5 shrink-0 text-[var(--mint)]" />
+                <span>
+                  {mailUnread === 1 ? "1 e-mail non lu" : `${mailUnread} e-mails non lus`}
+                </span>
+                <ArrowRight className="h-3 w-3 shrink-0" />
+              </button>
+            )}
+          </div>
+        )}
+
         {supportUnread > 0 && tab !== "support" && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/25 bg-amber-400/[0.07] px-5 py-3.5 backdrop-blur-xl">
             <div className="flex items-center gap-3 text-sm font-medium text-amber-100">
@@ -2448,7 +2491,7 @@ export default function AdminPage() {
           </div>
         )}
 
-        {pendingVipOrdersCount > 0 && tab !== "home" && (
+        {pendingVipOrdersCount > 0 && tab !== "home" && !isSupportTab && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--mint)]/25 bg-[var(--mint)]/[0.07] px-5 py-3.5 backdrop-blur-xl">
             <div className="flex items-center gap-3 text-sm font-medium text-[var(--ice)]">
               <CreditCard className="h-4 w-4 shrink-0 text-[var(--mint)]" />
@@ -2469,7 +2512,7 @@ export default function AdminPage() {
           </div>
         )}
 
-        {mailUnread > 0 && tab !== "mail" && (
+        {mailUnread > 0 && tab !== "mail" && !isSupportTab && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.12] bg-white/[0.04] px-5 py-3.5 backdrop-blur-xl">
             <div className="flex items-center gap-3 text-sm font-medium text-white/90">
               <Mail className="h-4 w-4 shrink-0 text-[var(--mint)]" />

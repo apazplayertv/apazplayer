@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ArrowDown,
   ArrowLeft,
   Bot,
   Check,
@@ -443,7 +444,9 @@ export function AdminSupportTab({
   const updateMenuRef = useRef<HTMLDivElement | null>(null);
   const [reconnectNotice, setReconnectNotice] = useState<string | null>(null);
   const [mobileThreadOpen, setMobileThreadOpen] = useState(false);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
   const knownOnlineRef = useRef<Set<string>>(new Set());
+  const shouldStickToBottomRef = useRef(true);
   const selectedRef = useRef<TicketSummary | null>(null);
   selectedRef.current = selected;
   const deletedTicketIdsRef = useRef<Set<string>>(new Set());
@@ -626,6 +629,8 @@ export function AdminSupportTab({
   async function openTicket(t: TicketSummary) {
     const threadReqId = ++threadReqSeqRef.current;
     selectedRef.current = t;
+    shouldStickToBottomRef.current = true;
+    setShowScrollBottom(false);
     setSelected(t);
     setMessages([]);
     setMobileThreadOpen(true);
@@ -668,10 +673,30 @@ export function AdminSupportTab({
   }
 
   useEffect(() => {
-    if (threadRef.current) {
-      threadRef.current.scrollTop = threadRef.current.scrollHeight;
+    const el = threadRef.current;
+    if (!el) return;
+    if (shouldStickToBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+      setShowScrollBottom(false);
     }
-  }, [messages]);
+  }, [messages, selected?.id]);
+
+  function handleThreadScroll() {
+    const el = threadRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom <= 120;
+    shouldStickToBottomRef.current = nearBottom;
+    setShowScrollBottom(!nearBottom);
+  }
+
+  function scrollThreadToBottom(smooth = true) {
+    const el = threadRef.current;
+    if (!el) return;
+    shouldStickToBottomRef.current = true;
+    setShowScrollBottom(false);
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  }
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
@@ -801,6 +826,7 @@ export function AdminSupportTab({
       });
       const data = await res.json();
       if (res.ok && data.message) {
+        shouldStickToBottomRef.current = true;
         setMessages((prev) => [...prev, data.message]);
         if (data.emailSent) {
           setEmailedMsgIds((prev) => ({ ...prev, [data.message.id]: true }));
@@ -1043,7 +1069,7 @@ export function AdminSupportTab({
   return (
     <section
       data-no-i18n
-      className={`grid min-w-0 max-w-full gap-3 overflow-x-hidden sm:gap-4 lg:h-[calc(100dvh-108px)] lg:min-h-[580px] ${
+      className={`grid h-full min-h-0 min-w-0 max-w-full flex-1 gap-3 overflow-hidden sm:gap-4 ${
         focusMode && selected
           ? "lg:grid-cols-1"
           : "lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] 2xl:grid-cols-[430px_minmax(0,1fr)]"
@@ -1051,7 +1077,7 @@ export function AdminSupportTab({
     >
       {/* Left list */}
       <div
-        className={`glass-card min-h-0 min-w-0 max-w-full flex-col overflow-hidden rounded-3xl p-3 sm:p-3.5 lg:h-full ${
+        className={`glass-card h-full min-h-0 min-w-0 max-w-full flex-col overflow-hidden rounded-3xl p-3 sm:p-3.5 ${
           focusMode && selected
             ? "hidden"
             : mobileThreadOpen && selected
@@ -1232,8 +1258,8 @@ export function AdminSupportTab({
 
       {/* Right conversation */}
       <div
-        className={`glass-card min-h-0 min-w-0 max-w-full flex-col overflow-hidden rounded-3xl p-4 sm:p-5 lg:h-full ${
-          mobileThreadOpen && selected ? "flex min-h-[75dvh]" : "hidden lg:flex"
+        className={`glass-card h-full min-h-0 min-w-0 max-w-full flex-col overflow-hidden rounded-3xl p-3.5 sm:p-4 lg:p-5 ${
+          mobileThreadOpen && selected ? "flex" : "hidden lg:flex"
         }`}
       >
         {!selected ? (
@@ -1244,7 +1270,7 @@ export function AdminSupportTab({
         ) : (
           <>
             {/* Mobile back bar */}
-            <div className="mb-3 flex items-center justify-between gap-2 border-b border-white/10 pb-2.5 lg:hidden">
+            <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 pb-2 lg:hidden">
               <button
                 type="button"
                 onClick={() => setMobileThreadOpen(false)}
@@ -1258,7 +1284,7 @@ export function AdminSupportTab({
               </span>
             </div>
 
-            <div className="space-y-2.5 border-b border-white/10 pb-3.5">
+            <div className="shrink-0 space-y-2 border-b border-white/10 pb-2.5">
               {/* Row 1: Ticket Code + Subject | Segmented Status + Quick Actions */}
               <div className="flex min-w-0 flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -1489,11 +1515,13 @@ export function AdminSupportTab({
               )}
             </div>
 
-            <div
-              key={selected.id}
-              ref={threadRef}
-              className="admin-scrollbar min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto py-4 pr-1.5"
-            >
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+              <div
+                key={selected.id}
+                ref={threadRef}
+                onScroll={handleThreadScroll}
+                className="admin-scrollbar min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto py-3 pr-1.5"
+              >
               {loadingThread ? (
                 <div className="py-12 text-center text-xs text-[#8e9bb5]">Chargement…</div>
               ) : (
@@ -1635,10 +1663,22 @@ export function AdminSupportTab({
                   );
                 })
               )}
+              </div>
+              {showScrollBottom && (
+                <button
+                  type="button"
+                  onClick={() => scrollThreadToBottom(true)}
+                  title="Aller aux derniers messages"
+                  className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-[#7dede5]/45 bg-[#0b1629]/95 px-3 py-1.5 text-[11px] font-semibold text-[#c8f4ff] shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-md transition hover:border-[#7dede5] hover:bg-[#112440] hover:text-white"
+                >
+                  <ArrowDown className="h-3.5 w-3.5 text-[#7dede5]" />
+                  <span>Derniers messages</span>
+                </button>
+              )}
             </div>
 
             {/* AI Copilot bar */}
-            <div className="space-y-2 border-t border-white/10 pt-3">
+            <div className="shrink-0 space-y-1.5 border-t border-white/10 pt-2">
               {copilotOpen && selected && (
                 <AdminAiCopilotPanel
                   key={selected.id}
@@ -1956,7 +1996,7 @@ export function AdminSupportTab({
             </div>
 
             <AdminOfflineReminderBanner />
-            <form onSubmit={sendReply} className="mt-2 min-w-0 space-y-2">
+            <form onSubmit={sendReply} className="mt-1.5 shrink-0 min-w-0 space-y-1.5">
               <PendingAttachmentsStrip
                 attachments={pendingAttachments}
                 onRemove={(id) =>
@@ -2017,7 +2057,7 @@ export function AdminSupportTab({
                   className="hidden"
                 />
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={reply}
                   onChange={(e) => setReply(e.target.value)}
                   onKeyDown={(e) => {
@@ -2029,7 +2069,7 @@ export function AdminSupportTab({
                     }
                   }}
                   placeholder="Écrivez votre réponse…"
-                  className="input-apaz order-1 max-h-48 min-h-[68px] w-full min-w-0 resize-y rounded-xl px-3.5 py-2.5 text-sm leading-relaxed sm:order-2 sm:flex-1 sm:text-xs"
+                  className="input-apaz order-1 max-h-40 min-h-[52px] w-full min-w-0 resize-y rounded-xl px-3.5 py-2 text-sm leading-relaxed sm:order-2 sm:flex-1 sm:text-xs"
                 />
                 <div className="order-2 flex items-center justify-between gap-2 sm:contents">
                   <button
