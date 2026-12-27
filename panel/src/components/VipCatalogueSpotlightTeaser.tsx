@@ -6,8 +6,8 @@ import type { PanelLang } from "@/lib/i18n";
 import { trackVipEvent } from "@/lib/vip-analytics";
 
 const ARIA_LABEL: Record<PanelLang, string> = {
-  fr: "Ouvrir le catalogue Pass VIP — TV 4K & 80 000+ Films & Séries dès 5,83 €/mois",
-  en: "Open the VIP Pass catalogue — 4K TV & 80,000+ Movies & Series from €5.83/mo",
+  fr: "Ouvrir le catalogue Pass VIP — TV 4K & 80 000+ Films & Séries",
+  en: "Open the VIP Pass catalogue — 4K TV & 80,000+ Movies & Series",
   es: "Abrir el catálogo Pase VIP",
   pt: "Abrir o catálogo Passe VIP",
   ar: "فتح كتالوج باقة VIP",
@@ -42,8 +42,8 @@ export function VipCatalogueSpotlightTeaser({
   const isRtl = lang === "ar";
   const imgSrc =
     !lang || lang === "fr"
-      ? "/vip/vip-teaser-card.jpg?v=3"
-      : `/vip/vip-teaser-card-${lang}.jpg?v=3`;
+      ? "/vip/vip-teaser-card.jpg?v=4"
+      : `/vip/vip-teaser-card-${lang}.jpg?v=4`;
 
   return (
     <button
