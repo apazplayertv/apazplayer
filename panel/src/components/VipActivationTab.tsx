@@ -1779,7 +1779,13 @@ export function VipActivationTab({
       {me && (
         <section className="space-y-4">
           {/* Compact profile strip */}
-          <div className="overflow-hidden rounded-[28px] border border-white/[0.08] bg-white/[0.025] backdrop-blur-2xl transition-colors">
+          <div
+            className="overflow-hidden rounded-[28px] border border-pink-400/20 bg-[#070614]/85 shadow-[0_18px_50px_-24px_rgba(236,72,153,0.22)] backdrop-blur-2xl transition-colors"
+            style={{
+              backgroundImage:
+                "radial-gradient(ellipse 65% 120% at 100% 0%, rgba(236,72,153,0.14), transparent 65%), radial-gradient(ellipse 55% 120% at 0% 100%, rgba(125,237,229,0.11), transparent 65%)",
+            }}
+          >
             <div className="flex flex-col items-center gap-3 px-5 py-5 text-center sm:flex-row sm:justify-between sm:py-4 sm:text-left">
               <div className="flex min-w-0 flex-col items-center gap-2.5 sm:flex-row sm:gap-3.5">
                 <button
@@ -1793,8 +1799,8 @@ export function VipActivationTab({
                   title={ct.title}
                   className={`group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition-all duration-200 ${
                     contactOpen
-                      ? "border-cyan-300/60 bg-cyan-400/20 text-white shadow-[0_0_20px_-4px_rgba(103,232,249,0.5)]"
-                      : "border-cyan-300/25 bg-cyan-400/10 text-cyan-200 hover:border-cyan-300/50 hover:bg-cyan-400/20 hover:text-white hover:shadow-[0_0_18px_-4px_rgba(103,232,249,0.4)]"
+                      ? "border-pink-400/45 bg-gradient-to-br from-[#7dede5]/25 to-pink-500/25 text-white shadow-[0_0_20px_-4px_rgba(236,72,153,0.4)]"
+                      : "border-white/15 bg-gradient-to-br from-[#7dede5]/20 to-pink-500/20 text-[#7dede5] hover:border-pink-400/40 hover:from-[#7dede5]/25 hover:to-pink-500/25 hover:text-white hover:shadow-[0_0_18px_-4px_rgba(236,72,153,0.3)]"
                   }`}
                 >
                   <User className="h-5 w-5 transition-transform duration-200 group-hover:scale-105" />
@@ -1816,7 +1822,7 @@ export function VipActivationTab({
                     <button
                       type="button"
                       onClick={() => void copyValue("member", me.code)}
-                      className="mac-mono inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-cyan-200 transition hover:bg-white/[0.12]"
+                      className="mac-mono inline-flex items-center gap-1 rounded-full border border-[#7dede5]/25 bg-gradient-to-r from-[#7dede5]/[0.08] to-pink-500/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-[#c8f7f3] transition hover:border-[#7dede5]/40 hover:from-[#7dede5]/[0.14] hover:to-pink-500/[0.10]"
                     >
                       {me.code}
                       {copiedKey === "member" ? (
