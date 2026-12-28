@@ -825,7 +825,7 @@ export function AdminSupportTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           body: bodyToSend,
-          status: "in_progress",
+          status: selected.status === "resolved" ? "resolved" : "in_progress",
           attachments: pendingAttachments,
           notifyEmail: notifyEmailOnSend,
         }),

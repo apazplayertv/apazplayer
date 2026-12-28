@@ -100,15 +100,19 @@ export async function POST(
   if (!body) {
     return NextResponse.json({ error: "Réponse vide." }, { status: 400 });
   }
-  const nextStatus =
-    payload.status && ALLOWED_STATUS.has(payload.status) ? payload.status : "in_progress";
-
   const admin = createSupabaseAdmin();
   const { data: ticket } = await admin
     .from("support_tickets")
-    .select("ticket_code, email, subject, mac_address")
+    .select("ticket_code, email, subject, mac_address, status")
     .eq("id", id)
     .maybeSingle();
+
+  const nextStatus =
+    payload.status && ALLOWED_STATUS.has(payload.status)
+      ? payload.status
+      : ticket?.status === "resolved"
+        ? "resolved"
+        : "in_progress";
 
   const { data: msg, error } = await admin
     .from("support_messages")
