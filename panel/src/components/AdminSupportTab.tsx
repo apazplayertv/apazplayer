@@ -444,6 +444,8 @@ export function AdminSupportTab({
   const updateMenuRef = useRef<HTMLDivElement | null>(null);
   const [reconnectNotice, setReconnectNotice] = useState<string | null>(null);
   const [mobileThreadOpen, setMobileThreadOpen] = useState(false);
+  const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const knownOnlineRef = useRef<Set<string>>(new Set());
   const shouldStickToBottomRef = useRef(true);
@@ -631,6 +633,8 @@ export function AdminSupportTab({
     selectedRef.current = t;
     shouldStickToBottomRef.current = true;
     setShowScrollBottom(false);
+    setMobileDetailsOpen(false);
+    setMobileToolsOpen(false);
     setSelected(t);
     setMessages([]);
     setMobileThreadOpen(true);
@@ -1258,7 +1262,7 @@ export function AdminSupportTab({
 
       {/* Right conversation */}
       <div
-        className={`glass-card h-full min-h-0 min-w-0 max-w-full flex-col overflow-hidden rounded-3xl p-3.5 sm:p-4 lg:p-5 ${
+        className={`glass-card h-full min-h-0 min-w-0 max-w-full flex-col overflow-hidden rounded-3xl p-2.5 sm:p-4 lg:p-5 ${
           mobileThreadOpen && selected ? "flex" : "hidden lg:flex"
         }`}
       >
@@ -1269,22 +1273,69 @@ export function AdminSupportTab({
           </div>
         ) : (
           <>
-            {/* Mobile back bar */}
-            <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 pb-2 lg:hidden">
-              <button
-                type="button"
-                onClick={() => setMobileThreadOpen(false)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/[0.12]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Retour aux tickets
-              </button>
-              <span className="mac-mono rounded-lg bg-[#7dede5]/15 px-2 py-0.5 text-[11px] font-bold text-[#7dede5]">
-                {selected.ticket_code}
-              </span>
+            {/* Mobile compact top bar */}
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 pb-2 lg:hidden">
+              <div className="flex min-w-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMobileThreadOpen(false)}
+                  aria-label="Retour aux tickets"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-white transition hover:bg-white/[0.12]"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="mac-mono text-[11px] font-bold text-[#7dede5]">
+                      {selected.ticket_code}
+                    </span>
+                    <span
+                      className={`rounded-full border px-1.5 py-px text-[9.5px] font-semibold ${
+                        (STATUS_META[selected.status] || STATUS_META.open).cls
+                      }`}
+                    >
+                      {(STATUS_META[selected.status] || STATUS_META.open).label}
+                    </span>
+                  </div>
+                  <div className="truncate text-xs font-semibold text-white">
+                    {selected.subject}
+                  </div>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={translating || messages.length === 0}
+                  onClick={handleTranslateTicket}
+                  title="Traduire en français"
+                  aria-label="Traduire en français"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#7dede5]/30 bg-[#7dede5]/10 text-[#c8f4ff] transition hover:bg-[#7dede5]/20 disabled:opacity-50"
+                >
+                  {translating ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Languages className="h-3.5 w-3.5" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileDetailsOpen((v) => !v)}
+                  className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition ${
+                    mobileDetailsOpen
+                      ? "border-[#7dede5]/45 bg-[#7dede5]/15 text-[#c8f4ff]"
+                      : "border-white/12 bg-white/[0.06] text-[#c5d9e8] hover:bg-white/[0.12]"
+                  }`}
+                >
+                  {mobileDetailsOpen ? "Masquer" : "Infos"}
+                </button>
+              </div>
             </div>
 
-            <div className="shrink-0 space-y-2 border-b border-white/10 pb-2.5">
+            <div
+              className={`shrink-0 space-y-2 border-b border-white/10 pb-2.5 ${
+                mobileDetailsOpen ? "max-h-[42vh] overflow-y-auto pt-2" : "hidden lg:block"
+              }`}
+            >
               {/* Row 1: Ticket Code + Subject | Segmented Status + Quick Actions */}
               <div className="flex min-w-0 flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -1677,8 +1728,44 @@ export function AdminSupportTab({
               )}
             </div>
 
+            {/* Mobile toggle for AI / MAJ / VIP tools */}
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/10 pt-1.5 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileToolsOpen((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                  mobileToolsOpen || copilotOpen
+                    ? "border-[#7dede5]/45 bg-[#7dede5]/15 text-[#c8f4ff]"
+                    : "border-white/12 bg-white/[0.05] text-[#c5d9e8]"
+                }`}
+              >
+                <Sparkles className="h-3 w-3 text-[#7dede5]" />
+                <span>{mobileToolsOpen ? "Masquer outils IA & VIP" : "Outils IA, MAJ & VIP"}</span>
+              </button>
+              {canEmailTicket(selected.email) && (
+                <button
+                  type="button"
+                  onClick={() => setNotifyEmailOnSend((v) => !v)}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10.5px] font-semibold transition ${
+                    notifyEmailOnSend
+                      ? "border-emerald-400/50 bg-emerald-400/18 text-emerald-200"
+                      : "border-white/12 bg-white/[0.04] text-[#8e9bb5]"
+                  }`}
+                >
+                  {notifyEmailOnSend ? <Check className="h-3 w-3" /> : <Mail className="h-3 w-3" />}
+                  <span>Mail {notifyEmailOnSend ? "OUI" : ""}</span>
+                </button>
+              )}
+            </div>
+
             {/* AI Copilot bar */}
-            <div className="shrink-0 space-y-1.5 border-t border-white/10 pt-2">
+            <div
+              className={`shrink-0 space-y-1.5 border-t border-white/10 pt-2 ${
+                mobileToolsOpen || copilotOpen
+                  ? "max-h-[42vh] overflow-y-auto"
+                  : "hidden lg:block"
+              }`}
+            >
               {copilotOpen && selected && (
                 <AdminAiCopilotPanel
                   key={selected.id}
@@ -2003,7 +2090,11 @@ export function AdminSupportTab({
                   setPendingAttachments((prev) => prev.filter((a) => a.id !== id))
                 }
               />
-              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <div
+                className={`flex-wrap items-center gap-2 text-[11px] ${
+                  mobileToolsOpen ? "flex" : "hidden lg:flex"
+                }`}
+              >
                 <label className="inline-flex max-w-full flex-wrap items-center gap-1.5 text-[#8e9bb5]">
                   <Languages className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" />
                   <span>Auto-traduire à l&apos;envoi :</span>
@@ -2047,7 +2138,7 @@ export function AdminSupportTab({
                 )}
               </div>
               {replyListening && <VoiceListeningPill lang="fr" interim={replyInterim} />}
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+              <div className="flex items-end gap-1.5 sm:gap-2">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -2056,8 +2147,22 @@ export function AdminSupportTab({
                   onChange={handleFileSelect}
                   className="hidden"
                 />
+                <button
+                  type="button"
+                  disabled={uploadingFile || pendingAttachments.length >= 5}
+                  onClick={() => fileInputRef.current?.click()}
+                  title="Joindre un fichier (image, audio, PDF, TXT, M3U, ZIP — max 10 Mo)"
+                  aria-label="Joindre un fichier"
+                  className="inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/[0.05] text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white disabled:opacity-40 sm:w-10"
+                >
+                  {uploadingFile ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Paperclip className="h-4 w-4" />
+                  )}
+                </button>
                 <textarea
-                  rows={2}
+                  rows={1}
                   value={reply}
                   onChange={(e) => setReply(e.target.value)}
                   onKeyDown={(e) => {
@@ -2069,48 +2174,30 @@ export function AdminSupportTab({
                     }
                   }}
                   placeholder="Écrivez votre réponse…"
-                  className="input-apaz order-1 max-h-40 min-h-[52px] w-full min-w-0 resize-y rounded-xl px-3.5 py-2 text-sm leading-relaxed sm:order-2 sm:flex-1 sm:text-xs"
+                  className="input-apaz max-h-32 min-h-[40px] min-w-0 flex-1 resize-y rounded-xl px-3 py-2 text-sm leading-snug sm:max-h-40 sm:min-h-[52px] sm:px-3.5 sm:text-xs"
                 />
-                <div className="order-2 flex items-center justify-between gap-2 sm:contents">
-                  <button
-                    type="button"
-                    disabled={uploadingFile || pendingAttachments.length >= 5}
-                    onClick={() => fileInputRef.current?.click()}
-                    title="Joindre un fichier (image, audio, PDF, TXT, M3U, ZIP — max 10 Mo)"
-                    aria-label="Joindre un fichier"
-                    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.05] px-3 text-xs font-medium text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white disabled:opacity-40 sm:order-1 sm:w-10 sm:px-0"
-                  >
-                    {uploadingFile ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Paperclip className="h-4 w-4" />
-                    )}
-                    <span className="sm:hidden">Joindre</span>
-                  </button>
-                  <div className="sm:order-3">
-                    <VoiceDictationButton
-                      lang="fr"
-                      icon="mic"
-                      disabled={sending}
-                      title="Dicter le message en texte"
-                      onTranscript={(text) => {
-                        setReply((prev) => appendDictatedText(prev, text));
-                        setDraftAlreadyTranslated(false);
-                      }}
-                      onListeningChange={setReplyListening}
-                      onInterimChange={setReplyInterim}
-                      onError={setErr}
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={sending || uploadingFile || (!reply.trim() && pendingAttachments.length === 0)}
-                    className="btn-apaz inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs disabled:opacity-40 sm:order-4"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    {sending ? "Envoi…" : "Répondre"}
-                  </button>
-                </div>
+                <VoiceDictationButton
+                  lang="fr"
+                  icon="mic"
+                  disabled={sending}
+                  title="Dicter le message en texte"
+                  onTranscript={(text) => {
+                    setReply((prev) => appendDictatedText(prev, text));
+                    setDraftAlreadyTranslated(false);
+                  }}
+                  onListeningChange={setReplyListening}
+                  onInterimChange={setReplyInterim}
+                  onError={setErr}
+                />
+                <button
+                  type="submit"
+                  disabled={sending || uploadingFile || (!reply.trim() && pendingAttachments.length === 0)}
+                  aria-label="Répondre"
+                  className="btn-apaz inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-xs disabled:opacity-40 sm:px-4"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{sending ? "Envoi…" : "Répondre"}</span>
+                </button>
               </div>
               {aiReplyFr && (
                 <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/[0.07] px-3 py-2 text-[11px] leading-relaxed text-emerald-100">
