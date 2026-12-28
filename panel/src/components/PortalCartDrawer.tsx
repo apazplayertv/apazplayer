@@ -1361,9 +1361,9 @@ export function PortalCartDrawer({
                       </div>
                     ) : (
                       <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.06] px-3.5 py-3">
-                        <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-emerald-100">
+                        <div className="flex min-w-0 items-center gap-2 text-xs font-medium leading-snug text-emerald-100">
                           <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]" />
-                          <span className="truncate">{t.liveBadge}</span>
+                          <span>{t.liveBadge}</span>
                         </div>
                         <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300/80" />
                       </div>
@@ -1404,13 +1404,6 @@ export function PortalCartDrawer({
                       localCurrency.currency
                     )}
                   </p>
-                )}
-
-                {hasBoutique && (
-                  <div className="flex items-center gap-2 rounded-xl border border-[#7dede5]/25 bg-gradient-to-r from-[#7dede5]/[0.08] via-emerald-500/[0.08] to-pink-500/[0.06] px-3 py-2 text-[11px] font-semibold text-emerald-100">
-                    <Gift className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" />
-                    <span className="truncate">{voucherGift.strip}</span>
-                  </div>
                 )}
 
                 {stripeEnabled && (
