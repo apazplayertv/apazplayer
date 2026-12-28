@@ -26,8 +26,145 @@ import {
   LOCAL_CURRENCY_CHECKOUT_NOTE,
   resolveLocalCurrency,
 } from "@/lib/local-currency";
+import {
+  formatCountdown,
+  getUserTimeZone,
+  resolveEffectiveSupportStatus,
+  type EffectiveHumanSupportStatus,
+  type SupportPresenceConfig,
+} from "@/lib/support-hours";
 import type { PanelLang } from "@/lib/i18n";
 import { usePanelI18n } from "@/components/PanelI18nProvider";
+
+const PRESENCE_LOCALE_BY_LANG: Record<PanelLang, string> = {
+  fr: "fr-FR",
+  en: "en-US",
+  es: "es-ES",
+  pt: "pt-PT",
+  ar: "ar",
+  ja: "ja-JP",
+  zh: "zh-CN",
+  ru: "ru-RU",
+  de: "de-DE",
+  it: "it-IT",
+  nl: "nl-NL",
+  pl: "pl-PL",
+  tr: "tr-TR",
+};
+
+interface CartPresenceCopy {
+  awayTitleWithEta: (time: string, countdown: string) => string;
+  awayTitleNoEta: string;
+  awaySub: string;
+  awayFooterWithEta: (time: string) => string;
+  awayFooterNoEta: string;
+}
+
+const CART_PRESENCE_COPY: Record<PanelLang, CartPresenceCopy> = {
+  fr: {
+    awayTitleWithEta: (t, cd) => `Équipe absente · Réouverture à ${t} (dans ${cd})`,
+    awayTitleNoEta: "Équipe absente · Activation à la réouverture",
+    awaySub:
+      "Commandez sereinement : votre Pass VIP sera activé dès notre retour (prévenu par e-mail et messagerie).",
+    awayFooterWithEta: (t) => `Paiement sécurisé SSL · Activation dès la réouverture à ${t}`,
+    awayFooterNoEta: "Paiement sécurisé SSL · Activation dès notre réouverture",
+  },
+  en: {
+    awayTitleWithEta: (t, cd) => `Team away · Back at ${t} (in ${cd})`,
+    awayTitleNoEta: "Team away · Activated on reopening",
+    awaySub:
+      "Order with peace of mind: your VIP Pass will be activated as soon as we return (notified by email and messaging).",
+    awayFooterWithEta: (t) => `SSL secure payment · Activated on reopening at ${t}`,
+    awayFooterNoEta: "SSL secure payment · Activated on reopening",
+  },
+  es: {
+    awayTitleWithEta: (t, cd) => `Equipo ausente · Vuelve a las ${t} (en ${cd})`,
+    awayTitleNoEta: "Equipo ausente · Activación al reabrir",
+    awaySub:
+      "Pide con tranquilidad: tu Pase VIP se activará en cuanto volvamos (aviso por correo y mensajería).",
+    awayFooterWithEta: (t) => `Pago seguro SSL · Activación al reabrir a las ${t}`,
+    awayFooterNoEta: "Pago seguro SSL · Activación al reabrir",
+  },
+  pt: {
+    awayTitleWithEta: (t, cd) => `Equipe ausente · Retorno às ${t} (em ${cd})`,
+    awayTitleNoEta: "Equipe ausente · Ativação na reabertura",
+    awaySub:
+      "Encomende com tranquilidade: o seu Passe VIP será ativado assim que regressarmos (aviso por e-mail e mensagens).",
+    awayFooterWithEta: (t) => `Pagamento seguro SSL · Ativação na reabertura às ${t}`,
+    awayFooterNoEta: "Pagamento seguro SSL · Ativação na reabertura",
+  },
+  ar: {
+    awayTitleWithEta: (t, cd) => `الفريق غير متاح · العودة الساعة ${t} (خلال ${cd})`,
+    awayTitleNoEta: "الفريق غير متاح · التفعيل عند العودة",
+    awaySub:
+      "اطلب بكل اطمئنان: سيتم تفعيل باقة VIP فور عودتنا (ستصلك رسالة عبر البريد والرسائل).",
+    awayFooterWithEta: (t) => `دفع آمن SSL · التفعيل عند العودة الساعة ${t}`,
+    awayFooterNoEta: "دفع آمن SSL · التفعيل عند العودة",
+  },
+  ja: {
+    awayTitleWithEta: (t, cd) => `スタッフ不在 · ${t} 再開予定（あと${cd}）`,
+    awayTitleNoEta: "スタッフ不在 · 再開後に有効化",
+    awaySub:
+      "安心してご注文ください。VIPパスはスタッフ復帰後すぐに有効化され、メールとメッセージでお知らせします。",
+    awayFooterWithEta: (t) => `SSL安全決済 · ${t} の再開後に有効化`,
+    awayFooterNoEta: "SSL安全決済 · 再開後に有効化",
+  },
+  zh: {
+    awayTitleWithEta: (t, cd) => `团队暂时离线 · 预计 ${t} 恢复（${cd}后）`,
+    awayTitleNoEta: "团队暂时离线 · 恢复营业后激活",
+    awaySub: "请放心下单：VIP通行证将在我们恢复后第一时间为您激活，并通过邮件和消息通知您。",
+    awayFooterWithEta: (t) => `SSL安全支付 · 将于 ${t} 恢复后激活`,
+    awayFooterNoEta: "SSL安全支付 · 恢复营业后激活",
+  },
+  ru: {
+    awayTitleWithEta: (t, cd) => `Команда офлайн · Возвращение в ${t} (через ${cd})`,
+    awayTitleNoEta: "Команда офлайн · Активация после открытия",
+    awaySub:
+      "Заказывайте спокойно: ваш VIP-пасс будет активирован сразу после нашего возвращения (уведомим по e-mail и в чате).",
+    awayFooterWithEta: (t) => `Защищённая оплата SSL · Активация после открытия в ${t}`,
+    awayFooterNoEta: "Защищённая оплата SSL · Активация после открытия",
+  },
+  de: {
+    awayTitleWithEta: (t, cd) => `Team abwesend · Zurück um ${t} (in ${cd})`,
+    awayTitleNoEta: "Team abwesend · Aktivierung bei Wiederöffnung",
+    awaySub:
+      "Bestellen Sie ganz entspannt: Ihr VIP-Pass wird sofort nach unserer Rückkehr aktiviert (Benachrichtigung per E-Mail & Nachricht).",
+    awayFooterWithEta: (t) => `SSL-sichere Zahlung · Aktivierung bei Wiederöffnung um ${t}`,
+    awayFooterNoEta: "SSL-sichere Zahlung · Aktivierung bei Wiederöffnung",
+  },
+  it: {
+    awayTitleWithEta: (t, cd) => `Team assente · Ritorno alle ${t} (tra ${cd})`,
+    awayTitleNoEta: "Team assente · Attivazione alla riapertura",
+    awaySub:
+      "Ordina con tranquillità: il tuo Pass VIP verrà attivato non appena torniamo (avviso via e-mail e messaggistica).",
+    awayFooterWithEta: (t) => `Pagamento sicuro SSL · Attivazione alla riapertura alle ${t}`,
+    awayFooterNoEta: "Pagamento sicuro SSL · Attivazione alla riapertura",
+  },
+  nl: {
+    awayTitleWithEta: (t, cd) => `Team afwezig · Terug om ${t} (over ${cd})`,
+    awayTitleNoEta: "Team afwezig · Activatie bij heropening",
+    awaySub:
+      "Bestel met een gerust hart: je VIP-pas wordt direct bij onze terugkeer geactiveerd (melding per e-mail en bericht).",
+    awayFooterWithEta: (t) => `SSL-veilig betalen · Activatie bij heropening om ${t}`,
+    awayFooterNoEta: "SSL-veilig betalen · Activatie bij heropening",
+  },
+  pl: {
+    awayTitleWithEta: (t, cd) => `Zespół nieobecny · Powrót o ${t} (za ${cd})`,
+    awayTitleNoEta: "Zespół nieobecny · Aktywacja po ponownym otwarciu",
+    awaySub:
+      "Zamów spokojnie: Twój Pass VIP zostanie aktywowany zaraz po naszym powrocie (powiadomienie e-mailem i w wiadomości).",
+    awayFooterWithEta: (t) => `Bezpieczna płatność SSL · Aktywacja po otwarciu o ${t}`,
+    awayFooterNoEta: "Bezpieczna płatność SSL · Aktywacja po otwarciu",
+  },
+  tr: {
+    awayTitleWithEta: (t, cd) => `Ekip çevrimdışı · Dönüş: ${t} (${cd} sonra)`,
+    awayTitleNoEta: "Ekip çevrimdışı · Yeniden açılışta etkinleştirilir",
+    awaySub:
+      "Gönül rahatlığıyla sipariş verin: VIP Pass dönüşümüzde hemen etkinleştirilir (e-posta ve mesajla bilgilendirilirsiniz).",
+    awayFooterWithEta: (t) => `SSL güvenli ödeme · ${t} açılışında etkinleştirme`,
+    awayFooterNoEta: "SSL güvenli ödeme · Yeniden açılışta etkinleştirme",
+  },
+};
 
 export interface CartEntry {
   code: PortalPlanCode;
@@ -774,6 +911,7 @@ export function PortalCartDrawer({
   const [email, setEmail] = useState(initialContact?.email || "");
   const [phone, setPhone] = useState(initialContact?.phone || "");
   const [localErr, setLocalErr] = useState<string | null>(null);
+  const [presenceStatus, setPresenceStatus] = useState<EffectiveHumanSupportStatus | null>(null);
 
   // Sync member profile contact once /api/vip/me resolves
   useEffect(() => {
@@ -783,6 +921,36 @@ export function PortalCartDrawer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialContact?.name, initialContact?.email, initialContact?.phone]);
 
+  const hasBoutique = items.some((i) => !i.isLicense);
+
+  // Fetch live team presence when the drawer opens with a VIP Pass
+  useEffect(() => {
+    if (!open || !hasBoutique) return;
+    let cancelled = false;
+    fetch("/api/support/status", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg: Partial<SupportPresenceConfig> | null) => {
+        if (cancelled || !cfg) return;
+        const locale = PRESENCE_LOCALE_BY_LANG[activeLang] || "fr-FR";
+        setPresenceStatus(resolveEffectiveSupportStatus(cfg, new Date(), getUserTimeZone(), locale));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open, hasBoutique, activeLang]);
+
+  const presenceCopy = CART_PRESENCE_COPY[activeLang] || CART_PRESENCE_COPY.fr;
+  const isTeamAway =
+    presenceStatus?.effectiveState === "offline" ||
+    presenceStatus?.effectiveState === "returning_soon";
+  const awayCustomNote =
+    isTeamAway && presenceStatus?.customMessage
+      ? presenceStatus.customMessageTranslations?.[activeLang] ||
+        presenceStatus.customMessageTranslations?.en ||
+        presenceStatus.customMessage
+      : null;
+
   const totalCount = items.reduce((acc, item) => acc + item.quantity, 0);
   const totalCents = items.reduce((acc, item) => acc + item.unitCents * item.quantity, 0);
   const currency = items[0]?.currency || "EUR";
@@ -791,7 +959,6 @@ export function PortalCartDrawer({
     itemCurrency.toUpperCase() === "EUR"
       ? formatLocalApproxPrice(cents, countryCode, activeLang)
       : null;
-  const hasBoutique = items.some((i) => !i.isLicense);
   const hasLicense = items.some((i) => i.isLicense);
   const has12mPass = items.some((i) => i.code === "b2c_pro_20");
   const has6mPass = !has12mPass && items.some((i) => i.code === "b2c_home_10");
@@ -1162,15 +1329,45 @@ export function PortalCartDrawer({
                     )}
                   </div>
 
-                  {hasBoutique && (
-                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.06] px-3.5 py-3">
-                      <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-emerald-100">
-                        <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]" />
-                        <span className="truncate">{t.liveBadge}</span>
+                  {hasBoutique &&
+                    (isTeamAway && presenceStatus ? (
+                      <div className="rounded-2xl border border-amber-300/25 bg-amber-400/[0.07] px-3.5 py-3">
+                        <div className="flex items-start gap-2.5">
+                          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.65)]" />
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-amber-100">
+                                {presenceStatus.returnTimeLabel &&
+                                presenceStatus.minutesUntilReturn !== null &&
+                                presenceStatus.minutesUntilReturn > 0
+                                  ? presenceCopy.awayTitleWithEta(
+                                      presenceStatus.returnTimeLabel,
+                                      formatCountdown(presenceStatus.minutesUntilReturn)
+                                    )
+                                  : presenceCopy.awayTitleNoEta}
+                              </span>
+                              <Clock className="h-3.5 w-3.5 shrink-0 text-amber-200/80" />
+                            </div>
+                            <p className="text-[11px] leading-snug text-amber-100/80">
+                              {presenceCopy.awaySub}
+                            </p>
+                            {awayCustomNote && (
+                              <p className="text-[10.5px] italic leading-snug text-amber-200/75">
+                                « {awayCustomNote} »
+                              </p>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                      <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300/80" />
-                    </div>
-                  )}
+                    ) : (
+                      <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.06] px-3.5 py-3">
+                        <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-emerald-100">
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]" />
+                          <span className="truncate">{t.liveBadge}</span>
+                        </div>
+                        <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300/80" />
+                      </div>
+                    ))}
                 </>
               )}
             </div>
@@ -1247,7 +1444,13 @@ export function PortalCartDrawer({
                   {hasLicense && hasBoutique
                     ? t.footerMixed
                     : hasBoutique
-                      ? t.footerBoutique
+                      ? isTeamAway && presenceStatus
+                        ? presenceStatus.returnTimeLabel &&
+                          presenceStatus.minutesUntilReturn !== null &&
+                          presenceStatus.minutesUntilReturn > 0
+                          ? presenceCopy.awayFooterWithEta(presenceStatus.returnTimeLabel)
+                          : presenceCopy.awayFooterNoEta
+                        : t.footerBoutique
                       : t.footerLicense}
                 </p>
               </div>
