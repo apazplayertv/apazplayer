@@ -151,3 +151,22 @@ html,body{background-color:var(--bg)}
 .catalog-result{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:2px 0 12px}
 .filter-reset{padding:4px 10px;border-radius:999px;font-size:12px;background:#ffffff0d}
 .filter-reset:hover,.filter-reset:focus-visible{background:#ffffff1a}
+
+/* Swipe tactile fluide sur le carrousel Hero */
+.feature-hero{touch-action:pan-y}
+.feature-hero .feature-picture,.feature-hero .feature-copy{transition:transform .26s cubic-bezier(.22,1,.36,1),opacity .26s ease}
+.feature-hero.is-swiping .feature-picture,.feature-hero.is-swiping .feature-copy{transition:none}
+@keyframes apazHeroSlideNext{from{opacity:.35;transform:translate3d(26px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes apazHeroSlidePrev{from{opacity:.35;transform:translate3d(-26px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+.feature-hero.is-sliding-next .feature-picture,.feature-hero.is-sliding-next .feature-copy{animation:apazHeroSlideNext .32s cubic-bezier(.22,1,.36,1)}
+.feature-hero.is-sliding-prev .feature-picture,.feature-hero.is-sliding-prev .feature-copy{animation:apazHeroSlidePrev .32s cubic-bezier(.22,1,.36,1)}
+@media(prefers-reduced-motion:reduce){.feature-hero .feature-picture,.feature-hero .feature-copy{transition:none!important;animation:none!important}}
+
+/* Mobile smartphone uniquement : suppression des flèches Hero et en-tête fondu sans cadre rectangulaire */
+@media(max-width:760px),(max-height:500px) and (orientation:landscape){
+  html:not([data-apaz-device=tv]) .feature-hero .hero-arrow{display:none!important}
+  html:not([data-apaz-device=tv]) .feature-hero{padding-left:20px;padding-right:20px}
+  html:not([data-apaz-device=tv]) .sidebar{border:0!important;border-radius:0!important;box-shadow:none!important;background:linear-gradient(180deg,color-mix(in srgb,var(--surface-strong,#080e16) 88%,transparent) 0%,color-mix(in srgb,var(--surface-strong,#080e16) 62%,transparent) 78%,transparent 100%)!important;backdrop-filter:none!important}
+  html:not([data-apaz-device=tv]) .sidebar .mobile-more{border:1px solid color-mix(in srgb,var(--surface-border,#ffffff1f) 55%,transparent);background:color-mix(in srgb,var(--surface,#182b3e) 55%,transparent)}
+  html:not([data-apaz-device=tv]) .sidebar nav{border-top:1px solid color-mix(in srgb,var(--surface-border,#314052) 65%,transparent);background:var(--surface-strong,#0a1422)}
+}
