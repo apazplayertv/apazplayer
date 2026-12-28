@@ -32,7 +32,7 @@ async function resizeToSquareBlob(file: File, size = 256): Promise<Blob> {
         if (blob) resolve(blob);
         else reject(new Error("Compression failed"));
       },
-      "image/webp",
+      "image/jpeg",
       0.86
     );
   });
@@ -139,7 +139,7 @@ export function VipFamilyProfilesCard() {
       const blob = await resizeToSquareBlob(file, 256);
       const fd = new FormData();
       fd.append("profile_id", targetId);
-      fd.append("file", new File([blob], `${targetId}.webp`, { type: "image/webp" }));
+      fd.append("file", new File([blob], `${targetId}.jpg`, { type: "image/jpeg" }));
 
       const res = await fetch("/api/vip/profiles/avatar", { method: "POST", body: fd });
       const data = await res.json();
