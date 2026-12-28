@@ -1,6 +1,22 @@
 import type { PanelLang } from "@/lib/i18n";
 import { getChristmasFlashSaleStatus, getPortalMultiPacks } from "@/lib/portal-packs";
 
+export const HOME_TAB_LABEL: Record<PanelLang, string> = {
+  fr: "Accueil",
+  en: "Home",
+  es: "Inicio",
+  pt: "Início",
+  ar: "الرئيسية",
+  ja: "ホーム",
+  zh: "首页",
+  ru: "Главная",
+  de: "Startseite",
+  it: "Home",
+  nl: "Home",
+  pl: "Start",
+  tr: "Ana Sayfa",
+};
+
 export const VIP_PASS_SECTION_LABEL: Record<PanelLang, string> = {
   fr: "Pass VIP",
   en: "VIP Pass",
@@ -31,7 +47,9 @@ export function buildVipPassFacts(options?: {
   lang?: PanelLang;
 }): string {
   const includeLifetimeVipBonus = options?.includeLifetimeVipBonus ?? true;
-  const sectionLabel = VIP_PASS_SECTION_LABEL[options?.lang ?? "fr"] || "VIP Pass";
+  const lang = options?.lang ?? "fr";
+  const homeTabLabel = HOME_TAB_LABEL[lang] || "Home";
+  const sectionLabel = VIP_PASS_SECTION_LABEL[lang] || "VIP Pass";
   const flash = getChristmasFlashSaleStatus();
   const plans = getPortalMultiPacks().map((p) => {
     const perMonth = Math.round(p.priceCents / p.months);
@@ -62,7 +80,7 @@ export function buildVipPassFacts(options?: {
     : "  * ApazPlayer App Licenses (current promo, one-time payment, unlock unlimited playlists on the device): 1-Year License is 5.99 EUR (instead of 9.99 EUR) | Lifetime License is 9.99 EUR (instead of 15.99 EUR).";
 
   const catalogLine =
-    `  * Catalogues (DISCREET CHAT RULE — ZERO BRAND NAMES): NEVER write, repeat, or echo ANY TV channel/network brand name or streaming trademark in your reply — NOT EVEN in a refusal (never say "I can't confirm [brand]"). Warmly confirm in general terms (live sports & replays, recent movies & series, local & international channels in 4K, documentaries, kids/family) and direct the member to open the Catalogue / "${sectionLabel}" section right below the chat to browse visually and order directly.`;
+    `  * Catalogues (DISCREET CHAT RULE — ZERO BRAND NAMES): NEVER write, repeat, or echo ANY TV channel/network brand name or streaming trademark in your reply — NOT EVEN in a refusal (never say "I can't confirm [brand]"). Warmly confirm in general terms (live sports & replays, recent movies & series, local & international channels in 4K, documentaries, kids/family) and direct the member to the "${homeTabLabel}" tab to open the Catalogue / "${sectionLabel}" section and order directly (NEVER say "right below this chat", since they are currently in the Messages tab).`;
 
   return [
     "VERIFIED VIP PASS FACTS (the ONLY facts you may state about the VIP Passes & offers):",
@@ -76,7 +94,7 @@ export function buildVipPassFacts(options?: {
     lifetimeBonusLine,
     trialLine,
     catalogLine,
-    `  * Where to find the offers: in the Home tab of the Member Area, open the "${sectionLabel}" section (and the Catalogue button is also directly accessible at the top of the Home tab). Inside you will find the 1, 3, 6 and 12-month VIP Pass cards (pay by card). Always refer to this section as "${sectionLabel}" in this conversation.`,
+    `  * Where to find the offers: in the "${homeTabLabel}" tab of the Member Area, open the "${sectionLabel}" section (and the Catalogue button is also directly accessible at the top of the "${homeTabLabel}" tab). Inside you will find the 1, 3, 6 and 12-month VIP Pass cards (pay by card). Always refer to this tab as "${homeTabLabel}" and this section as "${sectionLabel}" in this conversation. NEVER tell the member the offers are "right below this chat".`,
     "  * The old automatic free second-screen voucher no longer exists (only paid 1/3/6/12-month Passes include the ApazPlayer license voucher(s) for other devices). Never promise anything outside these facts.",
     includeLifetimeVipBonus
       ? "  * Never invent prices, discounts, or unverified features. For custom activations (e.g. 48h test, specific playlist request, Lifetime + 1-month bonus activation), set should_escalate=true so our team handles it."

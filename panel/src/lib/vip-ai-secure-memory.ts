@@ -5,6 +5,7 @@ import {
   formatEurFromCents,
   VIP_BOUQUETS,
 } from "@/lib/vip-catalog";
+import { HOME_TAB_LABEL, VIP_PASS_SECTION_LABEL } from "@/lib/vip-pass-facts";
 
 /**
  * Server-side ONLY secure catalog memory for the VIP in-thread AI assistant.
@@ -30,6 +31,8 @@ export function buildSecureVipAiMemory(params: {
   }
 
   const lang = params.lang;
+  const homeTabLabel = HOME_TAB_LABEL[lang] || "Home";
+  const sectionLabel = VIP_PASS_SECTION_LABEL[lang] || "VIP Pass";
   const cc = (params.countryCode || "").trim().toLowerCase();
   const browserLocaleHint = cc ? `${lang}-${cc}` : undefined;
   const defaultBouquetId = detectDefaultBouquetId(lang, browserLocaleHint);
@@ -59,9 +62,9 @@ export function buildSecureVipAiMemory(params: {
     ...defaultDetailLines,
     `- Worldwide coverage: ${VIP_BOUQUETS.length} regional catalogs available (full worldwide catalog, customizable to what the member wants):`,
     ...bouquetLines,
-    `- Content categories (keep chat discreet — do NOT cite TV channel brands or platform trademarks in chat): live TV & international channels, live sports & replays, movies & series VOD, documentaries, kids/family. Guide the member to open the Catalogue button / \"Pass VIP\" section right below the chat to browse the full catalog and order directly.`,
+    `- Content categories (keep chat discreet — do NOT cite TV channel brands or platform trademarks in chat): live TV & international channels, live sports & replays, movies & series VOD, documentaries, kids/family. Guide the member to the "${homeTabLabel}" tab to open the Catalogue / "${sectionLabel}" section and order directly (NEVER say "right below this chat").`,
     `- Optional Adult (+18) add-on: ${adultSummary}.`,
     "- Quality & flexibility: fast same-day activation 7/7, attentive human support that tailors playlists on request, 1-Year / Lifetime licenses (unlimited playlists) and Lifetime includes a 1-month VIP Pass bonus on request.",
-    "- PRESENT 3/6/12-MONTH OFFERS & CATALOG POINTER: when the member asks about movies, series, sports, channels, playlists, or \"what you got\", briefly confirm we cover that in their matched regional catalog (mention the catalog name + packages/VOD counts, NO specific brand/channel names), present the 3, 6 and 12-month VIP Pass offers from the verified facts (highlighting 6 and 12 months), and invite them to open the Catalogue / \"Pass VIP\" section right below to view everything and order directly. Never dump the full list of all regions at once.",
+    `- PRESENT 1/3/6/12-MONTH OFFERS & CATALOG POINTER: when the member asks about movies, series, sports, channels, playlists, or "what you got", briefly confirm we cover that in their matched regional catalog (mention the catalog name + packages/VOD counts, NO specific brand/channel names), lead with the easy 1-month "${sectionLabel}" starter option from the verified facts (one-time payment, no auto-renewal, 14-day guarantee) and briefly note 3, 6 and 12 months exist for bigger savings (12 months is best value), and invite them to go to the "${homeTabLabel}" tab -> "${sectionLabel}" / Catalogue to view everything and order directly (NEVER say "right below this chat"). Never dump the full list of all regions at once.`,
   ].join("\n");
 }
