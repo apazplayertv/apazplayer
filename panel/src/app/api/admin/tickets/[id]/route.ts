@@ -45,7 +45,7 @@ export async function GET(
 
   const { data: messages } = await admin
     .from("support_messages")
-    .select("id, sender, body, created_at")
+    .select("id, sender, body, created_at, emailed_at, emailed_to")
     .eq("ticket_id", ticket.id)
     .order("created_at", { ascending: true });
 
@@ -139,6 +139,8 @@ export async function POST(
     .eq("id", id);
 
   let emailSent = false;
+  let emailedAt: string | null = null;
+  let emailedTo: string | null = null;
   if (payload.notifyEmail === true && ticket && isDeliverableEmail(ticket.email) && getMailConfig()) {
     try {
       const locale = await resolveTicketEmailLocale(admin, ticket.mac_address);
@@ -162,12 +164,25 @@ export async function POST(
         ctaUrl: "https://panel.apazplayer.com",
       });
       emailSent = true;
+      emailedAt = new Date().toISOString();
+      emailedTo = ticket.email;
+      await admin
+        .from("support_messages")
+        .update({ emailed_at: emailedAt, emailed_to: emailedTo })
+        .eq("id", msg.id);
     } catch {
       emailSent = false;
     }
   }
 
-  return NextResponse.json({ message: msg, status: nextStatus, emailSent }, { status: 201 });
+  return NextResponse.json(
+    {
+      message: { ...msg, emailed_at: emailedAt, emailed_to: emailedTo },
+      status: nextStatus,
+      emailSent,
+    },
+    { status: 201 }
+  );
 }
 
 export async function PATCH(

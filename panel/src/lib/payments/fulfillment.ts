@@ -1320,6 +1320,7 @@ export async function fulfillCompletedPayment(params: {
     let contactEmail = customerEmail;
     let contactName: string | null = null;
     let contactPhone: string | null = null;
+    let vipActivatedMsgId: string | null = null;
     if (isOrderVoucher && generatedVoucherCodes.length > 0) {
       const orderCode = preAuthTicketCode || generatedVoucherCodes[0];
       try {
@@ -1372,45 +1373,55 @@ export async function fulfillCompletedPayment(params: {
 
           if (createdTicket?.id) {
             const nowMs = Date.now();
-            await admin.from("support_messages").insert([
-              {
-                ticket_id: createdTicket.id,
-                sender: "user",
-                body: orderBody,
-                created_at: new Date(nowMs).toISOString(),
-              },
-              {
-                ticket_id: createdTicket.id,
-                sender: "admin",
-                body: buildVipActivatedMemberMessage({
-                  lang: orderLang,
-                  countryCode: device.country_code,
-                  packLabel,
-                  free1yLicenseIncluded,
-                  freeLifetimeLicenseIncluded,
-                  giftVoucherCode,
-                  giftVoucherPlan,
-                  giftVoucherCount,
-                }),
-                created_at: new Date(nowMs + 1000).toISOString(),
-              },
-            ]);
+            const { data: insertedOrderMsgs } = await admin
+              .from("support_messages")
+              .insert([
+                {
+                  ticket_id: createdTicket.id,
+                  sender: "user",
+                  body: orderBody,
+                  created_at: new Date(nowMs).toISOString(),
+                },
+                {
+                  ticket_id: createdTicket.id,
+                  sender: "admin",
+                  body: buildVipActivatedMemberMessage({
+                    lang: orderLang,
+                    countryCode: device.country_code,
+                    packLabel,
+                    free1yLicenseIncluded,
+                    freeLifetimeLicenseIncluded,
+                    giftVoucherCode,
+                    giftVoucherPlan,
+                    giftVoucherCount,
+                  }),
+                  created_at: new Date(nowMs + 1000).toISOString(),
+                },
+              ])
+              .select("id, sender");
+            const adminMsg = (insertedOrderMsgs || []).find((m) => m.sender === "admin");
+            if (adminMsg?.id) vipActivatedMsgId = String(adminMsg.id);
           }
         } else {
-          await admin.from("support_messages").insert({
-            ticket_id: existingTicket.id,
-            sender: "admin",
-            body: buildVipActivatedMemberMessage({
-              lang: orderLang,
-              countryCode: device.country_code,
-              packLabel,
-              free1yLicenseIncluded,
-              freeLifetimeLicenseIncluded,
-              giftVoucherCode,
-              giftVoucherPlan,
-              giftVoucherCount,
-            }),
-          });
+          const { data: insertedAdminMsg } = await admin
+            .from("support_messages")
+            .insert({
+              ticket_id: existingTicket.id,
+              sender: "admin",
+              body: buildVipActivatedMemberMessage({
+                lang: orderLang,
+                countryCode: device.country_code,
+                packLabel,
+                free1yLicenseIncluded,
+                freeLifetimeLicenseIncluded,
+                giftVoucherCode,
+                giftVoucherPlan,
+                giftVoucherCount,
+              }),
+            })
+            .select("id")
+            .single();
+          if (insertedAdminMsg?.id) vipActivatedMsgId = String(insertedAdminMsg.id);
           await admin
             .from("support_tickets")
             .update({
@@ -1505,9 +1516,21 @@ export async function fulfillCompletedPayment(params: {
               giftVoucherCode,
               giftVoucherPlan,
               giftVoucherCount,
-            }).catch((err) => {
-              console.error("[fulfillment] vip pass validated email failed:", err);
             })
+              .then(async (res) => {
+                if (res?.sent && vipActivatedMsgId) {
+                  await admin
+                    .from("support_messages")
+                    .update({
+                      emailed_at: new Date().toISOString(),
+                      emailed_to: contactEmail,
+                    })
+                    .eq("id", vipActivatedMsgId);
+                }
+              })
+              .catch((err) => {
+                console.error("[fulfillment] vip pass validated email failed:", err);
+              })
           );
         } else {
           const vouchersEmail = buildMultiDeviceVouchersEmail({

@@ -105,6 +105,8 @@ interface TicketMessage {
   sender: "user" | "admin";
   body: string;
   created_at: string;
+  emailed_at?: string | null;
+  emailed_to?: string | null;
 }
 
 function canEmailTicket(email?: string | null): boolean {
@@ -782,6 +784,17 @@ export function AdminSupportTab({
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {
         setEmailedMsgIds((prev) => ({ ...prev, [msgId]: true }));
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? {
+                  ...m,
+                  emailed_at: data.emailed_at || new Date().toISOString(),
+                  emailed_to: data.emailed_to || data.sentTo || selected.email,
+                }
+              : m
+          )
+        );
       } else {
         setErr(data.error || "Impossible d'envoyer ce message par e-mail.");
       }
@@ -1713,8 +1726,11 @@ export function AdminSupportTab({
                       {isAdmin && (
                         <div className="mt-1 flex flex-wrap items-center justify-end gap-2">
                           {canEmailTicket(selected.email) &&
-                            (emailedMsgIds[m.id] ? (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                            (m.emailed_at || emailedMsgIds[m.id] ? (
+                              <span
+                                title={`Envoyé par e-mail${m.emailed_to ? ` à ${m.emailed_to}` : ""}${m.emailed_at ? ` le ${formatDateFr(m.emailed_at)}` : ""}`}
+                                className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300"
+                              >
                                 <Mail className="h-2.5 w-2.5" /> Envoyé par mail
                               </span>
                             ) : (

@@ -88,7 +88,14 @@ export async function POST(
     );
   }
 
-  return NextResponse.json({ ok: true, sentTo: ticket.email });
+  const emailedAt = new Date().toISOString();
+  await admin
+    .from("support_messages")
+    .update({ emailed_at: emailedAt, emailed_to: ticket.email })
+    .eq("id", msgId)
+    .eq("ticket_id", ticketId);
+
+  return NextResponse.json({ ok: true, sentTo: ticket.email, emailed_at: emailedAt, emailed_to: ticket.email });
 }
 
 export async function DELETE(
