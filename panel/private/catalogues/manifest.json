@@ -22,60 +22,60 @@
   "en": {
     "lang": "en",
     "downloadName": "ApazPlayer-VIP-Catalogue-EN.pdf",
-    "pdfBytes": 1563750,
+    "pdfBytes": 1583774,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 122456
+        "bytes": 122558
       },
       {
         "page": 2,
         "width": 1440,
         "height": 2038,
-        "bytes": 184886
+        "bytes": 187822
       }
     ]
   },
   "es": {
     "lang": "es",
     "downloadName": "ApazPlayer-VIP-Catalogue-ES.pdf",
-    "pdfBytes": 1552237,
+    "pdfBytes": 1550502,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 122136
+        "bytes": 122794
       },
       {
         "page": 2,
         "width": 1440,
         "height": 2038,
-        "bytes": 180790
+        "bytes": 182800
       }
     ]
   },
   "pt": {
     "lang": "pt",
     "downloadName": "ApazPlayer-VIP-Catalogue-PT.pdf",
-    "pdfBytes": 1541463,
+    "pdfBytes": 1530770,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 119608
+        "bytes": 123388
       },
       {
         "page": 2,
         "width": 1440,
         "height": 2038,
-        "bytes": 176970
+        "bytes": 179408
       }
     ]
   },
@@ -102,20 +102,20 @@
   "ja": {
     "lang": "ja",
     "downloadName": "ApazPlayer-VIP-Catalogue-JA.pdf",
-    "pdfBytes": 1632214,
+    "pdfBytes": 1632715,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 110296
+        "bytes": 106950
       },
       {
         "page": 2,
         "width": 1440,
         "height": 2038,
-        "bytes": 156418
+        "bytes": 156358
       }
     ]
   },
@@ -242,20 +242,20 @@
   "tr": {
     "lang": "tr",
     "downloadName": "ApazPlayer-VIP-Catalogue-TR.pdf",
-    "pdfBytes": 1573907,
+    "pdfBytes": 1573927,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 115764
+        "bytes": 115870
       },
       {
         "page": 2,
         "width": 1440,
         "height": 2038,
-        "bytes": 173774
+        "bytes": 173940
       }
     ]
   }

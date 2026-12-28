@@ -93,6 +93,7 @@ const FLAGS = {
   gb: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#012169"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#FFFFFF" stroke-width="3.2"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#C8102E" stroke-width="1.6"/><path d="M12,0 V16 M0,8 H24" stroke="#FFFFFF" stroke-width="5"/><path d="M12,0 V16 M0,8 H24" stroke="#C8102E" stroke-width="3"/></svg>`,
   us: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#FFFFFF"/><rect y="0" width="24" height="2.2" fill="#B22234"/><rect y="4.5" width="24" height="2.2" fill="#B22234"/><rect y="9" width="24" height="2.2" fill="#B22234"/><rect y="13.5" width="24" height="2.5" fill="#B22234"/><rect width="10" height="8.9" fill="#3C3B6E"/></svg>`,
   ca: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#FFFFFF"/><rect width="5.5" height="16" fill="#FF0000"/><rect x="18.5" width="5.5" height="16" fill="#FF0000"/><polygon points="12,3.2 13,6.2 15.6,5.5 14,8 15.5,9.6 12.6,9.4 12.4,12.8 11.6,12.8 11.4,9.4 8.5,9.6 10,8 8.4,5.5 11,6.2" fill="#FF0000"/></svg>`,
+  nz: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#00247D"/><rect width="11" height="7.5" fill="#012169"/><path d="M0,0 L11,7.5 M11,0 L0,7.5" stroke="#FFFFFF" stroke-width="1.6"/><path d="M5.5,0 V7.5 M0,3.75 H11" stroke="#FFFFFF" stroke-width="2.4"/><path d="M5.5,0 V7.5 M0,3.75 H11" stroke="#C8102E" stroke-width="1.2"/><circle cx="18" cy="4" r="1.2" fill="#CC142B" stroke="#FFFFFF" stroke-width="0.4"/><circle cx="16" cy="8" r="1.1" fill="#CC142B" stroke="#FFFFFF" stroke-width="0.4"/><circle cx="20.5" cy="7.3" r="1" fill="#CC142B" stroke="#FFFFFF" stroke-width="0.4"/><circle cx="18" cy="12" r="1.3" fill="#CC142B" stroke="#FFFFFF" stroke-width="0.4"/></svg>`,
   au: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#00008B"/><rect width="11" height="7.5" fill="#012169"/><path d="M0,0 L11,7.5 M11,0 L0,7.5" stroke="#FFFFFF" stroke-width="1.6"/><path d="M5.5,0 V7.5 M0,3.75 H11" stroke="#FFFFFF" stroke-width="2.4"/><path d="M5.5,0 V7.5 M0,3.75 H11" stroke="#C8102E" stroke-width="1.2"/><circle cx="18" cy="4.2" r="1.1" fill="#FFFFFF"/><circle cx="16" cy="8.2" r="1" fill="#FFFFFF"/><circle cx="20.5" cy="7.5" r="0.9" fill="#FFFFFF"/><circle cx="18" cy="11.8" r="1.2" fill="#FFFFFF"/><circle cx="5.5" cy="12" r="1.4" fill="#FFFFFF"/></svg>`,
   es: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#AA151B"/><rect y="4" width="24" height="8" fill="#F1BF00"/></svg>`,
   mx: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="8" height="16" fill="#006847"/><rect x="8" width="8" height="16" fill="#FFFFFF"/><rect x="16" width="8" height="16" fill="#CE1126"/><circle cx="12" cy="8" r="2" fill="#8D6E63"/></svg>`,
@@ -2873,17 +2874,18 @@ function buildHtml(lang) {
   const p6m = resolveEffectivePackPrice(6);
   const p12m = resolveEffectivePackPrice(12);
   const lowestMonthlyStr = fmtMonthly(p12m.priceCents, 12, lang);
+  const isLocalPrimary = lang === "ja";
   const fxMonthlyStr = INDICATIVE_FX_BY_LANG[lang]
     ? fmtIndicativeFx(Math.round(p12m.priceCents / 12), lang)
     : "";
-  const heroMonthlyLine =
-    lang === "ja"
-      ? `${lowestMonthlyStr}（${fxMonthlyStr}）`
-      : fxMonthlyStr
-        ? `${cv.coverFrom} ${lowestMonthlyStr}${lowestMonthlyStr.endsWith(".") ? "" : "."}`
-        : `${cv.coverFrom} ${lowestMonthlyStr}${lowestMonthlyStr.endsWith(".") ? "" : "."}`;
+  const heroMonthlyLine = isLocalPrimary
+    ? `月額 約 ${fmtLocalRaw(Math.round(p12m.priceCents / 12), lang)}〜`
+    : `${cv.coverFrom} ${lowestMonthlyStr}${lowestMonthlyStr.endsWith(".") ? "" : "."}`;
   const fxStripLine = INDICATIVE_FX_BY_LANG[lang]
     ? `${fmtIndicativeFx(p3m.priceCents, lang)} · ${fmtIndicativeFx(p6m.priceCents, lang)} · ${fmtIndicativeFx(p12m.priceCents, lang)}`
+    : "";
+  const localStripPrimary = isLocalPrimary
+    ? `${fmtLocalRaw(p3m.priceCents, lang)} · ${fmtLocalRaw(p6m.priceCents, lang)} · `
     : "";
   const page1 = `
   <section class="page cover-page">
@@ -2934,8 +2936,13 @@ function buildHtml(lang) {
       <div class="cv2-price-strip">
         <div class="cv2-ps-left">
           <strong>${esc(cv.priceStripTitle)}</strong>
-          <span dir="ltr">${esc(fmtPrice(p3m.priceCents, lang))} · ${esc(fmtPrice(p6m.priceCents, lang))} · <u>${esc(fmtPrice(p12m.priceCents, lang))}</u> ${p12m.discountPct > 0 ? `<small class="cv2-old">${esc(fmtPrice(p12m.compareAtCents, lang))}</small>` : ""} (${esc(cv.priceStripSub)})</span>
-          ${fxStripLine ? `<span class="cv2-fx-strip" dir="ltr">${esc(fxStripLine)}</span>` : ""}
+          ${
+            isLocalPrimary
+              ? `<span dir="ltr">${esc(localStripPrimary)}<u>${esc(fmtLocalRaw(p12m.priceCents, lang))}</u> ${p12m.discountPct > 0 ? `<small class="cv2-old">${esc(fmtLocalRaw(p12m.compareAtCents, lang))}</small>` : ""} (${esc(cv.priceStripSub)})</span>
+                 <span class="cv2-fx-strip" dir="ltr" style="color:#475569 !important; font-weight:600 !important;">${esc(fmtPrice(p3m.priceCents, lang))} · ${esc(fmtPrice(p6m.priceCents, lang))} · ${esc(fmtPrice(p12m.priceCents, lang))}</span>`
+              : `<span dir="ltr">${esc(fmtPrice(p3m.priceCents, lang))} · ${esc(fmtPrice(p6m.priceCents, lang))} · <u>${esc(fmtPrice(p12m.priceCents, lang))}</u> ${p12m.discountPct > 0 ? `<small class="cv2-old">${esc(fmtPrice(p12m.compareAtCents, lang))}</small>` : ""} (${esc(cv.priceStripSub)})</span>
+                 ${fxStripLine ? `<span class="cv2-fx-strip" dir="ltr">${esc(fxStripLine)}</span>` : ""}`
+          }
         </div>
         <div class="cv2-ps-right">${esc(ch.coverCta || cv.priceStripCta)}</div>
       </div>
@@ -3113,12 +3120,21 @@ function buildHtml(lang) {
                 ${p.discountPct > 0 ? `<span class="cv4-disc" dir="ltr">-${p.discountPct}%</span>` : ""}
               </div>
               <h3 class="cv4-title">${esc(titleText)}</h3>
-              <div class="cv4-price-wrap" dir="ltr">
-                <span class="cv4-price">${esc(fmtPrice(p.priceCents, lang))}</span>
-                ${p.compareAtCents > p.priceCents ? `<span class="cv4-old">${esc(fmtPrice(p.compareAtCents, lang))}</span>` : ""}
-              </div>
-              ${INDICATIVE_FX_BY_LANG[lang] ? `<div class="cv4-fx" dir="ltr">${esc(fmtIndicativeFx(p.priceCents, lang))}</div>` : ""}
-              <div class="cv4-monthly">${esc(ed.monthlyPrefix)} <strong>${esc(fmtMonthly(p.priceCents, months, lang))}</strong></div>
+              ${
+                isLocalPrimary
+                  ? `<div class="cv4-price-wrap" dir="ltr">
+                       <span class="cv4-price">${esc(fmtLocalRaw(p.priceCents, lang))}</span>
+                       ${p.compareAtCents > p.priceCents ? `<span class="cv4-old">${esc(fmtLocalRaw(p.compareAtCents, lang))}</span>` : ""}
+                     </div>
+                     <div class="cv4-fx" dir="ltr" style="color:${isHi ? "#475569" : "#94a3b8"}; font-weight:600; font-size:7.6pt;">≈ ${esc(fmtPrice(p.priceCents, lang))} (EUR決済)</div>
+                     <div class="cv4-monthly">${esc(ed.monthlyPrefix)} <strong>約 ${esc(fmtLocalRaw(Math.round(p.priceCents / months), lang))}/月</strong></div>`
+                  : `<div class="cv4-price-wrap" dir="ltr">
+                       <span class="cv4-price">${esc(fmtPrice(p.priceCents, lang))}</span>
+                       ${p.compareAtCents > p.priceCents ? `<span class="cv4-old">${esc(fmtPrice(p.compareAtCents, lang))}</span>` : ""}
+                     </div>
+                     ${INDICATIVE_FX_BY_LANG[lang] ? `<div class="cv4-fx" dir="ltr">${esc(fmtIndicativeFx(p.priceCents, lang))}</div>` : ""}
+                     <div class="cv4-monthly">${esc(ed.monthlyPrefix)} <strong>${esc(fmtMonthly(p.priceCents, months, lang))}</strong></div>`
+              }
               <div class="cv4-bonus">${bonusHtml}</div>
               <ul class="cv4-list">${feats}</ul>
               <div class="cv4-cta-note">${esc(cv.ctaNote)}</div>
@@ -4501,7 +4517,7 @@ const CONVERSION_COPY = {
     coverEyebrow: "公式VIPカタログ · 01 / 02",
     coverH1A: "4Kテレビ + 80,000本以上の映画・ドラマ。",
     coverFrom: "",
-    bonusPill: "🎁 ApazPlayerライセンス最大3本無料（29.97 €相当）",
+    bonusPill: "🎁 ApazPlayerライセンス最大3本無料（約¥4,945相当）",
     trustRows: [
       ["14日間返金保証付き", "一回払い・自動更新なし"],
       ["TV / PS5へ遠隔アクティベーション", "当日中に設定完了 (7/7) · 手動設定不要"],
@@ -4515,9 +4531,9 @@ const CONVERSION_COPY = {
     guardItems: ["一回払い", "14日間保証", "縛りなし"],
     offerBadge: "特別オファー",
     bonusByPlan: {
-      sub_3m: "🎁 1年ライセンス1本無料\n(5.99 €相当 · 2台目)",
-      sub_6m: "🎁 1年ライセンス2本無料\n(11.98 €相当 · 追加端末)",
-      sub_12m: "🎁 永久ライセンス3本無料\n(29.97 €相当 · 4画面)",
+      sub_3m: "🎁 1年ライセンス1本無料\n(約¥988相当 · 2台目)",
+      sub_6m: "🎁 1年ライセンス2本無料\n(約¥1,977相当 · 追加端末)",
+      sub_12m: "🎁 永久ライセンス3本無料\n(約¥4,945相当 · 4画面)",
     },
     cardFeats: {
       sub_3m: ["当日中の遠隔設定 (7/7)", "全チャンネル + VOD 80,000本以上", "99.9%安定再生 & 毎日サポート"],
@@ -4527,7 +4543,7 @@ const CONVERSION_COPY = {
     ctaNote: "一回払い · 14日間保証",
     vouchersTitle: "他の端末用 ApazPlayer 無料ライセンス付き",
     vouchersDesc: "各VIPパスには、2台目のテレビ・スマホ・PC・コンソールで使える無料コードが含まれています。",
-    vouchersPill: "最大29.97 €分の\n無料ライセンス",
+    vouchersPill: "最大¥4,945分の\n無料ライセンス",
     adultTag: "+18 オプション",
     adultText: "初期状態はオフ · ペアレンタルPIN対応",
     reassurance: [
@@ -4866,23 +4882,23 @@ const CHANNEL_SHOWCASES = {
     ],
   },
   en: {
-    flags: ["gb", "us", "ca", "au"],
-    editionPill: "UK · USA · Canada · Australia",
+    flags: ["gb", "us", "ca", "au", "nz"],
+    editionPill: "UK · USA · Canada · AU · NZ",
     coverCta: "Channels & plans p. 2 →",
     topSec: "Plans & Included Channels",
     kicker: "SAMPLE INCLUDED CHANNELS",
-    title: "UK, USA, Canada & Australia (incl. Rugby)",
+    title: "UK, USA, Canada, Australia & New Zealand",
     vodLabel: "VOD 4K/8K",
     vodMore: "80,000+ titles",
-    footNote: "Non-exhaustive sample · <strong>20+ more countries available</strong> on request: Europe, MENA, Asia, NZ & Rugby PPV… or <strong>World Pack</strong>.",
+    footNote: "Non-exhaustive sample · <strong>20+ more countries available</strong> on request: Europe, MENA, Asia, Rugby PPV… or <strong>World Pack</strong>.",
     categories: [
       {
         dot: "dot-sport",
         hiClass: "ch-pill-hi",
-        hiCount: 4,
+        hiCount: 5,
         label: "Live Sports & Rugby",
-        sub: "PL · Rugby · NFL · F1 · NBA",
-        items: ["Sky Sports Main & PL", "TNT Sports 1-4", "Stan Sport (Rugby AU)", "Fox Sports / Kayo AU", "ESPN 1 & 2", "NFL RedZone", "NBA TV", "TSN 1-5 · Sportsnet", "Sky Sports F1", "Rugby & UFC PPV"],
+        sub: "PL · Rugby · NRL · NFL · F1",
+        items: ["Sky Sports Main & PL", "TNT Sports 1-4", "Stan Sport (Rugby AU)", "Sky Sport NZ (Rugby)", "Fox Sports / Kayo AU", "ESPN 1 & 2", "NFL RedZone · NBA TV", "TSN 1-5 · Sportsnet", "Sky Sports F1", "Rugby & UFC PPV"],
       },
       {
         dot: "dot-cine",
@@ -4895,10 +4911,10 @@ const CHANNEL_SHOWCASES = {
       {
         dot: "dot-tnt",
         hiClass: "ch-pill-tnt",
-        hiCount: 3,
-        label: "UK, US, CA & AU TV",
+        hiCount: 4,
+        label: "UK, US, CA, AU & NZ TV",
         sub: "Major Networks HD/4K",
-        items: ["BBC One & Two", "ITV 1-4 · Channel 4", "Sky Atlantic & Max", "NBC · CBS · ABC · FOX", "AMC · FX · TNT", "CTV · CBC · Global", "Seven · Nine · 10 (AU)", "ABC Australia", "SBS HD", "Dave · E4"],
+        items: ["BBC One & Two", "ITV 1-4 · Channel 4", "NBC · CBS · ABC · FOX", "Seven · Nine · 10 (AU)", "ABC Australia · SBS", "TVNZ 1 & 2 · Three (NZ)", "Sky Atlantic & Max", "CTV · CBC · Global", "AMC · FX · TNT", "Dave · E4"],
       },
       {
         dot: "dot-kids",
@@ -4912,11 +4928,11 @@ const CHANNEL_SHOWCASES = {
   },
   es: {
     flags: ["es", "mx", "ar"],
-    editionPill: "España · Latinoamérica",
+    editionPill: "España · México · Latinoamérica",
     coverCta: "Canales y precios pág. 2 →",
     topSec: "Planes y Canales incluidos",
     kicker: "EJEMPLOS DE CANALES INCLUIDOS",
-    title: "Paquete España y Latinoamérica",
+    title: "España, México y Latinoamérica",
     vodLabel: "VOD 4K/8K",
     vodMore: "+80.000 títulos",
     footNote: "Ejemplos no exhaustivos · <strong>+20 países disponibles</strong> bajo demanda: Europa, EE. UU., Brasil, Magreb… o <strong>Pack Mundo</strong>.",
@@ -4924,10 +4940,10 @@ const CHANNEL_SHOWCASES = {
       {
         dot: "dot-sport",
         hiClass: "ch-pill-hi",
-        hiCount: 4,
+        hiCount: 5,
         label: "Deportes Live & PPV",
-        sub: "LaLiga · UCL · F1 · NBA · UFC",
-        items: ["Movistar LaLiga TV", "Movistar Liga Campeones", "DAZN LaLiga & F1", "ESPN 1-4 LATAM", "Fox Sports 1-3", "TUDN · TyC Sports", "Eurosport 1 & 2", "Win Sports+", "NBA TV", "UFC / Boxeo PPV"],
+        sub: "LaLiga · Liga MX · UCL · F1",
+        items: ["Movistar LaLiga TV", "Movistar Liga Campeones", "TUDN (MX)", "Fox Sports MX", "ESPN 1-4 MX/LATAM", "DAZN LaLiga & F1", "Claro Sports (MX)", "TyC Sports (AR)", "Win Sports+", "UFC / Boxeo PPV"],
       },
       {
         dot: "dot-cine",
@@ -4940,10 +4956,10 @@ const CHANNEL_SHOWCASES = {
       {
         dot: "dot-tnt",
         hiClass: "ch-pill-tnt",
-        hiCount: 3,
-        label: "TDT España & LATAM",
+        hiCount: 4,
+        label: "España, México & LATAM",
         sub: "Generalistas HD & 4K",
-        items: ["La 1 · La 2", "Antena 3", "Telecinco · Cuatro", "laSexta", "Telemundo", "Univision", "Televisa · Las Estrellas", "TV Azteca", "Telefe · El Trece", "Caracol · RCN"],
+        items: ["La 1 · Antena 3", "Telecinco · laSexta", "Las Estrellas (MX)", "TV Azteca · Canal 5", "Imagen TV (MX)", "Telemundo", "Univision", "Telefe · El Trece (AR)", "Caracol · RCN", "Cuatro · La 2"],
       },
       {
         dot: "dot-kids",
@@ -5417,27 +5433,36 @@ function resolveEffectivePackPrice(months) {
   return { priceCents: base.priceCents, compareAtCents: base.compareAtCents, discountPct: 0 };
 }
 
-// Indicative FX rates aligned with src/lib/local-currency.ts (shown as subtle ≈ line on non-EUR editions)
+// Indicative FX rates aligned with src/lib/local-currency.ts
 const INDICATIVE_FX_BY_LANG = {
-  en: { code: "USD", symbol: "$", rate: 1.09, decimals: 2, prefix: true },
-  es: { code: "USD", symbol: "$", rate: 1.09, decimals: 2, prefix: true },
-  ar: { code: "USD", symbol: "$", rate: 1.09, decimals: 2, prefix: true },
-  zh: { code: "CNY", symbol: "¥", rate: 7.85, decimals: 0, prefix: true },
-  ja: { code: "JPY", symbol: "¥", rate: 165, decimals: 0, prefix: true },
-  ru: { code: "RUB", symbol: "₽", rate: 105, decimals: 0, prefix: false },
-  pl: { code: "PLN", symbol: "zł", rate: 4.28, decimals: 0, prefix: false },
-  tr: { code: "TRY", symbol: "₺", rate: 37.5, decimals: 0, prefix: false },
+  en: { code: "USD", symbol: "$", rate: 1.09, decimals: 2, prefix: true, sep: "," },
+  es: { code: "USD", symbol: "$", rate: 1.09, decimals: 2, prefix: true, sep: "," },
+  pt: { code: "BRL", symbol: "R$", rate: 6.1, decimals: 0, prefix: true, sep: "." },
+  ar: { code: "USD", symbol: "$", rate: 1.09, decimals: 2, prefix: true, sep: "," },
+  zh: { code: "CNY", symbol: "¥", rate: 7.85, decimals: 0, prefix: true, sep: "," },
+  ja: { code: "JPY", symbol: "¥", rate: 165, decimals: 0, prefix: true, sep: "," },
+  ru: { code: "RUB", symbol: "₽", rate: 105, decimals: 0, prefix: false, sep: " " },
+  pl: { code: "PLN", symbol: "zł", rate: 4.28, decimals: 0, prefix: false, sep: " " },
+  tr: { code: "TRY", symbol: "₺", rate: 37.5, decimals: 0, prefix: false, sep: "." },
 };
+
+function fmtLocalRaw(eurCents, lang) {
+  const fx = INDICATIVE_FX_BY_LANG[lang];
+  if (!fx) return fmtPrice(eurCents, lang);
+  const val = (eurCents / 100) * fx.rate;
+  const formatted =
+    fx.decimals === 0
+      ? Math.round(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, fx.sep || ",")
+      : val.toFixed(fx.decimals);
+  return fx.prefix ? `${fx.symbol}${formatted}` : `${formatted} ${fx.symbol}`;
+}
 
 function fmtIndicativeFx(eurCents, lang) {
   const fx = INDICATIVE_FX_BY_LANG[lang];
   if (!fx) return "";
-  const val = (eurCents / 100) * fx.rate;
-  const formatted =
-    fx.decimals === 0
-      ? Math.round(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")
-      : val.toFixed(fx.decimals);
-  return fx.prefix ? `≈ ${fx.symbol}${formatted} ${fx.code}` : `≈ ${formatted} ${fx.symbol} (${fx.code})`;
+  return fx.prefix
+    ? `≈ ${fmtLocalRaw(eurCents, lang)} ${fx.code}`
+    : `≈ ${fmtLocalRaw(eurCents, lang)} (${fx.code})`;
 }
 
 const FILENAME_PREFIX = {
