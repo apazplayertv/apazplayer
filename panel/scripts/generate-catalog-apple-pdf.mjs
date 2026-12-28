@@ -76,6 +76,49 @@ const sportsImgUri = toDataUri("/vip/universe-sports.jpg");
 const cinemaImgUri = toDataUri("/vip/universe-cinema.jpg");
 const seriesImgUri = toDataUri("/vip/universe-series.jpg");
 
+const vodLogoNetflix = toDataUri("/vip/logos/netflix.svg");
+const vodLogoDisney = toDataUri("/vip/logos/disney.svg");
+const vodLogoPrime = toDataUri("/vip/logos/prime.svg");
+const vodLogoAppleTv = toDataUri("/vip/logos/appletv.svg");
+const vodLogoHbo = toDataUri("/vip/logos/hbomax.svg");
+const vodLogoParamount = toDataUri("/vip/logos/paramount.svg");
+const vodLogoDiscovery = toDataUri("/vip/logos/discovery.svg");
+const vodLogoCrunchyroll = toDataUri("/vip/logos/crunchyroll.svg");
+
+// Crisp inline SVG flags (avoid missing emoji fonts in headless Chrome)
+const FLAGS = {
+  fr: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="8" height="16" fill="#002395"/><rect x="8" width="8" height="16" fill="#FFFFFF"/><rect x="16" width="8" height="16" fill="#ED2939"/></svg>`,
+  be: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="8" height="16" fill="#000000"/><rect x="8" width="8" height="16" fill="#FDDA24"/><rect x="16" width="8" height="16" fill="#EF3340"/></svg>`,
+  ch: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#D52B1E"/><rect x="10.2" y="3" width="3.6" height="10" fill="#FFFFFF"/><rect x="7" y="6.2" width="10" height="3.6" fill="#FFFFFF"/></svg>`,
+  gb: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#012169"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#FFFFFF" stroke-width="3.2"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#C8102E" stroke-width="1.6"/><path d="M12,0 V16 M0,8 H24" stroke="#FFFFFF" stroke-width="5"/><path d="M12,0 V16 M0,8 H24" stroke="#C8102E" stroke-width="3"/></svg>`,
+  us: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#FFFFFF"/><rect y="0" width="24" height="2.2" fill="#B22234"/><rect y="4.5" width="24" height="2.2" fill="#B22234"/><rect y="9" width="24" height="2.2" fill="#B22234"/><rect y="13.5" width="24" height="2.5" fill="#B22234"/><rect width="10" height="8.9" fill="#3C3B6E"/></svg>`,
+  ca: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#FFFFFF"/><rect width="5.5" height="16" fill="#FF0000"/><rect x="18.5" width="5.5" height="16" fill="#FF0000"/><polygon points="12,3.2 13,6.2 15.6,5.5 14,8 15.5,9.6 12.6,9.4 12.4,12.8 11.6,12.8 11.4,9.4 8.5,9.6 10,8 8.4,5.5 11,6.2" fill="#FF0000"/></svg>`,
+  au: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#00008B"/><rect width="11" height="7.5" fill="#012169"/><path d="M0,0 L11,7.5 M11,0 L0,7.5" stroke="#FFFFFF" stroke-width="1.6"/><path d="M5.5,0 V7.5 M0,3.75 H11" stroke="#FFFFFF" stroke-width="2.4"/><path d="M5.5,0 V7.5 M0,3.75 H11" stroke="#C8102E" stroke-width="1.2"/><circle cx="18" cy="4.2" r="1.1" fill="#FFFFFF"/><circle cx="16" cy="8.2" r="1" fill="#FFFFFF"/><circle cx="20.5" cy="7.5" r="0.9" fill="#FFFFFF"/><circle cx="18" cy="11.8" r="1.2" fill="#FFFFFF"/><circle cx="5.5" cy="12" r="1.4" fill="#FFFFFF"/></svg>`,
+  es: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#AA151B"/><rect y="4" width="24" height="8" fill="#F1BF00"/></svg>`,
+  mx: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="8" height="16" fill="#006847"/><rect x="8" width="8" height="16" fill="#FFFFFF"/><rect x="16" width="8" height="16" fill="#CE1126"/><circle cx="12" cy="8" r="2" fill="#8D6E63"/></svg>`,
+  ar: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#74ACDF"/><rect y="5.3" width="24" height="5.4" fill="#FFFFFF"/><circle cx="12" cy="8" r="1.7" fill="#F6B40E"/></svg>`,
+  pt: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#FF0000"/><rect width="9" height="16" fill="#006600"/><circle cx="9" cy="8" r="2.6" fill="#FFCC00"/></svg>`,
+  br: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#009C3B"/><polygon points="12,2.2 21.5,8 12,13.8 2.5,8" fill="#FFDF00"/><circle cx="12" cy="8" r="3" fill="#002776"/></svg>`,
+  ma: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#C1272D"/><polygon points="12,4.2 13.1,7.5 16.5,7.5 13.8,9.5 14.8,12.8 12,10.8 9.2,12.8 10.2,9.5 7.5,7.5 10.9,7.5" fill="none" stroke="#006233" stroke-width="1.2"/></svg>`,
+  dz: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="12" height="16" fill="#006233"/><rect x="12" width="12" height="16" fill="#FFFFFF"/><circle cx="12" cy="8" r="3.6" fill="#D21034"/><circle cx="13.2" cy="8" r="2.9" fill="#FFFFFF"/></svg>`,
+  ae: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="5.33" fill="#00732F"/><rect y="5.33" width="24" height="5.34" fill="#FFFFFF"/><rect y="10.67" width="24" height="5.33" fill="#000000"/><rect width="6" height="16" fill="#FF0000"/></svg>`,
+  jp: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#FFFFFF"/><circle cx="12" cy="8" r="4.5" fill="#BC002D"/></svg>`,
+  ru: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="5.33" fill="#FFFFFF"/><rect y="5.33" width="24" height="5.34" fill="#0039A6"/><rect y="10.67" width="24" height="5.33" fill="#D52B1E"/></svg>`,
+  kz: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#00AFCA"/><circle cx="12" cy="8" r="3.3" fill="#FEC50C"/></svg>`,
+  cn: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#DE2910"/><circle cx="5.2" cy="4.8" r="2" fill="#FFDE00"/><circle cx="9.2" cy="2.6" r="0.65" fill="#FFDE00"/><circle cx="10.6" cy="4.6" r="0.65" fill="#FFDE00"/><circle cx="10.2" cy="7" r="0.65" fill="#FFDE00"/><circle cx="8.6" cy="8.4" r="0.65" fill="#FFDE00"/></svg>`,
+  hk: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#DE2910"/><circle cx="12" cy="8" r="3.6" fill="#FFFFFF"/><circle cx="12" cy="8" r="1.4" fill="#DE2910"/></svg>`,
+  de: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="5.33" fill="#000000"/><rect y="5.33" width="24" height="5.34" fill="#DD0000"/><rect y="10.67" width="24" height="5.33" fill="#FFCE00"/></svg>`,
+  at: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="5.33" fill="#ED2939"/><rect y="5.33" width="24" height="5.34" fill="#FFFFFF"/><rect y="10.67" width="24" height="5.33" fill="#ED2939"/></svg>`,
+  it: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="8" height="16" fill="#009246"/><rect x="8" width="8" height="16" fill="#FFFFFF"/><rect x="16" width="8" height="16" fill="#CE2B37"/></svg>`,
+  nl: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="5.33" fill="#AE1C28"/><rect y="5.33" width="24" height="5.34" fill="#FFFFFF"/><rect y="10.67" width="24" height="5.33" fill="#21468B"/></svg>`,
+  pl: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="8" fill="#FFFFFF"/><rect y="8" width="24" height="8" fill="#DC143C"/></svg>`,
+  tr: `<svg class="flag-ico" viewBox="0 0 24 16"><rect width="24" height="16" fill="#E30A17"/><circle cx="10.2" cy="8" r="3.9" fill="#FFFFFF"/><circle cx="11.3" cy="8" r="3.1" fill="#E30A17"/><polygon points="15.2,8 16.3,8.3 15.8,9.4 16.7,8.7 17.6,9.4 17.1,8.3 18.2,8 17.1,7.7 17.6,6.6 16.7,7.3 15.8,6.6 16.3,7.7" fill="#FFFFFF"/></svg>`,
+};
+
+function renderFlags(codes) {
+  return `<span class="flag-group">${(codes || []).map((c) => FLAGS[c] || "").join("")}</span>`;
+}
+
 const EDITIONS = {
   fr: {
     dir: "ltr",
@@ -2798,7 +2841,7 @@ function buildHtml(lang) {
           ? '"Segoe UI", "Tahoma", "Arial", sans-serif'
           : '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif';
 
-  function renderTopBar(section, pageNum) {
+  function renderTopBar(section, pageNum, flagCodes) {
     return `
       <header class="topbar">
         <div class="tb-left">
@@ -2808,7 +2851,7 @@ function buildHtml(lang) {
           <span class="tb-sec">${esc(section)}</span>
         </div>
         <div class="tb-right">
-          <span class="tb-ed">${esc(ed.editionTop)}</span>
+          <span class="tb-ed">${flagCodes ? renderFlags(flagCodes) : ""}<span>${esc(ed.editionTop)}</span></span>
           <span class="tb-num" dir="ltr">${String(pageNum).padStart(2, "0")} / ${String(TOTAL_PAGES).padStart(2, "0")}</span>
         </div>
       </header>
@@ -2826,6 +2869,7 @@ function buildHtml(lang) {
 
   // PAGE 1 (High-conversion mobile-readable cover)
   const cv = CONVERSION_COPY[lang] || CONVERSION_COPY.fr;
+  const ch = CHANNEL_SHOWCASES[lang] || CHANNEL_SHOWCASES.fr;
   const p3m = resolveEffectivePackPrice(3);
   const p6m = resolveEffectivePackPrice(6);
   const p12m = resolveEffectivePackPrice(12);
@@ -2838,7 +2882,7 @@ function buildHtml(lang) {
           <img src="${birdLogoUri}" alt="ApazPlayer" class="cover-logo" />
           <span class="cover-wordmark" dir="ltr"><strong>Apaz</strong><span>Player</span></span>
         </div>
-        <span class="cover-pill">${esc(ed.editionPill)}</span>
+        <span class="cover-pill">${renderFlags(ch.flags)}<span>${esc(ch.editionPill || ed.editionPill)}</span></span>
       </div>
 
       <div class="cv2-top">
@@ -2881,7 +2925,7 @@ function buildHtml(lang) {
           <strong>${esc(cv.priceStripTitle)}</strong>
           <span dir="ltr">${esc(fmtPrice(p3m.priceCents, lang))} · ${esc(fmtPrice(p6m.priceCents, lang))} · <u>${esc(fmtPrice(p12m.priceCents, lang))}</u> ${p12m.discountPct > 0 ? `<small class="cv2-old">${esc(fmtPrice(p12m.compareAtCents, lang))}</small>` : ""} (${esc(cv.priceStripSub)})</span>
         </div>
-        <div class="cv2-ps-right">${esc(cv.priceStripCta)}</div>
+        <div class="cv2-ps-right">${esc(ch.coverCta || cv.priceStripCta)}</div>
       </div>
 
       <div class="cover-meta">
@@ -3020,15 +3064,15 @@ function buildHtml(lang) {
   </section>
   `;
 
-  // PAGE 4 (High-conversion pricing page with live promo + license bonus value + slim +18 bar)
+  // PAGE 2 / 4 (High-conversion pricing page + localized channel showcase + real VOD logos)
   const MONTHS_MAP = { sub_1m: 1, sub_3m: 3, sub_6m: 6, sub_12m: 12 };
   const page4 = `
   <section class="page">
-    ${renderTopBar(ed.p4Header, 2)}
-    <main class="body">
-      <div class="page-intro" style="margin-bottom: 12px;">
-        <div class="eyebrow">${esc(cv.p4Eyebrow)}</div>
-        <h2 class="h2" style="font-size: ${lang === "ja" || lang === "zh" ? "24pt" : "28pt"};">${esc(cv.p4Title)}</h2>
+    ${renderTopBar(ch.topSec || ed.p4Header, 2, ch.flags)}
+    <main class="body body-p2">
+      <div class="page-intro" style="margin-bottom: 6px;">
+        <div class="eyebrow" style="margin-bottom: 2px;">${esc(cv.p4Eyebrow)}</div>
+        <h2 class="h2" style="font-size: ${lang === "ja" || lang === "zh" ? "21.5pt" : "24pt"};">${esc(cv.p4Title)}</h2>
       </div>
 
       <div class="cv4-guard-banner">
@@ -3089,6 +3133,56 @@ function buildHtml(lang) {
             .map((plan) => `${MONTHS_MAP[plan.id]}m +${esc(fmtPrice(ADULT_ADDON_CENTS[plan.id], lang))}`)
             .join(" · ")}
         </div>
+      </div>
+
+      <div class="ch-showcase">
+        <div class="chs-head">
+          <div class="chs-title-wrap">
+            <div class="chs-kicker">${renderFlags(ch.flags)}<span>${esc(ch.kicker)}</span></div>
+            <div class="chs-title">${esc(ch.title)}</div>
+          </div>
+          <span class="chs-badge" dir="ltr">Full HD · 4K · 8K · 60 FPS</span>
+        </div>
+
+        <div class="chs-grid">
+          ${ch.categories
+            .map(
+              (cat) => `
+            <div class="chs-cat">
+              <div class="chs-cat-head">
+                <span class="chs-cat-label"><span class="cat-dot ${cat.dot}"></span>${esc(cat.label)}</span>
+                <span class="chs-cat-sub">${esc(cat.sub)}</span>
+              </div>
+              <div class="chs-pills">
+                ${cat.items
+                  .map(
+                    (item, idx) =>
+                      `<span class="ch-pill ${idx < (cat.hiCount || 0) ? cat.hiClass : ""}" dir="auto">${esc(item)}</span>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+
+        <div class="chs-vod-strip">
+          <span class="chs-vod-label">${esc(ch.vodLabel)}</span>
+          <div class="chs-vod-logos" dir="ltr">
+            <img src="${vodLogoNetflix}" class="vod-logo" alt="Netflix" />
+            <img src="${vodLogoDisney}" class="vod-logo vod-logo-lg vod-inv" alt="Disney+" />
+            <img src="${vodLogoPrime}" class="vod-logo vod-logo-lg vod-inv" alt="Prime Video" />
+            <img src="${vodLogoAppleTv}" class="vod-logo vod-inv" alt="Apple TV+" />
+            <img src="${vodLogoHbo}" class="vod-logo" alt="HBO Max" />
+            <img src="${vodLogoParamount}" class="vod-logo vod-logo-lg vod-inv" alt="Paramount+" />
+            <img src="${vodLogoDiscovery}" class="vod-logo vod-inv" alt="Discovery+" />
+            <img src="${vodLogoCrunchyroll}" class="vod-logo" alt="Crunchyroll" />
+          </div>
+          <span class="chs-vod-more" dir="ltr">${esc(ch.vodMore)}</span>
+        </div>
+
+        <div class="chs-foot-note">${ch.footNote}</div>
       </div>
 
       <div class="reassurance-bar">
@@ -3822,28 +3916,49 @@ function buildHtml(lang) {
       #060712;
   }
 
+  .body-p2 { padding: 5.5mm 13mm 4.5mm; }
+  .flag-ico {
+    width: 14px;
+    height: 9.5px;
+    border-radius: 2px;
+    display: inline-block;
+    vertical-align: middle;
+    box-shadow: 0 0 0 0.5px rgba(255,255,255,0.25);
+  }
+  .flag-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .cover-pill, .tb-ed {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* V2 CONVERSION PAGES 1 & 2 */
   .cv4-guard-banner {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 14px;
-    background: linear-gradient(90deg, rgba(16,185,129,0.26), rgba(236,72,153,0.18), rgba(16,185,129,0.26));
-    border: 1.5px solid rgba(52,211,153,0.65);
-    border-radius: 15px;
-    padding: 12px 14px;
-    margin-bottom: 14px;
-    font-size: 10.6pt;
+    background: linear-gradient(90deg, rgba(16,185,129,0.24), rgba(236,72,153,0.16), rgba(16,185,129,0.24));
+    border: 1.5px solid rgba(52,211,153,0.62);
+    border-radius: 12px;
+    padding: 7px 14px;
+    margin-bottom: 8px;
+    font-size: 9.5pt;
     font-weight: 700;
     color: #ecfdf5;
     white-space: nowrap;
   }
   .cv4-sep { color: #34d399; font-weight: 800; }
-  .cv4-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+  .cv4-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 8px; }
   .cv4-card {
     background: rgba(255,255,255,0.048);
     border: 1.5px solid rgba(255,255,255,0.14);
-    border-radius: 20px;
-    padding: 17px 13px 15px;
+    border-radius: 17px;
+    padding: 11px 11px 9px;
     display: flex;
     flex-direction: column;
   }
@@ -3853,115 +3968,284 @@ function buildHtml(lang) {
     border-color: #ffffff;
     box-shadow: 0 20px 48px rgba(236,72,153,0.24);
   }
-  .cv4-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; min-height: 22px; }
+  .cv4-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; min-height: 19px; }
   .cv4-badge {
-    font-size: 7.4pt;
+    font-size: 6.9pt;
     font-weight: 700;
     letter-spacing: ${isRtl || lang === "ja" || lang === "zh" ? "0.01em" : "0.05em"};
     text-transform: uppercase;
-    padding: 3.5px 9px;
+    padding: 3px 8px;
     border-radius: 999px;
     background: rgba(255,255,255,0.12);
     color: #e2e8f0;
   }
   .cv4-badge-hi { background: #060911; color: #ffffff; }
-  .cv4-disc { font-size: 9.8pt; font-weight: 800; color: #34d399; }
+  .cv4-disc { font-size: 9.2pt; font-weight: 800; color: #34d399; }
   .cv4-card-hi .cv4-disc { color: #059669; }
-  .cv4-title { font-size: 13pt; font-weight: 800; color: #ffffff; margin-bottom: 6px; }
+  .cv4-title { font-size: 11.8pt; font-weight: 800; color: #ffffff; margin-bottom: 3px; }
   .cv4-card-hi .cv4-title { color: #060911; }
   .cv4-price-wrap { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; justify-content: ${isRtl ? "flex-end" : "flex-start"}; }
-  .cv4-price { font-size: 24pt; font-weight: 800; letter-spacing: -0.03em; color: #ffffff; }
+  .cv4-price { font-size: 21.5pt; font-weight: 800; letter-spacing: -0.03em; color: #ffffff; }
   .cv4-card-hi .cv4-price { color: #060911; }
-  .cv4-old { font-size: 10pt; color: #94a3b8; text-decoration: line-through; }
+  .cv4-old { font-size: 9.4pt; color: #94a3b8; text-decoration: line-through; }
   .cv4-fx {
-    font-size: 8.4pt;
+    font-size: 7.8pt;
     font-weight: 700;
     color: #fbbf24;
-    margin-top: 2px;
+    margin-top: 1px;
     font-variant-numeric: tabular-nums;
     text-align: ${isRtl ? "right" : "left"};
   }
   .cv4-card-hi .cv4-fx { color: #b45309; }
-  .cv4-monthly { font-size: 9.5pt; color: #b9c6da; margin: 2px 0 11px; font-weight: 500; }
+  .cv4-monthly { font-size: 8.6pt; color: #b9c6da; margin: 1px 0 7px; font-weight: 500; }
   .cv4-monthly strong { color: #7dede5; }
   .cv4-card-hi .cv4-monthly { color: #334155; }
   .cv4-card-hi .cv4-monthly strong { color: #060911; }
   .cv4-bonus {
     background: rgba(52,211,153,0.18);
-    border: 1.5px solid rgba(52,211,153,0.58);
+    border: 1.5px solid rgba(52,211,153,0.56);
     color: #a7f3d0;
-    border-radius: 12px;
-    padding: 10px 8px;
+    border-radius: 10px;
+    padding: 6px 6px;
     text-align: center;
-    font-size: 9pt;
+    font-size: 7.8pt;
     font-weight: 800;
-    line-height: 1.28;
-    margin-bottom: 12px;
+    line-height: 1.24;
+    margin-bottom: 7px;
   }
   .cv4-card-hi .cv4-bonus { background: #ecfdf5; border-color: #10b981; color: #065f46; }
-  .cv4-list { list-style: none; display: flex; flex-direction: column; gap: 9px; font-size: 9.1pt; line-height: 1.32; color: #e2e8f0; }
+  .cv4-list { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 7.9pt; line-height: 1.24; color: #e2e8f0; }
   .cv4-card-hi .cv4-list { color: #1e293b; }
-  .cv4-list li { display: flex; gap: 6px; align-items: flex-start; }
+  .cv4-list li { display: flex; gap: 5px; align-items: flex-start; }
   .cv4-cta-note {
     margin-top: auto;
-    padding-top: 11px;
+    padding-top: 6px;
     border-top: 1px solid rgba(255,255,255,0.12);
-    font-size: 8.1pt;
+    font-size: 7.2pt;
     font-weight: 600;
     color: #a4b4cc;
     text-align: center;
   }
   .cv4-card-hi .cv4-cta-note { border-top-color: rgba(6,9,17,0.12); color: #475569; }
   .cv4-vouchers-strip {
-    background: rgba(255,255,255,0.035);
+    background: rgba(255,255,255,0.038);
     border: 1px solid rgba(255,255,255,0.10);
-    border-radius: 16px;
-    padding: 12px 16px;
+    border-radius: 12px;
+    padding: 7px 13px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 12px;
+    margin-bottom: 6px;
   }
-  .cv4-vs-title { font-size: 10.5pt; font-weight: 700; color: #ffffff; margin-bottom: 3px; }
-  .cv4-vs-desc { font-size: 8.6pt; color: #a9b8cf; line-height: 1.38; }
+  .cv4-vs-title { font-size: 9.4pt; font-weight: 700; color: #ffffff; margin-bottom: 1px; }
+  .cv4-vs-desc { font-size: 7.6pt; color: #a9b8cf; line-height: 1.3; }
   .cv4-vs-pill {
     flex-shrink: 0;
     background: rgba(64,186,255,0.16);
     border: 1px solid rgba(125,237,229,0.4);
     color: #7dede5;
-    padding: 8px 13px;
-    border-radius: 12px;
-    font-size: 8.8pt;
+    padding: 5.5px 10px;
+    border-radius: 10px;
+    font-size: 7.8pt;
     font-weight: 700;
     text-align: center;
     white-space: nowrap;
+    line-height: 1.24;
   }
   .cv4-adult-slim {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 9px 13px;
-    border-radius: 11px;
+    padding: 5px 11px;
+    border-radius: 10px;
     background: rgba(255,255,255,0.025);
-    border: 1px solid rgba(255,255,255,0.07);
-    font-size: 7.9pt;
-    color: #8f9db5;
-    margin-bottom: 14px;
+    border: 1px solid rgba(255,255,255,0.075);
+    font-size: 7.2pt;
+    color: #94a3b8;
+    margin-bottom: 8px;
   }
   .cv4-adult-left { display: flex; align-items: center; gap: 7px; }
   .cv4-adult-tag {
-    font-size: 6.9pt;
+    font-size: 6.5pt;
     font-weight: 700;
     color: #f9a8d4;
     background: rgba(244,114,182,0.12);
     border: 1px solid rgba(244,114,182,0.28);
-    padding: 2px 7px;
+    padding: 1.5px 7px;
     border-radius: 999px;
     white-space: nowrap;
   }
-  .cv4-adult-prices { white-space: nowrap; color: #b9c6da; font-variant-numeric: tabular-nums; }
+  .cv4-adult-prices { white-space: nowrap; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+
+  /* CHANNEL SHOWCASE PANEL (ALL 13 EDITIONS) */
+  .ch-showcase {
+    background: linear-gradient(160deg, rgba(16,24,42,0.72), rgba(12,16,30,0.82));
+    border: 1px solid rgba(125,237,229,0.24);
+    border-radius: 16px;
+    padding: 9.5px 11px 8px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.06);
+    margin-bottom: 7px;
+  }
+  .chs-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 7px;
+    padding-bottom: 5.5px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .chs-title-wrap { display: flex; flex-direction: column; gap: 1.5px; }
+  .chs-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 6.5pt;
+    font-weight: 700;
+    letter-spacing: ${isRtl || lang === "ja" || lang === "zh" ? "0.02em" : "0.12em"};
+    color: #7dede5;
+    text-transform: uppercase;
+  }
+  .chs-title {
+    font-size: 11.2pt;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: ${isRtl ? "0" : "-0.02em"};
+  }
+  .chs-badge {
+    font-size: 6.9pt;
+    font-weight: 700;
+    color: #ecfdf5;
+    background: rgba(16,185,129,0.18);
+    border: 1px solid rgba(52,211,153,0.45);
+    padding: 3.5px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .chs-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+    margin-bottom: 7px;
+  }
+  .chs-cat {
+    background: rgba(255,255,255,0.032);
+    border: 1px solid rgba(255,255,255,0.085);
+    border-radius: 11px;
+    padding: 6.5px 8.5px;
+  }
+  .chs-cat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4.5px;
+    gap: 6px;
+  }
+  .chs-cat-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5.5px;
+    font-size: 7.1pt;
+    font-weight: 800;
+    letter-spacing: ${isRtl || lang === "ja" || lang === "zh" ? "0.01em" : "0.05em"};
+    text-transform: uppercase;
+    color: #f8fafc;
+  }
+  .cat-dot { width: 6.5px; height: 6.5px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+  .dot-sport { background: #34d399; box-shadow: 0 0 8px rgba(52,211,153,0.65); }
+  .dot-cine { background: #f472b6; box-shadow: 0 0 8px rgba(244,114,182,0.65); }
+  .dot-tnt { background: #38bdf8; box-shadow: 0 0 8px rgba(56,189,248,0.65); }
+  .dot-kids { background: #fbbf24; box-shadow: 0 0 8px rgba(251,191,36,0.65); }
+  .chs-cat-sub {
+    font-size: 6.3pt;
+    color: #94a3b8;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .chs-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3.5px;
+  }
+  .ch-pill {
+    font-size: 6.85pt;
+    font-weight: 600;
+    color: #e2e8f0;
+    background: rgba(255,255,255,0.065);
+    border: 1px solid rgba(255,255,255,0.11);
+    padding: 2.2px 6.5px;
+    border-radius: 6px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .ch-pill-hi { color: #ffffff; background: rgba(125,237,229,0.13); border-color: rgba(125,237,229,0.34); }
+  .ch-pill-cine { color: #fce7f3; background: rgba(236,72,153,0.14); border-color: rgba(244,114,182,0.32); }
+  .ch-pill-tnt { color: #e0f2fe; background: rgba(56,189,248,0.13); border-color: rgba(56,189,248,0.30); }
+  .ch-pill-kids { color: #fef3c7; background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.28); }
+  .chs-vod-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: rgba(6,9,17,0.58);
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 10px;
+    padding: 6px 10px;
+  }
+  .chs-vod-label {
+    font-size: 6.6pt;
+    font-weight: 800;
+    letter-spacing: ${isRtl || lang === "ja" || lang === "zh" ? "0.02em" : "0.08em"};
+    text-transform: uppercase;
+    color: #7dede5;
+    white-space: nowrap;
+  }
+  .chs-vod-logos {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 1;
+    gap: 8px;
+    padding: 0 5px;
+  }
+  .vod-logo { height: 12px; max-width: 52px; object-fit: contain; opacity: 0.96; }
+  .vod-logo-lg { height: 15.5px; }
+  .vod-inv { filter: brightness(0) invert(1); }
+  .chs-vod-more {
+    font-size: 6.7pt;
+    font-weight: 700;
+    color: #cbd5e1;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 2.5px 7.5px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .chs-foot-note {
+    margin-top: 5px;
+    font-size: 6.6pt;
+    color: #94a3b8;
+    text-align: center;
+    line-height: 1.25;
+  }
+  .chs-foot-note strong { color: #e2e8f0; }
+
+  .reassurance-bar {
+    margin-top: auto;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .rb-item {
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.085);
+  }
+  .rb-item strong { display: block; font-size: 8.1pt; font-weight: 700; color: #ffffff; margin-bottom: 1px; }
+  .rb-item span { font-size: 6.9pt; color: #8b99b2; }
 </style>
 </head>
 <body>
@@ -4095,7 +4379,7 @@ const CONVERSION_COPY = {
     priceStripCta: "Ver precios pág. 2 →",
     p4Eyebrow: "PAGO ÚNICO · SIN RENOVACIÓN AUTOMÁTICA",
     p4Title: "Elige tu Pase VIP.",
-    guardItems: ["0 € antes de validar", "Garantía 14 días", "Sin permanencia"],
+    guardItems: ["Pago único", "Garantía 14 días", "Sin permanencia"],
     offerBadge: "Oferta especial",
     bonusByPlan: {
       sub_3m: "🎁 + 1 licencia App 1 Año GRATIS\n(valor 5,99 € · 2ª pantalla)",
@@ -4107,14 +4391,14 @@ const CONVERSION_COPY = {
       sub_6m: ["Activación remota el mismo día (7/7)", "Paquete completo + 80.000 VOD 4K / 8K", "Actualizaciones diarias y Soporte 7/7"],
       sub_12m: ["Activación remota el mismo día (7/7)", "Paquete + Deportes PPV + VOD 4K / 8K", "Soporte prioritario y cambio gratis"],
     },
-    ctaNote: "Pago único · 0 € antes de validar",
+    ctaNote: "Pago único · Garantía 14 días",
     vouchersTitle: "Licencias ApazPlayer gratis para otras pantallas",
     vouchersDesc: "Cada Pase VIP incluye códigos gratuitos para una segunda TV, móvil, PC o consola desde tu espacio miembro.",
     vouchersPill: "Hasta 29,97 €\nen licencias gratis",
     adultTag: "+18 OPCIONAL",
     adultText: "Sin contenido adulto por defecto · Bloqueo con PIN parental",
     reassurance: [
-      ["0 € antes de validar", "Activado primero"],
+      ["Pago único", "Sin renovación auto"],
       ["Garantía 14 días", "En espacio miembro"],
       ["Anti-Freeze 99,9 %", "Servidores 4K / 8K"],
       ["Soporte 7/7", "Mensajería VIP"],
@@ -4135,7 +4419,7 @@ const CONVERSION_COPY = {
     priceStripCta: "Ver preços pág. 2 →",
     p4Eyebrow: "PAGAMENTO ÚNICO · SEM RENOVAÇÃO AUTOMÁTICA",
     p4Title: "Escolha seu Passe VIP.",
-    guardItems: ["0 € antes de validar", "Garantia 14 dias", "Sem fidelidade"],
+    guardItems: ["Pagamento único", "Garantia 14 dias", "Sem fidelidade"],
     offerBadge: "Oferta especial",
     bonusByPlan: {
       sub_3m: "🎁 + 1 licença App 1 Ano GRÁTIS\n(valor 5,99 € · 2ª tela)",
@@ -4147,14 +4431,14 @@ const CONVERSION_COPY = {
       sub_6m: ["Ativação remota no mesmo dia (7/7)", "Pacote completo + 80.000 VOD 4K / 8K", "Atualizações diárias e Suporte 7/7"],
       sub_12m: ["Ativação remota no mesmo dia (7/7)", "Pacote + Esportes PPV + VOD 4K / 8K", "Suporte prioritário e troca grátis"],
     },
-    ctaNote: "Pagamento único · 0 € antes de validar",
+    ctaNote: "Pagamento único · Garantia 14 dias",
     vouchersTitle: "Licenças ApazPlayer grátis para outras telas",
     vouchersDesc: "Cada Passe VIP inclui códigos gratuitos para uma segunda TV, celular, PC ou console na sua área de membro.",
     vouchersPill: "Até 29,97 €\nem licenças grátis",
     adultTag: "+18 OPCIONAL",
     adultText: "Sem conteúdo adulto por padrão · Bloqueio por PIN parental",
     reassurance: [
-      ["0 € antes de validar", "Ativado primeiro"],
+      ["Pagamento único", "Sem renovação auto"],
       ["Garantia 14 dias", "Área de membro"],
       ["Anti-Freeze 99,9 %", "Servidores 4K / 8K"],
       ["Suporte 7/7", "Mensagens VIP"],
@@ -4166,7 +4450,7 @@ const CONVERSION_COPY = {
     coverFrom: "ابتداءً من",
     bonusPill: "🎁 حتى 3 تراخيص ApazPlayer مجانية (بقيمة 29.97 €)",
     trustRows: [
-      ["0 € يتم خصمها قبل تأكيد الفريق", "دفع آمن لمرة واحدة · بدون تجديد تلقائي"],
+      ["ضمان 14 يوماً مشمول", "دفع آمن لمرة واحدة · بدون تجديد تلقائي"],
       ["تفعيل عن بُعد على التلفاز أو PS5", "جاهز في نفس اليوم (7/7) · بدون أي إعدادات"],
       ["ضمان 14 يوماً + دعم فني 7/7", "طلب الاسترداد متاح مباشرة من حسابك"],
     ],
@@ -4175,7 +4459,7 @@ const CONVERSION_COPY = {
     priceStripCta: "عرض الأسعار ص 2 ←",
     p4Eyebrow: "دفع لمرة واحدة · بدون تجديد تلقائي",
     p4Title: "اختر باقة VIP الخاصة بك.",
-    guardItems: ["0 € قبل التأكيد", "ضمان 14 يوماً", "بدون التزام"],
+    guardItems: ["دفع لمرة واحدة", "ضمان 14 يوماً", "بدون التزام"],
     offerBadge: "عرض خاص",
     bonusByPlan: {
       sub_3m: "🎁 + ترخيص تطبيق سنة مجاناً\n(بقيمة 5.99 € · شاشة ثانية)",
@@ -4187,14 +4471,14 @@ const CONVERSION_COPY = {
       sub_6m: ["تفعيل عن بُعد في نفس اليوم (7/7)", "باقة كاملة + 80,000 فيلم ومسلسل 4K", "تحديثات يومية ودعم فني 7/7"],
       sub_12m: ["تفعيل عن بُعد في نفس اليوم (7/7)", "باقة + رياضة PPV + مكتبة 4K / 8K", "دعم أولوية وتغيير باقة مجاناً"],
     },
-    ctaNote: "دفع واحد · 0 € قبل التأكيد",
+    ctaNote: "دفع واحد · ضمان 14 يوماً",
     vouchersTitle: "تراخيص ApazPlayer مجانية لبقية أجهزتك",
     vouchersDesc: "كل باقة VIP تتضمن أكواد تفعيل مجانية لتلفاز ثانٍ أو هاتف أو كمبيوتر أو منصة ألعاب داخل مساحتك الخاصة.",
     vouchersPill: "تراخيص مجانية\nبقيمة 29.97 €",
     adultTag: "+18 اختياري",
     adultText: "بدون محتوى للبالغين افتراضياً · قفل برمز PIN",
     reassurance: [
-      ["0 € قبل التأكيد", "تفعيل أولاً"],
+      ["دفع لمرة واحدة", "بدون تجديد تلقائي"],
       ["ضمان 14 يوماً", "من حسابك"],
       ["ثبات 99.9%", "خوادم 4K و 8K"],
       ["دعم 7/7", "رسائل VIP"],
@@ -4206,7 +4490,7 @@ const CONVERSION_COPY = {
     coverFrom: "月額",
     bonusPill: "🎁 ApazPlayerライセンス最大3本無料（29.97 €相当）",
     trustRows: [
-      ["チーム確認前の請求は 0 €", "一回払い・自動更新なし"],
+      ["14日間返金保証付き", "一回払い・自動更新なし"],
       ["TV / PS5へ遠隔アクティベーション", "当日中に設定完了 (7/7) · 手動設定不要"],
       ["14日間返金保証 + 毎日サポート", "会員ページから直接リクエスト可能"],
     ],
@@ -4215,7 +4499,7 @@ const CONVERSION_COPY = {
     priceStripCta: "料金を見る p.2 →",
     p4Eyebrow: "一回払い · 自動更新なし",
     p4Title: "VIPパスをお選びください。",
-    guardItems: ["確認前 0 €", "14日間保証", "縛りなし"],
+    guardItems: ["一回払い", "14日間保証", "縛りなし"],
     offerBadge: "特別オファー",
     bonusByPlan: {
       sub_3m: "🎁 1年ライセンス1本無料\n(5.99 €相当 · 2台目)",
@@ -4227,14 +4511,14 @@ const CONVERSION_COPY = {
       sub_6m: ["当日中の遠隔設定 (7/7)", "全チャンネル + VOD 80,000本以上", "毎日更新 & 毎日サポート"],
       sub_12m: ["当日中の遠隔設定 (7/7)", "全チャンネル + PPVスポーツ + 4K/8K", "優先サポート & 無料変更"],
     },
-    ctaNote: "一回払い · 確認前 0 €",
+    ctaNote: "一回払い · 14日間保証",
     vouchersTitle: "他の端末用 ApazPlayer 無料ライセンス付き",
     vouchersDesc: "各VIPパスには、2台目のテレビ・スマホ・PC・コンソールで使える無料コードが含まれています。",
     vouchersPill: "最大29.97 €分の\n無料ライセンス",
     adultTag: "+18 オプション",
     adultText: "初期状態はオフ · ペアレンタルPIN対応",
     reassurance: [
-      ["確認前 0 €", "先に有効化"],
+      ["一回払い", "自動更新なし"],
       ["14日間保証", "会員ページ対応"],
       ["99.9%安定", "4K/8Kサーバー"],
       ["7/7サポート", "VIPチャット"],
@@ -4246,7 +4530,7 @@ const CONVERSION_COPY = {
     coverFrom: "От",
     bonusPill: "🎁 До 3 бесплатных лицензий ApazPlayer (ценность 29,97 €)",
     trustRows: [
-      ["0 € списывается до подтверждения", "Разовый безопасный платёж · Без автопродления"],
+      ["Гарантия 14 дней включена", "Разовый безопасный платёж · Без автопродления"],
       ["Удалённая активация на ТВ / PS5", "Готово в тот же день (7/7) · Без настройки"],
       ["Гарантия 14 дней + поддержка 7/7", "Возврат доступен прямо в личном кабинете"],
     ],
@@ -4255,7 +4539,7 @@ const CONVERSION_COPY = {
     priceStripCta: "Тарифы на стр. 2 →",
     p4Eyebrow: "РАЗОВЫЙ ПЛАТЁЖ · БЕЗ АВТОПРОДЛЕНИЯ",
     p4Title: "Выберите свой VIP-пасс.",
-    guardItems: ["0 € до проверки", "Гарантия 14 дней", "Без обязательств"],
+    guardItems: ["Разовый платёж", "Гарантия 14 дней", "Без обязательств"],
     offerBadge: "Спецпредложение",
     bonusByPlan: {
       sub_3m: "🎁 + 1 лицензия на 1 год БЕСПЛАТНО\n(ценность 5,99 € · 2-й экран)",
@@ -4267,14 +4551,14 @@ const CONVERSION_COPY = {
       sub_6m: ["Удалённая активация в тот же день (7/7)", "Полный пакет + 80 000 VOD 4K / 8K", "Ежедневные обновления и поддержка 7/7"],
       sub_12m: ["Удалённая активация в тот же день (7/7)", "Пакет + Спорт PPV + VOD 4K / 8K", "Приоритетная поддержка и смена"],
     },
-    ctaNote: "Разовый платёж · 0 € до проверки",
+    ctaNote: "Разовый платёж · Гарантия 14 дней",
     vouchersTitle: "Бесплатные лицензии ApazPlayer для других экранов",
     vouchersDesc: "Каждый VIP-пасс включает бесплатные коды для второго ТВ, телефона, ПК или консоли в вашем личном кабинете.",
     vouchersPill: "Лицензии на\n29,97 € бесплатно",
     adultTag: "+18 ОПЦИЯ",
     adultText: "Без контента для взрослых по умолчанию · Защита PIN-кодом",
     reassurance: [
-      ["0 € до проверки", "Сначала активация"],
+      ["Разовый платёж", "Без автопродления"],
       ["Гарантия 14 дней", "В личном кабинете"],
       ["Anti-Freeze 99,9%", "Серверы 4K и 8K"],
       ["Поддержка 7/7", "VIP-чат"],
@@ -4286,7 +4570,7 @@ const CONVERSION_COPY = {
     coverFrom: "低至",
     bonusPill: "🎁 最高赠送 3 个 ApazPlayer 授权（价值 29.97 €）",
     trustRows: [
-      ["团队确认前扣款 0 €", "安全一次性付款 · 无自动续费"],
+      ["包含14天退款保障", "安全一次性付款 · 无自动续费"],
       ["远程激活您的电视 / PS5", "当天一站式开通 (7/7) · 零配置"],
       ["14天退款保证 + 7/7 客服支持", "可在会员中心直接申请退款"],
     ],
@@ -4295,7 +4579,7 @@ const CONVERSION_COPY = {
     priceStripCta: "查看价格 p.2 →",
     p4Eyebrow: "一次性付款 · 无自动续费",
     p4Title: "选择您的 VIP 通行证。",
-    guardItems: ["确认前 0 €", "14天保障", "无合约绑定"],
+    guardItems: ["一次性付款", "14天保障", "无合约绑定"],
     offerBadge: "限时特惠",
     bonusByPlan: {
       sub_3m: "🎁 赠送 1 个 1年期授权\n(价值 5.99 € · 第2台设备)",
@@ -4307,14 +4591,14 @@ const CONVERSION_COPY = {
       sub_6m: ["当天远程一站式开通 (7/7)", "完整频道包 + 80,000 VOD 4K / 8K", "每日片库更新 & 7/7 客服"],
       sub_12m: ["当天远程一站式开通 (7/7)", "完整频道 + PPV体育 + 4K / 8K", "优先客服 & 免费更换"],
     },
-    ctaNote: "一次性付款 · 确认前 0 €",
+    ctaNote: "一次性付款 · 14天保障",
     vouchersTitle: "赠送其他设备的 ApazPlayer 授权",
     vouchersDesc: "每张 VIP 通行证均附赠免费激活码，可在第二台电视、手机、电脑或主机上直接激活。",
     vouchersPill: "最高赠送\n29.97 € 授权",
     adultTag: "+18 可选",
     adultText: "默认不含成人内容 · 支持家长 PIN 锁",
     reassurance: [
-      ["确认前 0 €", "先激活后确认"],
+      ["一次性付款", "无自动续费"],
       ["14天保障", "会员中心直办"],
       ["99.9% 防卡顿", "4K/8K 服务器"],
       ["7/7 支持", "VIP 直连客服"],
@@ -4326,7 +4610,7 @@ const CONVERSION_COPY = {
     coverFrom: "Ab",
     bonusPill: "🎁 Bis zu 3 ApazPlayer-Lizenzen gratis (Wert 29,97 €)",
     trustRows: [
-      ["0 € Belastung vor Bestätigung", "Sichere Einmalzahlung · Kein Abo"],
+      ["14-Tage-Garantie inklusive", "Sichere Einmalzahlung · Kein Abo"],
       ["Aus der Ferne auf TV / PS5 aktiviert", "Am selben Tag einsatzbereit (7/7) · Kein Aufwand"],
       ["14-Tage-Garantie + 7/7 Support", "Erstattung direkt im Mitgliederbereich"],
     ],
@@ -4375,7 +4659,7 @@ const CONVERSION_COPY = {
     priceStripCta: "Vedi prezzi p. 2 →",
     p4Eyebrow: "PAGAMENTO UNICO · NESSUN RINNOVO AUTOMATICO",
     p4Title: "Scegli il tuo Pass VIP.",
-    guardItems: ["0 € prima della conferma", "Garanzia 14 giorni", "Senza vincoli"],
+    guardItems: ["Pagamento unico", "Garanzia 14 giorni", "Senza vincoli"],
     offerBadge: "Offerta speciale",
     bonusByPlan: {
       sub_3m: "🎁 + 1 licenza App 1 Anno GRATIS\n(valore 5,99 € · 2° schermo)",
@@ -4387,14 +4671,14 @@ const CONVERSION_COPY = {
       sub_6m: ["Attivazione remota in giornata (7/7)", "Pacchetto completo + 80.000 VOD 4K / 8K", "Aggiornamenti giornalieri e Supporto 7/7"],
       sub_12m: ["Attivazione remota in giornata (7/7)", "Pacchetto + Sport PPV + VOD 4K / 8K", "Supporto prioritario e cambio gratis"],
     },
-    ctaNote: "Pagamento unico · 0 € prima della conferma",
+    ctaNote: "Pagamento unico · Garanzia 14 giorni",
     vouchersTitle: "Licenze ApazPlayer gratis per gli altri schermi",
     vouchersDesc: "Ogni Pass VIP include codici gratuiti per una seconda TV, smartphone, PC o console nella tua area membri.",
     vouchersPill: "Fino a 29,97 €\ndi licenze gratis",
     adultTag: "+18 OPZIONALE",
     adultText: "Nessun contenuto per adulti di default · Blocco PIN",
     reassurance: [
-      ["0 € prima della conferma", "Attivato prima"],
+      ["Pagamento unico", "Nessun rinnovo"],
       ["Garanzia 14 giorni", "In area membri"],
       ["Anti-Freeze 99,9%", "Server 4K e 8K"],
       ["Supporto 7/7", "Chat VIP"],
@@ -4518,6 +4802,594 @@ const CONVERSION_COPY = {
       ["14 gün garanti", "Üye Alanında"],
       ["%99,9 Anti-Freeze", "4K ve 8K sunucular"],
       ["7/7 Destek", "Doğrudan VIP sohbet"],
+    ],
+  },
+};
+
+const CHANNEL_SHOWCASES = {
+  fr: {
+    flags: ["fr", "be", "ch"],
+    editionPill: "Édition France · Belgique · Suisse",
+    coverCta: "Chaînes & offres p. 2 →",
+    topSec: "Formules & Chaînes incluses",
+    kicker: "EXEMPLES DE CHAÎNES INCLUSES",
+    title: "Bouquet France, Belgique & Suisse",
+    vodLabel: "VOD 4K/8K",
+    vodMore: "+80 000 titres",
+    footNote: "Exemples non exhaustifs · <strong>20+ autres pays disponibles</strong> : UK, USA, Espagne, Italie, Allemagne, Maghreb, Canada, Australie (Rugby)… ou <strong>Pack Monde</strong>.",
+    categories: [
+      {
+        dot: "dot-sport",
+        hiClass: "ch-pill-hi",
+        hiCount: 4,
+        label: "Sport Live & PPV",
+        sub: "Foot · Rugby · F1 · NBA · UFC",
+        items: ["Canal+ Foot", "Canal+ Sport 360", "beIN Sports 1-3 & Max", "DAZN Ligue 1", "RMC Sport 1 & 2", "Eurosport 1 & 2", "Rugby+ / Top 14", "L'Équipe", "Champions League PPV", "F1 · MotoGP · NBA"],
+      },
+      {
+        dot: "dot-cine",
+        hiClass: "ch-pill-cine",
+        hiCount: 3,
+        label: "Cinéma & CanalSat",
+        sub: "Exclusivités & 24/7",
+        items: ["Canal+", "Canal+ Cinéma(s)", "Canal+ Box Office", "Canal+ Grand Écran", "OCS", "Ciné+ Premier", "Ciné+ Frisson", "Paramount Channel", "Warner TV", "Ciné 24/7 4K"],
+      },
+      {
+        dot: "dot-tnt",
+        hiClass: "ch-pill-tnt",
+        hiCount: 3,
+        label: "TNT, Belgique & Suisse",
+        sub: "Généralistes HD & 4K",
+        items: ["TF1 4K", "France 2 · 3 · 5", "M6 · W9 · 6ter", "Arte · TMC · TFX", "RTL9", "Paris Première", "RTBF La Une (BE)", "RTL-TVI (BE)", "Club RTL (BE)", "RTS 1 & 2 (CH)"],
+      },
+      {
+        dot: "dot-kids",
+        hiClass: "ch-pill-kids",
+        hiCount: 3,
+        label: "Infos, Docs & Jeunesse",
+        sub: "100 % Familial",
+        items: ["BFM TV", "CNews", "LCI", "France Info · 24", "National Geographic", "Discovery", "Planète+", "Disney Channel", "Gulli", "Canal J · Télétoon+"],
+      },
+    ],
+  },
+  en: {
+    flags: ["gb", "us", "ca", "au"],
+    editionPill: "UK · USA · Canada · Australia",
+    coverCta: "Channels & plans p. 2 →",
+    topSec: "Plans & Included Channels",
+    kicker: "SAMPLE INCLUDED CHANNELS",
+    title: "UK, USA, Canada & Australia (incl. Rugby)",
+    vodLabel: "VOD 4K/8K",
+    vodMore: "80,000+ titles",
+    footNote: "Non-exhaustive sample · <strong>20+ more countries available</strong> on request: Europe, MENA, Asia, NZ & Rugby PPV… or <strong>World Pack</strong>.",
+    categories: [
+      {
+        dot: "dot-sport",
+        hiClass: "ch-pill-hi",
+        hiCount: 4,
+        label: "Live Sports & Rugby",
+        sub: "PL · Rugby · NFL · F1 · NBA",
+        items: ["Sky Sports Main & PL", "TNT Sports 1-4", "Stan Sport (Rugby AU)", "Fox Sports / Kayo AU", "ESPN 1 & 2", "NFL RedZone", "NBA TV", "TSN 1-5 · Sportsnet", "Sky Sports F1", "Rugby & UFC PPV"],
+      },
+      {
+        dot: "dot-cine",
+        hiClass: "ch-pill-cine",
+        hiCount: 3,
+        label: "Cinema & Premium",
+        sub: "Blockbusters & 24/7",
+        items: ["Sky Cinema Premiere", "Sky Cinema Action", "HBO & HBO2", "Showtime", "Starz", "Film4", "MGM+", "Crave", "Peacock", "Box Office 24/7 4K"],
+      },
+      {
+        dot: "dot-tnt",
+        hiClass: "ch-pill-tnt",
+        hiCount: 3,
+        label: "UK, US, CA & AU TV",
+        sub: "Major Networks HD/4K",
+        items: ["BBC One & Two", "ITV 1-4 · Channel 4", "Sky Atlantic & Max", "NBC · CBS · ABC · FOX", "AMC · FX · TNT", "CTV · CBC · Global", "Seven · Nine · 10 (AU)", "ABC Australia", "SBS HD", "Dave · E4"],
+      },
+      {
+        dot: "dot-kids",
+        hiClass: "ch-pill-kids",
+        hiCount: 3,
+        label: "News, Docs & Kids",
+        sub: "100% Family-Safe",
+        items: ["Sky News", "BBC News", "CNN · Fox News", "CNBC", "National Geographic", "Discovery", "History", "CBeebies · CBBC", "Disney Channel", "Cartoon Network · Nick"],
+      },
+    ],
+  },
+  es: {
+    flags: ["es", "mx", "ar"],
+    editionPill: "España · Latinoamérica",
+    coverCta: "Canales y precios pág. 2 →",
+    topSec: "Planes y Canales incluidos",
+    kicker: "EJEMPLOS DE CANALES INCLUIDOS",
+    title: "Paquete España y Latinoamérica",
+    vodLabel: "VOD 4K/8K",
+    vodMore: "+80.000 títulos",
+    footNote: "Ejemplos no exhaustivos · <strong>+20 países disponibles</strong> bajo demanda: Europa, EE. UU., Brasil, Magreb… o <strong>Pack Mundo</strong>.",
+    categories: [
+      {
+        dot: "dot-sport",
+        hiClass: "ch-pill-hi",
+        hiCount: 4,
+        label: "Deportes Live & PPV",
+        sub: "LaLiga · UCL · F1 · NBA · UFC",
+        items: ["Movistar LaLiga TV", "Movistar Liga Campeones", "DAZN LaLiga & F1", "ESPN 1-4 LATAM", "Fox Sports 1-3", "TUDN · TyC Sports", "Eurosport 1 & 2", "Win Sports+", "NBA TV", "UFC / Boxeo PPV"],
+      },
+      {
+        dot: "dot-cine",
+        hiClass: "ch-pill-cine",
+        hiCount: 3,
+        label: "Cine & Series Premium",
+        sub: "Estrenos & 24/7",
+        items: ["Movistar Plus+", "Movistar Estrenos", "Movistar Cine", "HBO", "Warner TV", "Star Channel", "AXN · Syfy", "AMC", "TCM", "Cine 24/7 4K"],
+      },
+      {
+        dot: "dot-tnt",
+        hiClass: "ch-pill-tnt",
+        hiCount: 3,
+        label: "TDT España & LATAM",
+        sub: "Generalistas HD & 4K",
+        items: ["La 1 · La 2", "Antena 3", "Telecinco · Cuatro", "laSexta", "Telemundo", "Univision", "Televisa · Las Estrellas", "TV Azteca", "Telefe · El Trece", "Caracol · RCN"],
+      },
+      {
+        dot: "dot-kids",
+        hiClass: "ch-pill-kids",
+        hiCount: 3,
+        label: "Noticias, Docs & Infantil",
+        sub: "100 % Familiar",
+        items: ["Canal 24H", "CNN en Español", "Antena 3 Noticias", "National Geographic", "Discovery Channel", "Historia", "Odisea", "Clan TV", "Disney Channel", "Cartoon Network"],
+      },
+    ],
+  },
+  pt: {
+    flags: ["pt", "br"],
+    editionPill: "Portugal · Brasil",
+    coverCta: "Canais e planos pág. 2 →",
+    topSec: "Planos e Canais incluídos",
+    kicker: "EXEMPLOS DE CANAIS INCLUÍDOS",
+    title: "Pacote Portugal e Brasil",
+    vodLabel: "VOD 4K/8K",
+    vodMore: "+80.000 títulos",
+    footNote: "Exemplos não exaustivos · <strong>+20 países disponíveis</strong>: Europa, EUA, Espanha, Reino Unido… ou <strong>Pack Mundo</strong>.",
+    categories: [
+      {
+        dot: "dot-sport",
+        hiClass: "ch-pill-hi",
+        hiCount: 4,
+        label: "Esportes Live & PPV",
+        sub: "Liga PT · Brasileirão · UCL · F1",
+        items: ["Sport TV 1-6", "DAZN / Eleven PT", "Benfica TV (BTV)", "SporTV 1-3", "Premiere Clubes", "ESPN 1-4 BR", "TNT Sports BR", "Combate / UFC", "Eurosport 1 & 2", "CazéTV / BandSports"],
+      },
+      {
+        dot: "dot-cine",
+        hiClass: "ch-pill-cine",
+        hiCount: 3,
+        label: "Cinema & Séries",
+        sub: "Estreias & 24/7",
+        items: ["TVCine Top & Edition", "TVCine Action", "Telecine Premium", "Telecine Action", "HBO", "Warner TV", "AXN · FOX", "Megapix", "Paramount Network", "Cinema 24/7 4K"],
+      },
+      {
+        dot: "dot-tnt",
+        hiClass: "ch-pill-tnt",
+        hiCount: 3,
+        label: "Abertos PT & Brasil",
+        sub: "Generalistas HD & 4K",
+        items: ["RTP 1 · 2 · 3", "SIC", "TVI", "CMTV", "Globo 4K", "SBT", "Record TV", "Band", "RedeTV!", "GNT · Multishow"],
+      },
+      {
+        dot: "dot-kids",
+        hiClass: "ch-pill-kids",
+        hiCount: 3,
+        label: "Notícias, Docs & Kids",
+        sub: "100% Familiar",
+        items: ["SIC Notícias", "CNN Portugal", "GloboNews", "BandNews", "National Geographic", "Discovery", "History", "Canal Panda", "Gloob · Disney", "Cartoon Network"],
+      },
+    ],
+  },
+  ar: {
+    flags: ["ma", "dz", "ae"],
+    editionPill: "المغرب العربي · الشرق الأوسط",
+    coverCta: "القنوات والأسعار ص 2 ←",
+    topSec: "الباقات والقنوات المشمولة",
+    kicker: "أمثلة على القنوات المشمولة",
+    title: "باقة المغرب العربي والشرق الأوسط",
+    vodLabel: "VOD 4K/8K",
+    vodMore: "+80,000 عنوان",
+    footNote: "أمثلة غير شاملة · <strong>أكثر من 20 دولة أخرى متاحة</strong>: فرنسا، بريطانيا، أمريكا، تركيا… أو <strong>الباقة العالمية</strong>.",
+    categories: [
+      {
+        dot: "dot-sport",
+        hiClass: "ch-pill-hi",
+        hiCount: 4,
+        label: "الرياضة المباشرة",
+        sub: "أبطال أوروبا · روشن · 4K",
+        items: ["beIN Sports 1-8", "beIN Sports 4K / 8K", "SSC Sports 1-5", "AD Sports 1-4", "Al Kass 1-4", "ON Time Sports", "Arryadia (المغربية)", "beIN Sports Premium", "Dubai Sports", "UFC / Boxing PPV"],
+      },
+      {
+        dot: "dot-cine",
+        hiClass: "ch-pill-cine",
+        hiCount: 3,
+        label: "الأفلام والمسلسلات",
+        sub: "إصدارات حصرية 24/7",
+        items: ["Shahid VIP", "OSN Movies", "MBC 2 · Max", "MBC Action", "Rotana Cinema", "ART Aflam", "beIN Movies 1-4", "Zee Aflam", "FOX Movies", "Box Office 24/7"],
+      },
+      {
+        dot: "dot-tnt",
+        hiClass: "ch-pill-tnt",
+        hiCount: 3,
+        label: "القنوات العربية العامة",
+        sub: "المغرب · الخليج · مصر",
+        items: ["MBC 1 · 3 · 4 · 5", "MBC Drama", "2M Maroc", "Al Aoula", "Echourouk · Ennahar", "El Hiwar · Nessma", "DMC · CBC", "Al Jadeed · LBCI", "Dubai TV", "Abu Dhabi TV"],
+      },
+      {
+        dot: "dot-kids",
+        hiClass: "ch-pill-kids",
+        hiCount: 3,
+        label: "الأخبار والوثائقيات والأطفال",
+        sub: "عائلية 100%",
+        items: ["Al Jazeera", "Al Arabiya", "Sky News Arabia", "Nat Geo Abu Dhabi", "Discovery", "Al Jazeera Doc", "Spacetoon", "MBC 3", "Cartoon Network AR", "Baraem · Jeem"],
+      },
+    ],
+  },
+  ja: {
+    flags: ["jp"],
+    editionPill: "日本・アジア版",
+    coverCta: "チャンネル＆料金 p.2 →",
+    topSec: "プラン＆収録チャンネル例",
+    kicker: "収録チャンネル例",
+    title: "日本・アジア フルパッケージ",
+    vodLabel: "VOD 4K/8K",
+    vodMore: "80,000本以上",
+    footNote: "一例です · <strong>世界20カ国以上に対応</strong>：米国・英国・欧州・韓国・中国… または<strong>ワールドパック</strong>。",
+    categories: [
+      {
+        dot: "dot-sport",
+        hiClass: "ch-pill-hi",
+        hiCount: 4,
+        label: "スポーツ・PPV",
+        sub: "野球・サッカー・ラグビー・F1",
+        items: ["DAZN Japan", "J SPORTS 1-4", "WOWOW ライブ", "スカパー！サッカー", "ゴルフネットワーク", "GAORA SPORTS", "日テレジータス", "ABEMA スポーツ", "ESPN / NBA TV", "UFC / F1 Live"],
+      },
+      {
+        dot: "dot-cine",
+        hiClass: "ch-pill-cine",
+        hiCount: 3,
+        label: "映画・ドラマ・アニメ",
+        sub: "4K / 多言語字幕",
+        items: ["WOWOW シネマ", "WOWOW プライム", "スターチャンネル", "日本映画専門ch", "東映チャンネル", "ムービープラス", "AT-X（アニメ）", "アニマックス", "キッズステーション", "Cinema 24/7 4K"],
+      },
+      {
+        dot: "dot-tnt",
+        hiClass: "ch-pill-tnt",
+        hiCount: 3,
+        label: "地上波・BS総合",
+        sub: "HD / 4K高画質",
+        items: ["NHK 総合・Eテレ", "NHK BS / BS4K", "日本テレビ", "テレビ朝日", "TBS テレビ", "テレビ東京", "フジテレビ", "TOKYO MX", "BSフジ・BS朝日", "MBS・朝日放送"],
+      },
+      {
+        dot: "dot-kids",
+        hiClass: "ch-pill-kids",
+        hiCount: 3,
+        label: "ニュース・ドキュメンタリー",
+        sub: "家族全員で安心",
+        items: ["NHK World", "日テレNEWS24", "TBS NEWS", "CNN / BBC", "ナショナル ジオグラフィック", "ディスカバリーch", "ヒストリーch", "ディズニーch", "カートゥーン ネットワーク", "NHKEテレ"],
+      },
+    ],
+  },
+  ru: {
+    flags: ["ru", "kz"],
+    editionPill: "Россия · СНГ · Европа",
+    coverCta: "Каналы и тарифы стр. 2 →",
+    topSec: "Тарифы и примеры каналов",
+    kicker: "ПРИМЕРЫ ВКЛЮЧЁННЫХ КАНАЛОВ",
+    title: "Пакет Россия, СНГ и Европа",
+    vodLabel: "VOD 4K/8K",
+    vodMore: "80 000+ фильмов",
+    footNote: "Неполный список примеров · <strong>20+ других стран по запросу</strong>: Европа, США, Турция, Азия… или <strong>Пакет Мир</strong>.",
+    categories: [
+      {
+        dot: "dot-sport",
+        hiClass: "ch-pill-hi",
+        hiCount: 4,
+        label: "Спорт Live и PPV",
+        sub: "Футбол · Хоккей · F1 · UFC",
+        items: ["Матч ТВ", "Матч! Премьер", "Матч! Футбол 1-3", "Setanta Sports 1-2", "Eurosport 1-2", "КХЛ ТВ HD", "Матч! Боец", "Qazsport", "Okko Спорт", "UFC / F1 PPV"],
+      },
+      {
+        dot: "dot-cine",
+        hiClass: "ch-pill-cine",
+        hiCount: 3,
+        label: "Кино и сериалы",
+        sub: "Премьеры и 24/7",
+        items: ["Кинопремьера HD", "Кинохит", "Киносемья", "Киносвидание", "Amedia Premium", "VIP Premiere", "VIP Megahit", "Дом Кино", "TV1000 Action", "Кино 24/7 4K"],
+      },
+      {
+        dot: "dot-tnt",
+        hiClass: "ch-pill-tnt",
+        hiCount: 3,
+        label: "Федеральные и СНГ",
+        sub: "Общие каналы HD/4K",
+        items: ["Первый канал", "Россия 1", "НТВ", "ТНТ · СТС", "РЕН ТВ", "Пятый канал", "ТВ-3 · Пятница", "Мир HD", "2+2 · Интер", "Qazaqstan HD"],
+      },
+      {
+        dot: "dot-kids",
+        hiClass: "ch-pill-kids",
+        hiCount: 3,
+        label: "Новости, Док. и Детям",
+        sub: "100% семейный",
+        items: ["Россия 24", "РБК ТВ", "Euronews", "National Geographic", "Discovery Channel", "Моя Планета", "History", "Карусель", "Мульт", "Disney / Ani"],
+      },
+    ],
+  },
+  zh: {
+    flags: ["cn", "hk"],
+    editionPill: "中国 · 港澳台 · 亚洲版",
+    coverCta: "频道与价格 p.2 →",
+    topSec: "套餐与频道示例",
+    kicker: "包含频道示例",
+    title: "中文、港澳台与亚洲精选频道",
+    vodLabel: "VOD 4K/8K",
+    vodMore: "80,000+ 片源",
+    footNote: "仅为部分示例 · <strong>另支持 20+ 国家/地区</strong>：英美、欧洲、日韩、澳洲… 或 <strong>全球全包套餐</strong>。",
+    categories: [
+      {
+        dot: "dot-sport",
+        hiClass: "ch-pill-hi",
+        hiCount: 4,
+        label: "体育直播与 PPV",
+        sub: "英超 · 欧冠 · NBA · F1",
+        items: ["CCTV-5 体育", "CCTV-5+ 赛事", "爱奇艺体育", "咪咕体育", "Now Sports", "纬来体育", "广东体育", "五星体育", "ESPN / NBA TV", "F1 / UFC 直播"],
+      },
+      {
+        dot: "dot-cine",
+        hiClass: "ch-pill-cine",
+        hiCount: 3,
+        label: "电影与剧集频道",
+        sub: "院线大片 24/7",
+        items: ["CCTV-6 电影", "CCTV-8 电视剧", "CHC 家庭影院", "HBO Asia", "Now 爆谷台", "卫视电影台", "天映频道", "AMC 电影台", "Fox Movies", "4K 影院 24/7"],
+      },
+      {
+        dot: "dot-tnt",
+        hiClass: "ch-pill-tnt",
+        hiCount: 3,
+        label: "综合与港澳台频道",
+        sub: "高清 / 4K 流畅",
+        items: ["CCTV-1 综合", "湖南卫视", "浙江卫视", "东方卫视", "江苏卫视", "TVB 翡翠台", "TVB 明珠台", "凤凰中文/资讯", "ViuTV", "中天/民视"],
+      },
+      {
+        dot: "dot-kids",
+        hiClass: "ch-pill-kids",
+        hiCount: 3,
+        label: "新闻、纪录与少儿",
+        sub: "100% 家庭安全",
+        items: ["CCTV-13 新闻", "CCTV-4 中文国际", "CGTN", "CCTV-9 纪录", "国家地理频道", "探索频道 Discovery", "BBC Earth", "CCTV-14 少儿", "卡通频道", "迪士尼频道"],
+      },
+    ],
+  },
+  de: {
+    flags: ["de", "at", "ch"],
+    editionPill: "Deutschland · Österreich · Schweiz",
+    coverCta: "Sender & Preise S. 2 →",
+    topSec: "Tarife & Enthaltene Sender",
+    kicker: "BEISPIELE ENTHALTENER SENDER",
+    title: "DACH-Paket (DE · AT · CH)",
+    vodLabel: "VOD 4K/8K",
+    vodMore: "80.000+ Titel",
+    footNote: "Beispielauswahl · <strong>20+ weitere Länder verfügbar</strong>: UK, USA, Spanien, Italien, Türkei, Maghreb… oder <strong>Welt-Paket</strong>.",
+    categories: [
+      {
+        dot: "dot-sport",
+        hiClass: "ch-pill-hi",
+        hiCount: 4,
+        label: "Live-Sport & PPV",
+        sub: "Bundesliga · UCL · F1 · NBA",
+        items: ["Sky Sport Bundesliga", "Sky Sport Top Event", "DAZN 1 & 2 DE", "Sky Sport F1", "Eurosport 1 & 2", "Sport1 / Sportdigital", "ORF Sport+", "SRF Sport (CH)", "Magenta Sport", "UFC & Boxing PPV"],
+      },
+      {
+        dot: "dot-cine",
+        hiClass: "ch-pill-cine",
+        hiCount: 3,
+        label: "Kino & Sky Cinema",
+        sub: "Blockbuster & 24/7",
+        items: ["Sky Cinema Premiere", "Sky Cinema Action", "Sky Cinema Classics", "Sky Atlantic", "Warner TV Film", "13th Street", "SYFY · AXN", "Kinowelt TV", "TNT Film", "Kino 24/7 4K"],
+      },
+      {
+        dot: "dot-tnt",
+        hiClass: "ch-pill-tnt",
+        hiCount: 3,
+        label: "DE, AT & CH Free-TV",
+        sub: "Vollprogramme HD & 4K",
+        items: ["Das Erste (ARD)", "ZDF HD", "RTL · RTL Zwei", "ProSieben", "SAT.1 · Kabel Eins", "VOX · 3sat", "ARTE", "ORF 1 & 2 (AT)", "ServusTV (AT)", "SRF 1 & 2 (CH)"],
+      },
+      {
+        dot: "dot-kids",
+        hiClass: "ch-pill-kids",
+        hiCount: 3,
+        label: "News, Dokus & Kinder",
+        sub: "100 % Familienfreundlich",
+        items: ["n-tv · WELT", "Tagesschau24", "ZDFinfo", "National Geographic", "Discovery Channel", "History · Geo TV", "KiKA", "Super RTL", "Disney Channel", "Nickelodeon"],
+      },
+    ],
+  },
+  it: {
+    flags: ["it", "ch"],
+    editionPill: "Italia · Svizzera",
+    coverCta: "Canali e prezzi p. 2 →",
+    topSec: "Piani e Canali inclusi",
+    kicker: "ESEMPI DI CANALI INCLUSI",
+    title: "Pacchetto Italia & Svizzera",
+    vodLabel: "VOD 4K/8K",
+    vodMore: "+80.000 titoli",
+    footNote: "Esempi non esaustivi · <strong>+20 altri Paesi disponibili</strong>: UK, USA, Spagna, Francia, Germania… o <strong>Pack Mondo</strong>.",
+    categories: [
+      {
+        dot: "dot-sport",
+        hiClass: "ch-pill-hi",
+        hiCount: 4,
+        label: "Sport Live & PPV",
+        sub: "Serie A · UCL · F1 · MotoGP",
+        items: ["Sky Sport Uno", "Sky Sport Calcio", "DAZN 1 & 2 IT", "Sky Sport F1", "Sky Sport MotoGP", "Eurosport 1 & 2", "Sky Sport Tennis", "Sportitalia", "RSI Sport", "UFC & Boxing PPV"],
+      },
+      {
+        dot: "dot-cine",
+        hiClass: "ch-pill-cine",
+        hiCount: 3,
+        label: "Cinema & Sky",
+        sub: "Anteprime & 24/7",
+        items: ["Sky Cinema Uno", "Sky Cinema Action", "Sky Cinema Drama", "Sky Cinema Family", "Sky Atlantic", "Sky Serie", "Iris · Cine34", "Rai Movie", "Warner TV", "Cinema 24/7 4K"],
+      },
+      {
+        dot: "dot-tnt",
+        hiClass: "ch-pill-tnt",
+        hiCount: 3,
+        label: "Generalisti & Svizzera",
+        sub: "Canali TV HD & 4K",
+        items: ["Rai 1 · 2 · 3", "Canale 5", "Italia 1", "Rete 4", "La7 · TV8", "NOVE", "Sky Uno", "Real Time", "RSI LA 1 (CH)", "RSI LA 2 (CH)"],
+      },
+      {
+        dot: "dot-kids",
+        hiClass: "ch-pill-kids",
+        hiCount: 3,
+        label: "News, Doc & Bambini",
+        sub: "100% Per la Famiglia",
+        items: ["Sky TG24", "Rai News 24", "TgCom24", "National Geographic", "Discovery Channel", "Focus · History", "Rai Yoyo · Gulp", "Boing · K2", "Cartoon Network", "Disney / Nick"],
+      },
+    ],
+  },
+  nl: {
+    flags: ["nl", "be"],
+    editionPill: "Nederland · België · Benelux",
+    coverCta: "Zenders & prijzen p. 2 →",
+    topSec: "Pakketten & Zenders",
+    kicker: "VOORBEELDEN VAN INBEGREPEN ZENDERS",
+    title: "Pakket Nederland & België (Benelux)",
+    vodLabel: "VOD 4K/8K",
+    vodMore: "80.000+ titels",
+    footNote: "Voorbeeldselectie · <strong>20+ andere landen beschikbaar</strong>: UK, USA, Duitsland, Frankrijk, Turkije… of <strong>Wereldpakket</strong>.",
+    categories: [
+      {
+        dot: "dot-sport",
+        hiClass: "ch-pill-hi",
+        hiCount: 4,
+        label: "Live Sport & PPV",
+        sub: "Eredivisie · F1 · UCL · Darts",
+        items: ["Ziggo Sport 1-6", "ESPN 1-4 NL", "Viaplay Sports", "Eurosport 1 & 2", "DAZN Pro League (BE)", "Play Sports (BE)", "Sporza (BE)", "F1 TV Pro", "NBA & UFC PPV", "Premier League 4K"],
+      },
+      {
+        dot: "dot-cine",
+        hiClass: "ch-pill-cine",
+        hiCount: 3,
+        label: "Film & Series",
+        sub: "Bioscoophits & 24/7",
+        items: ["Film1 Premiere", "Film1 Action", "Film1 Drama", "Star Channel", "Paramount Network", "Comedy Central", "HBO / Sky Cinema", "RTL Crime", "FilmBox", "Cinema 24/7 4K"],
+      },
+      {
+        dot: "dot-tnt",
+        hiClass: "ch-pill-tnt",
+        hiCount: 3,
+        label: "NL & Vlaamse Zenders",
+        sub: "Algemeen HD & 4K",
+        items: ["NPO 1 · 2 · 3", "RTL 4 · 5 · 7 · 8", "SBS6 · Veronica", "NET5", "VRT 1 (BE)", "Canvas (BE)", "VTM 1-4 (BE)", "Play4 · Play5 (BE)", "RTBF La Une (BE)", "RTL-TVI (BE)"],
+      },
+      {
+        dot: "dot-kids",
+        hiClass: "ch-pill-kids",
+        hiCount: 3,
+        label: "Nieuws, Docu & Kids",
+        sub: "100% Gezinsvriendelijk",
+        items: ["NOS Journaal", "RTL Z · NPO Politiek", "National Geographic", "Discovery Channel", "History", "TLC · Animal Planet", "Ketnet (BE)", "Nickelodeon", "Disney Channel", "Cartoon Network"],
+      },
+    ],
+  },
+  pl: {
+    flags: ["pl"],
+    editionPill: "Polska · Europa",
+    coverCta: "Kanały i ceny str. 2 →",
+    topSec: "Pakiety i Przykładowe Kanały",
+    kicker: "PRZYKŁADY DOSTĘPNYCH KANAŁÓW",
+    title: "Pakiet Polska & Europa",
+    vodLabel: "VOD 4K/8K",
+    vodMore: "80 000+ tytułów",
+    footNote: "Przykładowa lista · <strong>20+ innych krajów na życzenie</strong>: UK, USA, Niemcy, Hiszpania, Włochy… lub <strong>Pakiet Świat</strong>.",
+    categories: [
+      {
+        dot: "dot-sport",
+        hiClass: "ch-pill-hi",
+        hiCount: 4,
+        label: "Sport na żywo i PPV",
+        sub: "Ekstraklasa · UCL · F1 · UFC",
+        items: ["Canal+ Sport 1-5", "Eleven Sports 1-4", "Polsat Sport 1-3", "Eurosport 1 & 2", "TVP Sport", "Canal+ Extra (UCL)", "Polsat Sport Fight", "Motowizja", "Extreme Sports", "KSW / UFC PPV"],
+      },
+      {
+        dot: "dot-cine",
+        hiClass: "ch-pill-cine",
+        hiCount: 3,
+        label: "Kino i Seriale",
+        sub: "Premiery i 24/7",
+        items: ["Canal+ Film", "Canal+ Premium", "HBO 1-3", "Cinemax 1 & 2", "FilmBox Premium", "AXN · FOX", "Warner TV", "Kino Polska", "Paramount Network", "Kino 24/7 4K"],
+      },
+      {
+        dot: "dot-tnt",
+        hiClass: "ch-pill-tnt",
+        hiCount: 3,
+        label: "Kanały Ogólne PL",
+        sub: "Polska TV HD & 4K",
+        items: ["TVP 1 & 2", "Polsat", "TVN · TVN7", "TV4 · TV6", "Puls · Puls 2", "TTV", "TVP Seriale", "Super Polsat", "Polsat 2", "Zoom TV"],
+      },
+      {
+        dot: "dot-kids",
+        hiClass: "ch-pill-kids",
+        hiCount: 3,
+        label: "News, Dokument i Dzieci",
+        sub: "100% Rodzinny",
+        items: ["TVN24", "Polsat News", "TVP Info", "National Geographic", "Discovery Channel", "Planete+", "History", "TVP ABC", "Disney Channel", "Cartoon Network"],
+      },
+    ],
+  },
+  tr: {
+    flags: ["tr"],
+    editionPill: "Türkiye · Avrupa · Dünya",
+    coverCta: "Kanallar ve fiyatlar s. 2 →",
+    topSec: "Paketler ve Dahil Kanallar",
+    kicker: "DAHİL KANALLARDAN ÖRNEKLER",
+    title: "Türkiye & Avrupa Paketi",
+    vodLabel: "VOD 4K/8K",
+    vodMore: "80.000+ içerik",
+    footNote: "Örnek listedir · <strong>20+ ülke daha mevcut</strong>: İngiltere, ABD, Almanya, Fransa, İtalya… veya <strong>Dünya Paketi</strong>.",
+    categories: [
+      {
+        dot: "dot-sport",
+        hiClass: "ch-pill-hi",
+        hiCount: 4,
+        label: "Canlı Spor & PPV",
+        sub: "Süper Lig · UCL · F1 · NBA",
+        items: ["beIN Sports 1-5 TR", "beIN Sports 4K", "Exxen Spor", "S Sport 1 & 2", "Tabii Spor", "TRT Spor & Yıldız", "Tivibu Spor", "A Spor", "Eurosport 1 & 2", "UFC / NBA PPV"],
+      },
+      {
+        dot: "dot-cine",
+        hiClass: "ch-pill-cine",
+        hiCount: 3,
+        label: "Sinema & Dizi",
+        sub: "Yeni Filmler & 24/7",
+        items: ["beIN Movies Premiere", "beIN Movies Stars", "beIN Series", "SinemaTV", "FX · FOX Crime", "Dizi Smart", "Filbox Sinema", "MUBI / Box Office", "Warner TV", "Sinema 24/7 4K"],
+      },
+      {
+        dot: "dot-tnt",
+        hiClass: "ch-pill-tnt",
+        hiCount: 3,
+        label: "Ulusal Kanallar TR",
+        sub: "Genel Yayın HD & 4K",
+        items: ["TRT 1", "ATV", "Show TV", "Star TV", "Kanal D", "NOW / FOX TR", "TV8 · TV8.5", "Kanal 7", "Beyaz TV", "Teve2"],
+      },
+      {
+        dot: "dot-kids",
+        hiClass: "ch-pill-kids",
+        hiCount: 3,
+        label: "Haber, Belgesel & Çocuk",
+        sub: "%100 Aile Dostu",
+        items: ["CNN Türk · NTV", "HaberTürk · A Haber", "TRT Haber", "National Geographic", "Discovery Channel", "TRT Belgesel", "History", "TRT Çocuk", "Disney / Cartoon", "Minika GO"],
+      },
     ],
   },
 };
