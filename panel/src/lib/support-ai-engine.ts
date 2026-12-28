@@ -393,8 +393,6 @@ export async function runSupportAi(params: {
           if (devRow) {
             const d = devRow as unknown as DeviceRow;
             const eff = computeEffectiveLicense(d, new Date());
-            const hasActiveLicense =
-              eff.status === "active_1y" || eff.status === "active_lifetime";
             const hasFreeOfferClaimed = hasDeviceClaimedFreeOffer({ note: d.note });
             const canClaimFreeMonth = canDeviceClaimFreeYear({
               platform: d.platform,
@@ -404,16 +402,12 @@ export async function runSupportAi(params: {
               note: d.note,
             });
             if (!deviceCountryBlocked) {
-              if (hasActiveLicense || hasFreeOfferClaimed) {
-                vipShopUnlocked = true;
-              } else {
-                vipLicenseRequired = true;
-              }
+              vipShopUnlocked = true;
             }
             const lines = [
               `Platform: ${d.platform || "unknown"}${d.app_version ? ` v${d.app_version}` : ""}`,
               `App license status: ${eff.status}${eff.daysRemaining !== null ? ` (${eff.daysRemaining} day(s) remaining)` : ""}`,
-              `Free +1-month app extension: ${hasFreeOfferClaimed ? "claimed (VIP Pass catalog unlocked)" : canClaimFreeMonth ? "available to claim in 1 click on Home tab" : "not available"}`,
+              `Free +1-month app extension: ${hasFreeOfferClaimed ? "claimed" : canClaimFreeMonth ? "available to claim in 1 click on Home tab" : "not available"}`,
             ];
             if (!deviceCountryBlocked) {
               const macNorm = d.mac_address ? String(d.mac_address).trim().toUpperCase() : "";
@@ -500,7 +494,7 @@ export async function runSupportAi(params: {
               ...lines.map((l) => `- ${l}`),
             ].join("\n");
           } else if (!deviceCountryBlocked) {
-            vipLicenseRequired = true;
+            vipShopUnlocked = true;
           }
         } else {
           vipLicenseRequired = true;
