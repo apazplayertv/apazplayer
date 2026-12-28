@@ -432,7 +432,7 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
 
   // Interactive multilingual Catalogue modal
   const [catalogueOpen, setCatalogueOpen] = useState(false);
-  const [cataloguePackCode, setCataloguePackCode] = useState<PortalMultiPackCode>("b2c_vip_1m");
+  const [cataloguePackCode, setCataloguePackCode] = useState<PortalMultiPackCode>("b2c_pro_20");
 
   function addToCart(entry: Omit<CartEntry, "quantity">) {
     setCartError(null);
@@ -527,7 +527,7 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
     }
   }
 
-  function handleOpenCatalogue(packCode: PortalMultiPackCode = "b2c_vip_1m", source?: string) {
+  function handleOpenCatalogue(packCode: PortalMultiPackCode = "b2c_pro_20", source?: string) {
     setCataloguePackCode(packCode);
     setCatalogueOpen(true);
     trackVipEvent({
@@ -1290,7 +1290,7 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
             <div id="vip-messages-catalogue" className="mt-5 scroll-mt-8">
               <VipCatalogueSpotlightTeaser
                 lang={lang}
-                onOpen={() => handleOpenCatalogue("b2c_vip_1m", "spotlight_teaser")}
+                onOpen={() => handleOpenCatalogue("b2c_pro_20", "spotlight_teaser")}
               />
             </div>
           )}

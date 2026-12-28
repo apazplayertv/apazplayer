@@ -7175,7 +7175,7 @@ export function MemberHomeTab({
         <div className="order-6">
           <VipCatalogueSpotlightTeaser
             lang={lang}
-            onOpen={() => onOpenCatalogue("b2c_vip_1m", "home_spotlight_teaser")}
+            onOpen={() => onOpenCatalogue("b2c_pro_20", "home_spotlight_teaser")}
           />
         </div>
       )}
