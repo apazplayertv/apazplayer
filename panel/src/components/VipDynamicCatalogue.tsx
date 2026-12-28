@@ -4,9 +4,9 @@ import React, { useMemo } from "react";
 import { Check, ChevronRight, Globe2, ShieldCheck, Sparkles, Tv } from "lucide-react";
 import type { PanelLang } from "@/lib/i18n";
 import {
-  formatLocalApproxPrice,
+  formatCatalogueLocalPrice,
   LOCAL_CURRENCY_NOTE,
-  resolveLocalCurrency,
+  resolveCatalogueCurrency,
 } from "@/lib/local-currency";
 import {
   PORTAL_MULTI_PACKS,
@@ -750,8 +750,8 @@ export function VipDynamicCatalogue({
   const c = COPY[lang] || COPY.en;
   const isRtl = lang === "ar";
 
-  // Effective country code for currency display (if user picked an explicit cc:XX via expat switcher, keep visitor's real billing currency unless none)
-  const localInfo = useMemo(() => resolveLocalCurrency(countryCode), [countryCode]);
+  // Effective country/language currency display (visitor country first, then language default like zh->CNY, ja->JPY, ar->SAR)
+  const localInfo = useMemo(() => resolveCatalogueCurrency(countryCode, lang), [countryCode, lang]);
   const catalogue = useMemo(
     () => resolveCountryCatalogue({ countryCode, bouquetIdOverride: bouquetOverride, lang }),
     [countryCode, bouquetOverride, lang]
@@ -764,8 +764,8 @@ export function VipDynamicCatalogue({
   const p12 = getEffectivePackPrice("b2c_pro_20");
 
   const displayPrimary = (cents: number): string => {
-    const local = formatLocalApproxPrice(cents, countryCode, lang);
-    return local ? local.replace(/^≈\s*/, "") : fmtEur(cents, lang);
+    const local = formatCatalogueLocalPrice(cents, countryCode, lang);
+    return local || fmtEur(cents, lang);
   };
   const displaySecondary = (cents: number): string | null => {
     if (!localInfo) return null;

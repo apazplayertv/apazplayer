@@ -281,6 +281,22 @@ const LOCALE_BY_LANG: Record<PanelLang, string> = {
 };
 
 /**
+ * Default representative country code for non-EUR catalogue languages.
+ * Used when a visitor's IP country is missing or in the Eurozone while viewing
+ * a non-EUR language catalogue (so a Chinese catalogue always shows CNY, Japanese
+ * shows JPY, Arabic shows SAR, etc.).
+ */
+const LANG_DEFAULT_COUNTRY: Partial<Record<PanelLang, string>> = {
+  zh: "CN",
+  ja: "JP",
+  ar: "SA",
+  ru: "RU",
+  pl: "PL",
+  tr: "TR",
+  en: "GB",
+};
+
+/**
  * Resolves the indicative local currency for a 2-letter ISO country code.
  * Returns null for Eurozone or unknown countries (so EUR stays the clean primary price).
  */
@@ -299,7 +315,20 @@ export function resolveLocalCurrency(countryCode: string | null | undefined): Lo
 }
 
 /**
- * Formats an EUR cent amount into an approximate local currency display string (e.g. "~$98.09" or "~972 MAD").
+ * Resolves the effective currency for catalogue display:
+ * 1. Visitor's real non-EUR country currency (e.g. MA -> MAD, AE -> AED, GB -> GBP, CN -> CNY, JP -> JPY, SA -> SAR)
+ * 2. Fallback to the catalogue language's default currency (zh -> CNY, ja -> JPY, ar -> SAR, ru -> RUB, pl -> PLN, tr -> TRY, en -> USD)
+ * 3. Returns null only for Eurozone languages when visitor is in Eurozone / unknown (EUR primary).
+ */
+export function resolveCatalogueCurrency(
+  countryCode: string | null | undefined,
+  lang: PanelLang
+): LocalCurrencyInfo | null {
+  return resolveLocalCurrency(countryCode) || resolveLocalCurrency(LANG_DEFAULT_COUNTRY[lang] || null);
+}
+
+/**
+ * Formats an EUR cent amount into an approximate local currency display string (e.g. "≈ $98.09" or "≈ 972 MAD").
  * Returns null if the country uses EUR or is unknown.
  */
 export function formatLocalApproxPrice(
@@ -309,18 +338,39 @@ export function formatLocalApproxPrice(
 ): string | null {
   const info = resolveLocalCurrency(countryCode);
   if (!info) return null;
+  return `≈ ${formatWithCurrencyInfo(eurCents, info, lang)}`;
+}
+
+/**
+ * Formats an EUR cent amount directly in the catalogue's resolved local currency (no "≈ " prefix).
+ * Falls back to null when EUR should remain the primary price.
+ */
+export function formatCatalogueLocalPrice(
+  eurCents: number,
+  countryCode: string | null | undefined,
+  lang: PanelLang
+): string | null {
+  const info = resolveCatalogueCurrency(countryCode, lang);
+  if (!info) return null;
+  return formatWithCurrencyInfo(eurCents, info, lang);
+}
+
+function formatWithCurrencyInfo(
+  eurCents: number,
+  info: LocalCurrencyInfo,
+  lang: PanelLang
+): string {
   const raw = (eurCents / 100) * info.rateFromEur;
   const value = info.decimals === 0 ? Math.round(raw) : Math.round(raw * 100) / 100;
   try {
-    const formatted = new Intl.NumberFormat(LOCALE_BY_LANG[lang] || "en-US", {
+    return new Intl.NumberFormat(LOCALE_BY_LANG[lang] || "en-US", {
       style: "currency",
       currency: info.currency,
       minimumFractionDigits: info.decimals,
       maximumFractionDigits: info.decimals,
     }).format(value);
-    return `≈ ${formatted}`;
   } catch {
-    return `≈ ${value} ${info.currency}`;
+    return `${value} ${info.currency}`;
   }
 }
 

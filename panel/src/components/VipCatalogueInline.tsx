@@ -13,8 +13,8 @@ import {
 } from "lucide-react";
 import type { PanelLang } from "@/lib/i18n";
 import {
-  formatLocalApproxPrice,
-  resolveLocalCurrency,
+  formatCatalogueLocalPrice,
+  resolveCatalogueCurrency,
 } from "@/lib/local-currency";
 import {
   getLocalizedPortalMultiPack,
@@ -336,11 +336,13 @@ export function VipCatalogueInline({
   const localizedPacks = PORTAL_MULTI_PACKS.map((p) => getLocalizedPortalMultiPack(p, lang));
   const selectedPack =
     localizedPacks.find((p) => p.code === selectedCode) || localizedPacks[1] || localizedPacks[0];
-  const selectedPriceStr = formatPriceEur(selectedPack.priceCents, lang);
+  const localCurrency = resolveCatalogueCurrency(countryCode, lang);
+  const displayPrice = (cents: number) =>
+    formatCatalogueLocalPrice(cents, countryCode, lang) || formatPriceEur(cents, lang);
+  const selectedPriceStr = displayPrice(selectedPack.priceCents);
   const selectedInCart = cartItems.some((i) => i.code === selectedPack.code);
-  const localCurrency = resolveLocalCurrency(countryCode);
   const localApprox = localCurrency
-    ? formatLocalApproxPrice(selectedPack.priceCents, countryCode, lang)
+    ? `≈ ${formatPriceEur(selectedPack.priceCents, lang)}`
     : null;
 
   const activePageMeta =
@@ -471,7 +473,7 @@ export function VipCatalogueInline({
               >
                 <span className="text-xs font-semibold">{t.shortMonths[pack.code]}</span>
                 <span className="mt-0.5 text-sm font-bold text-white">
-                  {formatPriceEur(pack.priceCents, lang)}
+                  {displayPrice(pack.priceCents)}
                 </span>
               </button>
             );

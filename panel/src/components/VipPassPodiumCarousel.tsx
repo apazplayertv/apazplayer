@@ -389,14 +389,16 @@ export function VipPassPodiumCarousel({
                 : "bg-gradient-to-r from-[#f8fafc] via-[#d7e8f7] to-[#7dede5]"
             }`}
           >
-            {priceStr}
+            {localPrice(activePack.priceCents) || priceStr}
           </span>
           {activePack.compareAtCents > activePack.priceCents && (
-            <span className="text-sm font-medium text-[#64748b] line-through">{compareStr}</span>
+            <span className="text-sm font-medium text-[#64748b] line-through">
+              {localPrice(activePack.compareAtCents) || compareStr}
+            </span>
           )}
           {localPrice(activePack.priceCents) && (
             <span className="rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
-              {localPrice(activePack.priceCents)}
+              ≈ {priceStr}
             </span>
           )}
         </div>

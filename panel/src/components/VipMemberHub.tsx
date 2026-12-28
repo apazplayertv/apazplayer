@@ -80,9 +80,9 @@ import { isChristmasSeason } from "@/components/VipChristmasSnow";
 import type { ExternalVoucherState } from "@/lib/vip-external-voucher";
 import { VipAvatarBadge, VipBoutiqueGate } from "@/components/VipBoutiqueGate";
 import {
-  formatLocalApproxPrice,
+  formatCatalogueLocalPrice,
   LOCAL_CURRENCY_NOTE,
-  resolveLocalCurrency,
+  resolveCatalogueCurrency,
 } from "@/lib/local-currency";
 import {
   DraftFilesStrip,
@@ -5579,13 +5579,13 @@ export function MemberHomeTab({
 
   const isShopStage = Boolean(dev && (boutiqueUnlocked || me?.bonus?.claim));
   const effectiveCountry = me?.visitor_country || dev?.country_code || null;
-  const localCurrency = resolveLocalCurrency(effectiveCountry);
-  const localPrice = (cents: number) =>
-    formatLocalApproxPrice(cents, effectiveCountry, lang);
+  const localCurrency = resolveCatalogueCurrency(effectiveCountry, lang);
   const fmtEur = (cents: number) =>
     (lang === "en" || lang === "ja" || lang === "zh"
       ? (cents / 100).toFixed(2)
       : (cents / 100).toFixed(2).replace(".", ",")) + " €";
+  const localPrice = (cents: number) =>
+    formatCatalogueLocalPrice(cents, effectiveCountry, lang);
 
   useEffect(() => {
     if (me) {
@@ -6703,16 +6703,16 @@ export function MemberHomeTab({
                           pack.highlighted ? "text-amber-100" : "text-white"
                         }`}
                       >
-                        {priceStr}
+                        {localPrice(pack.priceCents) || priceStr}
                       </span>
                       {pack.compareAtCents > pack.priceCents && (
                         <span className="text-xs font-normal text-white/35 line-through">
-                          {compareStr}
+                          {localPrice(pack.compareAtCents) || compareStr}
                         </span>
                       )}
                       {localPrice(pack.priceCents) && (
                         <span className="rounded-full border border-white/12 bg-white/[0.05] px-2 py-0.5 text-[10.5px] font-medium text-white/75">
-                          {localPrice(pack.priceCents)}
+                          ≈ {priceStr}
                         </span>
                       )}
                     </div>
