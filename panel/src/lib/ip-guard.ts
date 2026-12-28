@@ -900,8 +900,8 @@ export async function enforceIpGuard(
 
 /**
  * Checks whether the VIP Pass catalogue should be hidden/blocked for high-risk
- * non-consumer networks (datacenter/hosting, crawler, proxy, Tor, bogon, government)
- * without blocking legitimate consumer VPNs, logins, or app handshakes.
+ * non-consumer networks (datacenter/hosting, VPN, proxy, Tor, bogon, abuser, crawler, government)
+ * without blocking logins or app handshakes.
  * Always fails open if ipapi.is is unavailable.
  */
 export async function isVipCatalogNetworkBlocked(params: {
@@ -943,7 +943,8 @@ export async function isVipCatalogNetworkBlocked(params: {
       block_datacenter: true,
       block_proxy: true,
       block_tor: true,
-      block_vpn: false,
+      block_vpn: true,
+      block_abuser: true,
       block_crawler: true,
       block_government: true,
       block_business: false,

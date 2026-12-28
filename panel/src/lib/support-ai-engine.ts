@@ -10,6 +10,7 @@ import { resolveVipPassMaps } from "@/lib/vip-pass";
 import { canDeviceClaimFreeYear, hasDeviceClaimedFreeOffer } from "@/lib/free-offer";
 import { buildVipPassFacts, HOME_TAB_LABEL, VIP_PASS_SECTION_LABEL } from "@/lib/vip-pass-facts";
 import { buildSecureVipAiMemory } from "@/lib/vip-ai-secure-memory";
+import { isVipCatalogNetworkBlocked } from "@/lib/ip-guard";
 import { isVipRegionBlocked } from "@/lib/vip-region";
 import { formatSupportPresenceForAi } from "@/lib/support-hours";
 import { getSupportPresenceConfig } from "@/lib/support-presence";
@@ -330,12 +331,20 @@ export async function runSupportAi(params: {
   const isVipAuthenticated = Boolean(vipSession);
 
   const vipVisibility = await getVipPassesVisibilityState();
-  const vipRegionBlocked = isVipRegionBlocked({
+  const vipGeoBlocked = isVipRegionBlocked({
     request,
     sessionCode: vipSession?.code,
     macAddress: vipSession?.macAddress,
     blockedCountries: vipVisibility.blocked_countries,
   });
+  const catalogNetworkBlock = vipGeoBlocked
+    ? { blocked: false, reason: null }
+    : await isVipCatalogNetworkBlocked({
+        request,
+        sessionCode: vipSession?.code,
+        source: "support_ai",
+      });
+  const vipRegionBlocked = vipGeoBlocked || catalogNetworkBlock.blocked;
 
   // Server-side verification: AI may ONLY give VIP Pass 3/6/12m details inside VIP messaging
   // for authenticated members in allowed regions WITH an active 1-Year/Lifetime license
