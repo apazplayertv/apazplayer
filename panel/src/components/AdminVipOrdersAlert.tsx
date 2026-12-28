@@ -45,6 +45,8 @@ export interface AdminVipOrder {
   country_code?: string | null;
   city?: string | null;
   panel_bouquet: string | null;
+  preferred_bouquet_label?: string | null;
+  detected_country?: string | null;
   plan_id: string | null;
   plan_label: string | null;
   include_adult: boolean;
@@ -1053,6 +1055,23 @@ export function AdminVipOrdersAlert({
                     {o.panel_bouquet && (
                       <span className="rounded-md border border-white/15 bg-white/8 px-2 py-0.5 text-xs font-extrabold text-white">
                         {o.panel_bouquet}
+                      </span>
+                    )}
+
+                    {o.preferred_bouquet_label && (
+                      <span
+                        title={
+                          o.detected_country
+                            ? `Bouquet choisi par le membre (IP détectée : ${o.detected_country})`
+                            : "Bouquet choisi par le membre dans le catalogue"
+                        }
+                        className="inline-flex items-center gap-1 rounded-md border border-cyan-300/45 bg-cyan-400/15 px-2 py-0.5 text-xs font-extrabold text-cyan-100"
+                      >
+                        <Tv className="h-3 w-3 text-[#7dede5]" />
+                        <span>
+                          Bouquet choisi : {o.preferred_bouquet_label}
+                          {o.detected_country ? ` (IP:${o.detected_country})` : ""}
+                        </span>
                       </span>
                     )}
 

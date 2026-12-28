@@ -889,6 +889,8 @@ export async function GET(request: Request) {
     string,
     {
       panel_bouquet: string | null;
+      preferred_bouquet_label: string | null;
+      detected_country: string | null;
       plan_id: string | null;
       plan_label: string | null;
       include_adult: boolean;
@@ -912,6 +914,8 @@ export async function GET(request: Request) {
     if (!code) continue;
     const cur = vipOrderMetaByCode.get(code) || {
       panel_bouquet: null,
+      preferred_bouquet_label: null,
+      detected_country: null,
       plan_id: null,
       plan_label: null,
       include_adult: false,
@@ -963,6 +967,12 @@ export async function GET(request: Request) {
     } else if (row.action === "boutique.order_paid") {
       cur.stripe_paid = true;
       cur.stripe_paid_at = row.created_at;
+      if (typeof meta.preferred_bouquet_label === "string" && meta.preferred_bouquet_label.trim()) {
+        cur.preferred_bouquet_label = meta.preferred_bouquet_label.trim();
+      }
+      if (typeof meta.detected_country === "string" && meta.detected_country.trim()) {
+        cur.detected_country = meta.detected_country.trim().toUpperCase();
+      }
       cur.order_kind = "boutique";
       if (typeof meta.payment_id === "string") cur.payment_id = meta.payment_id;
       if (typeof meta.plan_label === "string") cur.plan_label = meta.plan_label;
@@ -1014,6 +1024,8 @@ export async function GET(request: Request) {
       country_code: matchedDev?.country_code || null,
       city: matchedDev?.city || null,
       panel_bouquet: meta?.panel_bouquet || null,
+      preferred_bouquet_label: meta?.preferred_bouquet_label || null,
+      detected_country: meta?.detected_country || null,
       plan_id: meta?.plan_id || null,
       plan_label: meta?.plan_label || null,
       include_adult: Boolean(meta?.include_adult),
