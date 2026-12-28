@@ -28,6 +28,7 @@ import {
   type PortalMultiPackCode,
 } from "@/lib/portal-packs";
 import type { CartEntry } from "@/components/PortalCartDrawer";
+import { VipDynamicCatalogue } from "@/components/VipDynamicCatalogue";
 import { trackVipEvent } from "@/lib/vip-analytics";
 
 interface PageMeta {
@@ -529,6 +530,7 @@ export function VipCatalogueModal({
   const [retryTick, setRetryTick] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [zoomPage, setZoomPage] = useState<number | null>(null);
+  const [bouquetOverride, setBouquetOverride] = useState<string | null>(null);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const pageRefs = useRef<Map<number, HTMLDivElement>>(new Map());
@@ -749,39 +751,31 @@ export function VipCatalogueModal({
             {!loading &&
               !error &&
               manifest &&
-              manifest.pages.map((p) => (
+              ([1, 2] as const).map((pageNum) => (
                 <div
-                  key={`${manifest.lang}-${p.page}`}
-                  data-page={p.page}
+                  key={`dyn-${lang}-${countryCode || "auto"}-${bouquetOverride || "auto"}-${pageNum}`}
+                  data-page={pageNum}
                   ref={(el) => {
-                    if (el) pageRefs.current.set(p.page, el);
-                    else pageRefs.current.delete(p.page);
+                    if (el) pageRefs.current.set(pageNum, el);
+                    else pageRefs.current.delete(pageNum);
                   }}
-                  className="group relative overflow-hidden border-y border-white/[0.08] bg-[#070d1b] shadow-[0_20px_60px_rgba(0,0,0,0.55)] sm:rounded-3xl sm:border"
-                  style={{ aspectRatio: `${p.width} / ${p.height}` }}
+                  className="mx-2 sm:mx-0"
                 >
-                  <img
-                    src={`/api/vip/catalogue?lang=${encodeURIComponent(manifest.lang)}&page=${p.page}&v=${p.bytes}`}
-                    alt={`${t.headerTitle} — ${t.pageOf(p.page, manifest.pageCount)}`}
-                    loading={p.page <= 2 ? "eager" : "lazy"}
-                    decoding="async"
-                    draggable={false}
-                    onContextMenu={(e) => e.preventDefault()}
-                    onClick={() => setZoomPage(p.page)}
-                    style={{ WebkitTouchCallout: "none" }}
-                    className="h-full w-full select-none cursor-zoom-in object-contain"
+                  <VipDynamicCatalogue
+                    lang={lang}
+                    countryCode={countryCode}
+                    page={pageNum}
+                    bouquetOverride={bouquetOverride}
+                    onBouquetOverrideChange={setBouquetOverride}
+                    onGoToPage={(target) => {
+                      const el = pageRefs.current.get(target);
+                      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    onSelectPack={(code) => {
+                      setSelectedCode(code);
+                      onOrderPack(code);
+                    }}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setZoomPage(p.page)}
-                    className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/65 px-2.5 py-1 text-[10.5px] font-medium text-white/90 opacity-85 backdrop-blur-md transition hover:bg-black/85 sm:opacity-0 sm:group-hover:opacity-100"
-                  >
-                    <ZoomIn className="h-3 w-3 text-[#7dede5]" />
-                    <span className="hidden sm:inline">{t.tapToZoom}</span>
-                    <span>
-                      {p.page}/{manifest.pageCount}
-                    </span>
-                  </button>
                 </div>
               ))}
 

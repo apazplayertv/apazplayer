@@ -11,27 +11,29 @@ export interface LocalCurrencyInfo {
  * Stripe checkout always charges in EUR; these help non-Eurozone members immediately understand the cost.
  */
 const CURRENCY_RATES: Record<string, { rate: number; decimals: number }> = {
+  // Major / Americas
   USD: { rate: 1.09, decimals: 2 },
   CAD: { rate: 1.49, decimals: 2 },
-  GBP: { rate: 0.84, decimals: 2 },
-  CHF: { rate: 0.94, decimals: 2 },
-  MAD: { rate: 10.8, decimals: 0 }, // Moroccan Dirham
-  DZD: { rate: 146, decimals: 0 }, // Algerian Dinar
-  TND: { rate: 3.38, decimals: 0 }, // Tunisian Dinar
-  EGP: { rate: 53, decimals: 0 }, // Egyptian Pound
-  AED: { rate: 4.0, decimals: 0 }, // UAE Dirham
-  SAR: { rate: 4.09, decimals: 0 }, // Saudi Riyal
-  QAR: { rate: 3.97, decimals: 0 }, // Qatari Riyal
-  KWD: { rate: 0.33, decimals: 2 }, // Kuwaiti Dinar
-  INR: { rate: 91, decimals: 0 }, // Indian Rupee
-  PKR: { rate: 303, decimals: 0 }, // Pakistani Rupee
-  BRL: { rate: 6.1, decimals: 2 }, // Brazilian Real
   MXN: { rate: 21.5, decimals: 0 }, // Mexican Peso
+  BRL: { rate: 6.1, decimals: 2 }, // Brazilian Real
   ARS: { rate: 1090, decimals: 0 }, // Argentine Peso
   CLP: { rate: 1040, decimals: 0 }, // Chilean Peso
   COP: { rate: 4650, decimals: 0 }, // Colombian Peso
   PEN: { rate: 4.08, decimals: 2 }, // Peruvian Sol
-  TRY: { rate: 37.5, decimals: 0 }, // Turkish Lira
+  UYU: { rate: 46.5, decimals: 0 }, // Uruguayan Peso
+  BOB: { rate: 7.55, decimals: 2 }, // Bolivian Boliviano
+  PYG: { rate: 8450, decimals: 0 }, // Paraguayan Guarani
+  CRC: { rate: 555, decimals: 0 }, // Costa Rican Colon
+  DOP: { rate: 66, decimals: 0 }, // Dominican Peso
+  GTQ: { rate: 8.4, decimals: 2 }, // Guatemalan Quetzal
+  HNL: { rate: 27.6, decimals: 2 }, // Honduran Lempira
+  NIO: { rate: 40, decimals: 0 }, // Nicaraguan Cordoba
+  JMD: { rate: 171, decimals: 0 }, // Jamaican Dollar
+  TTD: { rate: 7.4, decimals: 2 }, // Trinidad & Tobago Dollar
+
+  // Non-Euro Europe & CIS
+  GBP: { rate: 0.84, decimals: 2 },
+  CHF: { rate: 0.94, decimals: 2 },
   PLN: { rate: 4.28, decimals: 2 }, // Polish Zloty
   SEK: { rate: 11.4, decimals: 0 }, // Swedish Krona
   NOK: { rate: 11.8, decimals: 0 }, // Norwegian Krone
@@ -39,72 +41,121 @@ const CURRENCY_RATES: Record<string, { rate: number; decimals: number }> = {
   CZK: { rate: 25.2, decimals: 0 }, // Czech Koruna
   RON: { rate: 4.97, decimals: 0 }, // Romanian Leu
   HUF: { rate: 405, decimals: 0 }, // Hungarian Forint
+  BGN: { rate: 1.96, decimals: 2 }, // Bulgarian Lev
+  RSD: { rate: 117, decimals: 0 }, // Serbian Dinar
+  BAM: { rate: 1.96, decimals: 2 }, // Bosnia Convertible Mark
+  MKD: { rate: 61.5, decimals: 0 }, // Macedonian Denar
+  ALL: { rate: 99, decimals: 0 }, // Albanian Lek
+  ISK: { rate: 150, decimals: 0 }, // Icelandic Krona
+  MDL: { rate: 19.6, decimals: 2 }, // Moldovan Leu
+  TRY: { rate: 37.5, decimals: 0 }, // Turkish Lira
+  RUB: { rate: 105, decimals: 0 }, // Russian Ruble
+  UAH: { rate: 45, decimals: 0 }, // Ukrainian Hryvnia
+  KZT: { rate: 560, decimals: 0 }, // Kazakhstani Tenge
+  UZS: { rate: 14000, decimals: 0 }, // Uzbekistani Som
+  GEL: { rate: 2.98, decimals: 2 }, // Georgian Lari
+  AMD: { rate: 425, decimals: 0 }, // Armenian Dram
+  AZN: { rate: 1.85, decimals: 2 }, // Azerbaijani Manat
+
+  // Maghreb & Middle East
+  MAD: { rate: 10.8, decimals: 0 }, // Moroccan Dirham
+  DZD: { rate: 146, decimals: 0 }, // Algerian Dinar
+  TND: { rate: 3.38, decimals: 0 }, // Tunisian Dinar
+  LYD: { rate: 5.3, decimals: 2 }, // Libyan Dinar
+  EGP: { rate: 53, decimals: 0 }, // Egyptian Pound
+  SDG: { rate: 655, decimals: 0 }, // Sudanese Pound
+  AED: { rate: 4.0, decimals: 0 }, // UAE Dirham
+  SAR: { rate: 4.09, decimals: 0 }, // Saudi Riyal
+  QAR: { rate: 3.97, decimals: 0 }, // Qatari Riyal
+  KWD: { rate: 0.33, decimals: 2 }, // Kuwaiti Dinar
+  BHD: { rate: 0.41, decimals: 2 }, // Bahraini Dinar
+  OMR: { rate: 0.42, decimals: 2 }, // Omani Rial
+  JOD: { rate: 0.77, decimals: 2 }, // Jordanian Dinar
+  YER: { rate: 272, decimals: 0 }, // Yemeni Rial
+  IQD: { rate: 1425, decimals: 0 }, // Iraqi Dinar
+  LBP: { rate: 97500, decimals: 0 }, // Lebanese Pound
+  ILS: { rate: 4.02, decimals: 0 }, // Israeli Shekel
+
+  // Sub-Saharan Africa
+  ZAR: { rate: 19.6, decimals: 0 }, // South African Rand
+  BWP: { rate: 14.9, decimals: 0 }, // Botswana Pula
+  NAD: { rate: 19.6, decimals: 0 }, // Namibian Dollar
+  ZMW: { rate: 29.8, decimals: 0 }, // Zambian Kwacha
+  MZN: { rate: 69.5, decimals: 0 }, // Mozambican Metical
+  AOA: { rate: 995, decimals: 0 }, // Angolan Kwanza
+  NGN: { rate: 1740, decimals: 0 }, // Nigerian Naira
+  GHS: { rate: 16.8, decimals: 0 }, // Ghanaian Cedi
+  KES: { rate: 141, decimals: 0 }, // Kenyan Shilling
+  TZS: { rate: 2860, decimals: 0 }, // Tanzanian Shilling
+  UGX: { rate: 4010, decimals: 0 }, // Ugandan Shilling
+  RWF: { rate: 1500, decimals: 0 }, // Rwandan Franc
+  ETB: { rate: 136, decimals: 0 }, // Ethiopian Birr
+  MUR: { rate: 50, decimals: 0 }, // Mauritian Rupee
+  MGA: { rate: 5020, decimals: 0 }, // Malagasy Ariary
+  GNF: { rate: 9380, decimals: 0 }, // Guinean Franc
+  CDF: { rate: 3100, decimals: 0 }, // Congolese Franc
+  XOF: { rate: 656, decimals: 0 }, // West African CFA franc
+  XAF: { rate: 656, decimals: 0 }, // Central African CFA franc
+
+  // Asia & Oceania
+  INR: { rate: 91, decimals: 0 }, // Indian Rupee
+  PKR: { rate: 303, decimals: 0 }, // Pakistani Rupee
+  BDT: { rate: 130, decimals: 0 }, // Bangladeshi Taka
+  LKR: { rate: 325, decimals: 0 }, // Sri Lankan Rupee
+  NPR: { rate: 146, decimals: 0 }, // Nepalese Rupee
   JPY: { rate: 165, decimals: 0 }, // Japanese Yen
   CNY: { rate: 7.85, decimals: 0 }, // Chinese Yuan
+  TWD: { rate: 35.4, decimals: 0 }, // New Taiwan Dollar
   KRW: { rate: 1510, decimals: 0 }, // South Korean Won
   HKD: { rate: 8.48, decimals: 0 }, // Hong Kong Dollar
+  MOP: { rate: 8.73, decimals: 0 }, // Macanese Pataca
   SGD: { rate: 1.46, decimals: 2 }, // Singapore Dollar
   THB: { rate: 37, decimals: 0 }, // Thai Baht
   MYR: { rate: 4.85, decimals: 0 }, // Malaysian Ringgit
   IDR: { rate: 17100, decimals: 0 }, // Indonesian Rupiah
   PHP: { rate: 63, decimals: 0 }, // Philippine Peso
   VND: { rate: 27600, decimals: 0 }, // Vietnamese Dong
+  KHR: { rate: 4400, decimals: 0 }, // Cambodian Riel
   AUD: { rate: 1.66, decimals: 2 }, // Australian Dollar
   NZD: { rate: 1.82, decimals: 2 }, // New Zealand Dollar
-  ZAR: { rate: 19.6, decimals: 0 }, // South African Rand
-  NGN: { rate: 1740, decimals: 0 }, // Nigerian Naira
-  XOF: { rate: 656, decimals: 0 }, // West African CFA franc
-  XAF: { rate: 656, decimals: 0 }, // Central African CFA franc
-  RUB: { rate: 105, decimals: 0 }, // Russian Ruble
-  UAH: { rate: 45, decimals: 0 }, // Ukrainian Hryvnia
-  ILS: { rate: 4.02, decimals: 0 }, // Israeli Shekel
+  FJD: { rate: 2.48, decimals: 2 }, // Fijian Dollar
 };
 
 const COUNTRY_TO_CURRENCY: Record<string, string> = {
-  // North America
+  // North & Central America + Caribbean
   US: "USD",
   PR: "USD",
+  EC: "USD",
+  PA: "USD",
+  SV: "USD",
   CA: "CAD",
   MX: "MXN",
-  // UK & Switzerland
-  GB: "GBP",
-  UK: "GBP",
-  CH: "CHF",
-  LI: "CHF",
-  // Maghreb & Middle East
-  MA: "MAD",
-  DZ: "DZD",
-  TN: "TND",
-  EG: "EGP",
-  AE: "AED",
-  SA: "SAR",
-  QA: "QAR",
-  KW: "KWD",
-  IL: "ILS",
-  TR: "TRY",
-  // South & East Asia
-  IN: "INR",
-  PK: "PKR",
-  JP: "JPY",
-  CN: "CNY",
-  KR: "KRW",
-  HK: "HKD",
-  SG: "SGD",
-  TH: "THB",
-  MY: "MYR",
-  ID: "IDR",
-  PH: "PHP",
-  VN: "VND",
-  // Oceania
-  AU: "AUD",
-  NZ: "NZD",
-  // Latin America
+  CR: "CRC",
+  DO: "DOP",
+  GT: "GTQ",
+  HN: "HNL",
+  NI: "NIO",
+  JM: "JMD",
+  TT: "TTD",
+
+  // South America
   BR: "BRL",
   AR: "ARS",
   CL: "CLP",
   CO: "COP",
   PE: "PEN",
-  // Non-Euro Europe
+  UY: "UYU",
+  BO: "BOB",
+  PY: "PYG",
+
+  // Non-Euro Europe & CIS
+  GB: "GBP",
+  UK: "GBP",
+  GG: "GBP",
+  JE: "GBP",
+  IM: "GBP",
+  CH: "CHF",
+  LI: "CHF",
   PL: "PLN",
   SE: "SEK",
   NO: "NOK",
@@ -112,11 +163,61 @@ const COUNTRY_TO_CURRENCY: Record<string, string> = {
   CZ: "CZK",
   RO: "RON",
   HU: "HUF",
+  BG: "BGN",
+  RS: "RSD",
+  BA: "BAM",
+  MK: "MKD",
+  AL: "ALL",
+  IS: "ISK",
+  MD: "MDL",
+  TR: "TRY",
   RU: "RUB",
   UA: "UAH",
-  // Africa
+  KZ: "KZT",
+  UZ: "UZS",
+  GE: "GEL",
+  AM: "AMD",
+  AZ: "AZN",
+
+  // Maghreb & Middle East
+  MA: "MAD",
+  DZ: "DZD",
+  TN: "TND",
+  LY: "LYD",
+  EG: "EGP",
+  SD: "SDG",
+  AE: "AED",
+  SA: "SAR",
+  QA: "QAR",
+  KW: "KWD",
+  BH: "BHD",
+  OM: "OMR",
+  JO: "JOD",
+  YE: "YER",
+  IQ: "IQD",
+  LB: "LBP",
+  IL: "ILS",
+  PS: "ILS",
+
+  // Sub-Saharan Africa
   ZA: "ZAR",
+  BW: "BWP",
+  NA: "NAD",
+  ZM: "ZMW",
+  MZ: "MZN",
+  AO: "AOA",
   NG: "NGN",
+  GH: "GHS",
+  KE: "KES",
+  TZ: "TZS",
+  UG: "UGX",
+  RW: "RWF",
+  ET: "ETB",
+  ZW: "USD",
+  MU: "MUR",
+  MG: "MGA",
+  GN: "GNF",
+  CD: "CDF",
   SN: "XOF",
   CI: "XOF",
   ML: "XOF",
@@ -127,6 +228,34 @@ const COUNTRY_TO_CURRENCY: Record<string, string> = {
   CM: "XAF",
   GA: "XAF",
   CG: "XAF",
+  TD: "XAF",
+  CF: "XAF",
+  GQ: "XAF",
+
+  // South & East Asia
+  IN: "INR",
+  PK: "PKR",
+  BD: "BDT",
+  LK: "LKR",
+  NP: "NPR",
+  JP: "JPY",
+  CN: "CNY",
+  TW: "TWD",
+  KR: "KRW",
+  HK: "HKD",
+  MO: "MOP",
+  SG: "SGD",
+  TH: "THB",
+  MY: "MYR",
+  ID: "IDR",
+  PH: "PHP",
+  VN: "VND",
+  KH: "KHR",
+
+  // Oceania
+  AU: "AUD",
+  NZ: "NZD",
+  FJ: "FJD",
 };
 
 const LOCALE_BY_LANG: Record<PanelLang, string> = {

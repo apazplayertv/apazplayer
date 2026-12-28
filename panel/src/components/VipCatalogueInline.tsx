@@ -22,6 +22,7 @@ import {
   type PortalMultiPackCode,
 } from "@/lib/portal-packs";
 import type { CartEntry } from "@/components/PortalCartDrawer";
+import { VipDynamicCatalogue } from "@/components/VipDynamicCatalogue";
 
 interface PageMeta {
   page: number;
@@ -289,6 +290,7 @@ export function VipCatalogueInline({
   const [retryTick, setRetryTick] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedCode, setSelectedCode] = useState<PortalMultiPackCode>("b2c_pro_20");
+  const [bouquetOverride, setBouquetOverride] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -393,63 +395,43 @@ export function VipCatalogueInline({
 
         {!loading && !error && manifest && activePageMeta && (
           <div className="mx-auto max-w-2xl">
-            <div
-              className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#070d1b] shadow-[0_14px_40px_rgba(0,0,0,0.55)]"
-              style={{ aspectRatio: `${activePageMeta.width} / ${activePageMeta.height}` }}
-            >
-              <img
-                src={`/api/vip/catalogue?lang=${encodeURIComponent(manifest.lang)}&page=${activePageMeta.page}&v=${activePageMeta.bytes}`}
-                alt={`${t.title} — ${t.pageOf(activePageMeta.page, manifest.pageCount)}`}
-                loading="eager"
-                decoding="async"
-                draggable={false}
-                onContextMenu={(e) => e.preventDefault()}
-                onClick={() => onOpenFullscreen(selectedCode)}
-                style={{ WebkitTouchCallout: "none" }}
-                className="h-full w-full cursor-pointer select-none object-contain"
-              />
+            <VipDynamicCatalogue
+              lang={lang}
+              countryCode={countryCode}
+              page={currentPage === 2 ? 2 : 1}
+              bouquetOverride={bouquetOverride}
+              onBouquetOverrideChange={setBouquetOverride}
+              onGoToPage={(p) => setCurrentPage(p)}
+              onSelectPack={(code) => {
+                setSelectedCode(code);
+                onOrderPack(code);
+              }}
+              compact
+            />
 
-              {manifest.pageCount > 1 && (
-                <>
-                  <button
-                    type="button"
-                    disabled={currentPage <= 1}
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    aria-label="Previous page"
-                    className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-[#040917]/80 text-white backdrop-blur transition hover:bg-[#040917] disabled:opacity-30"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={currentPage >= manifest.pageCount}
-                    onClick={() => setCurrentPage((p) => Math.min(manifest.pageCount, p + 1))}
-                    aria-label="Next page"
-                    className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-[#040917]/80 text-white backdrop-blur transition hover:bg-[#040917] disabled:opacity-30"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </>
-              )}
+            <div className="mt-3 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage(1)}
+                aria-label="Previous page"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white transition hover:bg-white/15 disabled:opacity-30"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-[11px] font-semibold tabular-nums text-[#cfd9ea]">
+                {t.pageOf(currentPage, 2)}
+              </span>
+              <button
+                type="button"
+                disabled={currentPage >= 2}
+                onClick={() => setCurrentPage(2)}
+                aria-label="Next page"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white transition hover:bg-white/15 disabled:opacity-30"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
             </div>
-
-            {manifest.pageCount > 1 && (
-              <div className="mt-3 flex items-center justify-center gap-1.5">
-                {manifest.pages.map((p) => (
-                  <button
-                    key={p.page}
-                    type="button"
-                    onClick={() => setCurrentPage(p.page)}
-                    aria-label={t.pageOf(p.page, manifest.pageCount)}
-                    className={`h-1.5 rounded-full transition-all ${
-                      p.page === currentPage
-                        ? "w-6 bg-[#7dede5]"
-                        : "w-1.5 bg-white/25 hover:bg-white/45"
-                    }`}
-                  />
-                ))}
-              </div>
-            )}
           </div>
         )}
       </div>
