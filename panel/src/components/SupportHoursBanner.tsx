@@ -50,7 +50,7 @@ const LOCALE_BY_LANG: Record<PanelLang, string> = {
 
 const COPY: Record<PanelLang, HoursCopy> = {
   fr: {
-    aiLabel: "Assistant IA",
+    aiLabel: "Assistant ApazPlayer",
     aiStatus: "24/24 · 7/7",
     humanLabel: "Support humain",
     openBadge: "Ouvert",
@@ -75,7 +75,7 @@ const COPY: Record<PanelLang, HoursCopy> = {
     },
   },
   en: {
-    aiLabel: "AI Assistant",
+    aiLabel: "ApazPlayer Assistant",
     aiStatus: "24/7",
     humanLabel: "Human support",
     openBadge: "Open",
@@ -100,7 +100,7 @@ const COPY: Record<PanelLang, HoursCopy> = {
     },
   },
   es: {
-    aiLabel: "Asistente IA",
+    aiLabel: "Asistente ApazPlayer",
     aiStatus: "24/7",
     humanLabel: "Soporte humano",
     openBadge: "Abierto",
@@ -125,7 +125,7 @@ const COPY: Record<PanelLang, HoursCopy> = {
     },
   },
   pt: {
-    aiLabel: "Assistente IA",
+    aiLabel: "Assistente ApazPlayer",
     aiStatus: "24/7",
     humanLabel: "Suporte humano",
     openBadge: "Aberto",
@@ -150,7 +150,7 @@ const COPY: Record<PanelLang, HoursCopy> = {
     },
   },
   ar: {
-    aiLabel: "المساعد الذكي",
+    aiLabel: "مساعد ApazPlayer",
     aiStatus: "24/7",
     humanLabel: "الدعم البشري",
     openBadge: "متاح",
@@ -175,7 +175,7 @@ const COPY: Record<PanelLang, HoursCopy> = {
     },
   },
   ja: {
-    aiLabel: "AIアシスタント",
+    aiLabel: "ApazPlayer アシスタント",
     aiStatus: "24/7",
     humanLabel: "有人サポート",
     openBadge: "受付中",
@@ -200,7 +200,7 @@ const COPY: Record<PanelLang, HoursCopy> = {
     },
   },
   zh: {
-    aiLabel: "AI 助手",
+    aiLabel: "ApazPlayer 助手",
     aiStatus: "24/7",
     humanLabel: "人工客服",
     openBadge: "在线",
@@ -225,7 +225,7 @@ const COPY: Record<PanelLang, HoursCopy> = {
     },
   },
   ru: {
-    aiLabel: "ИИ-ассистент",
+    aiLabel: "Ассистент ApazPlayer",
     aiStatus: "24/7",
     humanLabel: "Поддержка",
     openBadge: "Открыто",
@@ -250,7 +250,7 @@ const COPY: Record<PanelLang, HoursCopy> = {
     },
   },
   de: {
-    aiLabel: "KI-Assistent",
+    aiLabel: "ApazPlayer Assistent",
     aiStatus: "24/7",
     humanLabel: "Support",
     openBadge: "Geöffnet",
@@ -275,7 +275,7 @@ const COPY: Record<PanelLang, HoursCopy> = {
     },
   },
   it: {
-    aiLabel: "Assistente IA",
+    aiLabel: "Assistente ApazPlayer",
     aiStatus: "24/7",
     humanLabel: "Supporto umano",
     openBadge: "Aperto",
@@ -300,7 +300,7 @@ const COPY: Record<PanelLang, HoursCopy> = {
     },
   },
   nl: {
-    aiLabel: "AI-assistent",
+    aiLabel: "ApazPlayer Assistent",
     aiStatus: "24/7",
     humanLabel: "Support",
     openBadge: "Open",
@@ -325,7 +325,7 @@ const COPY: Record<PanelLang, HoursCopy> = {
     },
   },
   pl: {
-    aiLabel: "Asystent AI",
+    aiLabel: "Asystent ApazPlayer",
     aiStatus: "24/7",
     humanLabel: "Wsparcie",
     openBadge: "Otwarte",
@@ -350,7 +350,7 @@ const COPY: Record<PanelLang, HoursCopy> = {
     },
   },
   tr: {
-    aiLabel: "AI Asistanı",
+    aiLabel: "ApazPlayer Asistanı",
     aiStatus: "7/24",
     humanLabel: "Destek",
     openBadge: "Açık",
@@ -500,11 +500,17 @@ export function SupportHoursBanner({
   return (
     <div className="flex flex-col items-center gap-1 rounded-2xl border border-white/[0.07] bg-white/[0.02] px-3 py-2 backdrop-blur-xl sm:px-4">
       <div className="flex w-full items-center justify-center gap-3 sm:gap-5">
-        {/* AI Assistant — always online */}
+        {/* ApazPlayer Assistant — always online */}
         <div className="flex min-w-0 items-center gap-1.5 text-[11px] sm:text-xs">
+          <img
+            src="/apaz-bird.svg"
+            alt=""
+            aria-hidden="true"
+            className="h-3.5 w-3.5 shrink-0 object-contain"
+          />
           <span
             aria-hidden="true"
-            className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.65)]"
+            className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.65)]"
           />
           <span className="truncate font-medium text-white/90">{c.aiLabel}</span>
           <span className="shrink-0 text-[10.5px] text-[#8e9bb5] tabular-nums sm:text-[11px]">

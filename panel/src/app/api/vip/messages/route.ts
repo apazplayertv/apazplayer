@@ -13,6 +13,8 @@ import {
   type MessageAttachment,
 } from "@/lib/support-attachments";
 import { normalizeLang, type PanelLang } from "@/lib/i18n";
+import { resolveEffectiveSupportStatus } from "@/lib/support-hours";
+import { getSupportPresenceConfig } from "@/lib/support-presence";
 import {
   resolveConversationLang,
   runSupportAi,
@@ -433,8 +435,18 @@ export async function POST(request: Request) {
       },
     });
 
-    // Sub-case 1B: AI assistant automatically takes over replies inside active +7d trial threads
-    const aiActive = safeAttachments.length === 0 && isThreadAiActive(ticket.subject, threadMsgs);
+    // Sub-case 1B: AI assistant automatically takes over replies inside active +7d / +30d trial threads
+    // ONLY when human support is currently offline/absent. When human support is online, the AI pauses
+    // so the admin receives the panel unread badge and audible Telegram alert directly.
+    let isHumanSupportOnline = false;
+    const isTrialAiEligible =
+      safeAttachments.length === 0 && isThreadAiActive(ticket.subject, threadMsgs);
+    if (isTrialAiEligible && message) {
+      const presenceConfig = await getSupportPresenceConfig(admin);
+      isHumanSupportOnline = resolveEffectiveSupportStatus(presenceConfig).isOpen;
+    }
+
+    const aiActive = isTrialAiEligible && !isHumanSupportOnline;
     if (aiActive && message) {
       const history: SupportAiHistoryItem[] = threadMsgs
         .slice(-10)
@@ -477,18 +489,18 @@ export async function POST(request: Request) {
         })
         .eq("id", ticket.id);
 
-      if (aiResult.should_escalate) {
-        const preview = message.length > 300 ? `${message.slice(0, 297)}...` : message;
-        const tr = await translateToFrenchIfNeeded(message).catch(() => null);
-        const msgLines =
-          tr && !tr.isFrench && tr.frenchText
-            ? [
-                `🌐 Langue : ${tr.detectedLang.toUpperCase()} (traduit auto)`,
-                `🇫🇷 ${tr.frenchText.length > 320 ? `${tr.frenchText.slice(0, 317)}...` : tr.frenchText}`,
-                `Original : ${preview}`,
-              ]
-            : [preview];
+      const preview = message.length > 300 ? `${message.slice(0, 297)}...` : message;
+      const tr = await translateToFrenchIfNeeded(message).catch(() => null);
+      const msgLines =
+        tr && !tr.isFrench && tr.frenchText
+          ? [
+              `🌐 Langue : ${tr.detectedLang.toUpperCase()} (traduit auto)`,
+              `🇫🇷 ${tr.frenchText.length > 320 ? `${tr.frenchText.slice(0, 317)}...` : tr.frenchText}`,
+              `Original : ${preview}`,
+            ]
+          : [preview];
 
+      if (aiResult.should_escalate) {
         await sendAdminTelegramAlert({
           title: `🤖➡️🙋 IA SUGGESTION DE RELAIS · ${ticket.ticket_code}`,
           lines: [
@@ -505,6 +517,24 @@ export async function POST(request: Request) {
           silent: false,
         }).catch((err) => {
           console.error("[vip/messages] ai-escalation telegram alert failed:", err);
+        });
+      } else {
+        await sendAdminTelegramAlert({
+          title: `🤖 RÉPONSE IA (ABSENT) · ${ticket.ticket_code}`,
+          lines: [
+            `Membre : ${session.code}`,
+            ticket.mac_address ? `MAC : ${ticket.mac_address}` : null,
+            ticket.subject ? `Objet : ${ticket.subject}` : null,
+            "",
+            ...msgLines,
+            "",
+            `Réponse IA : ${aiResult.reply.length > 220 ? `${aiResult.reply.slice(0, 217)}...` : aiResult.reply}`,
+          ],
+          ctaLabel: "Voir l'échange dans Admin",
+          ctaUrl: "https://panel.apazplayer.com/admin",
+          silent: true,
+        }).catch((err) => {
+          console.error("[vip/messages] ai-reply telegram alert failed:", err);
         });
       }
 

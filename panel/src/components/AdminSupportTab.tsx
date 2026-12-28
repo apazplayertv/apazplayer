@@ -422,6 +422,7 @@ export function AdminSupportTab({
   const [aiBusy, setAiBusy] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [translating, setTranslating] = useState(false);
+  const [translatingMsgId, setTranslatingMsgId] = useState<string | null>(null);
   const [showTranslations, setShowTranslations] = useState(true);
   const [translatedSubject, setTranslatedSubject] = useState<string | null>(null);
   const [translatedMsgs, setTranslatedMsgs] = useState<Record<string, string>>({});
@@ -646,6 +647,7 @@ export function AdminSupportTab({
     setEmailedMsgIds({});
     setTranslatedSubject(null);
     setTranslatedMsgs({});
+    setTranslatingMsgId(null);
     setAiInstruction("");
     setAiDetectedLang(null);
     setAiSummaryFr(null);
@@ -904,11 +906,49 @@ export function AdminSupportTab({
     }
   }
 
+  async function handleTranslateSingleMessage(msg: TicketMessage) {
+    if (translatingMsgId) return;
+    if (translatedMsgs[msg.id]) {
+      setShowTranslations((v) => !v);
+      return;
+    }
+    const clean = stripAiMarkers(parseMessageAttachments(msg.body).text).text;
+    if (!clean) return;
+    setTranslatingMsgId(msg.id);
+    setErr("");
+    try {
+      const res = await fetch("/api/admin/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "translate",
+          text: clean,
+          target_lang: "fr",
+        }),
+      });
+      const data = await res.json();
+      if (data?.translated) {
+        setTranslatedMsgs((prev) => ({ ...prev, [msg.id]: data.translated }));
+        setShowTranslations(true);
+      }
+      if (data?.detected_lang && data.detected_lang !== "unknown") {
+        setAiDetectedLang(data.detected_lang);
+        if (AUTO_TRANSLATE_CODES.has(data.detected_lang)) {
+          setAutoTranslateLang(data.detected_lang);
+        }
+      }
+    } catch {
+      setErr("Impossible de traduire ce message pour le moment.");
+    } finally {
+      setTranslatingMsgId(null);
+    }
+  }
+
   async function handleTranslateTicket() {
     if (!selected || translating) return;
     const clientMsgs = messages.filter((m) => m.sender === "user");
     const toTranslate = (clientMsgs.length > 0 ? clientMsgs : messages).filter((m) => {
-      const clean = parseMessageAttachments(m.body).text;
+      const clean = stripAiMarkers(parseMessageAttachments(m.body).text).text;
       return clean.length > 0 && !translatedMsgs[m.id];
     });
     if (toTranslate.length === 0 && (Object.keys(translatedMsgs).length > 0 || translatedSubject)) {
@@ -932,7 +972,7 @@ export function AdminSupportTab({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               action: "translate",
-              text: parseMessageAttachments(m.body).text,
+              text: stripAiMarkers(parseMessageAttachments(m.body).text).text,
               target_lang: "fr",
             }),
           })
@@ -1303,6 +1343,18 @@ export function AdminSupportTab({
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
+                {selected.mac_address && onOpenDeviceByMac && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDeviceByMac(selected.mac_address!)}
+                    title={`Ouvrir le profil (${selected.mac_address})`}
+                    aria-label="Ouvrir le profil client"
+                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#7dede5]/35 bg-[#7dede5]/12 px-2.5 text-[11px] font-semibold text-[#c8f4ff] transition hover:border-[#7dede5]/60 hover:bg-[#7dede5]/22 hover:text-white"
+                  >
+                    <Tv className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" />
+                    <span className="hidden sm:inline">Profil</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={translating || messages.length === 0}
@@ -1700,6 +1752,30 @@ export function AdminSupportTab({
                               )}
                             </span>
                           )}
+                        </div>
+                      )}
+                      {!isAdmin && aiParsed.text.trim().length > 0 && (
+                        <div className="mt-1 flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={translatingMsgId === m.id || translating}
+                            onClick={() => handleTranslateSingleMessage(m)}
+                            title="Traduire ce message en français"
+                            className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-[#9fb3cc] transition hover:border-[#7dede5]/40 hover:bg-[#7dede5]/12 hover:text-[#c8f4ff] disabled:opacity-50"
+                          >
+                            {translatingMsgId === m.id ? (
+                              <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                            ) : (
+                              <Languages className="h-2.5 w-2.5 text-[#7dede5]" />
+                            )}
+                            {translatingMsgId === m.id
+                              ? "Traduction…"
+                              : translatedMsgs[m.id]
+                                ? showTranslations
+                                  ? "Masquer FR"
+                                  : "Voir FR"
+                                : "Traduire FR"}
+                          </button>
                         </div>
                       )}
                       {showTranslations && translatedMsgs[m.id] && (
