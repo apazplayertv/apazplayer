@@ -877,8 +877,6 @@ export function VipCatalogueModal({
                 const isSelected = pack.code === selectedPack.code;
                 const priceStr = formatPriceEur(pack.priceCents, lang);
                 const compareStr = formatPriceEur(pack.compareAtCents, lang);
-                const months = MONTHS_BY_CODE[pack.code];
-                const monthlyStr = formatPriceEur(Math.round(pack.priceCents / months), lang);
 
                 return (
                   <button
@@ -904,9 +902,6 @@ export function VipCatalogueModal({
                         </span>
                         <div>
                           <div className="text-sm font-semibold text-white">{pack.shortLabel}</div>
-                          <div className="text-[11px] text-[#8e9bb5]">
-                            {t.perMonth(monthlyStr)}
-                          </div>
                         </div>
                       </div>
                       {pack.badge && (

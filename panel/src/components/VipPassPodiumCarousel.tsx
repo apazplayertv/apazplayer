@@ -401,16 +401,13 @@ export function VipPassPodiumCarousel({
           )}
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs">
-          <span className="font-semibold text-[#7dede5]">
-            {perMonthLabel(fmtEur(Math.round(activePack.priceCents / activePack.months)))}
-          </span>
-          {realSavingsCents > 0 && (
+        {realSavingsCents > 0 && (
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs">
             <span className="rounded-full border border-emerald-400/25 bg-emerald-400/12 px-2.5 py-0.5 font-semibold text-emerald-200">
               {saveAmountLabel(fmtEur(realSavingsCents))}
             </span>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="mt-5 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
           <button

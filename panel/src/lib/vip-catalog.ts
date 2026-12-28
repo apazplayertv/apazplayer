@@ -130,7 +130,7 @@ export const VIP_PLANS: VipPlan[] = [
     id: "sub_1m",
     priceCents: 1499,
     priceDisplay: "14,99 €",
-    monthlyHint: "14,99 €/mois",
+    monthlyHint: undefined,
     badge: {
       fr: "Découverte",
       en: "Starter",
@@ -252,7 +252,7 @@ export const VIP_PLANS: VipPlan[] = [
     id: "sub_3m",
     priceCents: 3499,
     priceDisplay: "34,99 €",
-    monthlyHint: "11,66 €/mois",
+    monthlyHint: undefined,
     badge: {
       fr: "Trimestriel",
       en: "Quarterly",
@@ -399,7 +399,7 @@ export const VIP_PLANS: VipPlan[] = [
     id: "sub_6m",
     priceCents: 5499,
     priceDisplay: "54,99 €",
-    monthlyHint: "9,17 €/mois",
+    monthlyHint: undefined,
     badge: {
       fr: "Flexible",
       en: "Flexible",
@@ -546,7 +546,7 @@ export const VIP_PLANS: VipPlan[] = [
     id: "sub_12m",
     priceCents: 8999,
     priceDisplay: "89,99 €",
-    monthlyHint: "7,50 €/mois",
+    monthlyHint: undefined,
     highlighted: true,
     badge: {
       fr: "Meilleure offre",
@@ -2138,16 +2138,7 @@ export function computeVipPricing(params: {
   const discountPercent =
     publicBaseCents > 0 ? Math.round((savingsCents / publicBaseCents) * 100) : 0;
 
-  let monthlyHint: string | null = null;
-  if (params.planId === "sub_1m") {
-    monthlyHint = `${(totalCents / 100).toFixed(2).replace(".", ",")} €/mois`;
-  } else if (params.planId === "sub_3m") {
-    monthlyHint = `${(totalCents / 300).toFixed(2).replace(".", ",")} €/mois`;
-  } else if (params.planId === "sub_6m") {
-    monthlyHint = `${(totalCents / 600).toFixed(2).replace(".", ",")} €/mois`;
-  } else if (params.planId === "sub_12m") {
-    monthlyHint = `${(totalCents / 1200).toFixed(2).replace(".", ",")} €/mois`;
-  }
+  const monthlyHint: string | null = null;
 
   return {
     baseCents,

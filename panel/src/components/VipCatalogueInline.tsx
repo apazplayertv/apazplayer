@@ -458,8 +458,6 @@ export function VipCatalogueInline({
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {localizedPacks.map((pack) => {
             const active = pack.code === selectedCode;
-            const months = MONTHS_BY_CODE[pack.code];
-            const perMonthCents = Math.round(pack.priceCents / months);
             return (
               <button
                 key={pack.code}
@@ -474,9 +472,6 @@ export function VipCatalogueInline({
                 <span className="text-xs font-semibold">{t.shortMonths[pack.code]}</span>
                 <span className="mt-0.5 text-sm font-bold text-white">
                   {formatPriceEur(pack.priceCents, lang)}
-                </span>
-                <span className="mt-0.5 text-[10px] text-[#8fa5c2]">
-                  {t.perMonth(formatPriceEur(perMonthCents, lang))}
                 </span>
               </button>
             );

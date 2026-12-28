@@ -5351,7 +5351,7 @@ export function MemberHomeTab({
           previewBadge: "Tarifs privés · Membres identifiés",
           previewTitle: "Débloquez vos tarifs membres cachés",
           previewSub:
-            "Offres 1, 3, 6 et 12 mois dès 7,50 €/mois · 1 Licence App 1 An offerte · Paiement unique, garantie 14j.",
+            "Offres 1, 3, 6 et 12 mois en paiement unique · 1 Licence App 1 An offerte · Sans abonnement, garantie 14j.",
           previewCta: "Débloquer la Boutique en 10 s",
           previewOrTry24h: "Ou tester d'abord 24 h gratuitement ↑",
           previewLocked: "Tarif membre caché",
@@ -5372,7 +5372,7 @@ export function MemberHomeTab({
             previewBadge: "Tarifas privadas · Miembros",
             previewTitle: "Desbloquea tus precios privados",
             previewSub:
-              "Pases de 3, 6 y 12 meses desde 7,50 €/mes · 1 Licencia App 1 Año gratis · 0 € antes de validar.",
+              "Pases de 3, 6 y 12 meses en pago único · 1 Licencia App 1 Año gratis · Sin suscripción, 0 € antes de validar.",
             previewCta: "Desbloquear la Tienda en 10 s",
             previewOrTry24h: "O probar primero 24 h gratis ↑",
             previewLocked: "Precio miembro oculto",
@@ -5393,7 +5393,7 @@ export function MemberHomeTab({
               previewBadge: "Preços privados · Membros",
               previewTitle: "Desbloqueie seus preços de membro",
               previewSub:
-                "Passes de 3, 6 e 12 meses a partir de 7,50 €/mês · 1 Licença App 1 Ano grátis · 0 € antes da validação.",
+                "Passes de 3, 6 e 12 meses em pagamento único · 1 Licença App 1 Ano grátis · Sem assinatura, 0 € antes da validação.",
               previewCta: "Desbloquear Loja em 10 s",
               previewOrTry24h: "Ou testar primeiro 24 h grátis ↑",
               previewLocked: "Preço de membro oculto",
@@ -5414,7 +5414,7 @@ export function MemberHomeTab({
                 previewBadge: "أسعار خاصة · للأعضاء",
                 previewTitle: "افتح أسعار الأعضاء المخفية",
                 previewSub:
-                  "باقات 3 و6 و12 شهراً ابتداءً من 7.50 €/شهرياً · رخصة سنة مجاناً · لا خصم قبل التفعيل.",
+                  "باقات 3 و6 و12 شهراً بدفع لمرة واحدة · رخصة سنة مجاناً · بدون اشتراك، لا خصم قبل التفعيل.",
                 previewCta: "افتح المتجر خلال 10 ثوانٍ",
                 previewOrTry24h: "أو جرّب 24 ساعة مجاناً أولاً ↑",
                 previewLocked: "سعر مخفي للأعضاء",
@@ -5435,7 +5435,7 @@ export function MemberHomeTab({
                   previewBadge: "会員限定プライス",
                   previewTitle: "会員限定のシークレット価格を開く",
                   previewSub:
-                    "3・6・12ヶ月パスが月額換算 7.50 €〜 · 1年ライセンス無料付属 · 有効化まで請求なし。",
+                    "3・6・12ヶ月パスは一回払い · 1年ライセンス無料付属 · 自動更新なし、有効化まで請求なし。",
                   previewCta: "10秒でショップを開く",
                   previewOrTry24h: "まずは無料24時間をお試し ↑",
                   previewLocked: "会員限定価格",
@@ -5456,7 +5456,7 @@ export function MemberHomeTab({
                     previewBadge: "会员专属隐藏价",
                     previewTitle: "解锁你的会员专属价格",
                     previewSub:
-                      "3/6/12个月通行证低至 7.50 €/月 · 附赠1年应用许可证 · 激活前0扣款。",
+                      "3/6/12个月通行证一次性付款 · 附赠1年应用许可证 · 无自动续费，激活前0扣款。",
                     previewCta: "10秒解锁私密商店",
                     previewOrTry24h: "或先免费试用24小时 ↑",
                     previewLocked: "会员专属隐藏价",
@@ -5477,7 +5477,7 @@ export function MemberHomeTab({
                       previewBadge: "Закрытые цены · Участникам",
                       previewTitle: "Откройте скрытые цены для участников",
                       previewSub:
-                        "Пакеты на 3, 6 и 12 мес. от 7,50 €/мес · Лицензия на 1 год в подарок · 0 € до активации.",
+                        "Пакеты на 3, 6 и 12 мес. — разовый платёж · Лицензия на 1 год в подарок · Без подписки, 0 € до активации.",
                       previewCta: "Открыть магазин за 10 сек.",
                       previewOrTry24h: "Или сначала тест 24 ч бесплатно ↑",
                       previewLocked: "Цена скрыта",
@@ -5498,7 +5498,7 @@ export function MemberHomeTab({
                         previewBadge: "Mitgliederpreise · Privat",
                         previewTitle: "Entsperre deine versteckten Mitgliederpreise",
                         previewSub:
-                          "1-, 3-, 6- & 12-Monats-Pässe ab 7,50 €/Monat · 1-Jahres-Lizenz gratis · Einmalzahlung, 14 Tage Garantie.",
+                          "1-, 3-, 6- & 12-Monats-Pässe als Einmalzahlung · 1-Jahres-Lizenz gratis · Kein Abo, 14 Tage Garantie.",
                         previewCta: "Shop in 10 Sek. entsperren",
                         previewOrTry24h: "Oder erst 24 h kostenlos testen ↑",
                         previewLocked: "Preis verborgen",
@@ -5519,7 +5519,7 @@ export function MemberHomeTab({
                           previewBadge: "Prezzi privati · Membri",
                           previewTitle: "Sblocca i tuoi prezzi riservati ai membri",
                           previewSub:
-                            "Pass da 3, 6 e 12 mesi da 7,50 €/mese · 1 Licenza App 1 Anno gratis · 0 € prima della conferma.",
+                            "Pass da 3, 6 e 12 mesi in pagamento unico · 1 Licenza App 1 Anno gratis · Nessun abbonamento.",
                           previewCta: "Sblocca il Negozio in 10 s",
                           previewOrTry24h: "Oppure prova prima 24 h gratis ↑",
                           previewLocked: "Prezzo riservato",
@@ -5540,7 +5540,7 @@ export function MemberHomeTab({
                             previewBadge: "Ledenprijzen · Privé",
                             previewTitle: "Ontgrendel je verborgen ledenprijzen",
                             previewSub:
-                              "1-, 3-, 6- & 12-maandenpassen vanaf € 7,50/maand · 1-Jaar App-licentie gratis · Eenmalige betaling, 14 dagen garantie.",
+                              "1-, 3-, 6- & 12-maandenpassen als eenmalige betaling · 1-Jaar App-licentie gratis · Geen abonnement, 14 dagen garantie.",
                             previewCta: "Winkel ontgrendelen in 10 sec.",
                             previewOrTry24h: "Of probeer eerst 24 u gratis ↑",
                             previewLocked: "Ledenprijs verborgen",
@@ -5560,7 +5560,7 @@ export function MemberHomeTab({
                             previewBadge: "Private rates · Identified members",
                             previewTitle: "Unlock your hidden member prices",
                             previewSub:
-                              "1, 3, 6 & 12-month passes from €7.50/mo · Free 1-Year App License included · One-time payment, 14-day guarantee.",
+                              "1, 3, 6 & 12-month passes · One-time payment · Free 1-Year App License included · No subscription, 14-day guarantee.",
                             previewCta: "Unlock Shop in 10 sec",
                             previewOrTry24h: "Or try 24 h free first ↑",
                             previewLocked: "Hidden member price",
@@ -6718,9 +6718,7 @@ export function MemberHomeTab({
                     </div>
 
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px]">
-                      <span className="text-[#7dede5]">
-                        {croCopy.perMonth(fmtEur(Math.round(pack.priceCents / pack.months)))}
-                      </span>
+                      <span className="text-[#8ba3be]">{croCopy.trustNoCharge}</span>
                       {realSavingsCents > 0 && (
                         <span className="rounded-full border border-emerald-400/25 bg-emerald-400/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-200">
                           {croCopy.saveAmount(fmtEur(realSavingsCents))}

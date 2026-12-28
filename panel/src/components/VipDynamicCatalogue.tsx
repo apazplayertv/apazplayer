@@ -83,10 +83,10 @@ const COPY: Record<
   fr: {
     eyebrow1: "CATALOGUE VIP OFFICIEL · 01 / 02",
     heroTitle: "TV 4K + 80 000 Films & Séries.",
-    heroFrom: (p) => `Dès ${p}/mois.`,
-    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video et plus de 80 000 films & séries en 4K / 8K — directement sur votre TV, console ou ordinateur.`,
+    heroFrom: (p) => `Paiement unique · Dès ${p}.`,
+    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video et un catalogue ultra-garni de +80 000 films & séries en 4K / 8K — directement sur votre TV, console, ordinateur ou smartphone. Propulsé par des serveurs privés premium TREX : aucun blocage, aucun freeze (à des années-lumière des abonnements low-cost surchargés).`,
     bonusPill: "Jusqu'à 3 licences ApazPlayer offertes (valeur 29,97 €)",
-    caption: "Qualité cinéma 4K HDR & 8K · Technologie Anti-Freeze 99,9 %",
+    caption: "Serveurs premium TREX · Vraie 4K HDR & 8K · Zéro blocage, zéro freeze",
     trust: [
       ["Garantie 14 jours incluse", "Paiement unique sécurisé · Aucun renouvellement automatique"],
       ["Activé à distance sur votre TV / PS5", "Clé en main dans la journée (7j/7) · Zéro configuration"],
@@ -104,7 +104,7 @@ const COPY: Record<
     title3: "3 Mois",
     title6: "6 Mois",
     title12: "1 An",
-    perMo: (p) => `soit ${p}/mois`,
+    perMo: () => `Paiement unique`,
     bonus3: "+ 1 licence App 1 An OFFERTE",
     bonus6: "+ 2 licences App 1 An OFFERTES",
     bonus12: "+ 3 licences App À VIE OFFERTES",
@@ -129,10 +129,10 @@ const COPY: Record<
   en: {
     eyebrow1: "OFFICIAL VIP CATALOGUE · 01 / 02",
     heroTitle: "4K TV + 80,000 Movies & Series.",
-    heroFrom: (p) => `From ${p}/mo.`,
-    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video & 80,000+ movies & series in 4K / 8K — straight to your TV, console or computer.`,
+    heroFrom: (p) => `One-time payment · From ${p}.`,
+    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video & a massive 80,000+ movie & series catalog in 4K / 8K — straight to your TV, console, computer or smartphone. Powered by private premium TREX servers: zero freezing, zero blocking (far from cheap overloaded low-cost lines).`,
     bonusPill: "Up to 3 free ApazPlayer licenses included",
-    caption: "4K HDR & 8K Cinema Quality · 99.9% Anti-Freeze Technology",
+    caption: "Premium TREX servers · True 4K HDR & 8K · Zero freeze, zero blocking",
     trust: [
       ["14-day guarantee included", "One-time secure payment · Zero auto-renewal"],
       ["Activated remotely on your TV / PS5", "Turnkey same-day setup (7/7) · Zero configuration"],
@@ -150,7 +150,7 @@ const COPY: Record<
     title3: "3 Months",
     title6: "6 Months",
     title12: "1 Year",
-    perMo: (p) => `${p}/mo`,
+    perMo: () => `One-time payment`,
     bonus3: "+ 1 FREE 1-Year App License",
     bonus6: "+ 2 FREE 1-Year App Licenses",
     bonus12: "+ 3 FREE Lifetime App Licenses",
@@ -175,10 +175,10 @@ const COPY: Record<
   es: {
     eyebrow1: "CATÁLOGO VIP OFICIAL · 01 / 02",
     heroTitle: "TV 4K + 80.000 Películas y Series.",
-    heroFrom: (p) => `Desde ${p}/mes.`,
-    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video y +80.000 películas y series en 4K / 8K en tu TV, consola o PC.`,
+    heroFrom: (p) => `Pago único · Desde ${p}.`,
+    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video y +80.000 películas y series en 4K / 8K en tu TV, consola, ordenador o smartphone. Servidores privados premium TREX: sin cortes ni bloqueos (muy lejos de las líneas baratas saturadas).`,
     bonusPill: "Hasta 3 licencias ApazPlayer gratis incluidas",
-    caption: "Calidad cine 4K HDR & 8K · Tecnología Anti-Freeze 99,9 %",
+    caption: "Servidores premium TREX · 4K HDR & 8K · Sin cortes ni bloqueos",
     trust: [
       ["Garantía 14 días incluida", "Pago único seguro · Sin renovación automática"],
       ["Activado a distancia en tu TV / PS5", "Listo el mismo día (7/7) · Cero configuración"],
@@ -196,7 +196,7 @@ const COPY: Record<
     title3: "3 Meses",
     title6: "6 Meses",
     title12: "1 Año",
-    perMo: (p) => `${p}/mes`,
+    perMo: () => `Pago único`,
     bonus3: "+ 1 licencia App 1 Año GRATIS",
     bonus6: "+ 2 licencias App 1 Año GRATIS",
     bonus12: "+ 3 licencias App DE POR VIDA",
@@ -221,10 +221,10 @@ const COPY: Record<
   pt: {
     eyebrow1: "CATÁLOGO VIP OFICIAL · 01 / 02",
     heroTitle: "TV 4K + 80.000 Filmes e Séries.",
-    heroFrom: (p) => `A partir de ${p}/mês.`,
-    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video e +80.000 filmes e séries em 4K / 8K na sua TV, console ou PC.`,
+    heroFrom: (p) => `Pagamento único · Desde ${p}.`,
+    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video e +80.000 filmes e séries em 4K / 8K na sua TV, console, PC ou smartphone. Servidores privados premium TREX: sem travamentos nem bloqueios (longe das listas baratas sobrecarregadas).`,
     bonusPill: "Até 3 licenças ApazPlayer grátis incluídas",
-    caption: "Qualidade cinema 4K HDR & 8K · Tecnologia Anti-Freeze 99,9 %",
+    caption: "Servidores premium TREX · 4K HDR & 8K · Sem travamentos",
     trust: [
       ["Garantia 14 dias incluída", "Pagamento único seguro · Sem renovação automática"],
       ["Ativado à distância na sua TV / PS5", "Pronto no mesmo dia (7/7) · Zero configuração"],
@@ -242,7 +242,7 @@ const COPY: Record<
     title3: "3 Meses",
     title6: "6 Meses",
     title12: "1 Ano",
-    perMo: (p) => `${p}/mês`,
+    perMo: () => `Pagamento único`,
     bonus3: "+ 1 licença App 1 Ano GRÁTIS",
     bonus6: "+ 2 licenças App 1 Ano GRÁTIS",
     bonus12: "+ 3 licenças App VITALÍCIAS",
@@ -267,10 +267,10 @@ const COPY: Record<
   ar: {
     eyebrow1: "كتالوج VIP الرسمي · 01 / 02",
     heroTitle: "قنوات 4K + 80,000 فيلم ومسلسل.",
-    heroFrom: (p) => `ابتداءً من ${p}/شهر`,
-    heroSub: (ch) => `${ch}، Netflix، Disney+، Prime Video وأكثر من 80,000 فيلم ومسلسل بدقة 4K / 8K مباشرة على شاشتك.`,
+    heroFrom: (p) => `دفع لمرة واحدة · ابتداءً من ${p}`,
+    heroSub: (ch) => `${ch}، Netflix، Disney+، Prime Video وأكثر من 80,000 فيلم ومسلسل بدقة 4K / 8K على التلفاز، الكونسول، الكمبيوتر أو الهاتف الذكي. خوادم TREX الخاصة المميزة: بدون تقطيع أو حظر.`,
     bonusPill: "حتى 3 تراخيص ApazPlayer مجانية مشمولة",
-    caption: "جودة سينمائية 4K HDR و 8K · تقنية ثبات 99.9%",
+    caption: "خوادم TREX المميزة · جودة 4K HDR و 8K · بدون تقطيع",
     trust: [
       ["ضمان 14 يوماً مشمول", "دفع آمن لمرة واحدة · بدون تجديد تلقائي"],
       ["تفعيل عن بُعد على التلفاز أو PS5", "جاهز في نفس اليوم (7/7) · بدون إعدادات"],
@@ -288,7 +288,7 @@ const COPY: Record<
     title3: "3 أشهر",
     title6: "6 أشهر",
     title12: "12 شهراً",
-    perMo: (p) => `${p}/شهر`,
+    perMo: () => `دفع لمرة واحدة`,
     bonus3: "+ ترخيص سنة مجاناً",
     bonus6: "+ ترخيصان سنة مجاناً",
     bonus12: "+ 3 تراخيص مدى الحياة مجاناً",
@@ -313,10 +313,10 @@ const COPY: Record<
   ja: {
     eyebrow1: "公式VIPカタログ · 01 / 02",
     heroTitle: "4Kテレビ + 80,000本以上の映画・ドラマ。",
-    heroFrom: (p) => `月額 ${p}〜`,
-    heroSub: (ch) => `${ch}、Netflix、Disney+、Prime Video、さらに80,000本以上の映画・ドラマを4K / 8Kでお届けします。`,
+    heroFrom: (p) => `一回払い · ${p}〜`,
+    heroSub: (ch) => `${ch}、Netflix、Disney+、Prime Video、さらに80,000本以上の映画・ドラマを4K / 8KでTV・コンソール・PC・スマホにお届け。プレミアムTREXサーバーでフリーズ・ブロックなし。`,
     bonusPill: "ApazPlayerライセンス最大3本無料付き",
-    caption: "4K HDR & 8K シネマ画質 · アンチフリーズ技術 99.9%",
+    caption: "プレミアムTREXサーバー · 4K HDR & 8K · フリーズなし",
     trust: [
       ["14日間返金保証付き", "一回払い・自動更新なし"],
       ["TV / PS5へ遠隔アクティベーション", "当日中に設定完了 (7/7) · 手動設定不要"],
@@ -334,7 +334,7 @@ const COPY: Record<
     title3: "3ヶ月",
     title6: "6ヶ月",
     title12: "1年",
-    perMo: (p) => `${p}/月`,
+    perMo: () => `一回払い`,
     bonus3: "+ 1年ライセンス1本無料",
     bonus6: "+ 1年ライセンス2本無料",
     bonus12: "+ 永久ライセンス3本無料",
@@ -359,10 +359,10 @@ const COPY: Record<
   zh: {
     eyebrow1: "官方 VIP 目录 · 01 / 02",
     heroTitle: "4K 电视 + 80,000 部电影和剧集。",
-    heroFrom: (p) => `低至 ${p}/月`,
-    heroSub: (ch) => `${ch}、Netflix、Disney+、Prime Video 及 80,000+ 部 4K / 8K 影视剧，直达您的电视与主机。`,
+    heroFrom: (p) => `一次性付款 · ${p} 起`,
+    heroSub: (ch) => `${ch}、Netflix、Disney+、Prime Video 及 80,000+ 部 4K / 8K 影视剧，支持电视、主机、电脑和手机。采用高端私有 TREX 服务器：零卡顿、零封锁，远超廉价拥堵线路。`,
     bonusPill: "最高赠送 3 个 ApazPlayer 授权",
-    caption: "4K HDR & 8K 影院级画质 · 99.9% 防卡顿技术",
+    caption: "高端 TREX 服务器 · 4K HDR & 8K · 零卡顿零封锁",
     trust: [
       ["包含14天退款保障", "安全一次性付款 · 无自动续费"],
       ["远程激活您的电视 / PS5", "当天一站式开通 (7/7) · 零配置"],
@@ -380,7 +380,7 @@ const COPY: Record<
     title3: "3 个月",
     title6: "6 个月",
     title12: "1 年",
-    perMo: (p) => `${p}/月`,
+    perMo: () => `一次性付款`,
     bonus3: "+ 赠送 1 个 1年期授权",
     bonus6: "+ 赠送 2 个 1年期授权",
     bonus12: "+ 赠送 3 个终身授权",
@@ -405,10 +405,10 @@ const COPY: Record<
   ru: {
     eyebrow1: "ОФИЦИАЛЬНЫЙ VIP-КАТАЛОГ · 01 / 02",
     heroTitle: "ТВ 4K + 80 000 фильмов и сериалов.",
-    heroFrom: (p) => `От ${p}/мес.`,
-    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video и 80 000+ фильмов и сериалов в 4K / 8K на ТВ, PS5 и ПК.`,
+    heroFrom: (p) => `Разовый платёж · От ${p}.`,
+    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video и 80 000+ фильмов и сериалов в 4K / 8K на ТВ, PS5, ПК и смартфоне. Премиум-серверы TREX: без зависаний и блокировок.`,
     bonusPill: "До 3 бесплатных лицензий ApazPlayer",
-    caption: "Качество 4K HDR & 8K · Антифриз 99,9 %",
+    caption: "Премиум-серверы TREX · 4K HDR & 8K · Без зависаний",
     trust: [
       ["Гарантия 14 дней включена", "Разовый платёж · Без автопродления"],
       ["Удалённая активация на ТВ / PS5", "Готово в тот же день (7/7) · Без настройки"],
@@ -426,7 +426,7 @@ const COPY: Record<
     title3: "3 Месяца",
     title6: "6 Месяцев",
     title12: "1 Год",
-    perMo: (p) => `${p}/мес`,
+    perMo: () => `Разовый платёж`,
     bonus3: "+ 1 лицензия на 1 год БЕСПЛАТНО",
     bonus6: "+ 2 лицензии на 1 год БЕСПЛАТНО",
     bonus12: "+ 3 лицензии НАВСЕГДА",
@@ -451,10 +451,10 @@ const COPY: Record<
   de: {
     eyebrow1: "OFFIZIELLER VIP-KATALOG · 01 / 02",
     heroTitle: "4K TV + 80.000 Filme & Serien.",
-    heroFrom: (p) => `Ab ${p}/Monat.`,
-    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video & über 80.000 Filme & Serien in 4K / 8K auf TV, PS5 & PC.`,
+    heroFrom: (p) => `Einmalzahlung · Ab ${p}.`,
+    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video & über 80.000 Filme & Serien in 4K / 8K auf TV, Konsole, PC & Smartphone. Private Premium-TREX-Server: kein Ruckeln, keine Sperren (kein billiger Massen-Stream).`,
     bonusPill: "Bis zu 3 kostenlose ApazPlayer-Lizenzen",
-    caption: "4K HDR & 8K Kinoqualität · 99,9 % Anti-Freeze",
+    caption: "Premium-TREX-Server · Echte 4K HDR & 8K · Kein Freeze",
     trust: [
       ["14-Tage-Garantie inklusive", "Sichere Einmalzahlung · Kein Abo"],
       ["Aus der Ferne auf TV / PS5 aktiviert", "Am selben Tag einsatzbereit (7/7)"],
@@ -472,7 +472,7 @@ const COPY: Record<
     title3: "3 Monate",
     title6: "6 Monate",
     title12: "1 Jahr",
-    perMo: (p) => `${p}/Mon.`,
+    perMo: () => `Einmalzahlung`,
     bonus3: "+ 1 Jahreslizenz GRATIS",
     bonus6: "+ 2 Jahreslizenzen GRATIS",
     bonus12: "+ 3 Lifetime-Lizenzen GRATIS",
@@ -497,10 +497,10 @@ const COPY: Record<
   it: {
     eyebrow1: "CATALOGO VIP UFFICIALE · 01 / 02",
     heroTitle: "TV 4K + 80.000 Film e Serie.",
-    heroFrom: (p) => `Da ${p}/mese.`,
-    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video e 80.000+ film e serie in 4K / 8K su TV, PS5 e PC.`,
+    heroFrom: (p) => `Pagamento unico · Da ${p}.`,
+    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video e 80.000+ film e serie in 4K / 8K su TV, console, PC e smartphone. Server privati premium TREX: zero blocchi, zero freeze (ben lontani dalle liste low-cost sature).`,
     bonusPill: "Fino a 3 licenze ApazPlayer gratis",
-    caption: "Qualità cinema 4K HDR & 8K · Anti-Freeze 99,9%",
+    caption: "Server premium TREX · 4K HDR & 8K · Zero blocchi",
     trust: [
       ["Garanzia 14 giorni inclusa", "Pagamento unico · Nessun rinnovo"],
       ["Attivato da remoto su TV / PS5", "Pronto in giornata (7/7)"],
@@ -518,7 +518,7 @@ const COPY: Record<
     title3: "3 Mesi",
     title6: "6 Mesi",
     title12: "1 Anno",
-    perMo: (p) => `${p}/mese`,
+    perMo: () => `Pagamento unico`,
     bonus3: "+ 1 licenza 1 Anno GRATIS",
     bonus6: "+ 2 licenze 1 Anno GRATIS",
     bonus12: "+ 3 licenze A VITA GRATIS",
@@ -543,10 +543,10 @@ const COPY: Record<
   nl: {
     eyebrow1: "OFFICIËLE VIP-CATALOGUS · 01 / 02",
     heroTitle: "4K TV + 80.000 Films & Series.",
-    heroFrom: (p) => `Vanaf ${p}/mnd.`,
-    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video en 80.000+ films & series in 4K / 8K op tv, PS5 en pc.`,
+    heroFrom: (p) => `Eenmalige betaling · Vanaf ${p}.`,
+    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video en 80.000+ films & series in 4K / 8K op tv, console, pc en smartphone. Private premium TREX-servers: geen haperingen, geen blokkades.`,
     bonusPill: "Tot 3 gratis ApazPlayer-licenties",
-    caption: "4K HDR & 8K bioscoopkwaliteit · 99,9% Anti-Freeze",
+    caption: "Premium TREX-servers · 4K HDR & 8K · Geen freeze",
     trust: [
       ["14 dagen garantie inbegrepen", "Eenmalige betaling · Geen abonnement"],
       ["Op afstand geactiveerd op TV / PS5", "Dezelfde dag klaar (7/7)"],
@@ -564,7 +564,7 @@ const COPY: Record<
     title3: "3 Maanden",
     title6: "6 Maanden",
     title12: "1 Jaar",
-    perMo: (p) => `${p}/mnd`,
+    perMo: () => `Eenmalige betaling`,
     bonus3: "+ 1 Jaarlicentie GRATIS",
     bonus6: "+ 2 Jaarlicenties GRATIS",
     bonus12: "+ 3 Lifetime-licenties GRATIS",
@@ -589,10 +589,10 @@ const COPY: Record<
   pl: {
     eyebrow1: "OFICJALNY KATALOG VIP · 01 / 02",
     heroTitle: "TV 4K + 80 000 Filmów i Seriali.",
-    heroFrom: (p) => `Od ${p}/mies.`,
-    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video oraz 80 000+ filmów i seriali w 4K / 8K na TV, PS5 i PC.`,
+    heroFrom: (p) => `Jednorazowa płatność · Od ${p}.`,
+    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video oraz 80 000+ filmów i seriali w 4K / 8K na TV, konsoli, PC i smartfonie. Prywatne serwery premium TREX: zero zacięć, zero blokad.`,
     bonusPill: "Do 3 darmowych licencji ApazPlayer",
-    caption: "Jakość 4K HDR & 8K · 99,9% Anti-Freeze",
+    caption: "Serwery premium TREX · 4K HDR & 8K · Zero zacięć",
     trust: [
       ["14 dni gwarancji w zestawie", "Jednorazowa płatność · Bez subskrypcji"],
       ["Zdalna aktywacja na TV / PS5", "Gotowe tego samego dnia (7/7)"],
@@ -610,7 +610,7 @@ const COPY: Record<
     title3: "3 Miesiące",
     title6: "6 Miesięcy",
     title12: "1 Rok",
-    perMo: (p) => `${p}/mies.`,
+    perMo: () => `Jednorazowa płatność`,
     bonus3: "+ 1 licencja 1 Rok GRATIS",
     bonus6: "+ 2 licencje 1 Rok GRATIS",
     bonus12: "+ 3 licencje Lifetime GRATIS",
@@ -635,10 +635,10 @@ const COPY: Record<
   tr: {
     eyebrow1: "RESMİ VIP KATALOG · 01 / 02",
     heroTitle: "4K TV + 80.000 Film ve Dizi.",
-    heroFrom: (p) => `${p}/ay'dan`,
-    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video ve 80.000+ film ve dizi 4K / 8K kalitesinde TV, PS5 ve PC'nizde.`,
+    heroFrom: (p) => `Tek seferlik ödeme · ${p}'dan.`,
+    heroSub: (ch) => `${ch}, Netflix, Disney+, Prime Video ve 80.000+ film ve dizi 4K / 8K kalitesinde TV, konsol, PC ve akıllı telefonunuzda. Özel premium TREX sunucuları: donma yok, engel yok.`,
     bonusPill: "3 adede kadar ücretsiz ApazPlayer lisansı",
-    caption: "4K HDR & 8K sinema kalitesi · %99,9 Anti-Freeze",
+    caption: "Premium TREX sunucuları · 4K HDR & 8K · Donma yok",
     trust: [
       ["14 gün garanti dahil", "Tek seferlik ödeme · Abonelik yok"],
       ["TV / PS5 üzerinde uzaktan aktivasyon", "Aynı gün hazır (7/7)"],
@@ -656,7 +656,7 @@ const COPY: Record<
     title3: "3 Ay",
     title6: "6 Ay",
     title12: "1 Yıl",
-    perMo: (p) => `${p}/ay`,
+    perMo: () => `Tek seferlik ödeme`,
     bonus3: "+ 1 Yıllık Lisans ÜCRETSİZ",
     bonus6: "+ 2 Yıllık Lisans ÜCRETSİZ",
     bonus12: "+ 3 Ömür Boyu Lisans ÜCRETSİZ",
@@ -856,7 +856,7 @@ export function VipDynamicCatalogue({
               {c.heroTitle}
               <br />
               <span className="text-[#7dede5]">
-                {c.heroFrom(displayPrimary(Math.round(p12.priceCents / 12)))}
+                {c.heroFrom(displayPrimary(p1.priceCents))}
               </span>
             </h3>
             <p className="mt-2 max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-sm">
