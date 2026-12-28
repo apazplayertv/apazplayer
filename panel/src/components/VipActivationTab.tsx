@@ -2235,10 +2235,8 @@ export function VipActivationTab({
       {/* Linked devices & sync */}
       {me && <VipLinkedDevicesCard />}
 
-      {/* Family profiles — hidden from VIP members during testing (?profiles=1 to preview) */}
-      {me && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("profiles") === "1" && (
-        <VipFamilyProfilesCard />
-      )}
+      {/* Family profiles (names, avatars, kids mode) */}
+      {me && <VipFamilyProfilesCard />}
 
       {/* 2. Activate a device form (collapsible, closed by default) */}
       <section
