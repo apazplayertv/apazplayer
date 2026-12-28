@@ -916,16 +916,6 @@ export function VipDynamicCatalogue({
         </div>
       ) : (
         <div className="space-y-3.5">
-          {/* Header */}
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#7dede5]">
-              {c.p2Eyebrow}
-            </p>
-            <h3 className="text-xl font-extrabold tracking-tight sm:text-2xl">
-              {c.p2Title}
-            </h3>
-          </div>
-
           {/* Guard banner */}
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-xl border border-emerald-400/50 bg-gradient-to-r from-emerald-500/20 via-pink-500/10 to-emerald-500/20 px-3 py-2 text-xs font-bold text-emerald-100">
             {c.guard.map((g, i) => (
@@ -934,119 +924,6 @@ export function VipDynamicCatalogue({
                 <span>✓ {g}</span>
               </React.Fragment>
             ))}
-          </div>
-
-          {/* 3 Pricing Cards */}
-          <div className="grid gap-2.5 sm:grid-cols-3">
-            {cards.map((card) => {
-              const sec = displaySecondary(card.data.priceCents);
-              return (
-                <div
-                  key={card.code}
-                  className={`flex flex-col rounded-2xl border p-3.5 transition ${
-                    card.hi
-                      ? "border-white bg-white text-[#060911] shadow-[0_14px_34px_rgba(236,72,153,0.22)]"
-                      : "border-white/15 bg-white/[0.045] text-white"
-                  }`}
-                >
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
-                        card.hi ? "bg-[#060911] text-white" : "bg-white/10 text-slate-200"
-                      }`}
-                    >
-                      {card.badge}
-                    </span>
-                    {card.data.discountPct > 0 && (
-                      <span
-                        className={`text-xs font-extrabold ${
-                          card.hi ? "text-emerald-600" : "text-emerald-400"
-                        }`}
-                        dir="ltr"
-                      >
-                        -{card.data.discountPct}%
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm font-extrabold">{card.title}</p>
-                  <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5 tabular-nums" dir="ltr">
-                    <span className="text-2xl font-extrabold tracking-tight">
-                      {displayPrimary(card.data.priceCents)}
-                    </span>
-                    {card.data.compareAtCents > card.data.priceCents && (
-                      <span className="text-xs text-slate-400 line-through">
-                        {displayPrimary(card.data.compareAtCents)}
-                      </span>
-                    )}
-                  </div>
-                  {sec && (
-                    <p
-                      className={`text-[10px] font-semibold ${
-                        card.hi ? "text-slate-600" : "text-slate-400"
-                      }`}
-                      dir="ltr"
-                    >
-                      {sec}
-                    </p>
-                  )}
-                  <p
-                    className={`mb-2 text-[11px] font-medium ${
-                      card.hi ? "text-slate-700" : "text-slate-300"
-                    }`}
-                  >
-                    {c.perMo(displayPrimary(Math.round(card.data.priceCents / card.data.months)))}
-                  </p>
-                  <div
-                    className={`mb-2.5 rounded-lg border px-2 py-1.5 text-center text-[10px] font-bold leading-tight ${
-                      card.hi
-                        ? "border-emerald-500 bg-emerald-50 text-emerald-800"
-                        : "border-emerald-400/45 bg-emerald-500/15 text-emerald-200"
-                    }`}
-                  >
-                    🎁 {card.bonus}
-                  </div>
-                  <ul
-                    className={`mb-2.5 space-y-1 text-[10px] leading-snug ${
-                      card.hi ? "text-slate-800" : "text-slate-200"
-                    }`}
-                  >
-                    {card.feats.map((f) => (
-                      <li key={f} className="flex items-start gap-1.5">
-                        <span className={card.hi ? "font-bold text-emerald-600" : "font-bold text-[#7dede5]"}>
-                          ✓
-                        </span>
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-auto pt-2">
-                    {onSelectPack ? (
-                      <button
-                        type="button"
-                        onClick={() => onSelectPack(card.code)}
-                        className={`w-full cursor-pointer rounded-xl py-2 text-[11px] font-bold transition ${
-                          card.hi
-                            ? "bg-[#060911] text-white hover:bg-slate-800"
-                            : "border border-white/20 bg-white/10 text-white hover:bg-white/20"
-                        }`}
-                      >
-                        {displayPrimary(card.data.priceCents)}
-                      </button>
-                    ) : (
-                      <p
-                        className={`border-t pt-2 text-center text-[9px] font-semibold ${
-                          card.hi
-                            ? "border-slate-200 text-slate-500"
-                            : "border-white/10 text-slate-400"
-                        }`}
-                      >
-                        {c.ctaNote}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
           </div>
 
           {/* DYNAMIC COUNTRY CHANNEL SHOWCASE */}
