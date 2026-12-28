@@ -1,11 +1,10 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { Check, ChevronRight, Globe2, ShieldCheck, Sparkles, Tv } from "lucide-react";
+import { Check, Globe2, ShieldCheck, Sparkles, Tv } from "lucide-react";
 import type { PanelLang } from "@/lib/i18n";
 import {
   formatCatalogueLocalPrice,
-  LOCAL_CURRENCY_NOTE,
   resolveCatalogueCurrency,
 } from "@/lib/local-currency";
 import {
@@ -908,34 +907,6 @@ export function VipDynamicCatalogue({
             ))}
           </div>
 
-          {/* Bottom Price Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-[#060911] shadow-xl">
-            <div>
-              <p className="text-sm font-extrabold sm:text-base">{c.stripTitle}</p>
-              <p className="text-xs font-semibold text-slate-700" dir="ltr">
-                {displayPrimary(p1.priceCents)} · {displayPrimary(p3.priceCents)} · {displayPrimary(p6.priceCents)} ·{" "}
-                <span className="font-extrabold text-emerald-700">
-                  {displayPrimary(p12.priceCents)}
-                </span>{" "}
-                <span className="text-slate-500">({c.stripSub})</span>
-              </p>
-              {localInfo && (
-                <p className="text-[10px] font-semibold text-slate-500" dir="ltr">
-                  {LOCAL_CURRENCY_NOTE[lang](localInfo.currency)}
-                </p>
-              )}
-            </div>
-            {onGoToPage && (
-              <button
-                type="button"
-                onClick={() => onGoToPage(2)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#060911] px-4 py-2 text-xs font-bold text-white transition hover:bg-slate-800"
-              >
-                <span>{c.stripCta}</span>
-                <ChevronRight className={`h-3.5 w-3.5 ${isRtl ? "rotate-180" : ""}`} />
-              </button>
-            )}
-          </div>
         </div>
       ) : (
         <div className="space-y-3.5">

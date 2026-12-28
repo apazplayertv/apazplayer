@@ -2933,20 +2933,6 @@ function buildHtml(lang) {
           .join("")}
       </div>
 
-      <div class="cv2-price-strip">
-        <div class="cv2-ps-left">
-          <strong>${esc(cv.priceStripTitle)}</strong>
-          ${
-            isLocalPrimary
-              ? `<span dir="ltr">${esc(localStripPrimary)}<u>${esc(fmtLocalRaw(p12m.priceCents, lang))}</u> ${p12m.discountPct > 0 ? `<small class="cv2-old">${esc(fmtLocalRaw(p12m.compareAtCents, lang))}</small>` : ""} (${esc(cv.priceStripSub)})</span>
-                 <span class="cv2-fx-strip" dir="ltr" style="color:#475569 !important; font-weight:600 !important;">${esc(fmtPrice(p3m.priceCents, lang))} · ${esc(fmtPrice(p6m.priceCents, lang))} · ${esc(fmtPrice(p12m.priceCents, lang))}</span>`
-              : `<span dir="ltr">${esc(fmtPrice(p3m.priceCents, lang))} · ${esc(fmtPrice(p6m.priceCents, lang))} · <u>${esc(fmtPrice(p12m.priceCents, lang))}</u> ${p12m.discountPct > 0 ? `<small class="cv2-old">${esc(fmtPrice(p12m.compareAtCents, lang))}</small>` : ""} (${esc(cv.priceStripSub)})</span>
-                 ${fxStripLine ? `<span class="cv2-fx-strip" dir="ltr">${esc(fxStripLine)}</span>` : ""}`
-          }
-        </div>
-        <div class="cv2-ps-right">${esc(ch.coverCta || cv.priceStripCta)}</div>
-      </div>
-
       <div class="cover-meta">
         <span>${esc(ed.devicesOneLine)}</span>
         <strong dir="ltr">panel.apazplayer.com/vip</strong>
