@@ -1180,6 +1180,8 @@ export async function fulfillCompletedPayment(params: {
 
     // Check if this payment is a Boutique Order / Pack -> generate dispatch voucher code(s) idempotently
     let packLabel: string | null = null;
+    let preferredBouquetLabel: string | null = null;
+    let detectedCountry: string | null = null;
     let preAuthTicketCode = "";
     let isOrderVoucher = false;
     let free1yLicenseIncluded = false;
@@ -1217,6 +1219,12 @@ export async function fulfillCompletedPayment(params: {
       }
       if (typeof meta.pack_label === "string" && meta.pack_label.trim()) {
         packLabel = meta.pack_label.trim();
+      }
+      if (typeof meta.preferred_bouquet_label === "string" && meta.preferred_bouquet_label.trim()) {
+        preferredBouquetLabel = meta.preferred_bouquet_label.trim();
+      }
+      if (typeof meta.detected_country === "string" && meta.detected_country.trim()) {
+        detectedCountry = meta.detected_country.trim().toUpperCase();
       }
       if (Number.isInteger(extraCount) && extraCount > 0 && extraCount <= 50) {
         const noteTag = `pack:${payment.id}`;
@@ -1339,7 +1347,7 @@ export async function fulfillCompletedPayment(params: {
               mac_address: device.mac_address,
               platform: device.platform || "other",
               category: "activation",
-              subject: `[Boutique] ${packLabel || "Commande Officielle"} · ${orderCode}`.slice(0, 140),
+              subject: `[Boutique] ${packLabel || "Commande Officielle"}${preferredBouquetLabel ? ` · Bouquet: ${preferredBouquetLabel}${detectedCountry ? ` (IP:${detectedCountry})` : ""}` : ""} · ${orderCode}`.slice(0, 140),
               status: "open",
               unread_by_admin: true,
               unread_by_user: true,
@@ -1401,6 +1409,8 @@ export async function fulfillCompletedPayment(params: {
             payment_id: payment.id,
             order_kind: "boutique",
             plan_label: packLabel || "Produit officiel ApazPlayer",
+            ...(preferredBouquetLabel ? { preferred_bouquet_label: preferredBouquetLabel } : {}),
+            ...(detectedCountry ? { detected_country: detectedCountry } : {}),
             amount_total: payment.amount_cents,
             payment_method: payment.provider,
             contact_email: contactEmail,

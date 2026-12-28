@@ -530,7 +530,17 @@ export function VipCatalogueModal({
   const [retryTick, setRetryTick] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [zoomPage, setZoomPage] = useState<number | null>(null);
-  const [bouquetOverride, setBouquetOverride] = useState<string | null>(null);
+  const [bouquetOverride, setBouquetOverride] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = window.localStorage.getItem("apaz-vip-preferred-bouquet");
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { value?: unknown };
+      return typeof parsed.value === "string" && parsed.value ? parsed.value : null;
+    } catch {
+      return null;
+    }
+  });
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const pageRefs = useRef<Map<number, HTMLDivElement>>(new Map());

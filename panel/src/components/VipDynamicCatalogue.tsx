@@ -720,6 +720,23 @@ const PILL_HI_CLASS: Record<"sport" | "cine" | "general" | "kids", string> = {
   kids: "border-amber-400/35 bg-amber-500/15 text-amber-100",
 };
 
+const PREFERRED_BOUQUET_KEY = "apaz-vip-preferred-bouquet";
+
+function savePreferredBouquet(value: string | null, label: string | null) {
+  try {
+    if (!value) {
+      window.localStorage.removeItem(PREFERRED_BOUQUET_KEY);
+    } else {
+      window.localStorage.setItem(
+        PREFERRED_BOUQUET_KEY,
+        JSON.stringify({ value, label: label || value })
+      );
+    }
+  } catch {
+    // ignore storage quota / privacy mode errors
+  }
+}
+
 export function VipDynamicCatalogue({
   lang,
   countryCode,
@@ -801,7 +818,12 @@ export function VipDynamicCatalogue({
               <Globe2 className="h-3 w-3 text-[#7dede5]" />
               <select
                 value={bouquetOverride || ""}
-                onChange={(e) => onBouquetOverrideChange(e.target.value || null)}
+                onChange={(e) => {
+                  const val = e.target.value || null;
+                  const opt = val ? selectable.find((o) => o.value === val) : null;
+                  savePreferredBouquet(val, opt ? opt.label : null);
+                  onBouquetOverrideChange(val);
+                }}
                 aria-label={c.otherCountry}
                 className="max-w-[140px] cursor-pointer bg-transparent text-[10px] font-semibold text-white outline-none"
               >

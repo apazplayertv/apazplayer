@@ -54,6 +54,8 @@ const LicenseCheckoutSchema = z
       .optional(),
     contact: ContactSchema,
     lang: z.string().trim().max(16).optional(),
+    preferred_bouquet: z.string().trim().max(64).optional(),
+    preferred_bouquet_label: z.string().trim().max(120).optional(),
   })
   .refine((d) => Boolean(d.plan_code) || Boolean(d.items && d.items.length > 0), {
     message: "Panier vide.",
@@ -331,6 +333,14 @@ export async function POST(request: Request) {
     process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin
   ).replace(/\/+$/, "");
 
+  const preferredBouquet = body.preferred_bouquet || null;
+  const preferredBouquetLabel = body.preferred_bouquet_label || null;
+  const detectedCountry =
+    (request.headers.get("x-vercel-ip-country") || device.country_code || "").trim().toUpperCase().slice(0, 2) || null;
+  const checkoutDescription = preferredBouquetLabel
+    ? `${combinedLabel} — Bouquet: ${preferredBouquetLabel}`
+    : combinedLabel;
+
   const { data: payment, error: payErr } = await admin
     .from("payments")
     .insert({
@@ -348,6 +358,9 @@ export async function POST(request: Request) {
         cart_items: cartSummary,
         skip_license_activation: skipLicenseActivation,
         lang: clientLang,
+        ...(detectedCountry ? { detected_country: detectedCountry } : {}),
+        ...(preferredBouquet ? { preferred_bouquet: preferredBouquet } : {}),
+        ...(preferredBouquetLabel ? { preferred_bouquet_label: preferredBouquetLabel } : {}),
         ...(body.target_member_code
           ? {
               target_member_code: body.target_member_code,
@@ -382,7 +395,7 @@ export async function POST(request: Request) {
       paymentId: payment.id,
       kind: paymentKind,
       label: `${combinedLabel} (${device.mac_address})`,
-      description: combinedLabel,
+      description: checkoutDescription,
       amountCents: totalCents,
       currency,
       customerEmail: cleanContact.email || undefined,
@@ -392,6 +405,9 @@ export async function POST(request: Request) {
         device_id: device.id,
         mac_address: device.mac_address,
         lang: clientLang,
+        ...(detectedCountry ? { detected_country: detectedCountry } : {}),
+        ...(preferredBouquet ? { preferred_bouquet: preferredBouquet } : {}),
+        ...(preferredBouquetLabel ? { preferred_bouquet_label: preferredBouquetLabel } : {}),
       },
       lineItems,
       captureMethod: "automatic",

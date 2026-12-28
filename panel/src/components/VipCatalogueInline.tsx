@@ -290,7 +290,17 @@ export function VipCatalogueInline({
   const [retryTick, setRetryTick] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedCode, setSelectedCode] = useState<PortalMultiPackCode>("b2c_pro_20");
-  const [bouquetOverride, setBouquetOverride] = useState<string | null>(null);
+  const [bouquetOverride, setBouquetOverride] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = window.localStorage.getItem("apaz-vip-preferred-bouquet");
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { value?: unknown };
+      return typeof parsed.value === "string" && parsed.value ? parsed.value : null;
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
     let cancelled = false;

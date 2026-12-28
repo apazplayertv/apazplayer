@@ -501,6 +501,22 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
     setCartBusy(true);
     setCartError(null);
     try {
+      let preferredBouquet: string | undefined;
+      let preferredBouquetLabel: string | undefined;
+      try {
+        const rawBq = window.localStorage.getItem("apaz-vip-preferred-bouquet");
+        if (rawBq) {
+          const parsedBq = JSON.parse(rawBq) as { value?: unknown; label?: unknown };
+          if (typeof parsedBq.value === "string" && parsedBq.value.trim()) {
+            preferredBouquet = parsedBq.value.trim().slice(0, 64);
+          }
+          if (typeof parsedBq.label === "string" && parsedBq.label.trim()) {
+            preferredBouquetLabel = parsedBq.label.trim().slice(0, 120);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
       const res = await fetch("/api/vip/license-checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -508,6 +524,8 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
           items: cartItems.map((i) => ({ code: i.code, quantity: i.quantity })),
           contact,
           lang,
+          ...(preferredBouquet ? { preferred_bouquet: preferredBouquet } : {}),
+          ...(preferredBouquetLabel ? { preferred_bouquet_label: preferredBouquetLabel } : {}),
         }),
       });
       const json = await res.json();
