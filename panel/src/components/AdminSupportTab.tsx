@@ -1837,45 +1837,45 @@ export function AdminSupportTab({
             {/* AI Copilot bar */}
             <div
               className={`shrink-0 space-y-1.5 border-t border-white/10 pt-2 ${
-                mobileToolsOpen || copilotOpen
-                  ? "max-h-[42vh] overflow-y-auto"
-                  : "hidden lg:block"
+                mobileToolsOpen || copilotOpen ? "block" : "hidden lg:block"
               }`}
             >
               {copilotOpen && selected && (
-                <AdminAiCopilotPanel
-                  key={selected.id}
-                  ticketId={selected.id}
-                  subject={selected.subject}
-                  macAddress={selected.mac_address}
-                  platform={selected.platform}
-                  clientEmail={selected.email}
-                  presence={(() => {
-                    const vip = getPresenceInfo(selected.presence?.vip_last_login_at);
-                    const app = getPresenceInfo(selected.presence?.app_last_seen_at);
-                    return {
-                      vip_state: vip.state,
-                      vip_label: vip.label,
-                      app_state: app.state,
-                      app_label: app.label,
-                      playlists_count: selected.presence?.playlists_count ?? 0,
-                      device_status: selected.presence?.device_status ?? null,
-                    };
-                  })()}
-                  conversation={messages.map((m) => ({
-                    sender: m.sender === "admin" ? "admin" : "client",
-                    text: m.body,
-                  }))}
-                  onClose={() => setCopilotOpen(false)}
-                  onInsertReply={({ reply: nextReply, lang, replyFr }) => {
-                    setReply(nextReply);
-                    if (lang) setAiDetectedLang(lang);
-                    setAiReplyFr(replyFr || null);
-                    setDraftAlreadyTranslated(
-                      Boolean(autoTranslateLang && lang === autoTranslateLang)
-                    );
-                  }}
-                />
+                <div className="max-h-[34vh] overflow-y-auto">
+                  <AdminAiCopilotPanel
+                    key={selected.id}
+                    ticketId={selected.id}
+                    subject={selected.subject}
+                    macAddress={selected.mac_address}
+                    platform={selected.platform}
+                    clientEmail={selected.email}
+                    presence={(() => {
+                      const vip = getPresenceInfo(selected.presence?.vip_last_login_at);
+                      const app = getPresenceInfo(selected.presence?.app_last_seen_at);
+                      return {
+                        vip_state: vip.state,
+                        vip_label: vip.label,
+                        app_state: app.state,
+                        app_label: app.label,
+                        playlists_count: selected.presence?.playlists_count ?? 0,
+                        device_status: selected.presence?.device_status ?? null,
+                      };
+                    })()}
+                    conversation={messages.map((m) => ({
+                      sender: m.sender === "admin" ? "admin" : "client",
+                      text: m.body,
+                    }))}
+                    onClose={() => setCopilotOpen(false)}
+                    onInsertReply={({ reply: nextReply, lang, replyFr }) => {
+                      setReply(nextReply);
+                      if (lang) setAiDetectedLang(lang);
+                      setAiReplyFr(replyFr || null);
+                      setDraftAlreadyTranslated(
+                        Boolean(autoTranslateLang && lang === autoTranslateLang)
+                      );
+                    }}
+                  />
+                </div>
               )}
 
               <div className="flex flex-wrap items-center gap-1.5">
@@ -1967,7 +1967,7 @@ export function AdminSupportTab({
                     ];
 
                     return (
-                      <div className="absolute bottom-full left-0 z-30 mb-2 w-64 rounded-2xl border border-white/15 bg-[#0b1324]/98 p-1.5 shadow-2xl backdrop-blur-xl">
+                      <div className="absolute bottom-full left-0 z-40 mb-2 w-64 rounded-2xl border border-white/15 bg-[#0b1324]/98 p-1.5 shadow-2xl backdrop-blur-xl">
                         <div className="flex items-center justify-between px-2.5 py-1.5">
                           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8e9bb5]">
                             Dernière mise à jour
