@@ -30,6 +30,9 @@ const CURRENCY_RATES: Record<string, { rate: number; decimals: number }> = {
   NIO: { rate: 40, decimals: 0 }, // Nicaraguan Cordoba
   JMD: { rate: 171, decimals: 0 }, // Jamaican Dollar
   TTD: { rate: 7.4, decimals: 2 }, // Trinidad & Tobago Dollar
+  BSD: { rate: 1.09, decimals: 2 }, // Bahamian Dollar (pegged to USD)
+  BYN: { rate: 3.58, decimals: 2 }, // Belarusian Ruble
+  SCR: { rate: 15.2, decimals: 2 }, // Seychellois Rupee
 
   // Non-Euro Europe & CIS
   GBP: { rate: 0.84, decimals: 2 },
@@ -137,6 +140,9 @@ const COUNTRY_TO_CURRENCY: Record<string, string> = {
   NI: "NIO",
   JM: "JMD",
   TT: "TTD",
+  BS: "BSD",
+  BY: "BYN",
+  SC: "SCR",
 
   // South America
   BR: "BRL",
