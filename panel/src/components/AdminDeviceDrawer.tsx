@@ -87,6 +87,7 @@ interface ProfilePaymentItem {
   status: string;
   credits_amount: number;
   customer_email: string | null;
+  metadata?: Record<string, unknown> | null;
   created_at: string;
   completed_at: string | null;
 }
@@ -1718,32 +1719,101 @@ export function AdminDeviceDrawer({
 
                     {payments.length > 0 && (
                       <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-black/25">
-                        {payments.map((p) => (
-                          <div
-                            key={p.id}
-                            className="flex items-center justify-between gap-2 px-3 py-2.5 text-[11px]"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-medium text-white">
-                                {p.kind === "b2c_lifetime"
-                                  ? "Licence À Vie"
-                                  : p.kind === "b2c_1y"
-                                    ? "Licence 1 An"
-                                    : `Pack ${p.credits_amount} crédits`}
-                                <span className="ml-1.5 uppercase text-[#8e9bb5]">
-                                  · {p.provider}
-                                </span>
+                        {payments.map((p) => {
+                          const meta = p.metadata && typeof p.metadata === "object" ? p.metadata : null;
+                          const expireReason =
+                            typeof meta?.expire_reason === "string" ? meta.expire_reason : null;
+                          const declineCode =
+                            typeof meta?.last_payment_decline_code === "string"
+                              ? meta.last_payment_decline_code
+                              : null;
+                          const errorCode =
+                            typeof meta?.last_payment_error_code === "string"
+                              ? meta.last_payment_error_code
+                              : null;
+                          const errorMessage =
+                            typeof meta?.last_payment_error_message === "string"
+                              ? meta.last_payment_error_message
+                              : null;
+                          const hasCardError = Boolean(
+                            declineCode || errorCode || errorMessage || meta?.last_payment_failed_at
+                          );
+                          const isExpiredAbandoned =
+                            p.status === "failed" &&
+                            !hasCardError &&
+                            expireReason === "checkout_session_expired";
+
+                          let statusLabel: string | null = null;
+                          let statusClass = "text-[#8e9bb5]";
+                          let statusTitle: string | undefined;
+                          let amountClass = "text-emerald-300";
+
+                          if (p.status === "failed") {
+                            if (hasCardError) {
+                              const codeHint = declineCode || errorCode;
+                              statusLabel = codeHint ? `Refusé (${codeHint})` : "Refusé";
+                              statusClass = "text-rose-300";
+                              statusTitle = errorMessage || codeHint || "Paiement refusé par Stripe";
+                              amountClass = "text-[#8e9bb5] line-through";
+                            } else if (isExpiredAbandoned) {
+                              statusLabel = "Expiré (abandonné)";
+                              statusClass = "text-amber-300/85";
+                              statusTitle =
+                                "Session Stripe expirée sans tentative de paiement (le client a quitté la page).";
+                              amountClass = "text-[#8e9bb5]";
+                            } else {
+                              statusLabel = "Échoué";
+                              statusClass = "text-rose-300";
+                              amountClass = "text-[#8e9bb5]";
+                            }
+                          } else if (p.status === "refunded") {
+                            statusLabel = "Remboursé";
+                            statusClass = "text-rose-300/90";
+                            amountClass = "text-[#8e9bb5] line-through";
+                          } else if (p.status === "pending") {
+                            statusLabel = "En attente";
+                            statusClass = "text-sky-300/85";
+                            amountClass = "text-[#8e9bb5]";
+                          } else if (p.status === "authorized") {
+                            statusLabel = "Pré-autorisé";
+                            statusClass = "text-amber-300";
+                            amountClass = "text-amber-200";
+                          } else if (p.status !== "completed") {
+                            statusLabel = p.status;
+                            amountClass = "text-[#8e9bb5]";
+                          }
+
+                          return (
+                            <div
+                              key={p.id}
+                              className="flex items-center justify-between gap-2 px-3 py-2.5 text-[11px]"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-medium text-white">
+                                  {p.kind === "b2c_lifetime"
+                                    ? "Licence À Vie"
+                                    : p.kind === "b2c_1y"
+                                      ? "Licence 1 An"
+                                      : `Pack ${p.credits_amount} crédits`}
+                                  <span className="ml-1.5 uppercase text-[#8e9bb5]">
+                                    · {p.provider}
+                                  </span>
+                                </div>
+                                <div className="text-[10px] text-[#8e9bb5]">
+                                  {formatDateFr(p.completed_at || p.created_at)}
+                                  {statusLabel && (
+                                    <span title={statusTitle} className={`ml-1.5 font-medium ${statusClass}`}>
+                                      · {statusLabel}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                              <div className="text-[10px] text-[#8e9bb5]">
-                                {formatDateFr(p.completed_at || p.created_at)}
-                                {p.status !== "completed" ? ` · ${p.status}` : ""}
-                              </div>
+                              <span className={`shrink-0 font-semibold ${amountClass}`}>
+                                {formatMoney(p.amount_cents, p.currency)}
+                              </span>
                             </div>
-                            <span className="shrink-0 font-semibold text-emerald-300">
-                              {formatMoney(p.amount_cents, p.currency)}
-                            </span>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
 
