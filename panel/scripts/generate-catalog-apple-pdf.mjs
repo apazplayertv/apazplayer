@@ -2867,13 +2867,24 @@ function buildHtml(lang) {
     `;
   }
 
-  // PAGE 1 (High-conversion mobile-readable cover)
   const cv = CONVERSION_COPY[lang] || CONVERSION_COPY.fr;
   const ch = CHANNEL_SHOWCASES[lang] || CHANNEL_SHOWCASES.fr;
   const p3m = resolveEffectivePackPrice(3);
   const p6m = resolveEffectivePackPrice(6);
   const p12m = resolveEffectivePackPrice(12);
   const lowestMonthlyStr = fmtMonthly(p12m.priceCents, 12, lang);
+  const fxMonthlyStr = INDICATIVE_FX_BY_LANG[lang]
+    ? fmtIndicativeFx(Math.round(p12m.priceCents / 12), lang)
+    : "";
+  const heroMonthlyLine =
+    lang === "ja"
+      ? `${lowestMonthlyStr}（${fxMonthlyStr}）`
+      : fxMonthlyStr
+        ? `${cv.coverFrom} ${lowestMonthlyStr}${lowestMonthlyStr.endsWith(".") ? "" : "."}`
+        : `${cv.coverFrom} ${lowestMonthlyStr}${lowestMonthlyStr.endsWith(".") ? "" : "."}`;
+  const fxStripLine = INDICATIVE_FX_BY_LANG[lang]
+    ? `${fmtIndicativeFx(p3m.priceCents, lang)} · ${fmtIndicativeFx(p6m.priceCents, lang)} · ${fmtIndicativeFx(p12m.priceCents, lang)}`
+    : "";
   const page1 = `
   <section class="page cover-page">
     <div class="cover-wrap-v2">
@@ -2889,7 +2900,7 @@ function buildHtml(lang) {
         <div class="eyebrow">${esc(cv.coverEyebrow)}</div>
         <h1 class="cv2-h1">
           ${esc(cv.coverH1A)}<br />
-          <span class="hero-accent">${esc(cv.coverFrom)} ${esc(lowestMonthlyStr)}${lowestMonthlyStr.endsWith(".") ? "" : "."}</span>
+          <span class="hero-accent">${esc(heroMonthlyLine)}</span>
         </h1>
         <p class="cv2-lead">${esc(ed.coverLead)}</p>
         <div class="cv2-bonus-pill">${esc(cv.bonusPill)}</div>
@@ -2924,6 +2935,7 @@ function buildHtml(lang) {
         <div class="cv2-ps-left">
           <strong>${esc(cv.priceStripTitle)}</strong>
           <span dir="ltr">${esc(fmtPrice(p3m.priceCents, lang))} · ${esc(fmtPrice(p6m.priceCents, lang))} · <u>${esc(fmtPrice(p12m.priceCents, lang))}</u> ${p12m.discountPct > 0 ? `<small class="cv2-old">${esc(fmtPrice(p12m.compareAtCents, lang))}</small>` : ""} (${esc(cv.priceStripSub)})</span>
+          ${fxStripLine ? `<span class="cv2-fx-strip" dir="ltr">${esc(fxStripLine)}</span>` : ""}
         </div>
         <div class="cv2-ps-right">${esc(ch.coverCta || cv.priceStripCta)}</div>
       </div>
@@ -3897,6 +3909,7 @@ function buildHtml(lang) {
   .cv2-ps-left span { font-size: 10.4pt; color: #334155; font-weight: 600; display: block; margin-top: 2px; }
   .cv2-ps-left u { text-decoration: none; font-weight: 800; color: #059669; }
   .cv2-old { text-decoration: line-through; color: #64748b; font-size: 9pt; margin-inline-start: 3px; }
+  .cv2-fx-strip { font-size: 8.6pt !important; font-weight: 700 !important; color: #b45309 !important; margin-top: 2px !important; font-variant-numeric: tabular-nums; }
   .cv2-ps-right {
     background: #060911;
     color: #ffffff;
@@ -3989,10 +4002,10 @@ function buildHtml(lang) {
   .cv4-card-hi .cv4-price { color: #060911; }
   .cv4-old { font-size: 9.4pt; color: #94a3b8; text-decoration: line-through; }
   .cv4-fx {
-    font-size: 7.8pt;
-    font-weight: 700;
+    font-size: ${lang === "ja" || lang === "zh" ? "9.2pt" : "8.1pt"};
+    font-weight: 800;
     color: #fbbf24;
-    margin-top: 1px;
+    margin-top: 2px;
     font-variant-numeric: tabular-nums;
     text-align: ${isRtl ? "right" : "left"};
   }
@@ -4487,7 +4500,7 @@ const CONVERSION_COPY = {
   ja: {
     coverEyebrow: "公式VIPカタログ · 01 / 02",
     coverH1A: "4Kテレビ + 80,000本以上の映画・ドラマ。",
-    coverFrom: "月額",
+    coverFrom: "",
     bonusPill: "🎁 ApazPlayerライセンス最大3本無料（29.97 €相当）",
     trustRows: [
       ["14日間返金保証付き", "一回払い・自動更新なし"],
