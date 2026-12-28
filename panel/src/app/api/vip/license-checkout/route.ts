@@ -337,9 +337,6 @@ export async function POST(request: Request) {
   const preferredBouquetLabel = body.preferred_bouquet_label || null;
   const detectedCountry =
     (request.headers.get("x-vercel-ip-country") || device.country_code || "").trim().toUpperCase().slice(0, 2) || null;
-  const checkoutDescription = preferredBouquetLabel
-    ? `${combinedLabel} — Bouquet: ${preferredBouquetLabel}`
-    : combinedLabel;
 
   const { data: payment, error: payErr } = await admin
     .from("payments")
@@ -395,7 +392,7 @@ export async function POST(request: Request) {
       paymentId: payment.id,
       kind: paymentKind,
       label: `${combinedLabel} (${device.mac_address})`,
-      description: checkoutDescription,
+      description: combinedLabel,
       amountCents: totalCents,
       currency,
       customerEmail: cleanContact.email || undefined,
@@ -405,9 +402,6 @@ export async function POST(request: Request) {
         device_id: device.id,
         mac_address: device.mac_address,
         lang: clientLang,
-        ...(detectedCountry ? { detected_country: detectedCountry } : {}),
-        ...(preferredBouquet ? { preferred_bouquet: preferredBouquet } : {}),
-        ...(preferredBouquetLabel ? { preferred_bouquet_label: preferredBouquetLabel } : {}),
       },
       lineItems,
       captureMethod: "automatic",
