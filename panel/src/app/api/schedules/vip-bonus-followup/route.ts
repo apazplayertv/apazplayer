@@ -1,5 +1,6 @@
 import { handleSchedule } from "@vercel/schedules";
 import { processCatalogueFollowups } from "@/lib/catalogue-followup";
+import { processExpiredCheckoutFollowups } from "@/lib/expired-checkout-followup";
 import { processFreeMonthFollowups } from "@/lib/free-month-followup";
 import { processPreAuthExpiryReminders } from "@/lib/stripe-preauth-reminder";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
@@ -23,6 +24,7 @@ export const POST = handleSchedule(async (metadata) => {
     preAuthReminderSummary,
     freeMonthFollowupSummary,
     catalogueFollowupSummary,
+    expiredCheckoutFollowupSummary,
   ] = await Promise.all([
     processExpiredVip24hFollowups(admin, {
       executionId: metadata.executionId,
@@ -43,6 +45,9 @@ export const POST = handleSchedule(async (metadata) => {
     processCatalogueFollowups(admin, {
       executionId: metadata.executionId,
     }),
+    processExpiredCheckoutFollowups(admin, {
+      executionId: metadata.executionId,
+    }),
   ]);
   console.log(
     `[schedule:${metadata.name}] run=${metadata.executionId} scheduledAt=${metadata.scheduledAt.toISOString()}`,
@@ -54,6 +59,7 @@ export const POST = handleSchedule(async (metadata) => {
       preAuthReminders: preAuthReminderSummary,
       freeMonthFollowups: freeMonthFollowupSummary,
       catalogueFollowups: catalogueFollowupSummary,
+      expiredCheckoutFollowups: expiredCheckoutFollowupSummary,
     }
   );
 });
