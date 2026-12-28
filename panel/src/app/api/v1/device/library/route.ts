@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAccountLinkForDevice } from "@/lib/account-sync";
 import { normalizeMac, verifySecret, verifyToken } from "@/lib/crypto";
+import {
+  isPrincipalProfile,
+  parseProfilesState,
+  readProfileSlice,
+  sanitizeProfileId,
+} from "@/lib/family-profiles";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
 
@@ -32,6 +38,7 @@ const PositionEntrySchema = z.object({
 });
 
 const PushLibrarySchema = z.object({
+  profile: z.string().max(40).optional(),
   my_list: z.array(z.record(z.string(), z.unknown())).max(100).optional(),
   removed_my_list_keys: z.array(z.string().max(220)).max(100).optional(),
   live_favorites: z
@@ -61,6 +68,7 @@ interface LibraryStateRow {
   watch_history: Array<Record<string, unknown>>;
   resume_positions: Record<string, { position: number; duration?: number; updated_at: number }>;
   series_progress: Record<string, { data: unknown; updated_at: number }>;
+  profiles_state?: unknown;
   version: number;
   updated_at: string;
 }
@@ -248,6 +256,13 @@ export async function GET(request: Request) {
     return jsonCors({ synced: false });
   }
 
+  const url = new URL(request.url);
+  const rawProfileParam = url.searchParams.get("profile");
+  const requestedProfile = sanitizeProfileId(rawProfileParam);
+  const includeProfiles =
+    url.searchParams.get("include_profiles") === "1" || rawProfileParam !== null;
+  const isSecondary = !isPrincipalProfile(requestedProfile);
+
   const { data, error } = await admin
     .from("account_library_state")
     .select("*")
@@ -262,6 +277,24 @@ export async function GET(request: Request) {
   }
 
   const row = data as LibraryStateRow | null;
+  const parsedProfiles = includeProfiles ? parseProfilesState(row?.profiles_state) : null;
+
+  if (isSecondary) {
+    const slice = readProfileSlice(row?.profiles_state, requestedProfile);
+    return jsonCors({
+      synced: true,
+      profile: requestedProfile,
+      profiles: parsedProfiles?.profiles || [],
+      version: slice.version,
+      my_list: slice.my_list,
+      live_favorites: slice.live_favorites,
+      watch_history: slice.watch_history,
+      resume_positions: slice.resume_positions,
+      series_progress: slice.series_progress,
+      updated_at: slice.updated_at,
+    });
+  }
+
   if (!row) {
     return jsonCors({
       synced: true,
@@ -272,6 +305,7 @@ export async function GET(request: Request) {
       resume_positions: {},
       series_progress: {},
       updated_at: null,
+      ...(includeProfiles ? { profile: "principal", profiles: parsedProfiles?.profiles || [] } : {}),
     });
   }
 
@@ -284,6 +318,7 @@ export async function GET(request: Request) {
     resume_positions: row.resume_positions || {},
     series_progress: row.series_progress || {},
     updated_at: row.updated_at,
+    ...(includeProfiles ? { profile: "principal", profiles: parsedProfiles?.profiles || [] } : {}),
   });
 }
 
@@ -324,6 +359,22 @@ export async function POST(request: Request) {
   }
 
   const prev = existingData as LibraryStateRow | null;
+  const url = new URL(request.url);
+  const rawProfile = body.profile ?? url.searchParams.get("profile");
+  const requestedProfile = sanitizeProfileId(rawProfile);
+  const isSecondary = !isPrincipalProfile(requestedProfile);
+  const parsedProfiles = parseProfilesState(prev?.profiles_state);
+  const activeBase = isSecondary
+    ? readProfileSlice(prev?.profiles_state, requestedProfile)
+    : {
+        my_list: Array.isArray(prev?.my_list) ? prev.my_list : [],
+        live_favorites: Array.isArray(prev?.live_favorites) ? prev.live_favorites : [],
+        watch_history: Array.isArray(prev?.watch_history) ? prev.watch_history : [],
+        resume_positions: prev?.resume_positions || {},
+        series_progress: prev?.series_progress || {},
+        version: Number(prev?.version || 0),
+        updated_at: prev?.updated_at || null,
+      };
 
   const nowMs = Date.now();
   const removedMyListKeys = new Set(body.removed_my_list_keys || []);
@@ -352,15 +403,8 @@ export async function POST(request: Request) {
   }
   const myList =
     body.my_list || removedMyListKeys.size > 0
-      ? mergeArrayByKey(
-          Array.isArray(prev?.my_list) ? prev.my_list : [],
-          incomingMyList,
-          100,
-          false
-        )
-      : Array.isArray(prev?.my_list)
-        ? prev.my_list
-        : [];
+      ? mergeArrayByKey(activeBase.my_list, incomingMyList, 100, false)
+      : activeBase.my_list;
 
   const removedLiveFavKeys = new Set(body.removed_live_favorite_keys || []);
   const incomingLiveFavs = (body.live_favorites || []).map((entry) => {
@@ -386,12 +430,8 @@ export async function POST(request: Request) {
   }
   const liveFavorites =
     body.live_favorites || removedLiveFavKeys.size > 0
-      ? mergeLiveFavorites(
-          Array.isArray(prev?.live_favorites) ? prev.live_favorites : [],
-          incomingLiveFavs,
-          200
-        )
-      : mergeLiveFavorites(Array.isArray(prev?.live_favorites) ? prev.live_favorites : [], [], 200);
+      ? mergeLiveFavorites(activeBase.live_favorites, incomingLiveFavs, 200)
+      : mergeLiveFavorites(activeBase.live_favorites, [], 200);
 
   const removedHistoryKeys = new Set(body.removed_history_keys || []);
   const incomingWatchHistory = (body.watch_history || []).map((item) => {
@@ -429,19 +469,12 @@ export async function POST(request: Request) {
 
   const watchHistory =
     body.watch_history || removedHistoryKeys.size > 0
-      ? mergeArrayByKey(
-          Array.isArray(prev?.watch_history) ? prev.watch_history : [],
-          incomingWatchHistory,
-          50,
-          true
-        )
-      : Array.isArray(prev?.watch_history)
-        ? prev.watch_history
-        : [];
+      ? mergeArrayByKey(activeBase.watch_history, incomingWatchHistory, 50, true)
+      : activeBase.watch_history;
 
   // Last-write-wins per resume key
   const resumePositions: Record<string, { position: number; duration?: number; updated_at: number }> = {
-    ...(prev?.resume_positions || {}),
+    ...activeBase.resume_positions,
   };
   if (body.resume_positions) {
     for (const [k, entry] of Object.entries(body.resume_positions)) {
@@ -465,7 +498,7 @@ export async function POST(request: Request) {
 
   // Last-write-wins per series progress key
   const seriesProgress: Record<string, { data?: unknown; updated_at: number }> = {
-    ...(prev?.series_progress || {}),
+    ...activeBase.series_progress,
   };
   if (body.series_progress) {
     for (const [k, entry] of Object.entries(body.series_progress)) {
@@ -481,8 +514,56 @@ export async function POST(request: Request) {
       .slice(0, 150)
   );
 
-  const nextVersion = Number(prev?.version || 0) + 1;
   const nowIso = new Date().toISOString();
+
+  if (isSecondary) {
+    const nextSliceVersion = Number(activeBase.version || 0) + 1;
+    const nextProfilesState = {
+      profiles: parsedProfiles.profiles,
+      states: {
+        ...parsedProfiles.states,
+        [requestedProfile]: {
+          my_list: myList,
+          live_favorites: liveFavorites,
+          watch_history: watchHistory,
+          resume_positions: trimmedResume,
+          series_progress: trimmedSeries,
+          version: nextSliceVersion,
+          updated_at: nowIso,
+        },
+      },
+    };
+
+    // Write ONLY profiles_state; preserve top-level Principal columns untouched.
+    const { error: upsertErr } = prev
+      ? await admin
+          .from("account_library_state")
+          .update({ profiles_state: nextProfilesState })
+          .eq("account_id", link.account_id)
+      : await admin.from("account_library_state").insert({
+          account_id: link.account_id,
+          profiles_state: nextProfilesState,
+        });
+
+    if (upsertErr) {
+      return jsonCors({ error: "Impossible de sauvegarder le profil." }, { status: 500 });
+    }
+
+    return jsonCors({
+      synced: true,
+      profile: requestedProfile,
+      profiles: parsedProfiles.profiles,
+      version: nextSliceVersion,
+      my_list: myList,
+      live_favorites: liveFavorites,
+      watch_history: watchHistory,
+      resume_positions: trimmedResume,
+      series_progress: trimmedSeries,
+      updated_at: nowIso,
+    });
+  }
+
+  const nextVersion = Number(prev?.version || 0) + 1;
 
   const { error: upsertErr } = await admin.from("account_library_state").upsert({
     account_id: link.account_id,
@@ -508,5 +589,8 @@ export async function POST(request: Request) {
     resume_positions: trimmedResume,
     series_progress: trimmedSeries,
     updated_at: nowIso,
+    ...(rawProfile !== undefined && rawProfile !== null
+      ? { profile: "principal", profiles: parsedProfiles.profiles }
+      : {}),
   });
 }

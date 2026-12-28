@@ -28,6 +28,7 @@ import type { PanelLang } from "@/lib/i18n";
 import type { MemberMePayload } from "@/components/VipMemberHub";
 import { AppDownloadsSection } from "@/components/AppDownloadsSection";
 import { VipMultiScreenCard } from "@/components/VipMultiScreenCard";
+import { VipFamilyProfilesCard } from "@/components/VipFamilyProfilesCard";
 import { VipLinkedDevicesCard } from "@/components/VipLinkedDevicesCard";
 import { getChristmasFlashSaleStatus, getPortalMultiPacks } from "@/lib/portal-packs";
 import { formatAppVersionLabel } from "@/lib/app-version";
@@ -2233,6 +2234,11 @@ export function VipActivationTab({
 
       {/* Linked devices & sync */}
       {me && <VipLinkedDevicesCard />}
+
+      {/* Family profiles — hidden from VIP members during testing (?profiles=1 to preview) */}
+      {me && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("profiles") === "1" && (
+        <VipFamilyProfilesCard />
+      )}
 
       {/* 2. Activate a device form (collapsible, closed by default) */}
       <section
