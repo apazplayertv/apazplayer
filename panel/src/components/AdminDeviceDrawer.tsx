@@ -376,7 +376,7 @@ export function AdminDeviceDrawer({
   const [plServer, setPlServer] = useState("");
   const [plUser, setPlUser] = useState("");
   const [plPass, setPlPass] = useState("");
-  const [plLocked, setPlLocked] = useState(false);
+  const [plLocked, setPlLocked] = useState(true);
 
   const device = loadedDevice || initialDevice;
 
@@ -767,6 +767,10 @@ export function AdminDeviceDrawer({
 
   async function handleTogglePlaylist(playlistId: string) {
     if (!device) return;
+    const targetPl = playlists.find((p) => p.id === playlistId);
+    if (targetPl && !targetPl.is_locked_by_reseller) {
+      return;
+    }
     if (expandedPlaylistId === playlistId) {
       setExpandedPlaylistId(null);
       return;
@@ -2141,56 +2145,83 @@ export function AdminDeviceDrawer({
                   ) : (
                     <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-black/25">
                       {playlists.map((pl) => {
-                        const isExpanded = expandedPlaylistId === pl.id;
+                        const isManagedByAdmin = pl.is_locked_by_reseller;
+                        const isExpanded = isManagedByAdmin && expandedPlaylistId === pl.id;
                         const creds = playlistCreds[pl.id];
                         const isLoadingCred = loadingPlaylistId === pl.id;
                         const credErr = playlistCredError[pl.id];
                         return (
                           <div key={pl.id} className="transition">
                             <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-                              <button
-                                type="button"
-                                onClick={() => handleTogglePlaylist(pl.id)}
-                                className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                                title={
-                                  isExpanded
-                                    ? "Masquer les identifiants"
-                                    : "Voir les identifiants (admin)"
-                                }
-                              >
-                                <ChevronDown
-                                  className={`h-3.5 w-3.5 shrink-0 text-[#8e9bb5] transition-transform ${
-                                    isExpanded ? "rotate-180 text-[#7dede5]" : ""
-                                  }`}
-                                />
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="truncate text-xs font-semibold text-white">
-                                      {pl.name}
-                                    </span>
-                                    <span className="rounded bg-[#40baff]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#7dede5]">
-                                      {pl.type}
-                                    </span>
-                                    {pl.is_locked_by_reseller && (
-                                      <span title="Verrouillée côté client — cliquer pour voir les identifiants">
-                                        <Lock className="h-3 w-3 text-amber-300" />
+                              {isManagedByAdmin ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleTogglePlaylist(pl.id)}
+                                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                                  title={
+                                    isExpanded
+                                      ? "Masquer les identifiants"
+                                      : "Voir les identifiants (playlist admin)"
+                                  }
+                                >
+                                  <ChevronDown
+                                    className={`h-3.5 w-3.5 shrink-0 text-[#8e9bb5] transition-transform ${
+                                      isExpanded ? "rotate-180 text-[#7dede5]" : ""
+                                    }`}
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="truncate text-xs font-semibold text-white">
+                                        {pl.name}
                                       </span>
-                                    )}
+                                      <span className="rounded bg-[#40baff]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#7dede5]">
+                                        {pl.type}
+                                      </span>
+                                      <span
+                                        title="Playlist gérée par l'admin (verrouillée côté client)"
+                                        className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-200"
+                                      >
+                                        <Lock className="h-2.5 w-2.5" />
+                                        Admin
+                                      </span>
+                                    </div>
+                                    <div className="truncate text-[11px] text-[#8e9bb5]">
+                                      {pl.host_preview}
+                                    </div>
                                   </div>
-                                  <div className="truncate text-[11px] text-[#8e9bb5]">
-                                    {pl.host_preview}
+                                </button>
+                              ) : (
+                                <div className="flex min-w-0 flex-1 items-center gap-2 text-left">
+                                  <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-300/80" />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="truncate text-xs font-semibold text-white/90">
+                                        {pl.name}
+                                      </span>
+                                      <span className="rounded bg-[#40baff]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#7dede5]">
+                                        {pl.type}
+                                      </span>
+                                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-200">
+                                        Privée client
+                                      </span>
+                                    </div>
+                                    <div className="truncate text-[11px] text-[#8e9bb5]">
+                                      Identifiants chiffrés — gérée par le client
+                                    </div>
                                   </div>
                                 </div>
-                              </button>
-                              <button
-                                type="button"
-                                disabled={plBusy}
-                                onClick={() => handleDeletePlaylist(pl.id, pl.name)}
-                                title="Supprimer cette playlist"
-                                className="shrink-0 rounded-full p-1.5 text-rose-300/80 transition hover:bg-rose-500/15 hover:text-rose-200 disabled:opacity-40"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                              )}
+                              {isManagedByAdmin && (
+                                <button
+                                  type="button"
+                                  disabled={plBusy}
+                                  onClick={() => handleDeletePlaylist(pl.id, pl.name)}
+                                  title="Supprimer cette playlist"
+                                  className="shrink-0 rounded-full p-1.5 text-rose-300/80 transition hover:bg-rose-500/15 hover:text-rose-200 disabled:opacity-40"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                             </div>
 
                             {isExpanded && (
@@ -2372,7 +2403,9 @@ export function AdminDeviceDrawer({
                       onChange={(e) => setPlLocked(e.target.checked)}
                       className="h-3.5 w-3.5 accent-[#7dede5]"
                     />
-                    <span>Verrouiller (non modifiable par le client)</span>
+                    <span>
+                      Playlist gérée par l&apos;admin (verrouillée côté client, visible et modifiable ici)
+                    </span>
                   </label>
 
                   <button

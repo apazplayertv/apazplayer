@@ -89,7 +89,8 @@ export async function POST(request: Request) {
     const { data: playlists } = await admin
       .from("device_playlists")
       .select("*")
-      .in("device_id", chunkIds);
+      .in("device_id", chunkIds)
+      .eq("is_locked_by_reseller", true);
 
     for (const row of (playlists || []) as DevicePlaylistRow[]) {
       const current = decryptJson<PlaylistPayload>(

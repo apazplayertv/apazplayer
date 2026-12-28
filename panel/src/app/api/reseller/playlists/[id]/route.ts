@@ -17,7 +17,7 @@ export async function DELETE(
   const admin = createSupabaseAdmin();
   const { data: row } = await admin
     .from("device_playlists")
-    .select("id, device_id")
+    .select("id, device_id, is_locked_by_reseller")
     .eq("id", id)
     .maybeSingle();
 
@@ -25,7 +25,7 @@ export async function DELETE(
     // Fallback : suppression directe d'une playlist partagée dans account_playlists
     const { data: syncedRow } = await admin
       .from("account_playlists")
-      .select("id, account_id")
+      .select("id, account_id, is_locked_by_reseller")
       .eq("id", id)
       .is("deleted_at", null)
       .maybeSingle();
@@ -36,6 +36,17 @@ export async function DELETE(
 
     if (profile.role !== "super_admin") {
       return NextResponse.json({ error: "Accès refusé." }, { status: 403 });
+    }
+
+    if (!syncedRow.is_locked_by_reseller) {
+      return NextResponse.json(
+        {
+          error:
+            "Cette playlist appartient au client et ne peut pas être supprimée depuis le panel.",
+          error_code: "client_playlist_private",
+        },
+        { status: 403 }
+      );
     }
 
     await admin
@@ -82,6 +93,17 @@ export async function DELETE(
     (profile.role !== "super_admin" && device.managed_by_reseller_id !== profile.id)
   ) {
     return NextResponse.json({ error: "Accès refusé." }, { status: 403 });
+  }
+
+  if (!row.is_locked_by_reseller) {
+    return NextResponse.json(
+      {
+        error:
+          "Cette playlist appartient au client et ne peut pas être supprimée depuis le panel.",
+        error_code: "client_playlist_private",
+      },
+      { status: 403 }
+    );
   }
 
   await admin.from("device_playlists").delete().eq("id", id);

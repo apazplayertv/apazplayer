@@ -113,7 +113,14 @@ export async function GET(
       .limit(25),
   ]);
 
-  const playlists = playlistsRes.data || [];
+  const playlists = (playlistsRes.data || []).map((pl) =>
+    pl.is_locked_by_reseller
+      ? pl
+      : {
+          ...pl,
+          host_preview: "Privée (client)",
+        }
+  );
   const activityHistoryReady = !activityHistoryRes.error;
   const activityHistory = activityHistoryReady ? activityHistoryRes.data || [] : [];
   const payments = paymentsByDeviceRes.data || [];

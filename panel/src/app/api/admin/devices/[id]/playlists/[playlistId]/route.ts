@@ -38,6 +38,19 @@ export async function GET(
     return NextResponse.json({ error: "Playlist introuvable." }, { status: 404 });
   }
 
+  // Confidentialité : ne jamais déchiffrer ni exposer en clair une playlist ajoutée par un client.
+  // Seules les playlists ajoutées/gérées par l'admin ou le revendeur sont consultables ici.
+  if (!row.is_locked_by_reseller) {
+    return NextResponse.json(
+      {
+        error:
+          "Cette playlist appartient au client (privée). Ses identifiants sont chiffrés et ne peuvent pas être consultés depuis le panel admin.",
+        error_code: "client_playlist_private",
+      },
+      { status: 403 }
+    );
+  }
+
   let payload: PlaylistPayload;
   try {
     payload = decryptJson<PlaylistPayload>(
