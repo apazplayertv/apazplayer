@@ -11,6 +11,13 @@ interface FamilyProfile {
 }
 
 const COLORS = ["#ffb86c", "#40d9ff", "#b18cff", "#6ee7a8", "#ff7b9c"];
+const DEFAULT_AVATARS = new Set(["principal", "famille", "invite", "enfants"]);
+
+function getAvatarSrc(p: FamilyProfile): string | null {
+  if (p.avatar_url) return p.avatar_url;
+  if (DEFAULT_AVATARS.has(p.id)) return `/avatars/${p.id}.jpg`;
+  return null;
+}
 
 async function resizeToSquareBlob(file: File, size = 256): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
@@ -224,8 +231,8 @@ export function VipFamilyProfilesCard() {
               className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border-2 text-2xl font-bold"
               style={{ borderColor: p.color, backgroundColor: `${p.color}22`, color: p.color }}
             >
-              {p.avatar_url ? (
-                <img src={p.avatar_url} alt={p.name} className="h-full w-full object-cover" />
+              {getAvatarSrc(p) ? (
+                <img src={getAvatarSrc(p)!} alt={p.name} className="h-full w-full object-cover" />
               ) : (
                 p.name.slice(0, 1).toUpperCase()
               )}
@@ -277,8 +284,8 @@ export function VipFamilyProfilesCard() {
                 color: editing.color,
               }}
             >
-              {editing.avatar_url ? (
-                <img src={editing.avatar_url} alt={editing.name} className="h-full w-full object-cover" />
+              {getAvatarSrc(editing) ? (
+                <img src={getAvatarSrc(editing)!} alt={editing.name} className="h-full w-full object-cover" />
               ) : (
                 editing.name.slice(0, 1).toUpperCase()
               )}
