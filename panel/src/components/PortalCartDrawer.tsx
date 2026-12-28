@@ -14,7 +14,6 @@ import {
   Plus,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Trash2,
   User,
   X,
@@ -926,18 +925,6 @@ export function PortalCartDrawer({
     const localized = labelMap[activeLang] || labelMap.fr;
     return { ...localized, compareStr };
   })();
-  const upgradeCandidate =
-    !has12mPass && onUpgradeTo12m
-      ? items.find(
-          (i) =>
-            (i.code === "b2c_vip_1m" ||
-              i.code === "b2c_family_5" ||
-              i.code === "b2c_home_10") &&
-            i.quantity === 1
-        ) || null
-      : null;
-  const raw12mPack = getPortalMultiPack("b2c_pro_20");
-  const localized12mPack = raw12mPack ? getLocalizedPortalMultiPack(raw12mPack, activeLang) : null;
 
   async function handlePay(provider: "stripe" | "paypal") {
     setLocalErr(null);
@@ -1155,93 +1142,6 @@ export function PortalCartDrawer({
                       </div>
                       );
                     })}
-
-                    {upgradeCandidate && localized12mPack && onUpgradeTo12m && (() => {
-                      const deltaCents = localized12mPack.priceCents - upgradeCandidate.unitCents;
-                      const deltaStr = formatCartPrice(deltaCents, localized12mPack.currency, activeLang);
-                      const deltaLocal = localApprox(deltaCents, localized12mPack.currency);
-                      const monthsMap: Record<string, number> = {
-                        b2c_vip_1m: 1,
-                        b2c_family_5: 3,
-                        b2c_home_10: 6,
-                      };
-                      const curMonths = monthsMap[upgradeCandidate.code] || 6;
-                      const mult = Math.max(2, Math.round(12 / curMonths));
-                      const saveVsCurCents = Math.max(
-                        0,
-                        upgradeCandidate.unitCents * mult - localized12mPack.priceCents
-                      );
-                      const saveVsCurStr = formatCartPrice(
-                        saveVsCurCents,
-                        localized12mPack.currency,
-                        activeLang
-                      );
-                      const monthly12Str = formatCartPrice(
-                        Math.round(localized12mPack.priceCents / 12),
-                        localized12mPack.currency,
-                        activeLang
-                      );
-                      return (
-                        <div className="relative overflow-hidden rounded-2xl border border-pink-400/35 bg-gradient-to-br from-pink-500/[0.13] via-[#7dede5]/[0.06] to-transparent p-3.5 shadow-[0_12px_30px_-18px_rgba(236,72,153,0.45)]">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <div className="inline-flex items-center gap-1 rounded-full border border-pink-400/30 bg-pink-500/15 px-2.5 py-0.5 text-[10px] font-bold text-pink-200">
-                                <Sparkles className="h-3 w-3 text-[#7dede5]" />
-                                <span>
-                                  {activeLang === "fr"
-                                    ? `−${saveVsCurStr} vs ${mult} × ${curMonths} mois`
-                                    : activeLang === "es"
-                                      ? `−${saveVsCurStr} vs ${mult} × ${curMonths} meses`
-                                      : activeLang === "pt"
-                                        ? `−${saveVsCurStr} vs ${mult} × ${curMonths} meses`
-                                        : `Save ${saveVsCurStr} vs ${mult} × ${curMonths} mo`}
-                                </span>
-                              </div>
-                              <p className="mt-1.5 text-xs font-bold text-white">
-                                {activeLang === "fr"
-                                  ? `Passez au ${localized12mPack.shortLabel} pour ${deltaStr} de plus`
-                                  : activeLang === "es"
-                                    ? `Pasa al ${localized12mPack.shortLabel} por ${deltaStr} más`
-                                    : activeLang === "pt"
-                                      ? `Mude para ${localized12mPack.shortLabel} por +${deltaStr}`
-                                      : `Upgrade to ${localized12mPack.shortLabel} for +${deltaStr}`}
-                                {deltaLocal && (
-                                  <span className="ml-1.5 font-semibold text-[#7dede5]/90">
-                                    ({deltaLocal})
-                                  </span>
-                                )}
-                              </p>
-                              <p className="mt-0.5 text-[10.5px] text-slate-300/85">
-                                {activeLang === "fr"
-                                  ? `Soit ${monthly12Str} / mois · + 3 licences À Vie offertes.`
-                                  : activeLang === "es"
-                                    ? `Solo ${monthly12Str} / mes · + 3 licencias de por vida.`
-                                    : activeLang === "pt"
-                                      ? `Apenas ${monthly12Str} / mês · + 3 licenças vitalícias.`
-                                      : `Only ${monthly12Str} / mo · + 3 free Lifetime licenses.`}
-                              </p>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => onUpgradeTo12m(upgradeCandidate.code)}
-                            className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-pink-400/45 bg-gradient-to-r from-pink-500/20 via-fuchsia-500/15 to-[#7dede5]/15 px-3 py-2 text-xs font-bold text-white transition hover:border-pink-300/70 hover:from-pink-500/30 hover:to-[#7dede5]/25 disabled:opacity-60"
-                          >
-                            <Sparkles className="h-3.5 w-3.5 text-[#7dede5]" />
-                            <span>
-                              {activeLang === "fr"
-                                ? "Passer en 12 mois (1 clic)"
-                                : activeLang === "es"
-                                  ? "Cambiar a 12 meses (1 clic)"
-                                  : activeLang === "pt"
-                                    ? "Mudar para 12 meses (1 clique)"
-                                    : "Switch to 12 months (1 click)"}
-                            </span>
-                          </button>
-                        </div>
-                      );
-                    })()}
 
                     {hasBoutique && (
                       <div className="relative overflow-hidden rounded-2xl border border-[#7dede5]/25 bg-gradient-to-br from-emerald-500/[0.12] via-[#7dede5]/[0.06] to-transparent p-3.5">
