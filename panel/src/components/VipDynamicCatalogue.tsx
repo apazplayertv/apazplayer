@@ -92,7 +92,7 @@ const COPY: Record<
       ["Activé à distance sur votre TV / PS5", "Clé en main dans la journée (7j/7) · Zéro configuration"],
       ["Support prioritaire 7j/7", "Remboursement accessible depuis votre espace membre"],
     ],
-    stripTitle: "3 mois · 6 mois · 12 mois",
+    stripTitle: "1 mois · 3 mois · 6 mois · 12 mois",
     stripSub: "paiement unique",
     stripCta: "Chaînes & offres p. 2 →",
     p2Eyebrow: "PAIEMENT UNIQUE · ZÉRO PRÉLÈVEMENT AUTOMATIQUE",
@@ -138,7 +138,7 @@ const COPY: Record<
       ["Activated remotely on your TV / PS5", "Turnkey same-day setup (7/7) · Zero configuration"],
       ["Priority 7/7 support", "Refund available directly from your member area"],
     ],
-    stripTitle: "3 mo · 6 mo · 12 mo",
+    stripTitle: "1 mo · 3 mo · 6 mo · 12 mo",
     stripSub: "one-time payment",
     stripCta: "Channels & plans p. 2 →",
     p2Eyebrow: "ONE-TIME PAYMENT · NO AUTO-RENEWAL",
@@ -184,7 +184,7 @@ const COPY: Record<
       ["Activado a distancia en tu TV / PS5", "Listo el mismo día (7/7) · Cero configuración"],
       ["Soporte prioritario 7/7", "Reembolso disponible desde tu espacio miembro"],
     ],
-    stripTitle: "3 meses · 6 meses · 12 meses",
+    stripTitle: "1 mes · 3 meses · 6 meses · 12 meses",
     stripSub: "pago único",
     stripCta: "Canales y planes pág. 2 →",
     p2Eyebrow: "PAGO ÚNICO · SIN RENOVACIÓN AUTOMÁTICA",
@@ -230,7 +230,7 @@ const COPY: Record<
       ["Ativado à distância na sua TV / PS5", "Pronto no mesmo dia (7/7) · Zero configuração"],
       ["Suporte prioritário 7/7", "Reembolso direto pela sua área de membro"],
     ],
-    stripTitle: "3 meses · 6 meses · 12 meses",
+    stripTitle: "1 mês · 3 meses · 6 meses · 12 meses",
     stripSub: "pagamento único",
     stripCta: "Canais e planos pág. 2 →",
     p2Eyebrow: "PAGAMENTO ÚNICO · SEM RENOVAÇÃO AUTOMÁTICA",
@@ -276,7 +276,7 @@ const COPY: Record<
       ["تفعيل عن بُعد على التلفاز أو PS5", "جاهز في نفس اليوم (7/7) · بدون إعدادات"],
       ["دعم فني أولوية 7/7", "طلب الاسترداد متاح مباشرة من حسابك"],
     ],
-    stripTitle: "3 أشهر · 6 أشهر · 12 شهراً",
+    stripTitle: "شهر · 3 أشهر · 6 أشهر · 12 شهراً",
     stripSub: "دفع لمرة واحدة",
     stripCta: "القنوات والأسعار ص 2 ←",
     p2Eyebrow: "دفع لمرة واحدة · بدون تجديد تلقائي",
@@ -322,7 +322,7 @@ const COPY: Record<
       ["TV / PS5へ遠隔アクティベーション", "当日中に設定完了 (7/7) · 手動設定不要"],
       ["毎日VIPサポート", "会員ページから直接リクエスト可能"],
     ],
-    stripTitle: "3ヶ月 · 6ヶ月 · 12ヶ月",
+    stripTitle: "1ヶ月 · 3ヶ月 · 6ヶ月 · 12ヶ月",
     stripSub: "一回払い",
     stripCta: "チャンネル＆料金 p.2 →",
     p2Eyebrow: "一回払い · 自動更新なし",
@@ -368,7 +368,7 @@ const COPY: Record<
       ["远程激活您的电视 / PS5", "当天一站式开通 (7/7) · 零配置"],
       ["7/7 优先客服支持", "可在会员中心直接申请退款"],
     ],
-    stripTitle: "3个月 · 6个月 · 12个月",
+    stripTitle: "1个月 · 3个月 · 6个月 · 12个月",
     stripSub: "一次性付款",
     stripCta: "频道与价格 p.2 →",
     p2Eyebrow: "一次性付款 · 无自动续费",
@@ -414,7 +414,7 @@ const COPY: Record<
       ["Удалённая активация на ТВ / PS5", "Готово в тот же день (7/7) · Без настройки"],
       ["Приоритетная поддержка 7/7", "Возврат доступен в личном кабинете"],
     ],
-    stripTitle: "3 мес · 6 мес · 12 мес",
+    stripTitle: "1 мес · 3 мес · 6 мес · 12 мес",
     stripSub: "разовый платёж",
     stripCta: "Каналы и тарифы стр. 2 →",
     p2Eyebrow: "РАЗОВЫЙ ПЛАТЁЖ · БЕЗ АВТОПРОДЛЕНИЯ",
@@ -460,7 +460,7 @@ const COPY: Record<
       ["Aus der Ferne auf TV / PS5 aktiviert", "Am selben Tag einsatzbereit (7/7)"],
       ["Prioritäts-Support 7/7", "Erstattung direkt im Mitgliederbereich"],
     ],
-    stripTitle: "3 Mon. · 6 Mon. · 12 Mon.",
+    stripTitle: "1 Mon. · 3 Mon. · 6 Mon. · 12 Mon.",
     stripSub: "Einmalzahlung",
     stripCta: "Sender & Preise S. 2 →",
     p2Eyebrow: "EINMALZAHLUNG · KEINE VERLÄNGERUNG",
@@ -506,7 +506,7 @@ const COPY: Record<
       ["Attivato da remoto su TV / PS5", "Pronto in giornata (7/7)"],
       ["Supporto prioritario 7/7", "Rimborso disponibile dall'area membri"],
     ],
-    stripTitle: "3 mesi · 6 mesi · 12 mesi",
+    stripTitle: "1 mese · 3 mesi · 6 mesi · 12 mesi",
     stripSub: "pagamento unico",
     stripCta: "Canali e prezzi p. 2 →",
     p2Eyebrow: "PAGAMENTO UNICO · NESSUN RINNOVO",
@@ -552,7 +552,7 @@ const COPY: Record<
       ["Op afstand geactiveerd op TV / PS5", "Dezelfde dag klaar (7/7)"],
       ["Prioriteitssupport 7/7", "Terugbetaling direct in je ledenzone"],
     ],
-    stripTitle: "3 mnd · 6 mnd · 12 mnd",
+    stripTitle: "1 mnd · 3 mnd · 6 mnd · 12 mnd",
     stripSub: "eenmalig",
     stripCta: "Zenders & prijzen p. 2 →",
     p2Eyebrow: "EENMALIGE BETALING · GEEN VERLENGING",
@@ -598,7 +598,7 @@ const COPY: Record<
       ["Zdalna aktywacja na TV / PS5", "Gotowe tego samego dnia (7/7)"],
       ["Wsparcie priorytetowe 7/7", "Zwrot w Strefie Członkowskiej"],
     ],
-    stripTitle: "3 mies. · 6 mies. · 12 mies.",
+    stripTitle: "1 mies. · 3 mies. · 6 mies. · 12 mies.",
     stripSub: "jednorazowo",
     stripCta: "Kanały i ceny str. 2 →",
     p2Eyebrow: "PŁATNOŚĆ JEDNORAZOWA · BEZ ODNAWIANIA",
@@ -644,7 +644,7 @@ const COPY: Record<
       ["TV / PS5 üzerinde uzaktan aktivasyon", "Aynı gün hazır (7/7)"],
       ["Öncelikli 7/7 destek", "Üye Alanında doğrudan iade"],
     ],
-    stripTitle: "3 ay · 6 ay · 12 ay",
+    stripTitle: "1 ay · 3 ay · 6 ay · 12 ay",
     stripSub: "tek seferlik",
     stripCta: "Kanallar ve fiyatlar s. 2 →",
     p2Eyebrow: "TEK SEFERLİK ÖDEME · YENİLEME YOK",
@@ -758,6 +758,7 @@ export function VipDynamicCatalogue({
   );
   const selectable = useMemo(() => getSelectableCatalogues(lang), [lang]);
 
+  const p1 = getEffectivePackPrice("b2c_vip_1m");
   const p3 = getEffectivePackPrice("b2c_family_5");
   const p6 = getEffectivePackPrice("b2c_home_10");
   const p12 = getEffectivePackPrice("b2c_pro_20");
@@ -912,7 +913,7 @@ export function VipDynamicCatalogue({
             <div>
               <p className="text-sm font-extrabold sm:text-base">{c.stripTitle}</p>
               <p className="text-xs font-semibold text-slate-700" dir="ltr">
-                {displayPrimary(p3.priceCents)} · {displayPrimary(p6.priceCents)} ·{" "}
+                {displayPrimary(p1.priceCents)} · {displayPrimary(p3.priceCents)} · {displayPrimary(p6.priceCents)} ·{" "}
                 <span className="font-extrabold text-emerald-700">
                   {displayPrimary(p12.priceCents)}
                 </span>{" "}

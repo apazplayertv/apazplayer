@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildCatalogueFollowupMessage,
   resolveCatalogueFollowupLang,
+  shouldSkipCatalogueFollowupForMessages,
 } from "../catalogue-followup-rules.ts";
 
 test("resolveCatalogueFollowupLang prefers event UI lang over country code", () => {
@@ -34,4 +35,44 @@ test("buildCatalogueFollowupMessage generates clean localized messages without f
       assert.ok(!msg.body.includes("**"), `raw markdown in ${lang}/${segment}`);
     }
   }
+});
+
+test("shouldSkipCatalogueFollowupForMessages allows follow-up when user wrote before opening catalogue and only AI replied", () => {
+  const firstOpenMs = Date.parse("2026-12-28T03:59:02.000Z");
+
+  // Exact APZ-RXVMN4 scenario: auto welcome, user msg 36s before catalogue open, AI reply, playlist synced
+  assert.equal(
+    shouldSkipCatalogueFollowupForMessages({
+      firstOpenMs,
+      messages: [
+        { sender: "admin", body: "Your +30-day free trial is active", created_at: "2026-12-28T03:56:13.000Z" },
+        { sender: "user", body: "Looking for something to get started", created_at: "2026-12-28T03:58:26.000Z" },
+        { sender: "admin", body: "[[AI_ASSISTANT]]\nGreat! We have options.", created_at: "2026-12-28T03:58:29.000Z" },
+        { sender: "admin", body: "Your playlist has been added and synced.", created_at: "2026-12-28T04:04:16.000Z" },
+      ],
+    }),
+    false
+  );
+
+  // Skip if user wrote AFTER opening the catalogue
+  assert.equal(
+    shouldSkipCatalogueFollowupForMessages({
+      firstOpenMs,
+      messages: [
+        { sender: "user", body: "Question about the 1 month pass", created_at: "2026-12-28T04:00:10.000Z" },
+      ],
+    }),
+    true
+  );
+
+  // Skip if a human admin replied
+  assert.equal(
+    shouldSkipCatalogueFollowupForMessages({
+      firstOpenMs,
+      messages: [
+        { sender: "admin", body: "Hello, I can help you choose your pack!", created_at: "2026-12-28T04:02:00.000Z" },
+      ],
+    }),
+    true
+  );
 });

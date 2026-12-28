@@ -2,6 +2,38 @@ import type { PanelLang } from "./i18n.ts";
 
 export type CatalogueFollowupSegment = "cart" | "no_playlist" | "has_playlist";
 
+export function shouldSkipCatalogueFollowupForMessages(params: {
+  messages: Array<{ sender: string; body: string; created_at?: string | null }>;
+  firstOpenMs: number;
+}): boolean {
+  for (const m of params.messages || []) {
+    const body = String(m.body || "");
+    const msgMs = m.created_at ? Date.parse(String(m.created_at)) : NaN;
+    // Only stop if the user wrote AFTER opening the catalogue (active follow-up chat).
+    // A user message sent BEFORE opening the catalogue (e.g. answered only by AI) must not block follow-up.
+    if (m.sender === "user") {
+      if (!Number.isFinite(msgMs) || msgMs >= params.firstOpenMs) {
+        return true;
+      }
+      continue;
+    }
+    const isAutoMessage =
+      body.includes("[[AI_ASSISTANT]]") ||
+      body.includes("has been added and synced") ||
+      body.includes("a été ajoutée et synchronisée") ||
+      body.includes("+1 free month") ||
+      body.includes("+1 mois offert") ||
+      body.includes("+7 free days") ||
+      body.includes("+7 jours offerts") ||
+      body.includes("+30-day") ||
+      body.includes("+30 jours");
+    if (m.sender === "admin" && !isAutoMessage) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const COUNTRY_LANG_MAP: Record<string, PanelLang> = {
   FR: "fr", BE: "fr", CH: "fr", LU: "fr", MC: "fr", MA: "fr", DZ: "fr", TN: "fr", SN: "fr", CI: "fr",
   ES: "es", MX: "es", AR: "es", CO: "es", CL: "es", PE: "es", VE: "es", EC: "es", UY: "es", CR: "es", PA: "es", DO: "es",

@@ -3,6 +3,7 @@ import { writeAuditLog } from "@/lib/auth";
 import {
   buildCatalogueFollowupMessage,
   resolveCatalogueFollowupLang,
+  shouldSkipCatalogueFollowupForMessages,
   type CatalogueFollowupSegment,
 } from "@/lib/catalogue-followup-rules";
 import { extractDeviceContact } from "@/lib/device-contact";
@@ -242,26 +243,10 @@ export async function processCatalogueFollowups(
           .gte("created_at", sinceVisitIso)
           .order("created_at", { ascending: false })
           .limit(10);
-        for (const m of recentMsgs || []) {
-          const body = String(m.body || "");
-          // Skip auto welcome / playlist sync messages; stop if human admin or user actively chatted
-          if (m.sender === "user") {
-            hasRecentHumanConvo = true;
-            break;
-          }
-          const isAutoWelcome =
-            body.includes("[[AI_ASSISTANT]]") ||
-            body.includes("has been added and synced") ||
-            body.includes("a été ajoutée et synchronisée") ||
-            body.includes("+1 free month") ||
-            body.includes("+1 mois offert") ||
-            body.includes("+7 free days") ||
-            body.includes("+7 jours offerts");
-          if (m.sender === "admin" && !isAutoWelcome) {
-            hasRecentHumanConvo = true;
-            break;
-          }
-        }
+        hasRecentHumanConvo = shouldSkipCatalogueFollowupForMessages({
+          messages: (recentMsgs || []) as Array<{ sender: string; body: string; created_at?: string | null }>,
+          firstOpenMs: c.firstOpenMs,
+        });
       }
 
       if (hasRecentHumanConvo) {
