@@ -836,6 +836,7 @@ export default function AdminPage() {
   const [mfaEnabled, setMfaEnabled] = useState<boolean | null>(null);
   const [vipPassesToggling, setVipPassesToggling] = useState(false);
   const [vipCustomCountryInput, setVipCustomCountryInput] = useState("");
+  const [vipVisibilityExpanded, setVipVisibilityExpanded] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/mfa", { cache: "no-store" })
@@ -2620,7 +2621,7 @@ export default function AdminPage() {
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs text-[#9fb2cc]">
+                    <p className="mt-0.5 hidden text-xs text-[#9fb2cc] sm:block">
                       {!vipPassesVisible
                         ? "La section Pass VIP et le catalogue sont masqués pour l'ensemble des membres."
                         : vipBlockedCountries.length > 0
@@ -2632,42 +2633,67 @@ export default function AdminPage() {
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={vipPassesVisible}
-                  aria-label="Activer ou désactiver la visibilité des Pass VIP pour tous les membres"
-                  disabled={vipPassesToggling}
-                  onClick={handleToggleVipPassesVisibility}
-                  className={`inline-flex shrink-0 items-center gap-2.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 ${
-                    vipPassesVisible
-                      ? "border-rose-400/35 bg-rose-500/15 text-rose-100 hover:border-rose-400/60 hover:bg-rose-500/25"
-                      : "border-emerald-400/40 bg-emerald-500/20 text-emerald-100 hover:border-emerald-400/65 hover:bg-emerald-500/30"
-                  }`}
-                >
-                  <span
-                    className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
-                      vipPassesVisible ? "bg-emerald-400/80" : "bg-rose-400/70"
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setVipVisibilityExpanded((v) => !v)}
+                    aria-expanded={vipVisibilityExpanded}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.05] px-2.5 py-2 text-[11px] font-semibold text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white sm:hidden"
+                  >
+                    <Globe2 className="h-3.5 w-3.5 text-amber-300/80" />
+                    <span>{vipVisibilityExpanded ? "Réduire" : "Pays"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={vipPassesVisible}
+                    aria-label="Activer ou désactiver la visibilité des Pass VIP pour tous les membres"
+                    disabled={vipPassesToggling}
+                    onClick={handleToggleVipPassesVisibility}
+                    className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 sm:gap-2.5 sm:px-3.5 ${
+                      vipPassesVisible
+                        ? "border-rose-400/35 bg-rose-500/15 text-rose-100 hover:border-rose-400/60 hover:bg-rose-500/25"
+                        : "border-emerald-400/40 bg-emerald-500/20 text-emerald-100 hover:border-emerald-400/65 hover:bg-emerald-500/30"
                     }`}
                   >
                     <span
-                      className={`inline-block h-3 w-3 rounded-full bg-white shadow transition-transform ${
-                        vipPassesVisible ? "translate-x-3.5" : "translate-x-0.5"
+                      className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
+                        vipPassesVisible ? "bg-emerald-400/80" : "bg-rose-400/70"
                       }`}
-                    />
-                  </span>
-                  <span>
-                    {vipPassesToggling
-                      ? "Mise à jour..."
-                      : vipPassesVisible
-                      ? "Désactiver"
-                      : "Activer"}
-                  </span>
-                </button>
+                    >
+                      <span
+                        className={`inline-block h-3 w-3 rounded-full bg-white shadow transition-transform ${
+                          vipPassesVisible ? "translate-x-3.5" : "translate-x-0.5"
+                        }`}
+                      />
+                    </span>
+                    <span>
+                      {vipPassesToggling
+                        ? "Mise à jour..."
+                        : vipPassesVisible
+                        ? "Désactiver"
+                        : "Activer"}
+                    </span>
+                  </button>
+                </div>
               </div>
 
               {/* BLOCAGE GÉOGRAPHIQUE DIRECT PAR PAYS */}
-              <div className="mt-3 border-t border-white/10 pt-3">
+              <div
+                className={`mt-3 border-t border-white/10 pt-3 ${
+                  vipVisibilityExpanded ? "block" : "hidden sm:block"
+                }`}
+              >
+                <p className="mb-2.5 text-xs text-[#9fb2cc] sm:hidden">
+                  {!vipPassesVisible
+                    ? "La section Pass VIP et le catalogue sont masqués pour l'ensemble des membres."
+                    : vipBlockedCountries.length > 0
+                    ? `Pass VIP et catalogue masqués pour ${vipBlockedCountries.length} pays (${vipBlockedCountries.join(", ")}). Les sessions admin et IP autorisées restent exemptées.`
+                    : "Tous les membres voient actuellement la section Pass VIP et le catalogue."}
+                  {data.vip_passes_visibility?.updated_at
+                    ? ` · Modifié ${formatRelativeSeen(data.vip_passes_visibility.updated_at).toLowerCase()}`
+                    : ""}
+                </p>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#b7c7de]">
