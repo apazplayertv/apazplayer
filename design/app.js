@@ -32,7 +32,7 @@
   function readStored(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
   function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* La maquette reste utilisable sans stockage. */ } }
   const savedFavorites = readStored('apaz-design-favorites', []);
-  const state = {theme:readStored('apaz-theme','aurore'),page:'accueil',channel:'cinema',favorites:new Set((Array.isArray(savedFavorites)?savedFavorites:[]).filter(id=>validIds.has(id))),filter:'Tous',returnFocus:null};
+  const state = {theme:readStored('apaz-theme','cinema-rouge'),page:'accueil',channel:'cinema',favorites:new Set((Array.isArray(savedFavorites)?savedFavorites:[]).filter(id=>validIds.has(id))),filter:'Tous',returnFocus:null};
   let toastTimer;
   const media = id => catalogue.find(item=>item.id===id);
   const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[id]}</svg>`;
@@ -66,7 +66,7 @@
     document.body.prepend(el);
   }
   function applyTheme(id) {
-    const next = validThemeIds.has(id) ? id : 'aurore';
+    const next = validThemeIds.has(id) ? id : 'cinema-rouge';
     state.theme = next;
     document.documentElement.dataset.theme = next;
     const meta = document.querySelector('meta[name="theme-color"]');
