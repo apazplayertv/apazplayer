@@ -218,6 +218,13 @@ export async function POST(request: Request) {
   let currency = "EUR";
   const boutiqueLabels: string[] = [];
 
+  const STRIPE_EDITION_NAMES: Record<string, string> = {
+    b2c_vip_1m: isFr ? "Édition Essential" : "Essential Edition",
+    b2c_family_5: isFr ? "Édition Silver" : "Silver Edition",
+    b2c_home_10: isFr ? "Édition Gold" : "Gold Edition",
+    b2c_pro_20: isFr ? "Édition Prestige" : "Prestige Edition",
+  };
+
   for (const [code, qty] of mergedMap.entries()) {
     const multiPack = getPortalMultiPack(code);
     if (multiPack) {
@@ -225,9 +232,10 @@ export async function POST(request: Request) {
       totalCents += multiPack.priceCents * qty;
       currency = multiPack.currency;
       boutiqueLabels.push(qty > 1 ? `${qty}× ${localizedPack.shortLabel}` : localizedPack.shortLabel);
+      const editionName = STRIPE_EDITION_NAMES[code] || localizedPack.label;
       lineItems.push({
-        name: `ApazPlayer — ${localizedPack.label}`,
-        description: localizedPack.productTag,
+        name: `ApazPlayer — ${editionName}`,
+        description: "",
         amountCents: multiPack.priceCents,
         quantity: qty,
       });
@@ -296,19 +304,16 @@ export async function POST(request: Request) {
     const planLabel = giftVoucherPlan === "lifetime"
       ? (isFr ? "À Vie" : "Lifetime")
       : (isFr ? "1 An" : "1-Year");
-    const voucherLabel = isFr
-      ? `${giftVoucherCount} code${plural ? "s" : ""} voucher${plural ? "s" : ""} Licence ApazPlayer ${planLabel} offert${plural ? "s" : ""}`
-      : `${giftVoucherCount} free ApazPlayer ${planLabel} license voucher${plural ? "s" : ""}`;
-    const bonusSuffix = isFr
+    const keysLabel = isFr
+      ? `${giftVoucherCount} clé${plural ? "s" : ""} ${planLabel}`
+      : `${giftVoucherCount} ${planLabel} key${plural ? "s" : ""}`;
+    first.description = isFr
       ? includeFree1yLicense
-        ? `Licence ApazPlayer 1 An offerte + ${voucherLabel} (${plural ? "autres appareils" : "autre appareil"})`
-        : `${voucherLabel} (Windows, Android, Smart TV…)`
+        ? `Licence ApazPlayer 1 An + ${keysLabel}`
+        : keysLabel
       : includeFree1yLicense
-        ? `Free 1-Year ApazPlayer License + ${voucherLabel} (${plural ? "other devices" : "another device"})`
-        : `${voucherLabel} (Windows, Android, Smart TV…)`;
-    first.description = first.description
-      ? `${first.description} · + ${bonusSuffix}`
-      : bonusSuffix;
+        ? `ApazPlayer 1-Year License + ${keysLabel}`
+        : keysLabel;
   }
 
   const packLabel = hasBoutique ? boutiqueLabels.join(" + ") : null;
