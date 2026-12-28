@@ -700,12 +700,21 @@ function buildVipActivatedMemberMessage(params: {
   countryCode?: string | null;
   packLabel?: string | null;
   free1yLicenseIncluded?: boolean;
+  freeLifetimeLicenseIncluded?: boolean;
   giftVoucherCode?: string | null;
+  giftVoucherPlan?: "1y" | "lifetime";
+  giftVoucherCount?: number;
 }): string {
   const locale = normalizeMailLocale(params.lang, params.countryCode);
   const pack = localizeVipPassLabel(params.packLabel, locale);
-  const withLic = Boolean(params.free1yLicenseIncluded);
+  const withLifetime = Boolean(params.freeLifetimeLicenseIncluded);
+  const withLic = withLifetime || Boolean(params.free1yLicenseIncluded);
   const gift = (params.giftVoucherCode || "").trim();
+  const giftPlan: "1y" | "lifetime" = params.giftVoucherPlan === "lifetime" ? "lifetime" : "1y";
+  const inferredCount = gift ? gift.split("·").map((s) => s.trim()).filter(Boolean).length : 0;
+  const giftCount = params.giftVoucherCount && params.giftVoucherCount > 0 ? params.giftVoucherCount : inferredCount;
+  const isPlural = giftCount > 1;
+  const isLt = giftPlan === "lifetime";
 
   const giftLines = (
     l: ReturnType<typeof normalizeMailLocale>
@@ -715,78 +724,78 @@ function buildVipActivatedMemberMessage(params: {
       case "en":
         return [
           "",
-          `🎁 Bonus included — Your FREE 1-Year ApazPlayer License Voucher: ${gift}`,
-          "Use it on any other screen (Windows, Android TV, Fire Stick, Smart TV, Mac…) or gift it to a friend at https://panel.apazplayer.com/portal",
+          `🎁 Bonus included — Your ${isPlural ? `${giftCount} ` : ""}FREE ${isLt ? "Lifetime" : "1-Year"} ApazPlayer License Voucher${isPlural ? "s" : ""}: ${gift}`,
+          `Use ${isPlural ? "them" : "it"} on any other screen${isPlural ? "s" : ""} (Windows, Android TV, Fire Stick, Smart TV, Mac…) or gift ${isPlural ? "them" : "it"} to friends at https://panel.apazplayer.com/portal`,
           "Need to install ApazPlayer on that device? Find the latest version (Windows, Android APK, Downloader code for Android TV/Fire Stick…) directly in the “Official Apps” section at the bottom of your VIP Member Area.",
         ];
       case "es":
         return [
           "",
-          `🎁 Regalo incluido — Tu código voucher Licencia ApazPlayer 1 Año GRATIS: ${gift}`,
-          "Úsalo en cualquier otro dispositivo (Windows, Android TV, Fire Stick, Smart TV, Mac…) o regálalo en https://panel.apazplayer.com/portal",
+          `🎁 Regalo incluido — ${isPlural ? `Tus ${giftCount} códigos voucher` : "Tu código voucher"} Licencia ApazPlayer ${isLt ? "De por vida" : "1 Año"} GRATIS: ${gift}`,
+          `Úsalo${isPlural ? "s" : ""} en cualquier otro dispositivo (Windows, Android TV, Fire Stick, Smart TV, Mac…) o regálalo${isPlural ? "s" : ""} en https://panel.apazplayer.com/portal`,
           "¿Necesitas instalar ApazPlayer en ese dispositivo? Encuentra siempre la última versión (Windows, APK Android, código Downloader para Android TV/Fire Stick…) en la sección « Aplicaciones oficiales » al final de tu Espacio VIP.",
         ];
       case "pt":
         return [
           "",
-          `🎁 Presente incluído — Seu código voucher Licença ApazPlayer 1 Ano GRÁTIS: ${gift}`,
-          "Use em qualquer outro aparelho (Windows, Android TV, Fire Stick, Smart TV, Mac…) ou presenteie alguém em https://panel.apazplayer.com/portal",
+          `🎁 Presente incluído — ${isPlural ? `Seus ${giftCount} códigos voucher` : "Seu código voucher"} Licença ApazPlayer ${isLt ? "Vitalícia" : "1 Ano"} GRÁTIS: ${gift}`,
+          `Use em qualquer outro aparelho (Windows, Android TV, Fire Stick, Smart TV, Mac…) ou presenteie alguém em https://panel.apazplayer.com/portal`,
           "Precisa instalar o ApazPlayer nesse aparelho? Baixe sempre a versão mais recente (Windows, APK Android, código Downloader para Android TV/Fire Stick…) na seção « Aplicativos oficiais » no final da sua Área VIP.",
         ];
       case "ar":
         return [
           "",
-          `🎁 هدية مضمّنة — رمز قسيمة ترخيص ApazPlayer لمدة سنة مجاناً: ${gift}`,
-          "استخدمه على أي جهاز آخر (Windows أو Android TV أو Fire Stick أو Smart TV أو Mac…) أو أهده لصديق عبر https://panel.apazplayer.com/portal",
+          `🎁 هدية مضمّنة — ${isPlural ? `${giftCount} رموز قسيمة` : "رمز قسيمة"} ترخيص ApazPlayer ${isLt ? "مدى الحياة" : "لمدة سنة"} مجاناً: ${gift}`,
+          `استخدم${isPlural ? "ها" : "ه"} على أي جهاز آخر (Windows أو Android TV أو Fire Stick أو Smart TV أو Mac…) أو أهد${isPlural ? "ها" : "ه"} لصديق عبر https://panel.apazplayer.com/portal`,
           "لتثبيت ApazPlayer على الجهاز الجديد، ستجد دائماً أحدث إصدار (Windows و APK لأندرويد ورمز Downloader لأجهزة Android TV/Fire Stick…) في قسم « التطبيقات الرسمية » أسفل مساحة الأعضاء VIP.",
         ];
       case "ja":
         return [
           "",
-          `🎁 特典付き — ApazPlayer 1年間無料ライセンスバウチャーコード：${gift}`,
+          `🎁 特典付き — ApazPlayer ${isLt ? "永久" : "1年間"}無料ライセンスバウチャーコード${isPlural ? `（${giftCount}枚）` : ""}：${gift}`,
           "別の端末（Windows / Android TV / Fire Stick / Smart TV / Mac など）またはご家族・ご友人用に https://panel.apazplayer.com/portal で有効化できます。",
           "端末へのインストールは、VIPメンバーエリア最下部の「公式アプリ」から常に最新版（Windows・Android APK・Android TV/Fire Stick用Downloaderコード等）を入手できます。",
         ];
       case "zh":
         return [
           "",
-          `🎁 附赠好礼 — 您的 ApazPlayer 1 年免费许可证兑换码：${gift}`,
+          `🎁 附赠好礼 — 您的 ${isPlural ? `${giftCount} 个 ` : ""}ApazPlayer ${isLt ? "终身" : "1 年"}免费许可证兑换码：${gift}`,
           "可在其他设备（Windows、Android TV、Fire Stick、智能电视、Mac 等）使用或赠送亲友：https://panel.apazplayer.com/portal",
           "如需在该设备安装 ApazPlayer，可在 VIP 会员专区底部的「官方应用」区域随时获取最新版本（Windows、Android APK、Android TV/Fire Stick Downloader 代码等）。",
         ];
       case "ru":
         return [
           "",
-          `🎁 Подарок в комплекте — ваш промокод на лицензию ApazPlayer 1 год БЕСПЛАТНО: ${gift}`,
+          `🎁 Подарок в комплекте — ${isPlural ? `ваши ${giftCount} промокода` : "ваш промокод"} на лицензию ApazPlayer ${isLt ? "навсегда (Lifetime)" : "1 год"} БЕСПЛАТНО: ${gift}`,
           "Активируйте на любом другом устройстве (Windows, Android TV, Fire Stick, Smart TV, Mac…) или подарите близким на https://panel.apazplayer.com/portal",
           "Чтобы установить ApazPlayer на новое устройство, скачайте актуальную версию (Windows, Android APK, код Downloader для Android TV/Fire Stick…) в разделе «Официальные приложения» внизу вашего VIP-кабинета.",
         ];
       case "de":
         return [
           "",
-          `🎁 Bonus inklusive — Dein KOSTENLOSER 1-Jahres-Lizenz-Gutscheincode für ApazPlayer: ${gift}`,
-          "Einlösbar auf einem anderen Gerät (Windows, Android TV, Fire Stick, Smart TV, Mac…) oder zum Verschenken unter https://panel.apazplayer.com/portal",
+          `🎁 Bonus inklusive — ${isPlural ? `Deine ${giftCount} KOSTENLOSEN` : "Dein KOSTENLOSER"} ${isLt ? "Lebenslang" : "1-Jahres"}-Lizenz-Gutscheincode${isPlural ? "s" : ""} für ApazPlayer: ${gift}`,
+          "Einlösbar auf anderen Geräten (Windows, Android TV, Fire Stick, Smart TV, Mac…) oder zum Verschenken unter https://panel.apazplayer.com/portal",
           "Zur Installation auf dem neuen Gerät findest du die neueste Version (Windows, Android-APK, Downloader-Code für Android TV/Fire Stick…) unten im Bereich „Offizielle Apps“ deines VIP-Mitgliederbereichs.",
         ];
       case "it":
         return [
           "",
-          `🎁 Bonus incluso — Il tuo codice voucher Licenza ApazPlayer 1 Anno GRATIS: ${gift}`,
+          `🎁 Bonus incluso — ${isPlural ? `I tuoi ${giftCount} codici voucher` : "Il tuo codice voucher"} Licenza ApazPlayer ${isLt ? "A Vita" : "1 Anno"} GRATIS: ${gift}`,
           "Utilizzabile su un altro dispositivo (Windows, Android TV, Fire Stick, Smart TV, Mac…) o da regalare su https://panel.apazplayer.com/portal",
           "Per installare ApazPlayer su quel dispositivo trovi sempre l'ultima versione (Windows, APK Android, codice Downloader per Android TV/Fire Stick…) nella sezione « Applicazioni ufficiali » in fondo alla tua Area Membri VIP.",
         ];
       case "nl":
         return [
           "",
-          `🎁 Bonus inbegrepen — Jouw GRATIS vouchercode voor 1 jaar ApazPlayer-licentie: ${gift}`,
+          `🎁 Bonus inbegrepen — ${isPlural ? `Jouw ${giftCount} GRATIS vouchercodes` : "Jouw GRATIS vouchercode"} voor ${isLt ? "een Levenslange" : "1 jaar"} ApazPlayer-licentie: ${gift}`,
           "Te gebruiken op een ander apparaat (Windows, Android TV, Fire Stick, Smart TV, Mac…) of om cadeau te doen via https://panel.apazplayer.com/portal",
           "Wil je ApazPlayer op dat apparaat installeren? Vind altijd de nieuwste versie (Windows, Android APK, Downloader-code voor Android TV/Fire Stick…) in de sectie 'Officiële apps' onderaan je VIP-ledengedeelte.",
         ];
       default:
         return [
           "",
-          `🎁 Cadeau inclus — Votre code voucher Licence ApazPlayer 1 An offerte : ${gift}`,
-          "Utilisable sur un autre appareil de votre choix (Windows, Android TV, Fire Stick, Smart TV, Mac…) ou à offrir à un proche sur https://panel.apazplayer.com/portal",
+          `🎁 Cadeau inclus — ${isPlural ? `Vos ${giftCount} codes vouchers` : "Votre code voucher"} Licence ApazPlayer ${isLt ? "À Vie" : "1 An"} offerte${isPlural ? "s" : ""} : ${gift}`,
+          "Utilisable sur d'autres appareils de votre choix (Windows, Android TV, Fire Stick, Smart TV, Mac…) ou à offrir à vos proches sur https://panel.apazplayer.com/portal",
           "Besoin d'installer ApazPlayer sur cet appareil ? Retrouvez toujours la dernière version (Windows .exe, APK Android, code Downloader Android TV / Fire Stick…) dans la section « Applications officielles » tout en bas de votre Espace Membre VIP.",
         ];
     }
@@ -797,77 +806,77 @@ function buildVipActivatedMemberMessage(params: {
   switch (locale) {
     case "en":
       return [
-        `✅ All set! Your ${pack}${withLic ? " + FREE 1-Year ApazPlayer License" : ""} is now active on your device.`,
+        `✅ All set! Your ${pack}${withLic ? ` + FREE ${withLifetime ? "Lifetime" : "1-Year"} ApazPlayer License` : ""} is now active on your device.`,
         "No configuration required: simply restart or refresh ApazPlayer and enjoy!",
         ...extra,
         "If you need anything, reply right here anytime.",
       ].join("\n");
     case "es":
       return [
-        `✅ ¡Todo listo! Tu ${pack}${withLic ? " + Licencia ApazPlayer 1 Año GRATIS" : ""} ya está activo en tu dispositivo.`,
+        `✅ ¡Todo listo! Tu ${pack}${withLic ? ` + Licencia ApazPlayer ${withLifetime ? "De por vida" : "1 Año"} GRATIS` : ""} ya está activo en tu dispositivo.`,
         "Sin configuración necesaria: reinicia o actualiza ApazPlayer ¡y disfruta al instante!",
         ...extra,
         "Si necesitas ayuda, respóndenos aquí mismo cuando quieras.",
       ].join("\n");
     case "pt":
       return [
-        `✅ Tudo pronto! Seu ${pack}${withLic ? " + Licença ApazPlayer 1 Ano GRÁTIS" : ""} já está ativo no seu aparelho.`,
+        `✅ Tudo pronto! Seu ${pack}${withLic ? ` + Licença ApazPlayer ${withLifetime ? "Vitalícia" : "1 Ano"} GRÁTIS` : ""} já está ativo no seu aparelho.`,
         "Zero configuração necessária: reinicie ou atualize o ApazPlayer e aproveite!",
         ...extra,
         "Se precisar de ajuda, responda diretamente por aqui.",
       ].join("\n");
     case "ar":
       return [
-        `✅ كل شيء جاهز! تم تفعيل ${pack}${withLic ? " + ترخيص ApazPlayer لمدة سنة مجاناً" : ""} مباشرة على جهازك.`,
+        `✅ كل شيء جاهز! تم تفعيل ${pack}${withLic ? ` + ترخيص ApazPlayer ${withLifetime ? "مدى الحياة" : "لمدة سنة"} مجاناً` : ""} مباشرة على جهازك.`,
         "لا حاجة لأي إعدادات: فقط أعد تشغيل تطبيق ApazPlayer واستمتع فوراً!",
         ...extra,
         "إذا احتجت أي مساعدة، راسلنا هنا في أي وقت.",
       ].join("\n");
     case "ja":
       return [
-        `✅ 準備完了！${pack}${withLic ? "（＋ApazPlayer 1年間ライセンス無料特典）" : ""} がお使いのデバイスで有効化されました。`,
+        `✅ 準備完了！${pack}${withLic ? `（＋ApazPlayer ${withLifetime ? "永久" : "1年間"}ライセンス無料特典）` : ""} がお使いのデバイスで有効化されました。`,
         "設定は不要です：ApazPlayer を再起動または更新してすぐにお楽しみください！",
         ...extra,
         "ご不明な点があればいつでもこちらから返信してください。",
       ].join("\n");
     case "zh":
       return [
-        `✅ 全部就绪！您的 ${pack}${withLic ? "（含免费赠送的 ApazPlayer 1 年期许可证）" : ""} 已在您的设备上激活。`,
+        `✅ 全部就绪！您的 ${pack}${withLic ? `（含免费赠送的 ApazPlayer ${withLifetime ? "终身" : "1 年期"}许可证）` : ""} 已在您的设备上激活。`,
         "无需任何配置：只需重启或刷新 ApazPlayer 即可立即畅享！",
         ...extra,
         "如有任何需要，随时直接在此回复我们。",
       ].join("\n");
     case "ru":
       return [
-        `✅ Всё готово! Ваш ${pack}${withLic ? " + бесплатная лицензия ApazPlayer на 1 год" : ""} активирован прямо на вашем устройстве.`,
+        `✅ Всё готово! Ваш ${pack}${withLic ? ` + бесплатная лицензия ApazPlayer ${withLifetime ? "навсегда (Lifetime)" : "на 1 год"}` : ""} активирован прямо на вашем устройстве.`,
         "Настройка не требуется: просто перезапустите или обновите ApazPlayer и наслаждайтесь!",
         ...extra,
         "Если понадобится помощь — напишите нам прямо здесь.",
       ].join("\n");
     case "de":
       return [
-        `✅ Alles erledigt! Dein ${pack}${withLic ? " + KOSTENLOSE ApazPlayer-1-Jahres-Lizenz" : ""} ist jetzt auf deinem Gerät aktiv.`,
+        `✅ Alles erledigt! Dein ${pack}${withLic ? ` + KOSTENLOSE ApazPlayer-${withLifetime ? "Lebenslang" : "1-Jahres"}-Lizenz` : ""} ist jetzt auf deinem Gerät aktiv.`,
         "Keine Einrichtung nötig: ApazPlayer einfach neu starten oder aktualisieren und genießen!",
         ...extra,
         "Wenn du Hilfe brauchst, antworte einfach jederzeit hier.",
       ].join("\n");
     case "it":
       return [
-        `✅ Tutto pronto! Il tuo ${pack}${withLic ? " + Licenza ApazPlayer 1 Anno GRATIS" : ""} è ora attivo sul tuo dispositivo.`,
+        `✅ Tutto pronto! Il tuo ${pack}${withLic ? ` + Licenza ApazPlayer ${withLifetime ? "A Vita" : "1 Anno"} GRATIS` : ""} è ora attivo sul tuo dispositivo.`,
         "Nessuna configurazione richiesta: riavvia o aggiorna ApazPlayer e buona visione!",
         ...extra,
         "Se hai bisogno di qualsiasi cosa, rispondi pure qui in qualsiasi momento.",
       ].join("\n");
     case "nl":
       return [
-        `✅ Alles staat klaar! Je ${pack}${withLic ? " + GRATIS ApazPlayer-licentie van 1 jaar" : ""} is nu actief op je apparaat.`,
+        `✅ Alles staat klaar! Je ${pack}${withLic ? ` + GRATIS ${withLifetime ? "Levenslange" : "1-jarige"} ApazPlayer-licentie` : ""} is nu actief op je apparaat.`,
         "Geen instellingen nodig: herstart of vernieuw ApazPlayer en geniet direct!",
         ...extra,
         "Heb je iets nodig? Reageer hier gerust op elk moment.",
       ].join("\n");
     default:
       return [
-        `✅ Tout est prêt ! Votre ${pack}${withLic ? " + votre Licence ApazPlayer 1 An offerte" : ""} est activé à distance sur votre appareil.`,
+        `✅ Tout est prêt ! Votre ${pack}${withLic ? ` + votre Licence ApazPlayer ${withLifetime ? "À Vie" : "1 An"} offerte` : ""} est activé à distance sur votre appareil.`,
         "Aucune configuration nécessaire : relancez simplement ApazPlayer et profitez immédiatement !",
         ...extra,
         "Besoin de quoi que ce soit ? Répondez-nous directement ici 7j/7.",
@@ -1185,8 +1194,11 @@ export async function fulfillCompletedPayment(params: {
     let preAuthTicketCode = "";
     let isOrderVoucher = false;
     let free1yLicenseIncluded = false;
+    let freeLifetimeLicenseIncluded = false;
     let generatedVoucherCodes: string[] = [];
     let giftVoucherCode: string | null = null;
+    let giftVoucherPlan: "1y" | "lifetime" = "1y";
+    let giftVoucherCount = 0;
     let orderLang: string | null = typeof preMeta.lang === "string" ? preMeta.lang : null;
     try {
       const { data: payMetaRow } = await admin
@@ -1197,7 +1209,8 @@ export async function fulfillCompletedPayment(params: {
       const meta = (payMetaRow?.metadata || {}) as Record<string, unknown>;
       const rawExtraCount = Number(meta.extra_vouchers_count || 0);
       isOrderVoucher = Boolean(meta.order_voucher);
-      free1yLicenseIncluded = Boolean(meta.free_1y_license_included);
+      freeLifetimeLicenseIncluded = Boolean(meta.free_lifetime_license_included);
+      free1yLicenseIncluded = !freeLifetimeLicenseIncluded && Boolean(meta.free_1y_license_included);
       // Standard license purchases include bonus multi-device keys:
       // 1-Year license -> +1 bonus 1y key (2 screens total)
       // Lifetime license -> +3 bonus lifetime keys (4 screens total)
@@ -1268,6 +1281,8 @@ export async function fulfillCompletedPayment(params: {
             /6\s*(mois|month|m|mes|monat|meses|maand)/i.test(packLabel || ""));
         const giftCount = has12m ? 3 : has6m ? 2 : 1;
         const giftPlan: "1y" | "lifetime" = has12m ? "lifetime" : "1y";
+        giftVoucherCount = giftCount;
+        giftVoucherPlan = giftPlan;
         const giftNoteTag = has12m
           ? `gift_vip_3x_lt:${payment.id}`
           : has6m
@@ -1372,7 +1387,10 @@ export async function fulfillCompletedPayment(params: {
                   countryCode: device.country_code,
                   packLabel,
                   free1yLicenseIncluded,
+                  freeLifetimeLicenseIncluded,
                   giftVoucherCode,
+                  giftVoucherPlan,
+                  giftVoucherCount,
                 }),
                 created_at: new Date(nowMs + 1000).toISOString(),
               },
@@ -1387,7 +1405,10 @@ export async function fulfillCompletedPayment(params: {
               countryCode: device.country_code,
               packLabel,
               free1yLicenseIncluded,
+              freeLifetimeLicenseIncluded,
               giftVoucherCode,
+              giftVoucherPlan,
+              giftVoucherCount,
             }),
           });
           await admin
@@ -1480,7 +1501,10 @@ export async function fulfillCompletedPayment(params: {
               lang: orderLang,
               clientName: contactName,
               free1yLicenseIncluded,
+              freeLifetimeLicenseIncluded,
               giftVoucherCode,
+              giftVoucherPlan,
+              giftVoucherCount,
             }).catch((err) => {
               console.error("[fulfillment] vip pass validated email failed:", err);
             })

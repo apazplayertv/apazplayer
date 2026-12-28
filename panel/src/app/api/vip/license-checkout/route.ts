@@ -287,14 +287,16 @@ export async function POST(request: Request) {
   const effectiveLicense = computeEffectiveLicense(device);
   const deviceHasActiveLicense =
     effectiveLicense.status === "active_1y" || effectiveLicense.status === "active_lifetime";
-  const includeFree1yLicense = hasBoutique && !licenseCode && !deviceHasActiveLicense;
-
-  // Aligned with PortalCartDrawer.tsx and fulfillment.ts:
-  // - 12 months (b2c_pro_20) : 3 Lifetime App License vouchers
-  // - 6 months  (b2c_home_10): 2 1-Year App License vouchers
-  // - 1/3 months             : 1 1-Year App License voucher
   const has12mPass = mergedMap.has("b2c_pro_20");
   const has6mPass = !has12mPass && mergedMap.has("b2c_home_10");
+  const includeFreeLicense = hasBoutique && !licenseCode && !deviceHasActiveLicense;
+  const includeFreeLifetimeLicense = includeFreeLicense && has12mPass;
+  const includeFree1yLicense = includeFreeLicense && !has12mPass;
+
+  // Aligned with PortalCartDrawer.tsx and fulfillment.ts:
+  // - 12 months (b2c_pro_20) : Lifetime App License on main device + 3 Lifetime vouchers
+  // - 6 months  (b2c_home_10): 1-Year App License on main device + 2 1-Year vouchers
+  // - 1/3 months             : 1-Year App License on main device + 1 1-Year voucher
   const giftVoucherCount = has12mPass ? 3 : has6mPass ? 2 : 1;
   const giftVoucherPlan: "1y" | "lifetime" = has12mPass ? "lifetime" : "1y";
 
@@ -308,12 +310,16 @@ export async function POST(request: Request) {
       ? `${giftVoucherCount} clé${plural ? "s" : ""} ${planLabel}`
       : `${giftVoucherCount} ${planLabel} key${plural ? "s" : ""}`;
     first.description = isFr
-      ? includeFree1yLicense
-        ? `Licence ApazPlayer 1 An + ${keysLabel}`
-        : keysLabel
-      : includeFree1yLicense
-        ? `ApazPlayer 1-Year License + ${keysLabel}`
-        : keysLabel;
+      ? includeFreeLifetimeLicense
+        ? `Licence ApazPlayer À Vie + ${keysLabel}`
+        : includeFree1yLicense
+          ? `Licence ApazPlayer 1 An + ${keysLabel}`
+          : keysLabel
+      : includeFreeLifetimeLicense
+        ? `ApazPlayer Lifetime License + ${keysLabel}`
+        : includeFree1yLicense
+          ? `ApazPlayer 1-Year License + ${keysLabel}`
+          : keysLabel;
   }
 
   const packLabel = hasBoutique ? boutiqueLabels.join(" + ") : null;
@@ -322,17 +328,24 @@ export async function POST(request: Request) {
       ? (isFr ? "Licence À Vie" : "Lifetime License")
       : licenseCode === "b2c_1y"
         ? (isFr ? "Licence 1 An" : "1-Year License")
-        : includeFree1yLicense
-          ? (isFr ? "Licence 1 An offerte" : "Free 1-Year License")
-          : null,
+        : includeFreeLifetimeLicense
+          ? (isFr ? "Licence À Vie offerte" : "Free Lifetime License")
+          : includeFree1yLicense
+            ? (isFr ? "Licence 1 An offerte" : "Free 1-Year License")
+            : null,
     packLabel,
   ]
     .filter(Boolean)
     .join(" + ");
 
   const paymentKind: "b2c_1y" | "b2c_lifetime" =
-    licenseCode || (includeFree1yLicense ? "b2c_1y" : "b2c_lifetime");
-  const skipLicenseActivation = !licenseCode && !includeFree1yLicense;
+    licenseCode ||
+    (includeFreeLifetimeLicense
+      ? "b2c_lifetime"
+      : includeFree1yLicense
+        ? "b2c_1y"
+        : "b2c_lifetime");
+  const skipLicenseActivation = !licenseCode && !includeFreeLicense;
 
   const baseUrl = (
     process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin
@@ -369,7 +382,11 @@ export async function POST(request: Request) {
               purchased_by_member_code: session.code,
             }
           : {}),
-        ...(includeFree1yLicense ? { free_1y_license_included: true } : {}),
+        ...(includeFreeLifetimeLicense
+          ? { free_lifetime_license_included: true, free_1y_license_included: false }
+          : includeFree1yLicense
+            ? { free_1y_license_included: true }
+            : {}),
         ...(hasBoutique
           ? {
               pack_label: packLabel,
