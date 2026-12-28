@@ -7,7 +7,11 @@ import {
   isStripeConfigured,
   type StripeCheckoutLineItem,
 } from "@/lib/payments/stripe";
-import { getPortalMultiPack, type PortalPlanCode } from "@/lib/portal-packs";
+import {
+  getLocalizedPortalMultiPack,
+  getPortalMultiPack,
+  type PortalPlanCode,
+} from "@/lib/portal-packs";
 import { createSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
 import { getVipSession } from "@/lib/vip-auth";
@@ -195,6 +199,11 @@ export async function POST(request: Request) {
     }
   }
 
+  const clientLang = normalizeLang(
+    body.lang || request.headers.get("accept-language")?.split(",")[0] || "fr"
+  );
+  const isFr = clientLang === "fr";
+
   const lineItems: StripeCheckoutLineItem[] = [];
   const cartSummary: Array<{
     code: PortalPlanCode;
@@ -210,18 +219,19 @@ export async function POST(request: Request) {
   for (const [code, qty] of mergedMap.entries()) {
     const multiPack = getPortalMultiPack(code);
     if (multiPack) {
+      const localizedPack = getLocalizedPortalMultiPack(multiPack, clientLang);
       totalCents += multiPack.priceCents * qty;
       currency = multiPack.currency;
-      boutiqueLabels.push(qty > 1 ? `${qty}× ${multiPack.shortLabel}` : multiPack.shortLabel);
+      boutiqueLabels.push(qty > 1 ? `${qty}× ${localizedPack.shortLabel}` : localizedPack.shortLabel);
       lineItems.push({
-        name: `ApazPlayer — ${multiPack.label}`,
-        description: multiPack.productTag,
+        name: `ApazPlayer — ${localizedPack.label}`,
+        description: localizedPack.productTag,
         amountCents: multiPack.priceCents,
         quantity: qty,
       });
       cartSummary.push({
         code,
-        label: multiPack.shortLabel,
+        label: localizedPack.shortLabel,
         quantity: qty,
         unit_cents: multiPack.priceCents,
         is_boutique: true,
@@ -242,7 +252,10 @@ export async function POST(request: Request) {
       lineItems.push({
         name: `ApazPlayer — ${dbPlan.label} (${device.mac_address})`,
         description:
-          dbPlan.description || "Licence logicielle ApazPlayer (lecteur multimédia uniquement).",
+          dbPlan.description ||
+          (isFr
+            ? "Licence logicielle ApazPlayer (lecteur multimédia uniquement)."
+            : "ApazPlayer software license (media player only)."),
         amountCents: unitCents,
         quantity: 1,
       });
@@ -278,11 +291,19 @@ export async function POST(request: Request) {
   if (hasBoutique && lineItems.length > 0) {
     const first = lineItems[0];
     const plural = giftVoucherCount > 1;
-    const planLabel = giftVoucherPlan === "lifetime" ? "À Vie" : "1 An";
-    const voucherLabel = `${giftVoucherCount} code${plural ? "s" : ""} voucher${plural ? "s" : ""} Licence ApazPlayer ${planLabel} offert${plural ? "s" : ""}`;
-    const bonusSuffix = includeFree1yLicense
-      ? `Licence ApazPlayer 1 An offerte + ${voucherLabel} (${plural ? "autres appareils" : "autre appareil"})`
-      : `${voucherLabel} (Windows, Android, Smart TV…)`;
+    const planLabel = giftVoucherPlan === "lifetime"
+      ? (isFr ? "À Vie" : "Lifetime")
+      : (isFr ? "1 An" : "1-Year");
+    const voucherLabel = isFr
+      ? `${giftVoucherCount} code${plural ? "s" : ""} voucher${plural ? "s" : ""} Licence ApazPlayer ${planLabel} offert${plural ? "s" : ""}`
+      : `${giftVoucherCount} free ApazPlayer ${planLabel} license voucher${plural ? "s" : ""}`;
+    const bonusSuffix = isFr
+      ? includeFree1yLicense
+        ? `Licence ApazPlayer 1 An offerte + ${voucherLabel} (${plural ? "autres appareils" : "autre appareil"})`
+        : `${voucherLabel} (Windows, Android, Smart TV…)`
+      : includeFree1yLicense
+        ? `Free 1-Year ApazPlayer License + ${voucherLabel} (${plural ? "other devices" : "another device"})`
+        : `${voucherLabel} (Windows, Android, Smart TV…)`;
     first.description = first.description
       ? `${first.description} · + ${bonusSuffix}`
       : bonusSuffix;
@@ -291,11 +312,11 @@ export async function POST(request: Request) {
   const packLabel = hasBoutique ? boutiqueLabels.join(" + ") : null;
   const combinedLabel = [
     licenseCode === "b2c_lifetime"
-      ? "Licence À Vie"
+      ? (isFr ? "Licence À Vie" : "Lifetime License")
       : licenseCode === "b2c_1y"
-        ? "Licence 1 An"
+        ? (isFr ? "Licence 1 An" : "1-Year License")
         : includeFree1yLicense
-          ? "Licence 1 An offerte"
+          ? (isFr ? "Licence 1 An offerte" : "Free 1-Year License")
           : null,
     packLabel,
   ]
@@ -309,10 +330,6 @@ export async function POST(request: Request) {
   const baseUrl = (
     process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin
   ).replace(/\/+$/, "");
-
-  const clientLang = normalizeLang(
-    body.lang || request.headers.get("accept-language")?.split(",")[0] || "fr"
-  );
 
   const { data: payment, error: payErr } = await admin
     .from("payments")

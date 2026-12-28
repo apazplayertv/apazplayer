@@ -566,7 +566,10 @@ export function VipCatalogueModal({
     setError(null);
     fetch(`/api/vip/catalogue?lang=${encodeURIComponent(lang)}`, { cache: "no-store" })
       .then(async (res) => {
-        if (!res.ok) throw new Error("Failed");
+        if (!res.ok) {
+          const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(errBody?.error || t.errorLoad);
+        }
         return (await res.json()) as CatalogueManifestEntry;
       })
       .then((data) => {
@@ -577,8 +580,11 @@ export function VipCatalogueModal({
           scrollContainerRef.current.scrollTop = 0;
         }
       })
-      .catch(() => {
-        if (!cancelled) setError(t.errorLoad);
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          const msg = err instanceof Error && err.message ? err.message : t.errorLoad;
+          setError(msg);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

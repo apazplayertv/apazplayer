@@ -1,10 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
-import { computeEffectiveLicense } from "@/lib/crypto";
-import { hasDeviceClaimedFreeOffer, isDeviceLicensePaid } from "@/lib/free-offer";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { hasVipBoutiqueAccess } from "@/lib/vip-auth";
 import { resolveVipSessionAndDevice } from "@/lib/vip-device";
 import { isVipCatalogNetworkBlocked } from "@/lib/ip-guard";
 import { isVipRegionBlocked } from "@/lib/vip-region";
@@ -49,7 +46,7 @@ function normalizeLang(raw: string | null): string {
 }
 
 export async function GET(req: NextRequest) {
-  const { session, device } = await resolveVipSessionAndDevice();
+  const { session } = await resolveVipSessionAndDevice();
   if (!session) {
     return NextResponse.json({ error: "Accès membre requis." }, { status: 401 });
   }
@@ -83,19 +80,8 @@ export async function GET(req: NextRequest) {
       { status: 403 }
     );
   }
-  const effStatus = device ? computeEffectiveLicense(device, new Date()).status : null;
-  const hasFreeOfferClaimed = hasDeviceClaimedFreeOffer({ note: device?.note });
-  if (session.code !== "MASTER" && !isDeviceLicensePaid(effStatus) && !hasFreeOfferClaimed) {
-    return NextResponse.json(
-      {
-        error: "Activez votre mois offert ou une Licence pour accéder au catalogue Pass VIP.",
-        error_code: "license_required",
-      },
-      { status: 403 }
-    );
-  }
-
-  // Authenticated member session + region block + rate limit protect the catalogue directly.
+  // Authenticated member session + region/IP block + rate limit protect the catalogue directly.
+  // Accessible to all non-blocked members regardless of license or free-offer activation state.
 
   // Rate limit catalogue access (stops scraping while remaining generous for real users)
   const ip = getClientIp(req);

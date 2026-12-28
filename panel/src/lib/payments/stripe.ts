@@ -39,6 +39,9 @@ export function resolveStripeLocale(
     ja: "ja",
     zh: "zh",
     ru: "ru",
+    pl: "pl",
+    tr: "tr",
+    da: "da",
   };
   return map[normalized];
 }
