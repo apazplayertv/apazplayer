@@ -30,7 +30,7 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     heroTitle: (plat) => `+30 jours d'essai gratuit du lecteur ${plat}`,
     cta: "Prolonger mon essai gratuit (30 j)",
     activating: "Activation en cours…",
-    trustLine: "Application seule (sans contenu ni playlist incluse) · Sans carte · Activation immédiate",
+    trustLine: "Sans carte · Activation immédiate",
     successBadge: "+30 JOURS D'ESSAI LECTEUR",
     successTitle: (plat) => `Votre lecteur ${plat} est prolongé de 30 jours !`,
     successSub: (dateStr) =>
@@ -49,7 +49,7 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     heroTitle: (plat) => `+30 Free Days on your ${plat} Player`,
     cta: "Extend my free app trial (30 days)",
     activating: "Activating…",
-    trustLine: "App player only (no content or playlist included) · No card · Instant activation",
+    trustLine: "No card · Instant activation",
     successBadge: "+30 DAYS PLAYER TRIAL",
     successTitle: (plat) => `Your ${plat} player is extended by 30 days!`,
     successSub: (dateStr) =>
@@ -68,7 +68,7 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     heroTitle: (plat) => `+30 días gratis del reproductor ${plat}`,
     cta: "Ampliar prueba gratuita (30 días)",
     activating: "Activando…",
-    trustLine: "Solo aplicación (sin contenido ni lista incluida) · Sin tarjeta · Activación inmediata",
+    trustLine: "Sin tarjeta · Activación inmediata",
     successBadge: "+30 DÍAS DE PRUEBA APP",
     successTitle: (plat) => `¡Tu reproductor ${plat} se amplió 30 días!`,
     successSub: (dateStr) =>
@@ -87,7 +87,7 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     heroTitle: (plat) => `+30 dias grátis no leitor ${plat}`,
     cta: "Prolongar teste gratuito (30 dias)",
     activating: "A ativar…",
-    trustLine: "Apenas aplicação (sem conteúdo nem playlist) · Sem cartão · Ativação imediata",
+    trustLine: "Sem cartão · Ativação imediata",
     successBadge: "+30 DIAS DE TESTE APP",
     successTitle: (plat) => `O seu leitor ${plat} foi prolongado por 30 dias!`,
     successSub: (dateStr) =>
@@ -106,7 +106,7 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     heroTitle: (plat) => `+30 يوماً تجربة مجانية لمشغل ${plat}`,
     cta: "تمديد تجربة التطبيق المجانية (30 يوماً)",
     activating: "جارٍ التفعيل…",
-    trustLine: "التطبيق فقط (بدون محتوى أو قائمة) · بدون بطاقة · تفعيل فوري",
+    trustLine: "بدون بطاقة · تفعيل فوري",
     successBadge: "تم تمديد تجربة التطبيق +30 يوماً",
     successTitle: (plat) => `تم تمديد مشغل ${plat} لمدة 30 يوماً!`,
     successSub: (dateStr) =>
@@ -125,7 +125,7 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     heroTitle: (plat) => `${plat} プレーヤー無料体験を +30日延長`,
     cta: "アプリ無料体験を延長（+30日）",
     activating: "有効化中…",
-    trustLine: "プレーヤーアプリのみ（コンテンツ・リスト不含）· カード不要 · 即時反映",
+    trustLine: "カード不要 · 即時反映",
     successBadge: "+30日 アプリ無料体験",
     successTitle: (plat) => `${plat} プレーヤーが30日間延長されました！`,
     successSub: (dateStr) =>
@@ -144,7 +144,7 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     heroTitle: (plat) => `${plat} 播放器免费试用 +30 天`,
     cta: "延长应用免费试用（+30 天）",
     activating: "正在激活…",
-    trustLine: "仅限播放器应用（不含内容或播放列表）· 无需银行卡 · 立即激活",
+    trustLine: "无需银行卡 · 立即激活",
     successBadge: "+30 天应用试用",
     successTitle: (plat) => `您的 ${plat} 播放器已延长 30 天！`,
     successSub: (dateStr) =>
@@ -163,7 +163,7 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     heroTitle: (plat) => `+30 дней бесплатно для плеера ${plat}`,
     cta: "Продлить пробу приложения (+30 дн.)",
     activating: "Активация…",
-    trustLine: "Только плеер (без контента и плейлиста) · Без карты · Мгновенная активация",
+    trustLine: "Без карты · Мгновенная активация",
     successBadge: "+30 ДНЕЙ ПРОБНОГО ПЛЕЕРА",
     successTitle: (plat) => `Ваш плеер ${plat} продлён на 30 дней!`,
     successSub: (dateStr) =>
@@ -182,7 +182,7 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     heroTitle: (plat) => `+30 Tage kostenloser ${plat}-Player-Test`,
     cta: "Kostenlosen App-Test verlängern (30 T.)",
     activating: "Wird aktiviert…",
-    trustLine: "Nur Player-App (ohne Inhalte/Playlist) · Ohne Kreditkarte · Sofort aktiv",
+    trustLine: "Ohne Kreditkarte · Sofort aktiv",
     successBadge: "+30 TAGE PLAYER-TEST",
     successTitle: (plat) => `Dein ${plat}-Player wurde um 30 Tage verlängert!`,
     successSub: (dateStr) =>
@@ -201,7 +201,7 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     heroTitle: (plat) => `+30 giorni gratis per il player ${plat}`,
     cta: "Estendi prova gratuita app (30 gg)",
     activating: "Attivazione in corso…",
-    trustLine: "Solo app player (senza contenuti o playlist) · Senza carta · Attivazione immediata",
+    trustLine: "Senza carta · Attivazione immediata",
     successBadge: "+30 GIORNI PROVA APP",
     successTitle: (plat) => `Il tuo player ${plat} è stato esteso di 30 giorni!`,
     successSub: (dateStr) =>
@@ -220,7 +220,7 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     heroTitle: (plat) => `+30 dagen gratis voor je ${plat}-speler`,
     cta: "Gratis app-proef verlengen (30 dgn)",
     activating: "Activeren…",
-    trustLine: "Alleen speler-app (zonder inhoud of lijst) · Zonder kaart · Direct actief",
+    trustLine: "Zonder kaart · Direct actief",
     successBadge: "+30 DAGEN SPELER-PROEF",
     successTitle: (plat) => `Je ${plat}-speler is met 30 dagen verlengd!`,
     successSub: (dateStr) =>
@@ -239,7 +239,7 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     heroTitle: (plat) => `+30 dni darmowego testu odtwarzacza ${plat}`,
     cta: "Przedłuż darmowy test aplikacji (30 dni)",
     activating: "Aktywowanie…",
-    trustLine: "Tylko aplikacja (bez treści i listy) · Bez karty · Natychmiast aktywny",
+    trustLine: "Bez karty · Natychmiast aktywny",
     successBadge: "+30 DNI TESTU APLIKACJI",
     successTitle: (plat) => `Twój odtwarzacz ${plat} został przedłużony o 30 dni!`,
     successSub: (dateStr) =>
@@ -258,7 +258,7 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
     heroTitle: (plat) => `${plat} oynatıcıda +30 gün ücretsiz deneme`,
     cta: "Ücretsiz uygulama denemesini uzat (+30 gün)",
     activating: "Etkinleştiriliyor…",
-    trustLine: "Yalnızca uygulama (içerik veya liste dahil değil) · Kart gerekmez · Anında aktif",
+    trustLine: "Kart gerekmez · Anında aktif",
     successBadge: "+30 GÜN UYGULAMA DENEMESİ",
     successTitle: (plat) => `${plat} oynatıcınız 30 gün uzatıldı!`,
     successSub: (dateStr) =>
