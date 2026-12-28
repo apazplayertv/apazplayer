@@ -68,6 +68,7 @@ import { AdminDailyBrief } from "@/components/AdminDailyBrief";
 import { AdminSupportPresenceControl } from "@/components/AdminSupportPresenceControl";
 import { AdminLivePanel } from "@/components/AdminLivePanel";
 import { AdminSecurityPanel } from "@/components/AdminSecurityPanel";
+import { analyzePs5IpGroups, type Ps5IpGroupInfo } from "@/lib/ps5-trial-reset";
 import {
   AdminVipOrdersAlert,
   playMessageNotificationChime,
@@ -1817,38 +1818,21 @@ export default function AdminPage() {
   );
 
   // Detect PS5 devices sharing the exact same last_ip when at least one is expired
-  // or already claimed the free +1-month offer (typical reinstall / trial reset).
+  // Group non-bot PS5 devices by shared IP and separate real trial-reset suspects
+  // from benign same-IP cases (paid licenses, same-day setup, multi-console/CGNAT).
+  const ps5IpGroupMap = useMemo(() => {
+    return analyzePs5IpGroups(nonBotDevices);
+  }, [nonBotDevices]);
+
   const trialResetSuspectMap = useMemo(() => {
-    const byIp = new Map<string, typeof nonBotDevices>();
-    for (const d of nonBotDevices) {
-      if (String(d.platform || "").trim().toLowerCase() !== "ps5") continue;
-      const ip = String(d.last_ip || "").trim();
-      if (!ip || ip === "unknown") continue;
-      const list = byIp.get(ip);
-      if (list) list.push(d);
-      else byIp.set(ip, [d]);
-    }
-    const suspects = new Map<string, { count: number; ip: string; reason: string }>();
-    for (const [ip, group] of byIp.entries()) {
-      if (group.length < 2) continue;
-      const hasExpiredOrOffer = group.some((d) => {
-        const note = String(d.note || "");
-        return (
-          d.effective_status === "expired" ||
-          note.includes("Offre +1 mois offert (VIP)") ||
-          note.includes("Offre +7 jours offerts (VIP)") ||
-          note.includes("Offre 1 an offert (VIP)") ||
-          note.includes("Offre PS5 1 an offert")
-        );
-      });
-      if (!hasExpiredOrOffer) continue;
-      const reason = `${group.length} PS5 sur la même IP (${ip}) dont au moins une expirée ou ayant déjà utilisé le mois offert.`;
-      for (const d of group) {
-        suspects.set(d.id, { count: group.length, ip, reason });
+    const suspects = new Map<string, Ps5IpGroupInfo>();
+    for (const [id, info] of ps5IpGroupMap.entries()) {
+      if (info.kind === "reset_suspect") {
+        suspects.set(id, info);
       }
     }
     return suspects;
-  }, [nonBotDevices]);
+  }, [ps5IpGroupMap]);
 
   const unseenDeviceIds = useMemo(() => {
     if (!seenDeviceIds) return new Set<string>();
@@ -3662,7 +3646,7 @@ export default function AdminPage() {
                     <button
                       type="button"
                       onClick={() => setOnlyTrialResets((v) => !v)}
-                      title="Afficher uniquement les PS5 partageant la même adresse IP dont au moins une est expirée ou a déjà réclamé le mois offert (suspects de reset d'essai)."
+                      title="Afficher uniquement les vrais suspects de reset d'essai PS5 : 2+ PS5 non payantes sur la même IP dont une nouvelle créée après expiration ou ≥ 48 h après l'utilisation du mois offert."
                       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
                         onlyTrialResets
                           ? "border-amber-400/70 bg-amber-500/25 text-white"
@@ -3885,14 +3869,28 @@ export default function AdminPage() {
                               🤖 Review {d.review_bot_vendor || "Store"}
                             </span>
                           )}
-                          {trialResetSuspectMap.has(d.id) && (
-                            <span
-                              title={trialResetSuspectMap.get(d.id)?.reason}
-                              className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-200"
-                            >
-                              ⚠️ Reset essai ×{trialResetSuspectMap.get(d.id)?.count}
-                            </span>
-                          )}
+                          {(() => {
+                            const ipInfo = ps5IpGroupMap.get(d.id);
+                            if (!ipInfo) return null;
+                            const isSuspect = ipInfo.kind === "reset_suspect";
+                            return (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setQ((prev) => (prev.trim() === ipInfo.ip ? "" : ipInfo.ip));
+                                }}
+                                title={ipInfo.reason}
+                                className={
+                                  isSuspect
+                                    ? "inline-flex items-center gap-1 whitespace-nowrap rounded border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 transition hover:bg-amber-500/25"
+                                    : "inline-flex items-center gap-1 whitespace-nowrap rounded border border-slate-400/25 bg-slate-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 transition hover:bg-slate-500/20"
+                                }
+                              >
+                                {isSuspect ? `⚠️ Reset essai ×${ipInfo.count}` : `Même IP ×${ipInfo.count}`}
+                              </button>
+                            );
+                          })()}
                         </div>
                         {(d.contact_name || d.contact_email || d.contact_phone) && (
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-4 text-[11px]">
