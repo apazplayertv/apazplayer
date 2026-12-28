@@ -13,6 +13,11 @@
 -dontwarn androidx.media3.**
 -dontwarn com.google.android.gms.cast.**
 
+# Preserve Media3 UI resource ID fields and PlayerView internals stripped by R8
+-keep class androidx.media3.ui.R$* { *; }
+-keep class androidx.media3.ui.PlayerView { *; }
+-keep class androidx.media3.ui.PlayerControlView { *; }
+
 # Preserve basic line numbers for Play Console stack traces without leaking local filenames
 -renamesourcefileattribute SourceFile
 -keepattributes SourceFile,LineNumberTable
