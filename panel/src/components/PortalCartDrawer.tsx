@@ -7,8 +7,6 @@ import {
   CreditCard,
   Gift,
   Loader2,
-  Lock,
-  Mail,
   Minus,
   Phone,
   Plus,
@@ -776,7 +774,6 @@ export function PortalCartDrawer({
   const [email, setEmail] = useState(initialContact?.email || "");
   const [phone, setPhone] = useState(initialContact?.phone || "");
   const [localErr, setLocalErr] = useState<string | null>(null);
-  const emailInputRef = useRef<HTMLInputElement | null>(null);
 
   // Sync member profile contact once /api/vip/me resolves
   useEffect(() => {
@@ -928,16 +925,9 @@ export function PortalCartDrawer({
 
   async function handlePay(provider: "stripe" | "paypal") {
     setLocalErr(null);
-    const trimmedEmail = email.trim();
-    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setLocalErr(t.contactRequired);
-      emailInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      emailInputRef.current?.focus();
-      return;
-    }
     await onCheckout(provider, {
       name: name.trim(),
-      email: trimmedEmail,
+      email: email.trim(),
       phone: phone.trim(),
     });
   }
@@ -1173,44 +1163,12 @@ export function PortalCartDrawer({
                   </div>
 
                   {hasBoutique && (
-                    <div className="space-y-2.5 rounded-2xl border border-white/[0.10] bg-white/[0.025] p-3.5">
-                      <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                        <span className="font-semibold text-[#c5d9e8]">
-                          {activeLang === "fr"
-                            ? "Email de confirmation & codes"
-                            : activeLang === "es"
-                              ? "Correo de confirmación y códigos"
-                              : activeLang === "pt"
-                                ? "E-mail de confirmação e códigos"
-                                : "Confirmation & codes email"}
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 font-medium text-emerald-200">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                          {t.liveBadge}
-                        </span>
+                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.06] px-3.5 py-3">
+                      <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-emerald-100">
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]" />
+                        <span className="truncate">{t.liveBadge}</span>
                       </div>
-
-                      {/* Clean email-only input (optional — Stripe also collects it) */}
-                      <div className="relative">
-                        <Mail className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7dede5]/80" />
-                        <input
-                          ref={emailInputRef}
-                          type="email"
-                          value={email}
-                          onChange={(e) => {
-                            setEmail(e.target.value);
-                            if (localErr) setLocalErr(null);
-                          }}
-                          placeholder={`${t.emailPh} (${t.optionalTag})`}
-                          autoComplete="email"
-                          className="input-apaz w-full rounded-xl py-2.5 pl-9 pr-3 text-xs"
-                        />
-                      </div>
-
-                      <div className="flex items-center gap-1.5 text-[10.5px] leading-snug text-[#8e9bb5]">
-                        <Lock className="h-3 w-3 shrink-0 text-[#7dede5]/75" />
-                        <span>{t.contactHint}</span>
-                      </div>
+                      <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300/80" />
                     </div>
                   )}
                 </>
