@@ -1783,6 +1783,32 @@ export function AdminDeviceDrawer({
                             amountClass = "text-[#8e9bb5]";
                           }
 
+                          const packLabel =
+                            typeof meta?.pack_label === "string" && meta.pack_label.trim()
+                              ? meta.pack_label.trim()
+                              : null;
+                          const freeLifetimeIncluded =
+                            meta?.free_lifetime_license_included === true;
+                          const free1yIncluded = meta?.free_1y_license_included === true;
+                          const skipLicenseActivation = meta?.skip_license_activation === true;
+                          const paymentLabel = packLabel
+                            ? freeLifetimeIncluded
+                              ? `${packLabel} (+ Licence À Vie offerte)`
+                              : free1yIncluded
+                                ? `${packLabel} (+ Licence 1 An offerte)`
+                                : skipLicenseActivation
+                                  ? packLabel
+                                  : p.kind === "b2c_lifetime"
+                                    ? `${packLabel} + Licence À Vie`
+                                    : p.kind === "b2c_1y"
+                                      ? `${packLabel} + Licence 1 An`
+                                      : packLabel
+                            : p.kind === "b2c_lifetime"
+                              ? "Licence À Vie"
+                              : p.kind === "b2c_1y"
+                                ? "Licence 1 An"
+                                : `Pack ${p.credits_amount} crédits`;
+
                           return (
                             <div
                               key={p.id}
@@ -1790,11 +1816,7 @@ export function AdminDeviceDrawer({
                             >
                               <div className="min-w-0">
                                 <div className="font-medium text-white">
-                                  {p.kind === "b2c_lifetime"
-                                    ? "Licence À Vie"
-                                    : p.kind === "b2c_1y"
-                                      ? "Licence 1 An"
-                                      : `Pack ${p.credits_amount} crédits`}
+                                  {paymentLabel}
                                   <span className="ml-1.5 uppercase text-[#8e9bb5]">
                                     · {p.provider}
                                   </span>
