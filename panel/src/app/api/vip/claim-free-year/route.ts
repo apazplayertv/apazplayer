@@ -28,67 +28,67 @@ const FREE_YEAR_ACTIVATION_MSG: Record<PanelLang, FreeYearActivationCopy> = {
   fr: {
     subject: (plat) => `+30 jours d'essai lecteur activés (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Bonjour ${name}` : "Bonjour"} 👋\n\nVos +30 jours d'essai gratuit du lecteur ApazPlayer sur ${plat} (${code}) sont actifs jusqu'au ${expiresLabel} ✅\n\nℹ️ Rappel important : cet essai concerne uniquement l'application ApazPlayer (lecteur vide, sans playlist ni chaîne incluse) — il est différent des Pass VIP du catalogue.\n\nVous avez déjà une playlist à ajouter, ou vous cherchez quelque chose pour commencer ? Répondez-moi ici !`,
+      `${name ? `Bonjour ${name}` : "Bonjour"} 👋\n\nVos +30 jours d'essai gratuit du lecteur ApazPlayer sur ${plat} (${code}) sont actifs jusqu'au ${expiresLabel} ✅\n\nVous avez déjà une playlist à ajouter, ou vous cherchez quelque chose pour commencer ? Répondez-moi ici !`,
   },
   en: {
     subject: (plat) => `+30-day player trial activated (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Hello ${name}` : "Hello"} 👋\n\nYour +30-day free trial of the ApazPlayer app on ${plat} (${code}) is active until ${expiresLabel} ✅\n\nℹ️ Quick note: this trial covers the standalone ApazPlayer app only (empty player, no playlist or channels included) — it is separate from the VIP Passes in the catalogue.\n\nDo you already have a playlist to add, or are you looking for something to get started? Just reply here!`,
+      `${name ? `Hello ${name}` : "Hello"} 👋\n\nYour +30-day free trial of the ApazPlayer app on ${plat} (${code}) is active until ${expiresLabel} ✅\n\nDo you already have a playlist to add, or are you looking for something to get started? Just reply here!`,
   },
   es: {
     subject: (plat) => `+30 días de prueba del reproductor activados (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Hola ${name}` : "Hola"} 👋\n\nTus +30 días de prueba gratuita de la app ApazPlayer en ${plat} (${code}) están activos hasta el ${expiresLabel} ✅\n\nℹ️ Nota importante: esta prueba es solo para la aplicación ApazPlayer (reproductor vacío, sin lista ni canales incluidos) — es distinta de los Pases VIP del catálogo.\n\n¿Ya tienes una lista para añadir o buscas algo para empezar? ¡Respóndeme aquí!`,
+      `${name ? `Hola ${name}` : "Hola"} 👋\n\nTus +30 días de prueba gratuita de la app ApazPlayer en ${plat} (${code}) están activos hasta el ${expiresLabel} ✅\n\n¿Ya tienes una lista para añadir o buscas algo para empezar? ¡Respóndeme aquí!`,
   },
   pt: {
     subject: (plat) => `+30 dias de teste do leitor ativados (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Olá ${name}` : "Olá"} 👋\n\nOs seus +30 dias de teste gratuito da app ApazPlayer no ${plat} (${code}) estão ativos até ${expiresLabel} ✅\n\nℹ️ Nota importante: este teste abrange apenas a aplicação ApazPlayer (leitor vazio, sem playlist nem canais incluídos) — é diferente dos Passes VIP do catálogo.\n\nJá tem uma playlist para adicionar ou está procurando algo para começar? Responda aqui!`,
+      `${name ? `Olá ${name}` : "Olá"} 👋\n\nOs seus +30 dias de teste gratuito da app ApazPlayer no ${plat} (${code}) estão ativos até ${expiresLabel} ✅\n\nJá tem uma playlist para adicionar ou está procurando algo para começar? Responda aqui!`,
   },
   ar: {
     subject: (plat) => `تم تفعيل تجربة المشغل +30 يوماً (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `مرحباً ${name}` : "مرحباً"} 👋\n\nتم تفعيل +30 يوماً تجربة مجانية لتطبيق ApazPlayer على ${plat} (${code}) حتى ${expiresLabel} ✅\n\nℹ️ تنويه مهم: هذه التجربة تشمل تطبيق ApazPlayer وحده فقط (مشغل فارغ بدون قائمة تشغيل أو قنوات) — وهي منفصلة عن باقات VIP في الكتالوج.\n\nهل لديك قائمة تشغيل لإضافتها أم تبحث عن خيار للبدء؟ رد علينا هنا!`,
+      `${name ? `مرحباً ${name}` : "مرحباً"} 👋\n\nتم تفعيل +30 يوماً تجربة مجانية لتطبيق ApazPlayer على ${plat} (${code}) حتى ${expiresLabel} ✅\n\nهل لديك قائمة تشغيل لإضافتها أم تبحث عن خيار للبدء؟ رد علينا هنا!`,
   },
   ja: {
     subject: (plat) => `+30日間プレーヤー体験有効化完了 (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `${name} 様、` : ""}こんにちは 👋\n\n${plat} (${code}) の ApazPlayer アプリ単体 +30日間無料体験が ${expiresLabel} まで有効です ✅\n\nℹ️ 重要：この無料体験はアプリ単体のみ（空のプレーヤー、プレイリストやチャンネル不含）で、カタログのVIPパスとは別サービスです。\n\n追加するプレイリストはお持ちですか？それともお探しですか？このままご返信ください！`,
+      `${name ? `${name} 様、` : ""}こんにちは 👋\n\n${plat} (${code}) の ApazPlayer アプリ単体 +30日間無料体験が ${expiresLabel} まで有効です ✅\n\n追加するプレイリストはお持ちですか？それともお探しですか？このままご返信ください！`,
   },
   zh: {
     subject: (plat) => `+30 天播放器试用已激活 (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `您好 ${name}` : "您好"} 👋\n\n您在 ${plat} (${code}) 上的 ApazPlayer 应用 +30 天免费试用已激活，有效期至 ${expiresLabel} ✅\n\nℹ️ 重要提示：此试用仅限 ApazPlayer 空播放器应用本身（不含播放列表或频道），与目录中的 VIP 通行证不同。\n\n您已经有要添加的播放列表了吗，还是正在寻找合适的方案？直接在这里回复即可！`,
+      `${name ? `您好 ${name}` : "您好"} 👋\n\n您在 ${plat} (${code}) 上的 ApazPlayer 应用 +30 天免费试用已激活，有效期至 ${expiresLabel} ✅\n\n您已经有要添加的播放列表了吗，还是正在寻找合适的方案？直接在这里回复即可！`,
   },
   ru: {
     subject: (plat) => `+30 дней пробы плеера активированы (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Здравствуйте, ${name}` : "Здравствуйте"} 👋\n\nВаши +30 дней бесплатной пробы приложения ApazPlayer на ${plat} (${code}) активны до ${expiresLabel} ✅\n\nℹ️ Важно: это продление только самого приложения ApazPlayer (пустой плеер, без плейлистов и каналов) — оно не является VIP-пропуском из каталога.\n\nУ вас уже есть плейлист или вы ищете вариант для начала? Ответьте прямо здесь!`,
+      `${name ? `Здравствуйте, ${name}` : "Здравствуйте"} 👋\n\nВаши +30 дней бесплатной пробы приложения ApazPlayer на ${plat} (${code}) активны до ${expiresLabel} ✅\n\nУ вас уже есть плейлист или вы ищете вариант для начала? Ответьте прямо здесь!`,
   },
   de: {
     subject: (plat) => `+30 Tage Player-Test aktiviert (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Hallo ${name}` : "Hallo"} 👋\n\nDeine +30 Tage kostenlose Testphase der ApazPlayer-App auf ${plat} (${code}) ist bis zum ${expiresLabel} aktiv ✅\n\nℹ️ Wichtiger Hinweis: Dieser Test gilt nur für die leere ApazPlayer-App (ohne Playlist oder Sender) und unterscheidet sich von den VIP-Pässen im Katalog.\n\nHast du schon eine Playlist zum Hinzufügen oder suchst du noch etwas zum Starten? Antworte einfach hier!`,
+      `${name ? `Hallo ${name}` : "Hallo"} 👋\n\nDeine +30 Tage kostenlose Testphase der ApazPlayer-App auf ${plat} (${code}) ist bis zum ${expiresLabel} aktiv ✅\n\nHast du schon eine Playlist zum Hinzufügen oder suchst du noch etwas zum Starten? Antworte einfach hier!`,
   },
   it: {
     subject: (plat) => `+30 giorni di prova player attivati (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Ciao ${name}` : "Ciao"} 👋\n\nI tuoi +30 giorni di prova gratuita dell'app ApazPlayer su ${plat} (${code}) sono attivi fino al ${expiresLabel} ✅\n\nℹ️ Nota importante: questa prova riguarda solo l'app ApazPlayer (player vuoto, senza playlist né canali inclusi) ed è distinta dai Pass VIP del catalogo.\n\nHai già una playlist da aggiungere o stai cercando qualcosa per iniziare? Rispondimi qui!`,
+      `${name ? `Ciao ${name}` : "Ciao"} 👋\n\nI tuoi +30 giorni di prova gratuita dell'app ApazPlayer su ${plat} (${code}) sono attivi fino al ${expiresLabel} ✅\n\nHai già una playlist da aggiungere o stai cercando qualcosa per iniziare? Rispondimi qui!`,
   },
   nl: {
     subject: (plat) => `+30 dagen speler-proef geactiveerd (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Hallo ${name}` : "Hallo"} 👋\n\nJe +30 dagen gratis proef van de ApazPlayer-app op ${plat} (${code}) is actief tot ${expiresLabel} ✅\n\nℹ️ Belangrijk: deze proef geldt alleen voor de lege ApazPlayer-app (zonder afspeellijst of zenders) en staat los van de VIP-passen in de catalogus.\n\nHeb je al een afspeellijst om toe te voegen, of zoek je iets om te beginnen? Antwoord gewoon hier!`,
+      `${name ? `Hallo ${name}` : "Hallo"} 👋\n\nJe +30 dagen gratis proef van de ApazPlayer-app op ${plat} (${code}) is actief tot ${expiresLabel} ✅\n\nHeb je al een afspeellijst om toe te voegen, of zoek je iets om te beginnen? Antwoord gewoon hier!`,
   },
   pl: {
     subject: (plat) => `+30 dni testu odtwarzacza aktywowane (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Cześć ${name}` : "Cześć"} 👋\n\nTwoje +30 dni darmowego testu aplikacji ApazPlayer na ${plat} (${code}) są aktywne do ${expiresLabel} ✅\n\nℹ️ Ważne: ten test dotyczy wyłącznie samej aplikacji ApazPlayer (pusty odtwarzacz, bez list i kanałów) — nie jest to VIP Pass z katalogu.\n\nMasz już listę do dodania, czy szukasz czegoś na start? Odpowiedz tutaj!`,
+      `${name ? `Cześć ${name}` : "Cześć"} 👋\n\nTwoje +30 dni darmowego testu aplikacji ApazPlayer na ${plat} (${code}) są aktywne do ${expiresLabel} ✅\n\nMasz już listę do dodania, czy szukasz czegoś na start? Odpowiedz tutaj!`,
   },
   tr: {
     subject: (plat) => `+30 gün oynatıcı denemesi etkinleştirildi (${plat})`,
     body: ({ name, plat, code, expiresLabel }) =>
-      `${name ? `Merhaba ${name}` : "Merhaba"} 👋\n\n${plat} (${code}) üzerindeki ApazPlayer uygulama +30 gün ücretsiz denemeniz ${expiresLabel} tarihine kadar aktif ✅\n\nℹ️ Önemli not: Bu deneme yalnızca boş ApazPlayer uygulamasını kapsar (liste veya kanal dahil değildir) ve katalogdaki VIP Pass'lardan farklıdır.\n\nEklemek istediğiniz bir listeniz var mı, yoksa başlamak için bir öneri mi arıyorsunuz? Buradan yanıtlayın!`,
+      `${name ? `Merhaba ${name}` : "Merhaba"} 👋\n\n${plat} (${code}) üzerindeki ApazPlayer uygulama +30 gün ücretsiz denemeniz ${expiresLabel} tarihine kadar aktif ✅\n\nEklemek istediğiniz bir listeniz var mı, yoksa başlamak için bir öneri mi arıyorsunuz? Buradan yanıtlayın!`,
   },
 };
 
