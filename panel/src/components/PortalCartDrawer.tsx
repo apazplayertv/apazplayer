@@ -1221,8 +1221,18 @@ export function PortalCartDrawer({
                     {items.map((item) => {
                       const rawPack = getPortalMultiPack(item.code);
                       const locPack = rawPack ? getLocalizedPortalMultiPack(rawPack, activeLang) : null;
-                      const displayLabel = locPack ? locPack.shortLabel : item.label;
-                      const displaySubtitle = locPack ? locPack.productTag : item.subtitle;
+                      const EDITION_NAMES: Record<string, string> = {
+                        b2c_vip_1m: activeLang === "fr" ? "Édition Essential" : "Essential Edition",
+                        b2c_family_5: activeLang === "fr" ? "Édition Silver" : "Silver Edition",
+                        b2c_home_10: activeLang === "fr" ? "Édition Gold" : "Gold Edition",
+                        b2c_pro_20: activeLang === "fr" ? "Édition Prestige" : "Prestige Edition",
+                      };
+                      const displayLabel = EDITION_NAMES[item.code] || (locPack ? locPack.shortLabel : item.label);
+                      const displaySubtitle = locPack
+                        ? EDITION_NAMES[item.code]
+                          ? `${locPack.shortLabel} · ${locPack.productTag}`
+                          : locPack.productTag
+                        : item.subtitle;
                       const displayImage = locPack ? locPack.image : item.image;
                       return (
                       <div
