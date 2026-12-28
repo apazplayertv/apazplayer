@@ -2,14 +2,14 @@
   "fr": {
     "lang": "fr",
     "downloadName": "ApazPlayer-VIP-Catalogue-FR.pdf",
-    "pdfBytes": 1568446,
+    "pdfBytes": 1551091,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 120760
+        "bytes": 107724
       },
       {
         "page": 2,
@@ -22,14 +22,14 @@
   "en": {
     "lang": "en",
     "downloadName": "ApazPlayer-VIP-Catalogue-EN.pdf",
-    "pdfBytes": 1583774,
+    "pdfBytes": 1557144,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 122558
+        "bytes": 106920
       },
       {
         "page": 2,
@@ -42,14 +42,14 @@
   "es": {
     "lang": "es",
     "downloadName": "ApazPlayer-VIP-Catalogue-ES.pdf",
-    "pdfBytes": 1550502,
+    "pdfBytes": 1525475,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 122794
+        "bytes": 103670
       },
       {
         "page": 2,
@@ -62,14 +62,14 @@
   "pt": {
     "lang": "pt",
     "downloadName": "ApazPlayer-VIP-Catalogue-PT.pdf",
-    "pdfBytes": 1530770,
+    "pdfBytes": 1513392,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 123388
+        "bytes": 104484
       },
       {
         "page": 2,
@@ -82,14 +82,14 @@
   "ar": {
     "lang": "ar",
     "downloadName": "ApazPlayer-VIP-Catalogue-AR.pdf",
-    "pdfBytes": 1582488,
+    "pdfBytes": 1559548,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 113328
+        "bytes": 95700
       },
       {
         "page": 2,
@@ -102,14 +102,14 @@
   "ja": {
     "lang": "ja",
     "downloadName": "ApazPlayer-VIP-Catalogue-JA.pdf",
-    "pdfBytes": 1632715,
+    "pdfBytes": 1608866,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 106950
+        "bytes": 95902
       },
       {
         "page": 2,
@@ -122,14 +122,14 @@
   "zh": {
     "lang": "zh",
     "downloadName": "ApazPlayer-VIP-Catalogue-ZH.pdf",
-    "pdfBytes": 1707807,
+    "pdfBytes": 1682298,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 119046
+        "bytes": 103564
       },
       {
         "page": 2,
@@ -142,14 +142,14 @@
   "ru": {
     "lang": "ru",
     "downloadName": "ApazPlayer-VIP-Catalogue-RU.pdf",
-    "pdfBytes": 1577450,
+    "pdfBytes": 1550653,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 119698
+        "bytes": 103562
       },
       {
         "page": 2,
@@ -162,14 +162,14 @@
   "de": {
     "lang": "de",
     "downloadName": "ApazPlayer-VIP-Catalogue-DE.pdf",
-    "pdfBytes": 1547612,
+    "pdfBytes": 1523465,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 115962
+        "bytes": 104566
       },
       {
         "page": 2,
@@ -182,14 +182,14 @@
   "it": {
     "lang": "it",
     "downloadName": "ApazPlayer-VIP-Catalogue-IT.pdf",
-    "pdfBytes": 1522587,
+    "pdfBytes": 1507255,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 111062
+        "bytes": 98612
       },
       {
         "page": 2,
@@ -202,14 +202,14 @@
   "nl": {
     "lang": "nl",
     "downloadName": "ApazPlayer-VIP-Catalogue-NL.pdf",
-    "pdfBytes": 1541303,
+    "pdfBytes": 1525328,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 116718
+        "bytes": 104520
       },
       {
         "page": 2,
@@ -222,14 +222,14 @@
   "pl": {
     "lang": "pl",
     "downloadName": "ApazPlayer-VIP-Catalogue-PL.pdf",
-    "pdfBytes": 1568188,
+    "pdfBytes": 1550808,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 118358
+        "bytes": 103448
       },
       {
         "page": 2,
@@ -242,14 +242,14 @@
   "tr": {
     "lang": "tr",
     "downloadName": "ApazPlayer-VIP-Catalogue-TR.pdf",
-    "pdfBytes": 1573927,
+    "pdfBytes": 1556473,
     "pageCount": 2,
     "pages": [
       {
         "page": 1,
         "width": 1440,
         "height": 2038,
-        "bytes": 115870
+        "bytes": 98808
       },
       {
         "page": 2,
