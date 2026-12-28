@@ -14,6 +14,7 @@ import {
   Gift,
   Loader2,
   Mail,
+  MailX,
   MapPin,
   MessageSquare,
   Package,
@@ -346,7 +347,11 @@ export function AdminVipOrdersAlert({
   onOpenDevice: (deviceId: string) => void;
   onOpenSupport: (ticketId?: string) => void;
   onOpenPayments: () => void;
-  onMarkActivated: (ticketId: string, ticketCode: string) => Promise<void>;
+  onMarkActivated: (
+    ticketId: string,
+    ticketCode: string,
+    options?: { notifyEmail?: boolean }
+  ) => Promise<void>;
   onCaptureStripe?: (paymentId: string, ticketCode: string) => Promise<void>;
   onCancelStripeAuth?: (paymentId: string, ticketCode: string) => Promise<void>;
   onActivateBonusClaim?: (claimId: string, name: string) => Promise<void>;
@@ -382,20 +387,23 @@ export function AdminVipOrdersAlert({
     }
   }
 
-  async function handleResolve(o: AdminVipOrder) {
+  async function handleResolve(o: AdminVipOrder, notifyEmail = true) {
     const isBoutique = o.order_kind === "boutique" || o.ticket_code.startsWith("BON-");
     const unpaidStripe = !o.stripe_paid && o.payment_method === "stripe";
+    const emailNote = notifyEmail
+      ? "Le client recevra un e-mail de confirmation."
+      : "Aucun e-mail ne sera envoyé au client.";
     const msg = isBoutique
-      ? `Confirmer que la commande ${o.ticket_code} a bien été expédiée depuis votre usine ? Le client recevra un e-mail de confirmation.`
+      ? `Confirmer que la commande ${o.ticket_code} a bien été expédiée ? ${emailNote}`
       : unpaidStripe
-        ? `⚠️ Attention : le paiement Stripe de ${o.ticket_code} (${o.mac_address || "MAC"}) n'est PAS encore confirmé.\n\nVoulez-vous vraiment marquer cette commande comme traitée ?`
-        : `Confirmer que la commande ${o.ticket_code} est traitée ? Le client recevra un e-mail de confirmation.`;
+        ? `⚠️ Attention : le paiement Stripe de ${o.ticket_code} (${o.mac_address || "MAC"}) n'est PAS encore confirmé.\n\nVoulez-vous vraiment marquer cette commande comme traitée ? ${emailNote}`
+        : `Confirmer que la commande ${o.ticket_code} est traitée ? ${emailNote}`;
     if (!confirm(msg)) {
       return;
     }
     setResolvingId(o.ticket_id);
     try {
-      await onMarkActivated(o.ticket_id, o.ticket_code);
+      await onMarkActivated(o.ticket_id, o.ticket_code, { notifyEmail });
     } finally {
       setResolvingId(null);
     }
@@ -1243,27 +1251,42 @@ export function AdminVipOrdersAlert({
                   )}
 
                   {!isPreAuth && (
-                    <button
-                      type="button"
-                      disabled={isResolving}
-                      onClick={() => handleResolve(o)}
-                      className={
-                        isUnpaidOrder(o)
-                          ? "inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 text-xs font-bold text-[#c5d9e8] transition hover:bg-white/15 disabled:opacity-50"
-                          : "inline-flex items-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 py-2 text-xs font-extrabold text-[#02101f] shadow-[0_6px_20px_-6px_rgba(52,211,153,0.8)] transition hover:bg-emerald-300 disabled:opacity-50"
-                      }
-                    >
-                      {isResolving ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <CheckCircle2 className="h-3.5 w-3.5" />
+                    <>
+                      <button
+                        type="button"
+                        disabled={isResolving}
+                        onClick={() => handleResolve(o, true)}
+                        className={
+                          isUnpaidOrder(o)
+                            ? "inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 text-xs font-bold text-[#c5d9e8] transition hover:bg-white/15 disabled:opacity-50"
+                            : "inline-flex items-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 py-2 text-xs font-extrabold text-[#02101f] shadow-[0_6px_20px_-6px_rgba(52,211,153,0.8)] transition hover:bg-emerald-300 disabled:opacity-50"
+                        }
+                      >
+                        {isResolving ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        )}
+                        {isUnpaidOrder(o)
+                          ? "Clôturer"
+                          : isBoutique
+                            ? "Marquer expédié"
+                            : "Marquer traité"}
+                      </button>
+
+                      {!isUnpaidOrder(o) && (
+                        <button
+                          type="button"
+                          disabled={isResolving}
+                          onClick={() => handleResolve(o, false)}
+                          title="Clôturer la commande sans envoyer d'e-mail au client (évite un doublon si vous lui avez déjà écrit)"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-200 transition hover:border-emerald-400/60 hover:bg-emerald-500/20 disabled:opacity-50"
+                        >
+                          <MailX className="h-3.5 w-3.5 text-emerald-300" />
+                          {isBoutique ? "Expédier sans mail" : "Traiter sans mail"}
+                        </button>
                       )}
-                      {isUnpaidOrder(o)
-                        ? "Clôturer"
-                        : isBoutique
-                          ? "Marquer expédié"
-                          : "Marquer traité"}
-                    </button>
+                    </>
                   )}
                 </div>
               </div>

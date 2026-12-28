@@ -1259,23 +1259,31 @@ export default function AdminPage() {
     });
   }
 
-  async function handleMarkVipOrderActivated(ticketId: string, ticketCode: string) {
+  async function handleMarkVipOrderActivated(
+    ticketId: string,
+    ticketCode: string,
+    options?: { notifyEmail?: boolean }
+  ) {
+    const notifyEmail = options?.notifyEmail === true;
     setBanner(null);
     const res = await fetch(`/api/admin/tickets/${ticketId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "resolved" }),
+      body: JSON.stringify({ status: "resolved", notifyEmail }),
     });
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
       setBanner({ kind: "err", text: json.error || "Impossible de marquer cette commande comme activée." });
       return;
     }
+    const emailSuffix = notifyEmail
+      ? "Un e-mail de confirmation a été envoyé au client."
+      : "Aucun e-mail envoyé au client.";
     setBanner({
       kind: "ok",
       text: ticketCode.startsWith("BON-")
-        ? `Commande ${ticketCode} marquée comme expédiée ! Un e-mail de confirmation a été envoyé au client.`
-        : `Commande ${ticketCode} marquée comme traitée ! Un e-mail de confirmation a été envoyé au client.`,
+        ? `Commande ${ticketCode} marquée comme expédiée ! ${emailSuffix}`
+        : `Commande ${ticketCode} marquée comme traitée ! ${emailSuffix}`,
     });
     setSupportUnread((prev) => Math.max(0, prev - 1));
     await loadOverview();
