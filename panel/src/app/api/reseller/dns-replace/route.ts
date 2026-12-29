@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePanelUser, writeAuditLog } from "@/lib/auth";
+import { syncAccountPlaylistsFromDevice } from "@/lib/account-sync";
 import {
   decryptJson,
   encryptJson,
@@ -135,6 +136,11 @@ export async function POST(request: Request) {
       .from("devices")
       .update({ playlists_version: prev + 1 })
       .eq("id", deviceId);
+    try {
+      await syncAccountPlaylistsFromDevice(admin, deviceId);
+    } catch {
+      // Fallback silencieux
+    }
   });
 
   const updatedPlaylists = pendingPlaylistUpdates.length;

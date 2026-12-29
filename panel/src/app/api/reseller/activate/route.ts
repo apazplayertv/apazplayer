@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePanelUser, writeAuditLog } from "@/lib/auth";
+import { syncAccountPlaylistsFromDevice } from "@/lib/account-sync";
 import { encryptJson, extractHostPreview, isValidMac, normalizeMac } from "@/lib/crypto";
 import { getClientIp } from "@/lib/rate-limit";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
@@ -104,6 +105,11 @@ export async function POST(request: Request) {
         .from("devices")
         .update({ playlists_version: dev.playlists_version + 1 })
         .eq("id", data.device_id);
+    }
+    try {
+      await syncAccountPlaylistsFromDevice(admin, String(data.device_id));
+    } catch {
+      // Fallback silencieux pour ne jamais bloquer l'activation
     }
   }
 
