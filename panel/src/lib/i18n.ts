@@ -2837,6 +2837,18 @@ const DICT: Record<string, DictEntry> = {
     it: "Guida TV, PIN, filtri qualità e 11 lingue.",
     nl: "TV-gids, pincode, kwaliteitsfilters en 11 talen.",
   },
+  "Jusqu'à 3 playlists M3U & Xtream à distance": {
+    en: "Up to 3 remote M3U & Xtream playlists",
+    es: "Hasta 3 listas M3U y Xtream en remoto",
+    pt: "Até 3 playlists M3U e Xtream remotamente",
+    ar: "حتى 3 قوائم M3U و Xtream عن بُعد",
+    ja: "リモートで最大3個のM3U・Xtreamプレイリスト",
+    zh: "最多 3 个远程 M3U 与 Xtream 播放列表",
+    ru: "До 3 удалённых плейлистов M3U и Xtream",
+    de: "Bis zu 3 Remote-Playlists (M3U & Xtream)",
+    it: "Fino a 3 playlist M3U e Xtream da remoto",
+    nl: "Tot 3 externe M3U- & Xtream-afspeellijsten",
+  },
   "Jusqu'à 10 playlists M3U & Xtream à distance": {
     en: "Up to 10 remote M3U & Xtream playlists",
     es: "Hasta 10 listas M3U y Xtream en remoto",

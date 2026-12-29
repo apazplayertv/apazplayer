@@ -14,9 +14,10 @@ export const FREE_OFFER_TRIAL_HOURS = 72;
 export const FREE_OFFER_DURATION_DAYS = 14;
 export const FREE_OFFER_NOTE_TAG = "Offre +1 mois offert (VIP)";
 export const TRIAL_MAX_PLAYLISTS = 1;
-export const YEARLY_MAX_PLAYLISTS = 10;
+export const YEARLY_MAX_PLAYLISTS = 3;
+export const LIFETIME_MAX_PLAYLISTS = 10;
 
-// Existing devices temporarily exempted from the 1-Year 10-playlist cap
+// Existing devices temporarily exempted from the paid playlist cap
 const GRANDFATHERED_UNLIMITED_PLAYLIST_MACS = new Set<string>([
   "4A:9A:64:5A:B9:8F",
 ]);
@@ -34,7 +35,7 @@ export function getMaxPlaylistsForStatus(
     return null;
   }
   const eff = String(effectiveStatus || "").toLowerCase();
-  if (eff === "active_lifetime") return null;
+  if (eff === "active_lifetime") return LIFETIME_MAX_PLAYLISTS;
   if (eff === "active_1y") return YEARLY_MAX_PLAYLISTS;
   return TRIAL_MAX_PLAYLISTS;
 }

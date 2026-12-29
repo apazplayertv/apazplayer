@@ -64,7 +64,7 @@ export function buildSecureVipAiMemory(params: {
     ...bouquetLines,
     `- Content categories (keep chat discreet — do NOT cite TV channel brands or platform trademarks in chat): live TV & international channels, live sports & replays, movies & series VOD, documentaries, kids/family. Guide the member to the "${homeTabLabel}" tab to open the Catalogue / "${sectionLabel}" section and order directly (NEVER say "right below this chat").`,
     `- Optional Adult (+18) add-on: ${adultSummary}.`,
-    "- Quality & flexibility: fast same-day activation 7/7, attentive human support that tailors playlists on request, 1-Year / Lifetime licenses (unlimited playlists) and Lifetime includes a 1-month VIP Pass bonus on request.",
+    "- Quality & flexibility: fast same-day activation 7/7, attentive human support that tailors playlists on request, 1-Year (up to 3 playlists) / Lifetime (up to 10 playlists) licenses, and Lifetime includes a 1-month VIP Pass bonus on request.",
     `- PRESENT 1/3/6/12-MONTH OFFERS & CATALOG POINTER: when the member asks about movies, series, sports, channels, playlists, or "what you got", briefly confirm we cover that in their matched regional catalog (mention the catalog name + packages/VOD counts, NO specific brand/channel names), lead with the easy 1-month "${sectionLabel}" starter option from the verified facts (one-time payment, no auto-renewal, 14-day guarantee) and briefly note 3, 6 and 12 months exist for bigger savings (12 months is best value), and invite them to go to the "${homeTabLabel}" tab -> "${sectionLabel}" / Catalogue to view everything and order directly (NEVER say "right below this chat"). Never dump the full list of all regions at once.`,
   ].join("\n");
 }

@@ -292,7 +292,7 @@ export default function HomePage() {
                 </div>
                 <ul className="mt-6 space-y-2.5 text-xs text-[#bccce0]">
                   <li className="flex items-center gap-2.5">
-                    <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" /> Jusqu&apos;à 10 playlists M3U &amp; Xtream à distance
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" /> Jusqu&apos;à 3 playlists M3U &amp; Xtream à distance
                   </li>
                   <li className="flex items-center gap-2.5">
                     <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" /> Synchro multi-appareils (playlists &amp; favoris)
@@ -345,7 +345,7 @@ export default function HomePage() {
                 </div>
                 <ul className="mt-6 space-y-2.5 text-xs text-[#bccce0]">
                   <li className="flex items-center gap-2.5">
-                    <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" /> Playlists M3U &amp; Xtream illimitées à distance
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" /> Jusqu&apos;à 10 playlists M3U &amp; Xtream à distance
                   </li>
                   <li className="flex items-center gap-2.5">
                     <Check className="h-3.5 w-3.5 shrink-0 text-[#7dede5]" /> Activation permanente sur votre appareil

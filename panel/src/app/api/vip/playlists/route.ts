@@ -457,9 +457,11 @@ export async function POST(request: Request) {
       .eq("device_id", device.id);
     if ((existingCount ?? 0) >= maxPlaylists) {
       const errorMessage =
-        eff.status === "active_1y"
-          ? `Votre Licence 1 An est limitée à ${maxPlaylists} playlists. Passez à la Licence À vie pour ajouter des playlists illimitées.`
-          : "Votre essai gratuit est limité à 1 playlist. Activez une Licence 1 An (jusqu'à 10 playlists) ou À vie (illimité).";
+        eff.status === "active_lifetime"
+          ? `Votre Licence À vie est limitée à ${maxPlaylists} playlists.`
+          : eff.status === "active_1y"
+            ? `Votre Licence 1 An est limitée à ${maxPlaylists} playlists. Passez à la Licence À vie pour ajouter jusqu'à 10 playlists.`
+            : "Votre essai gratuit est limité à 1 playlist. Activez une Licence 1 An (jusqu'à 3 playlists) ou À vie (jusqu'à 10 playlists).";
       return NextResponse.json(
         {
           error: errorMessage,

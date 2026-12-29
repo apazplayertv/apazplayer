@@ -326,7 +326,7 @@ function buildLicenseActivatedMemberMessage(params: {
           `${name ? `Hallo ${name}` : "Hallo"} 👋`,
           "",
           `Vielen Dank! Ihre ApazPlayer ${isLifetime ? "Lebenslang-Lizenz" : "1-Jahres-Lizenz"} ist jetzt auf diesem Gerät aktiv.`,
-          "✅ Unbegrenzte Playlists + lokales Hinzufügen (Privatmodus) freigeschaltet.",
+          `✅ Bis zu ${isLifetime ? 10 : 3} Playlists + lokales Hinzufügen (Privatmodus) freigeschaltet.`,
           ...(count > 0
             ? [
                 "",
@@ -353,7 +353,7 @@ function buildLicenseActivatedMemberMessage(params: {
           `${name ? `Hello ${name}` : "Hello"} 👋`,
           "",
           `Thank you! Your ApazPlayer ${isLifetime ? "Lifetime License" : "1-Year License"} is now active on this device.`,
-          "✅ Unlimited playlists + local upload (Private Mode) unlocked.",
+          `✅ Up to ${isLifetime ? 10 : 3} playlists + local upload (Private Mode) unlocked.`,
           ...(count > 0
             ? [
                 "",
@@ -380,7 +380,7 @@ function buildLicenseActivatedMemberMessage(params: {
           `${name ? `Hola ${name}` : "Hola"} 👋`,
           "",
           `¡Gracias! Tu ${isLifetime ? "Licencia De por vida" : "Licencia 1 Año"} de ApazPlayer ya está activa en este dispositivo.`,
-          "✅ Playlists ilimitadas + carga local (Modo Privado) desbloqueados.",
+          `✅ Hasta ${isLifetime ? 10 : 3} playlists + carga local (Modo Privado) desbloqueados.`,
           ...(count > 0
             ? [
                 "",
@@ -407,7 +407,7 @@ function buildLicenseActivatedMemberMessage(params: {
           `${name ? `Olá ${name}` : "Olá"} 👋`,
           "",
           `Obrigado! Sua ${isLifetime ? "Licença Vitalícia" : "Licença 1 Ano"} ApazPlayer já está ativa neste aparelho.`,
-          "✅ Playlists ilimitadas + adição local (Modo Privado) desbloqueados.",
+          `✅ Até ${isLifetime ? 10 : 3} playlists + adição local (Modo Privado) desbloqueados.`,
           ...(count > 0
             ? [
                 "",
@@ -434,7 +434,7 @@ function buildLicenseActivatedMemberMessage(params: {
           `${name ? `Ciao ${name}` : "Ciao"} 👋`,
           "",
           `Grazie! La tua ${isLifetime ? "Licenza A Vita" : "Licenza 1 Anno"} ApazPlayer è ora attiva su questo dispositivo.`,
-          "✅ Playlist illimitate + aggiunta locale (Modalità Privata) sbloccati.",
+          `✅ Fino a ${isLifetime ? 10 : 3} playlist + aggiunta locale (Modalità Privata) sbloccati.`,
           ...(count > 0
             ? [
                 "",
@@ -461,7 +461,7 @@ function buildLicenseActivatedMemberMessage(params: {
           `${name ? `Hallo ${name}` : "Hallo"} 👋`,
           "",
           `Bedankt! Je ApazPlayer ${isLifetime ? "Levenslange licentie" : "1-jarige licentie"} is nu actief op dit apparaat.`,
-          "✅ Onbeperkte playlists + lokaal toevoegen (Privémodus) ontgrendeld.",
+          `✅ Tot ${isLifetime ? 10 : 3} playlists + lokaal toevoegen (Privémodus) ontgrendeld.`,
           ...(count > 0
             ? [
                 "",
@@ -488,7 +488,7 @@ function buildLicenseActivatedMemberMessage(params: {
           `${name ? `مرحباً ${name}` : "مرحباً"} 👋`,
           "",
           `شكراً لك! تم تفعيل ${isLifetime ? "الترخيص مدى الحياة" : "ترخيص السنة الواحدة"} من ApazPlayer الآن على هذا الجهاز.`,
-          "✅ تم فتح قوائم التشغيل غير المحدودة + الإضافة المحلية (الوضع الخاص).",
+          `✅ تم فتح حتى ${isLifetime ? 10 : 3} قوائم تشغيل + الإضافة المحلية (الوضع الخاص).`,
           ...(count > 0
             ? [
                 "",
@@ -515,7 +515,7 @@ function buildLicenseActivatedMemberMessage(params: {
           `${name ? `${name} 様` : "こんにちは"} 👋`,
           "",
           `ありがとうございます！このデバイスで ApazPlayer ${isLifetime ? "永久ライセンス" : "1年間ライセンス"} が有効になりました。`,
-          "✅ 無制限プレイリスト＋ローカル追加（プライベートモード）が解放されました。",
+          `✅ 最大${isLifetime ? 10 : 3}件のプレイリスト＋ローカル追加（プライベートモード）が解放されました。`,
           ...(count > 0
             ? [
                 "",
@@ -542,7 +542,7 @@ function buildLicenseActivatedMemberMessage(params: {
           `${name ? `${name}，您好` : "您好"} 👋`,
           "",
           `感谢您！您的 ApazPlayer ${isLifetime ? "终身版许可证" : "1年期许可证"} 现已在此设备上激活。`,
-          "✅ 无限播放列表 + 本地添加（隐私模式）已解锁。",
+          `✅ 最多 ${isLifetime ? 10 : 3} 个播放列表 + 本地添加（隐私模式）已解锁。`,
           ...(count > 0
             ? [
                 "",
@@ -569,7 +569,7 @@ function buildLicenseActivatedMemberMessage(params: {
           `${name ? `Здравствуйте, ${name}` : "Здравствуйте"} 👋`,
           "",
           `Спасибо! Ваша ${isLifetime ? "Пожизненная лицензия" : "Лицензия на 1 год"} ApazPlayer теперь активна на этом устройстве.`,
-          "✅ Разблокированы безлимитные плейлисты и локальное добавление (Приватный режим).",
+          `✅ Разблокировано до ${isLifetime ? 10 : 3} плейлистов и локальное добавление (Приватный режим).`,
           ...(count > 0
             ? [
                 "",
@@ -596,7 +596,7 @@ function buildLicenseActivatedMemberMessage(params: {
           `Bonjour${name ? ` ${name}` : ""} 👋`,
           "",
           `Merci ! Votre ${isLifetime ? "Licence À Vie" : "Licence 1 An"} ApazPlayer est maintenant active sur cet appareil.`,
-          "✅ Playlists illimitées + ajout local (Mode Privé) débloqués.",
+          `✅ Jusqu'à ${isLifetime ? 10 : 3} playlists + ajout local (Mode Privé) débloqués.`,
           ...(count > 0
             ? [
                 "",

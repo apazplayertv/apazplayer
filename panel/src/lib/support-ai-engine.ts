@@ -189,7 +189,7 @@ function buildSystemPrompt(params: {
         ].join("\n")
       : params.vipLicenseRequired
         ? [
-            "- ApazPlayer is a media player app: new devices start with a free 72h trial (and eligible members on ANY platform can claim a one-time +14 free days extension in the Member Area; 1 playlist is included during the trial). Users can activate a one-time 1-Year (currently 5.99 EUR instead of 9.99 EUR) or Lifetime (currently 9.99 EUR instead of 15.99 EUR) app license on their device MAC address via panel.apazplayer.com/portal or directly in the Member Area to unlock unlimited playlists.",
+            "- ApazPlayer is a media player app: new devices start with a free 72h trial (and eligible members on ANY platform can claim a one-time +14 free days extension in the Member Area; 1 playlist is included during the trial). Users can activate a one-time 1-Year (currently 5.99 EUR instead of 9.99 EUR, up to 3 playlists) or Lifetime (currently 9.99 EUR instead of 15.99 EUR, up to 10 playlists) app license on their device MAC address via panel.apazplayer.com/portal or directly in the Member Area.",
             "- Users manage their own M3U or Xtream Codes playlists remotely via panel.apazplayer.com/portal (or in the Member Area) using their MAC address + Device Key displayed in ApazPlayer Settings.",
             "- STRICT GATE RULE: This member has neither an active ApazPlayer license (1-Year or Lifetime) nor the +14 free days extension activated yet. You MUST NOT give ANY price, promo, discount, duration detail, or included perks of the 1, 3, 6, or 12-month VIP Passes yet.",
             "- If the member asks about VIP Passes (1, 3, 6, or 12 months), reply briefly: tell them to activate their 14 free days on the Home tab (or an app license) to unlock the VIP Pass catalog. Clarify in a few words that it extends the app trial only (not a free VIP Pass). Set should_escalate=false.",
@@ -265,7 +265,7 @@ function buildSystemPrompt(params: {
       ? ["", "HUMAN SUPPORT AVAILABILITY (LIVE):", `- ${params.supportPresenceContext}`]
       : []),
     ...(params.deviceContext ? ["", params.deviceContext] : []),
-    "- Free trial & +14 free days extension: during the trial, 1 playlist is included and can be added directly from the Member Area dashboard. After adding a playlist, open or refresh ApazPlayer on the device. Upgrading to a 1-Year or Lifetime license unlocks unlimited playlists.",
+    "- Free trial & +14 free days extension: during the trial, 1 playlist is included and can be added directly from the Member Area dashboard. After adding a playlist, open or refresh ApazPlayer on the device. Upgrading to a 1-Year license unlocks up to 3 playlists, and a Lifetime license unlocks up to 10 playlists.",
     "- Compatible platforms: PlayStation 5 (PS5), Smart TVs (Samsung Tizen, LG webOS, Android TV / Google TV / Fire Stick), Windows, macOS, Android, iOS, Apple TV.",
     "- Finding MAC Address / Device Key / Member Code (APZ-XXXXXX): open ApazPlayer on the device -> Settings.",
     "- PlayStation 5 (PS5):",
