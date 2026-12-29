@@ -73,7 +73,6 @@
   }
   function summary(source) {return `<div class="source-card-top"><span class="pill">${source.type==='xtream'?'XTREAM':'M3U'}</span><span class="source-health">● Connectée</span></div><h2>${esc(source.name)}</h2><p>${esc(source.host)}</p><div class="source-stats"><strong>${Number(source.channelCount).toLocaleString((globalThis.ApazI18n?.locale||'fr-FR'))}</strong><span>chaînes / entrées importées</span></div><p>${source.movieCount==null?'Films à charger':source.movieCount.toLocaleString((globalThis.ApazI18n?.locale||'fr-FR'))+' films'} · ${source.seriesCount==null?'Séries à charger':source.seriesCount.toLocaleString((globalThis.ApazI18n?.locale||'fr-FR'))+' séries'}</p>${source.account?.expiresAt?`<p>Compte fournisseur jusqu’au ${esc(new Intl.DateTimeFormat((globalThis.ApazI18n?.locale||'fr-FR'),{dateStyle:'medium'}).format(new Date(source.account.expiresAt*1000)))}</p>`:''}${source.warnings?.map(w=>`<div class="source-warning">${esc(w)}</div>`).join('')||''}`;}
   const isPaidLicense = () => (window.ApazLicense?.isPaidLicense ? window.ApazLicense.isPaidLicense() : true);
-  const canAddLocalSource = () => isPaidLicense() || state.sources.length < 1;
   const isAndroidPlay = () => {
     try {
       if (!window.ApazAndroid?.info) return false;
@@ -81,6 +80,7 @@
       return Boolean(info && (info.playStore === true || info.canSelfUpdate === false));
     } catch { return false; }
   };
+  const canAddLocalSource = () => isPaidLicense() || isAndroidPlay();
   function cloudQrCard() {
     const lic = window.ApazLicense?.getState?.() || null;
     const qrImg = lic?.member_qr_data_url || lic?.qr_data_url || '';
@@ -111,14 +111,14 @@
     const intro = paid
       ? 'Gérez vos playlists locales ou synchronisées depuis votre Espace Membre.'
       : (play
-          ? 'Ajoutez votre playlist M3U ou compte Xtream directement sur cet appareil (1 playlist incluse en essai).'
-          : 'Ajoutez votre playlist en local (1 incluse en essai) ou scannez le QR Code depuis votre Espace Membre.');
+          ? 'Ajoutez votre playlist M3U ou compte Xtream directement sur cet appareil.'
+          : 'Scannez le QR Code pour ajouter votre playlist depuis votre Espace Membre.');
     const note = paid
       ? 'Licence active : ajout local et playlists illimitées débloqués.'
       : (canAdd
-          ? 'Mode essai : 1 playlist locale ou synchronisée incluse. Activez une licence pour des playlists illimitées.'
-          : 'Mode essai : limite d’1 playlist atteinte. Retirez la source actuelle pour la remplacer ou activez une licence pour en ajouter en illimité.');
-    return `<div class="source-heading"><div><h1 class="page-title">Vos sources</h1><p class="page-intro">${intro}</p></div><div class="button-row">${canAdd ? '<button class="primary" data-focus data-zone="content" data-source-action="add">+ Ajouter une source</button>' : ''}<button class="${canAdd ? 'secondary' : 'primary'}" data-focus data-zone="content" data-source-action="sync-cloud">↻ Actualiser</button><button class="secondary" data-focus data-zone="content" data-source-action="open-qr">QR Code · Espace Membre</button></div></div>${!paid && !play ? cloudQrCard() : ''}${state.initializing?'<p role="status" class="source-note">Chargement des sources sauvegardées…</p>':''}${state.error?`<div class="source-error" role="alert">${esc(state.error)} <button class="text-button" data-focus data-source-action="retry">Réessayer</button></div>`:''}<div class="sources-grid">${state.sources.map(s=>`<section class="source-card ${s.id===state.active?'is-active':''}">${summary(s)}<div class="button-row"><button class="${s.id===state.active?'secondary':'primary'}" data-focus data-zone="content" data-source-action="activate" data-id="${s.id}">${s.id===state.active?'Voir les chaînes':'Utiliser cette source'}</button><button class="secondary" data-focus data-source-action="refresh" data-id="${s.id}">Actualiser</button><button class="secondary" data-focus data-source-action="push-cloud" data-id="${s.id}">☁ Cloud</button><button class="text-button" data-focus data-source-action="remove" data-id="${s.id}">Retirer</button></div></section>`).join('')}${!state.initializing&&!state.sources.length?'<div class="empty-state"><h2>Votre première source.</h2><p>Une URL M3U, un fichier M3U ou les trois informations de votre compte Xtream suffisent pour commencer.</p><div class="button-row"><button class="primary" data-focus data-zone="content" data-source-action="add">Ajouter ma source</button><button class="secondary" data-focus data-zone="content" data-source-action="open-qr">QR Code · Smartphone / Licence</button></div></div>':''}</div><div class="source-local-note">${note}</div>`;
+          ? 'Mode essai : ajoutez votre playlist M3U ou Xtream directement sur cet appareil.'
+          : 'Mode essai : l’ajout de playlist se fait via le QR Code / Espace Membre. Activez une licence pour débloquer l’ajout local illimité.');
+    return `<div class="source-heading"><div><h1 class="page-title">Vos sources</h1><p class="page-intro">${intro}</p></div><div class="button-row">${canAdd ? '<button class="primary" data-focus data-zone="content" data-source-action="add">+ Ajouter une source</button>' : ''}<button class="${canAdd ? 'secondary' : 'primary'}" data-focus data-zone="content" data-source-action="sync-cloud">↻ Actualiser</button><button class="secondary" data-focus data-zone="content" data-source-action="open-qr">QR Code · Espace Membre</button></div></div>${!paid && !play ? cloudQrCard() : ''}${state.initializing?'<p role="status" class="source-note">Chargement des sources sauvegardées…</p>':''}${state.error?`<div class="source-error" role="alert">${esc(state.error)} <button class="text-button" data-focus data-source-action="retry">Réessayer</button></div>`:''}<div class="sources-grid">${state.sources.map(s=>`<section class="source-card ${s.id===state.active?'is-active':''}">${summary(s)}<div class="button-row"><button class="${s.id===state.active?'secondary':'primary'}" data-focus data-zone="content" data-source-action="activate" data-id="${s.id}">${s.id===state.active?'Voir les chaînes':'Utiliser cette source'}</button><button class="secondary" data-focus data-source-action="refresh" data-id="${s.id}">Actualiser</button><button class="secondary" data-focus data-source-action="push-cloud" data-id="${s.id}">☁ Cloud</button><button class="text-button" data-focus data-source-action="remove" data-id="${s.id}">Retirer</button></div></section>`).join('')}${!state.initializing&&!state.sources.length?(canAdd?'<div class="empty-state"><h2>Votre première source.</h2><p>Une URL M3U, un fichier M3U ou les trois informations de votre compte Xtream suffisent pour commencer.</p><div class="button-row"><button class="primary" data-focus data-zone="content" data-source-action="add">Ajouter ma source</button><button class="secondary" data-focus data-zone="content" data-source-action="open-qr">QR Code · Smartphone / Licence</button></div></div>':'<div class="empty-state"><h2>Votre première source.</h2><p>Scannez le QR Code ci-dessus depuis votre téléphone pour ajouter votre playlist sur votre Espace Membre, puis cliquez sur Actualiser.</p><div class="button-row"><button class="primary" data-focus data-zone="content" data-source-action="sync-cloud">↻ Actualiser mes playlists</button><button class="secondary" data-focus data-zone="content" data-source-action="open-qr">QR Code · Smartphone / Licence</button></div></div>'):''}</div><div class="source-local-note">${note}</div>`;
   }
   function epgBar(channel){
     const entry=epgCache.get(state.active+':'+channel.id);
@@ -219,7 +219,7 @@
     isActive:()=>Boolean(active()), name:()=>esc(active()?.name||'Aucune source'), badge,
     isBusy:()=>state.importing,
     search() {if(active())window.ApazExperience.search();else hooks.openDialog(`<div class="dialog-body"><h2 id="dialog-title">Ajoutez votre première source</h2><p>La recherche sera disponible une fois votre playlist M3U ou compte Xtream connecté.</p><button class="primary" data-focus data-source-action="add">Ajouter une source</button><button class="secondary" data-focus data-action="close">Fermer</button></div>`);},
-    add:()=>{if(!canAddLocalSource()){hooks?.toast?.('1 playlist incluse en essai. Retirez la source actuelle pour la remplacer ou activez une licence.');window.ApazLicense?.open?.();return;}state.type='xtream';state.inputMode='url';sourceForm();}
+    add:()=>{if(!canAddLocalSource()){hooks?.toast?.('Scannez le QR Code pour ajouter votre playlist depuis votre Espace Membre (ou activez une licence pour l’ajout local).');window.ApazLicense?.open?.();return;}state.type='xtream';state.inputMode='url';sourceForm();}
   };
   document.addEventListener('submit',event=>{if(event.target.id==='source-form'){event.preventDefault();submit(event.target);}});
   document.addEventListener('click',async event=>{
@@ -281,7 +281,7 @@
     else if(action==='retry'){try{await sync();}catch(error){state.error=error.message;}paint();}
   });
   document.addEventListener('input',event=>{if(event.target.id==='source-channel-search'){state.q=event.target.value;state.page=1;clearTimeout(searchTimer);searchTimer=setTimeout(loadChannels,300);}});
-  window.addEventListener('apaz:license-updated',()=>{if(hooks)paint();});
-  window.addEventListener('apaz:library-synced',()=>{liveFavorites=read('apaz-live-favorites',[]);if(hooks)paint();});
+  window.addEventListener('apaz:license-updated',()=>{if(!hooks)return;const page=document.querySelector('.nav-button[aria-current="page"]')?.dataset.id;if(page==='sources'||page==='reglages')paint();});
+  window.addEventListener('apaz:library-synced',()=>{liveFavorites=read('apaz-live-favorites',[]);if(!hooks)return;const page=document.querySelector('.nav-button[aria-current="page"]')?.dataset.id;if(page!=='direct')return;if(document.activeElement?.matches?.('input,textarea,select'))return;const sy=window.scrollY||0;paint();if(sy>0)try{window.scrollTo({top:sy,left:0,behavior:'instant'});}catch{window.scrollTo(0,sy);}});
   document.addEventListener('change',event=>{if(event.target.id==='source-category'){const val=event.target.value;const apply=()=>{state.category=val;state.page=1;loadChannels();};if(val&&window.ApazComfort?.parental?.isLocked(val)){event.target.value=state.category;window.ApazComfort.parental.guard(val,apply);return;}apply();}else if(event.target.id==='source-quality'){state.quality=event.target.value;state.page=1;loadChannels();}else if(event.target.id==='source-sort'){state.sort=event.target.value;state.page=1;loadChannels();}});
 })();

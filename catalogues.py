@@ -106,8 +106,8 @@ class Libraries:
                     for row in rows:
                         item = self.compact_item(source['id'], kind, row, categories)
                         if item and item['providerId'] not in seen:
-                            if len(items) >= 150000:
-                                raise self.error('Le catalogue atteint la limite de 150 000 titres. Les titres déjà chargés restent accessibles.', 'item_limit', 413)
+                            if len(items) >= 300000:
+                                raise self.error('Le catalogue atteint la limite de 300 000 titres. Les titres déjà chargés restent accessibles.', 'item_limit', 413)
                             seen.add(item['providerId'])
                             items.append(item)
                     del rows
@@ -184,8 +184,8 @@ class Libraries:
                 raise
             if not isinstance(rows, list):
                 raise self.error('Le fournisseur n’a pas renvoyé une liste valide.', 'invalid_catalogue', 502)
-            if len(rows) > 150000:
-                raise self.error('Le catalogue dépasse 150 000 titres.', 'too_large', 413)
+            if len(rows) > 300000:
+                raise self.error('Le catalogue dépasse 300 000 titres.', 'too_large', 413)
             categories, warning = {}, ''
             try:
                 values = self.api(source, 'get_vod_categories' if kind == 'movies' else 'get_series_categories')

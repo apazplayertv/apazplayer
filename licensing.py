@@ -303,6 +303,7 @@ class LicenseManager:
             "member_code": cached.get("member_code"),
             "member_qr_url": cached.get("member_qr_url"),
             "member_qr_data_url": cached.get("member_qr_data_url"),
+            "device_token": cached.get("device_token"),
             "app_version": self.app_version,
             "portal_url": cached.get("portal_url"),
             "qr_url": cached.get("qr_url"),
@@ -458,6 +459,14 @@ class LicenseManager:
 
     def stop_heartbeat_loop(self) -> None:
         self._heartbeat_stop.set()
+
+    def get_device_token(self) -> str:
+        if not self.configured:
+            return ""
+        state = self._state or self._load_cache()
+        if isinstance(state, dict):
+            return str(state.get("device_token") or "").strip()
+        return ""
 
     def fetch_remote_playlists(self) -> list[dict]:
         if not self.configured:

@@ -35,7 +35,7 @@ if sys.platform in ('darwin', 'linux') and getattr(sys, 'frozen', False):
     # Bundled CA certificates ensure HTTPS works across customer machines.
     import certifi
     os.environ['SSL_CERT_FILE'] = certifi.where()
-MAX_BYTES = 64 * 1024 * 1024
+MAX_BYTES = 192 * 1024 * 1024
 MAX_ITEMS = 150_000
 
 
@@ -732,6 +732,8 @@ class Handler(SimpleHTTPRequestHandler):
             push_cloud = re.fullmatch(r"/api/sources/([a-f0-9]{32})/push-cloud", route)
             if push_cloud:
                 device_token = str(payload.get("device_token") or "").strip()
+                if not device_token and getattr(self.server, "licensing", None):
+                    device_token = self.server.licensing.get_device_token()
                 if not device_token:
                     raise SourceError("Appareil non authentifié auprès du portail.", "unauthorized", 401)
                 source = self.server.store.get(push_cloud[1])

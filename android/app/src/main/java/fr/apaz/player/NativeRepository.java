@@ -192,7 +192,7 @@ final class NativeRepository {
         String next=http(address);
         for(int hop=0;hop<6;hop++){
             HttpURLConnection c=(HttpURLConnection)new URL(next).openConnection();
-            c.setConnectTimeout(15000);c.setReadTimeout(25000);c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);c.setReadTimeout(60000);c.setInstanceFollowRedirects(false);
             c.setRequestProperty("User-Agent","ApazPlayer/0.5.1 Android");c.setRequestProperty("Accept-Encoding","gzip");
             try{
                 int status=c.getResponseCode();
@@ -212,7 +212,7 @@ final class NativeRepository {
         Uri.Builder builder=Uri.parse(c.getString("server")+"player_api.php").buildUpon().appendQueryParameter("username",c.getString("username")).appendQueryParameter("password",c.getString("password"));
         if(action!=null)builder.appendQueryParameter("action",action);
         if(parameter!=null)builder.appendQueryParameter(parameter,value);
-        return new JSONTokener(new String(download(builder.build().toString(),64*1024*1024),StandardCharsets.UTF_8)).nextValue();
+        return new JSONTokener(new String(download(builder.build().toString(),192*1024*1024),StandardCharsets.UTF_8)).nextValue();
     }
     private JSONObject source(String id)throws Exception {for(int i=0;i<sources.length();i++){JSONObject s=sources.getJSONObject(i);if(s.getString("id").equals(id))return s;}throw new IOException("Source introuvable.");}
     private JSONObject publicItem(JSONObject item)throws Exception {return obj("id",item.getString("id"),"name",item.optString("name"),"category",item.optString("category"),"year",item.optString("year"),"rating",item.optString("rating"),"hasLogo",item.optString("poster").matches("(?i)^https?://.*"),"hasPoster",item.optString("poster").matches("(?i)^https?://.*"),"archive",item.optBoolean("archive",false),"archiveDays",item.optInt("archiveDays",0));}
@@ -229,7 +229,7 @@ final class NativeRepository {
     private JSONArray xtreamRows(JSONObject s,String kind)throws Exception {
         String action=kind.equals("channels")?"get_live_streams":kind.equals("movies")?"get_vod_streams":"get_series";
         Object raw=api(s,action,null,null);if(!(raw instanceof JSONArray))throw new IOException("Catalogue invalide fourni par le serveur.");
-        JSONArray rows=(JSONArray)raw;if(rows.length()>150000)throw new IOException("Catalogue trop volumineux.");
+        JSONArray rows=(JSONArray)raw;if(rows.length()>300000)throw new IOException("Catalogue trop volumineux.");
         Map<String,String> groups=new HashMap<>();
         try{Object list=api(s,kind.equals("channels")?"get_live_categories":kind.equals("movies")?"get_vod_categories":"get_series_categories",null,null);if(list instanceof JSONArray)for(int i=0;i<((JSONArray)list).length();i++){JSONObject g=((JSONArray)list).optJSONObject(i);if(g!=null)groups.put(g.optString("category_id"),g.optString("category_name","Autres"));}}catch(Exception ignored){}
         JSONArray result=new JSONArray();Set<String> seen=new HashSet<>();
@@ -257,7 +257,7 @@ final class NativeRepository {
             else if(!line.isEmpty()&&!line.startsWith("#")){
                 String url;try{url=http(base.isEmpty()?line:new URI(base).resolve(line).toString());}catch(Exception ignored){continue;}
                 if(seen.add(url))items.put(obj("id",hash(sourceId+"\0"+url),"name",name.isEmpty()?"Sans titre":name,"category",group,"poster",logo,"url",url));
-                name="";group="Autres";logo="";if(items.length()>150000)throw new IOException("Trop d’entrées M3U.");
+                name="";group="Autres";logo="";if(items.length()>300000)throw new IOException("Trop d’entrées M3U.");
             }
         }if(items.length()==0)throw new IOException("Aucune vidéo HTTP/HTTPS trouvée.");return items;
     }

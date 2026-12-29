@@ -1,7 +1,7 @@
 /* Interface salon compacte et lisible sur Android TV / projecteurs. */
 html[data-apaz-device=tv]{font-size:16px;scroll-padding:80px 32px 32px}
 html[data-apaz-device=tv] body{padding:0 0 20px}
-html[data-apaz-device=tv] .sidebar{position:static;top:auto;left:auto;right:auto;width:calc(100% - 48px);margin:10px 24px 0;padding:7px 14px;gap:10px;flex-wrap:nowrap;align-items:center;background:var(--surface-strong,#111d2bf2);border:1px solid var(--surface-border,transparent);opacity:1;transform:none;pointer-events:auto;border-radius:14px}
+html[data-apaz-device=tv] .sidebar{position:static;top:auto;left:auto;right:auto;width:100%;margin:0;padding:10px 24px 8px;gap:10px;flex-wrap:nowrap;align-items:center;background:linear-gradient(180deg,color-mix(in srgb,var(--surface-strong,#080e16) 88%,transparent) 0%,color-mix(in srgb,var(--surface-strong,#080e16) 56%,transparent) 76%,transparent 100%);border:0;box-shadow:none;opacity:1;transform:none;pointer-events:auto;border-radius:0}
 html[data-apaz-device=tv] .brand{font-size:18px;order:0;flex:0 0 auto;display:inline-flex;align-items:center;padding:2px 4px;white-space:nowrap}
 html[data-apaz-device=tv] .brand>span{display:none}
 html[data-apaz-device=tv] .brand img,html[data-apaz-device=tv] .brand svg{width:30px;height:26px}
@@ -12,7 +12,8 @@ html[data-apaz-device=tv] .top-actions{order:2;margin-left:0;flex:0 0 auto;gap:8
 html[data-apaz-device=tv] .top-actions time{font-size:12px;opacity:.85;white-space:nowrap}
 html[data-apaz-device=tv] .search-button{width:auto;font-size:14px;padding:6px 9px;min-height:36px}
 html[data-apaz-device=tv] .search-label{display:none}
-html[data-apaz-device=tv] .apaz-lic-pill-btn{display:none}
+html[data-apaz-device=tv] .apaz-lic-pill-btn{display:inline-flex;align-items:center;order:3;margin:0 0 0 6px;padding:4px 10px;font-size:10.5px;line-height:1.2;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#d7e7f5;white-space:nowrap;flex:0 0 auto;min-height:28px;opacity:.9}
+html[data-apaz-device=tv] .apaz-lic-banner{display:none!important}
 html[data-apaz-device=tv] .workspace{padding:14px 32px 0;max-width:1800px}
 html[data-apaz-device=tv] .topbar{display:none}
 html[data-apaz-device=tv] [data-focus]:focus,html[data-apaz-device=tv] .brand:focus{outline:3px solid var(--accent);outline-offset:3px;box-shadow:0 0 0 6px #0008;scroll-margin:90px 20px 36px}

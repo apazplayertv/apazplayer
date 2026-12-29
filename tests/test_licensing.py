@@ -122,6 +122,8 @@ class LicensingTests(unittest.TestCase):
             self.assertTrue(st["usable"])
             self.assertEqual(st["mac_address"], "A2:11:22:33:44:55")
             self.assertEqual(st["device_key"], "654321")
+            self.assertEqual(st["device_token"], "tok-123")
+            self.assertEqual(mgr.get_device_token(), "tok-123")
             self.assertFalse(st["offline"])
 
             # Serveur hors-ligne -> la grâce 72h maintient l'accès
