@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAccountLinkForDevice } from "@/lib/account-sync";
+import { ensureAccountForDevice, getAccountLinkForDevice } from "@/lib/account-sync";
 import { parseProfilesState, sanitizeProfileId } from "@/lib/family-profiles";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import { resolveVipSessionAndDevice } from "@/lib/vip-device";
@@ -36,12 +36,22 @@ export async function POST(request: Request) {
   }
 
   const admin = createSupabaseAdmin();
-  const link = await getAccountLinkForDevice(admin, device.id);
+  let link = await getAccountLinkForDevice(admin, device.id);
   if (!link) {
-    return NextResponse.json(
-      { error: "Liez d'abord un appareil pour personnaliser vos profils." },
-      { status: 409 }
-    );
+    const ensured = await ensureAccountForDevice(admin, device);
+    if (!ensured) {
+      return NextResponse.json(
+        { error: "Impossible d'initialiser votre espace profils." },
+        { status: 500 }
+      );
+    }
+    link = {
+      account_id: ensured.id,
+      device_id: device.id,
+      label: device.platform.toUpperCase(),
+      sync_enabled: true,
+      linked_at: ensured.created_at,
+    };
   }
 
   let formData: FormData;

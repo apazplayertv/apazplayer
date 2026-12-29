@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAccountLinkForDevice } from "@/lib/account-sync";
+import { ensureAccountForDevice, getAccountLinkForDevice } from "@/lib/account-sync";
 import {
   DEFAULT_FAMILY_PROFILES,
   MAX_FAMILY_PROFILES,
@@ -44,8 +44,10 @@ export async function GET() {
   const admin = createSupabaseAdmin();
   const link = await getAccountLinkForDevice(admin, device.id);
   if (!link) {
+    // Allow single-device users to customize profiles immediately;
+    // the account link is created lazily on the first PUT/avatar upload.
     return NextResponse.json({
-      synced: false,
+      synced: true,
       profiles: DEFAULT_FAMILY_PROFILES,
       max_profiles: MAX_FAMILY_PROFILES,
     });
@@ -91,12 +93,22 @@ export async function PUT(request: Request) {
   }
 
   const admin = createSupabaseAdmin();
-  const link = await getAccountLinkForDevice(admin, device.id);
+  let link = await getAccountLinkForDevice(admin, device.id);
   if (!link) {
-    return NextResponse.json(
-      { error: "Liez d'abord au moins un appareil pour synchroniser vos profils." },
-      { status: 409 }
-    );
+    const ensured = await ensureAccountForDevice(admin, device);
+    if (!ensured) {
+      return NextResponse.json(
+        { error: "Impossible d'initialiser votre espace profils." },
+        { status: 500 }
+      );
+    }
+    link = {
+      account_id: ensured.id,
+      device_id: device.id,
+      label: device.platform.toUpperCase(),
+      sync_enabled: true,
+      linked_at: ensured.created_at,
+    };
   }
 
   let body: z.infer<typeof UpdateProfilesSchema>;
