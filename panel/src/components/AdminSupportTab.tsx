@@ -8,6 +8,7 @@ import {
   Check,
   CheckCheck,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Crown,
   Download,
@@ -33,6 +34,11 @@ import {
   X,
 } from "lucide-react";
 import { AdminAiCopilotPanel } from "@/components/AdminAiCopilotPanel";
+import {
+  detectFree14DayMessageLang,
+  FREE_TRIAL_CATALOGUE_CTA,
+  getFreeTrialTeaserImageSrc,
+} from "@/lib/free-trial-catalogue-card";
 import { AdminOfflineReminderBanner } from "@/components/AdminSupportPresenceControl";
 import {
   MessageAttachmentsView,
@@ -1723,6 +1729,60 @@ export function AdminSupportTab({
                           lightBubble={isAdmin && !aiParsed.isAi}
                         />
                       </div>
+                      {isAdmin &&
+                        !aiParsed.isAi &&
+                        (() => {
+                          const msgLang = detectFree14DayMessageLang(aiParsed.text);
+                          if (!msgLang) return null;
+                          const cta = FREE_TRIAL_CATALOGUE_CTA[msgLang] || FREE_TRIAL_CATALOGUE_CTA.fr;
+                          const isRtl = msgLang === "ar";
+                          const teaserSrc = getFreeTrialTeaserImageSrc(msgLang);
+                          return (
+                            <a
+                              href="/vip"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              dir={isRtl ? "rtl" : "ltr"}
+                              className="group mt-2 flex w-full max-w-[92%] flex-col overflow-hidden rounded-2xl border border-[#38bdf8]/40 bg-[#071525]/90 text-left shadow-[0_14px_34px_-18px_rgba(56,189,248,0.45)] transition duration-200 hover:border-[#7dede5]/65 hover:bg-[#091c31] sm:max-w-[360px]"
+                            >
+                              <div className="relative w-full overflow-hidden border-b border-white/[0.08] bg-[#060d18]">
+                                <img
+                                  src={teaserSrc}
+                                  alt={cta.title}
+                                  loading="eager"
+                                  draggable={false}
+                                  className="block aspect-[1200/420] w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                                />
+                                <span
+                                  className={`absolute top-2 rounded-full border border-white/20 bg-black/55 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-sky-200 backdrop-blur-md ${
+                                    isRtl ? "left-2" : "right-2"
+                                  }`}
+                                >
+                                  Aperçu client · {msgLang.toUpperCase()}
+                                </span>
+                                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#071525]/80 via-transparent to-transparent" />
+                              </div>
+                              <div className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5">
+                                <div className={`min-w-0 ${isRtl ? "text-right" : "text-left"}`}>
+                                  <div className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#7dede5]">
+                                    <Sparkles className="h-3 w-3 shrink-0" />
+                                    <span>{cta.eyebrow}</span>
+                                  </div>
+                                  <div className="truncate text-[12.5px] font-bold text-white">
+                                    {cta.title}
+                                  </div>
+                                  <div className="truncate text-[11px] text-[#9eb4cc]">
+                                    {cta.subtitle}
+                                  </div>
+                                </div>
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] px-3 py-1.5 text-[11px] font-bold text-[#041320] shadow-[0_6px_18px_-6px_rgba(56,189,248,0.6)] transition group-hover:brightness-110">
+                                  <span>{cta.button}</span>
+                                  <ChevronRight className={`h-3.5 w-3.5 ${isRtl ? "rotate-180" : ""}`} />
+                                </span>
+                              </div>
+                            </a>
+                          );
+                        })()}
                       {isAdmin && (
                         <div className="mt-1 flex flex-wrap items-center justify-end gap-2">
                           {canEmailTicket(selected.email) &&
