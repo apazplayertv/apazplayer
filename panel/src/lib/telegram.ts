@@ -64,6 +64,14 @@ function formatTelegramMessage(payload: TelegramAlertPayload): string {
   return message.length > 4000 ? `${message.slice(0, 3997)}...` : message;
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+const TELEGRAM_MAX_ATTEMPTS = 3;
+const TELEGRAM_RETRY_DELAYS_MS = [800, 1600];
+const TELEGRAM_TIMEOUT_MS = 7000;
+
 export async function sendTelegramText(options: {
   text: string;
   parseMode?: "HTML" | null;
@@ -95,39 +103,75 @@ export async function sendTelegramText(options: {
     body.reply_to_message_id = options.replyToMessageId;
   }
 
-  try {
-    const res = await fetch(`https://api.telegram.org/bot${cfg.token}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(8000),
-    });
+  let lastError = "Unknown error";
 
-    if (!res.ok) {
-      const errText = await res.text().catch(() => "");
-      console.error("[telegram] sendMessage failed:", res.status, errText);
-      // Fallback to plain text if HTML formatting was rejected.
-      if (options.parseMode !== null) {
-        const plain = options.text.replace(/<[^>]+>/g, "");
-        return sendTelegramText({
-          ...options,
-          text: plain,
-          parseMode: null,
-        });
+  for (let attempt = 1; attempt <= TELEGRAM_MAX_ATTEMPTS; attempt++) {
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${cfg.token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        lastError = `HTTP ${res.status}`;
+        console.error(
+          `[telegram] sendMessage failed (attempt ${attempt}/${TELEGRAM_MAX_ATTEMPTS}):`,
+          res.status,
+          errText
+        );
+
+        // Retry on rate limits (429) or transient Telegram server errors (5xx).
+        if ((res.status === 429 || res.status >= 500) && attempt < TELEGRAM_MAX_ATTEMPTS) {
+          let delayMs = TELEGRAM_RETRY_DELAYS_MS[attempt - 1] ?? 1600;
+          if (res.status === 429) {
+            try {
+              const parsed = JSON.parse(errText) as { parameters?: { retry_after?: number } };
+              const retryAfterSec = parsed.parameters?.retry_after;
+              if (typeof retryAfterSec === "number" && retryAfterSec > 0) {
+                delayMs = Math.min(retryAfterSec * 1000, 5000);
+              }
+            } catch {
+              // Keep default backoff delay.
+            }
+          }
+          await sleep(delayMs);
+          continue;
+        }
+
+        // Fallback to plain text if HTML formatting was rejected.
+        if (options.parseMode !== null && res.status === 400) {
+          const plain = options.text.replace(/<[^>]+>/g, "");
+          return sendTelegramText({
+            ...options,
+            text: plain,
+            parseMode: null,
+          });
+        }
+        return { sent: false, error: lastError };
       }
-      return { sent: false, error: `HTTP ${res.status}` };
+
+      const data = (await res.json().catch(() => null)) as {
+        result?: { message_id?: number };
+      } | null;
+
+      return { sent: true, messageId: data?.result?.message_id };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+      console.error(
+        `[telegram] sendMessage error (attempt ${attempt}/${TELEGRAM_MAX_ATTEMPTS}):`,
+        lastError
+      );
+      if (attempt < TELEGRAM_MAX_ATTEMPTS) {
+        await sleep(TELEGRAM_RETRY_DELAYS_MS[attempt - 1] ?? 1600);
+        continue;
+      }
     }
-
-    const data = (await res.json().catch(() => null)) as {
-      result?: { message_id?: number };
-    } | null;
-
-    return { sent: true, messageId: data?.result?.message_id };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error("[telegram] sendMessage error:", message);
-    return { sent: false, error: message };
   }
+
+  return { sent: false, error: lastError };
 }
 
 export async function sendTelegramChatAction(
