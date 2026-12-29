@@ -332,6 +332,25 @@ final class NativeRepository {
             default: return true;
         }
     }
+    private static final Map<String, java.util.regex.Pattern> LANG_PATTERNS = new HashMap<>();
+    static {
+        LANG_PATTERNS.put("fr", java.util.regex.Pattern.compile("(?i)(?:^|[\\s|:/\\-\\[\\(])(?:fr|fre|fra|vf|vff|vfq|vfi|vostfr|french|francais|français|truefrench|multi)(?:$|[\\s|:/\\-\\]\\)])"));
+        LANG_PATTERNS.put("de", java.util.regex.Pattern.compile("(?i)(?:^|[\\s|:/\\-\\[\\(])(?:de|deu|ger|german|deutsch|at|ch)(?:$|[\\s|:/\\-\\]\\)])"));
+        LANG_PATTERNS.put("en", java.util.regex.Pattern.compile("(?i)(?:^|[\\s|:/\\-\\[\\(])(?:en|eng|english|uk|us|usa)(?:$|[\\s|:/\\-\\]\\)])"));
+        LANG_PATTERNS.put("es", java.util.regex.Pattern.compile("(?i)(?:^|[\\s|:/\\-\\[\\(])(?:es|esp|spa|spanish|espanol|español|castellano|latino)(?:$|[\\s|:/\\-\\]\\)])"));
+        LANG_PATTERNS.put("pt", java.util.regex.Pattern.compile("(?i)(?:^|[\\s|:/\\-\\[\\(])(?:pt|por|br|brazil|brasil|portugues|português)(?:$|[\\s|:/\\-\\]\\)])"));
+        LANG_PATTERNS.put("it", java.util.regex.Pattern.compile("(?i)(?:^|[\\s|:/\\-\\[\\(])(?:it|ita|italian|italiano)(?:$|[\\s|:/\\-\\]\\)])"));
+        LANG_PATTERNS.put("nl", java.util.regex.Pattern.compile("(?i)(?:^|[\\s|:/\\-\\[\\(])(?:nl|nld|dutch|nederlands)(?:$|[\\s|:/\\-\\]\\)])"));
+        LANG_PATTERNS.put("ar", java.util.regex.Pattern.compile("(?i)(?:^|[\\s|:/\\-\\[\\(])(?:ar|ara|arabic|arabe|bein|osn|mbc)(?:$|[\\s|:/\\-\\]\\)])"));
+        LANG_PATTERNS.put("tr", java.util.regex.Pattern.compile("(?i)(?:^|[\\s|:/\\-\\[\\(])(?:tr|tur|turkish|turk)(?:$|[\\s|:/\\-\\]\\)])"));
+        LANG_PATTERNS.put("pl", java.util.regex.Pattern.compile("(?i)(?:^|[\\s|:/\\-\\[\\(])(?:pl|pol|polish|polski)(?:$|[\\s|:/\\-\\]\\)])"));
+        LANG_PATTERNS.put("ru", java.util.regex.Pattern.compile("(?i)(?:^|[\\s|:/\\-\\[\\(])(?:ru|rus|russian)(?:$|[\\s|:/\\-\\]\\)])"));
+    }
+    private static boolean matchesLang(String text,String lang){
+        if(lang==null||lang.isEmpty())return true;
+        java.util.regex.Pattern p=LANG_PATTERNS.get(lang);
+        return p==null||p.matcher(text==null?"":text).find();
+    }
     private static int is8kRank(JSONObject item){String n=item.optString("name",""),c=item.optString("category","");return(n.matches("(?i).*\\b8k\\b.*")||c.matches("(?i).*\\b8k\\b.*"))?1:0;}
     synchronized JSONObject call(String address,String method,JSONObject p)throws Exception {
         Uri uri=Uri.parse(address);List<String> path=uri.getPathSegments();
@@ -389,8 +408,8 @@ final class NativeRepository {
         if(!method.equals("GET"))throw new IOException("Action invalide.");
         if(path.size()==6&&kind.equals("channels")&&path.get(5).equals("epg"))return guide(s,entry(s,kind,path.get(4)));
         if(path.size()==5)return detail(s,kind,entry(s,kind,path.get(4)));
-        JSONArray all=library(s,kind);String q=norm(Optional.ofNullable(uri.getQueryParameter("q")).orElse("")),category=Optional.ofNullable(uri.getQueryParameter("category")).orElse(""),quality=Optional.ofNullable(uri.getQueryParameter("quality")).orElse("").trim().toLowerCase(Locale.ROOT);List<JSONObject> filtered=new ArrayList<>();
-        for(int i=0;i<all.length();i++){JSONObject item=all.getJSONObject(i);String qText=kind.equals("channels")?item.optString("name"):(item.optString("name")+" "+item.optString("category"));if(norm(item.optString("name")).contains(q)&&(category.isEmpty()||item.optString("category").equals(category))&&matchesQuality(qText,quality))filtered.add(item);}
+        JSONArray all=library(s,kind);String q=norm(Optional.ofNullable(uri.getQueryParameter("q")).orElse("")),category=Optional.ofNullable(uri.getQueryParameter("category")).orElse(""),quality=Optional.ofNullable(uri.getQueryParameter("quality")).orElse("").trim().toLowerCase(Locale.ROOT),lang=Optional.ofNullable(uri.getQueryParameter("lang")).orElse("").trim().toLowerCase(Locale.ROOT);List<JSONObject> filtered=new ArrayList<>();
+        for(int i=0;i<all.length();i++){JSONObject item=all.getJSONObject(i);String qText=kind.equals("channels")?item.optString("name"):(item.optString("name")+" "+item.optString("category"));if(norm(item.optString("name")).contains(q)&&(category.isEmpty()||item.optString("category").equals(category))&&matchesQuality(qText,quality)&&matchesLang(qText,lang))filtered.add(item);}
         String sort=uri.getQueryParameter("sort");if("name".equals(sort))filtered.sort(Comparator.comparing(i->norm(i.optString("name"))));else if("added".equals(sort))filtered.sort(Comparator.comparingLong((JSONObject i)->i.optLong("added",0)).reversed());else if("year".equals(sort))filtered.sort(Comparator.comparing((JSONObject i)->i.optString("year")).reversed());
         if((kind.equals("movies")||kind.equals("series"))&&!q.contains("8k")&&!norm(category).contains("8k")){filtered.sort(Comparator.comparingInt(NativeRepository::is8kRank));}
         int size=kind.equals("channels")?50:36,page=Math.min(Math.max(1,number(Optional.ofNullable(uri.getQueryParameter("page")).orElse("1"))),Math.max(1,(filtered.size()+size-1)/size));JSONArray out=new JSONArray();

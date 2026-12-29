@@ -243,10 +243,27 @@ class Libraries:
         term = normalized(query.get('q', [''])[0].strip())
         category = query.get('category', [''])[0]
         quality = query.get('quality', [''])[0].strip().casefold()
+        lang = query.get('lang', [''])[0].strip().casefold()
+        lang_patterns = {
+            'fr': r'(?:^|[\s|:/\-\[\(])(?:fr|fre|fra|vf|vff|vfq|vfi|vostfr|french|francais|français|truefrench|multi)(?:$|[\s|:/\-\]\)])',
+            'de': r'(?:^|[\s|:/\-\[\(])(?:de|deu|ger|german|deutsch|at|ch)(?:$|[\s|:/\-\]\)])',
+            'en': r'(?:^|[\s|:/\-\[\(])(?:en|eng|english|uk|us|usa)(?:$|[\s|:/\-\]\)])',
+            'es': r'(?:^|[\s|:/\-\[\(])(?:es|esp|spa|spanish|espanol|español|castellano|latino)(?:$|[\s|:/\-\]\)])',
+            'pt': r'(?:^|[\s|:/\-\[\(])(?:pt|por|br|brazil|brasil|portugues|português)(?:$|[\s|:/\-\]\)])',
+            'it': r'(?:^|[\s|:/\-\[\(])(?:it|ita|italian|italiano)(?:$|[\s|:/\-\]\)])',
+            'nl': r'(?:^|[\s|:/\-\[\(])(?:nl|nld|dutch|nederlands)(?:$|[\s|:/\-\]\)])',
+            'ar': r'(?:^|[\s|:/\-\[\(])(?:ar|ara|arabic|arabe|bein|osn|mbc)(?:$|[\s|:/\-\]\)])',
+            'tr': r'(?:^|[\s|:/\-\[\(])(?:tr|tur|turkish|turk)(?:$|[\s|:/\-\]\)])',
+            'pl': r'(?:^|[\s|:/\-\[\(])(?:pl|pol|polish|polski)(?:$|[\s|:/\-\]\)])',
+            'ru': r'(?:^|[\s|:/\-\[\(])(?:ru|rus|russian)(?:$|[\s|:/\-\]\)])',
+        }
+        lang_re = re.compile(lang_patterns[lang], re.IGNORECASE) if lang in lang_patterns else None
         try:
             page = max(1, int(query.get('page', [1])[0]))
         except ValueError:
             raise self.error('Numéro de page invalide.') from None
+        def matches_lang(item):
+            return True if lang_re is None else bool(lang_re.search(item['name'] + ' ' + item['category']))
         def matches_quality(item):
             if not quality:
                 return True
@@ -276,8 +293,8 @@ class Libraries:
         idx = self._index(source_id, kind, raw_items)
         groups = idx['groups']
         norms = idx['norms']
-        if term or category or quality:
-            pairs = [(raw_items[n], norms[n]) for n in range(len(raw_items)) if (not term or term in norms[n]) and (not category or raw_items[n]['category'] == category) and matches_quality(raw_items[n])]
+        if term or category or quality or lang_re:
+            pairs = [(raw_items[n], norms[n]) for n in range(len(raw_items)) if (not term or term in norms[n]) and (not category or raw_items[n]['category'] == category) and matches_quality(raw_items[n]) and matches_lang(raw_items[n])]
         else:
             pairs = list(zip(raw_items, norms))
         sort = query.get('sort', ['provider'])[0]
