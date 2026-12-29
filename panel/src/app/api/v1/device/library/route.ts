@@ -468,7 +468,10 @@ export async function POST(request: Request) {
   }
 
   const removedHistoryKeys = new Set(body.removed_history_keys || []);
-  const incomingWatchHistory = (body.watch_history || []).map((item) => {
+  const incomingWatchHistory = (body.watch_history || []).map((rawItem) => {
+    // Clamp client clocks to server nowMs so a fast PS5/TV clock never blocks a later delete.
+    const rawTs = itemTimestamp(rawItem);
+    const item = rawTs > nowMs ? { ...rawItem, at: nowMs } : rawItem;
     const k = itemKey(item);
     if (k === "::") return item;
     if (Boolean(item.deleted)) {
@@ -528,7 +531,8 @@ export async function POST(request: Request) {
     ...activeBase.resume_positions,
   };
   if (body.resume_positions) {
-    for (const [k, entry] of Object.entries(body.resume_positions)) {
+    for (const [k, rawEntry] of Object.entries(body.resume_positions)) {
+      const entry = rawEntry.updated_at > nowMs ? { ...rawEntry, updated_at: nowMs } : rawEntry;
       const cur = resumePositions[k];
       if (!cur || entry.updated_at >= cur.updated_at) {
         resumePositions[k] = entry;
