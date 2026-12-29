@@ -221,8 +221,8 @@ function mergeArrayByKey(
         position: 0,
       });
     } else if (prevDeleted && !nextDeleted) {
-      // Only resurrect a deleted resume item on a strictly newer playback event
-      if (nextTs > prevTs) {
+      // Resurrect a deleted resume item on a newer playback event, or same-second active playback (>0s)
+      if (nextTs > prevTs || (nextTs >= prevTs && Number(item.position) > 0)) {
         map.set(key, { ...prev, ...item, deleted: false });
       }
     } else if (nextTs >= prevTs) {
