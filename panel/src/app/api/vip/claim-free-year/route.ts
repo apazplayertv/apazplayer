@@ -209,7 +209,7 @@ export async function POST(request: Request) {
     })
   ) {
     return NextResponse.json(
-      { error: "Cet appareil a déjà utilisé sa prolongation gratuite d'1 mois." },
+      { error: "Cet appareil a déjà utilisé sa prolongation gratuite de 14 jours." },
       { status: 409 }
     );
   }
@@ -293,8 +293,8 @@ export async function POST(request: Request) {
           {
             error:
               lang === "fr"
-                ? `Le mois offert a déjà été utilisé sur ${MAX_FREE_OFFER_CLAIMS_PER_IP_PLATFORM} appareils récemment sur ce réseau pour ${platLabel}. S'il s'agit d'un appareil supplémentaire, contactez notre support et nous vous l'activerons manuellement.`
-                : `The free month has already been used on ${MAX_FREE_OFFER_CLAIMS_PER_IP_PLATFORM} devices recently on this network for ${platLabel}. If this is an additional device, please contact support and we will activate it manually.`,
+                ? `L'essai offert de 14 jours a déjà été utilisé sur ${MAX_FREE_OFFER_CLAIMS_PER_IP_PLATFORM} appareils récemment sur ce réseau pour ${platLabel}. S'il s'agit d'un appareil supplémentaire, contactez notre support et nous vous l'activerons manuellement.`
+                : `The 14-day free trial has already been used on ${MAX_FREE_OFFER_CLAIMS_PER_IP_PLATFORM} devices recently on this network for ${platLabel}. If this is an additional device, please contact support and we will activate it manually.`,
             error_code: "duplicate_ip_free_offer",
           },
           { status: 409 }
@@ -305,7 +305,7 @@ export async function POST(request: Request) {
     }
   }
 
-  // Add +1 month (30 days) on top of max(now, current trial_ends_at) so users who claim early keep their remaining 72h
+  // Add +14 days (FREE_OFFER_DURATION_DAYS) on top of max(now, current trial_ends_at) so users who claim early keep their remaining 72h
   const currentTrialEndMs = d.trial_ends_at ? Date.parse(d.trial_ends_at) : 0;
   const baseMs = Number.isFinite(currentTrialEndMs) && currentTrialEndMs > now.getTime()
     ? currentTrialEndMs
@@ -334,7 +334,7 @@ export async function POST(request: Request) {
 
   if (updateErr) {
     return NextResponse.json(
-      { error: "Impossible d'activer votre mois offert pour le moment." },
+      { error: "Impossible d'activer vos 14 jours offerts pour le moment." },
       { status: 500 }
     );
   }
