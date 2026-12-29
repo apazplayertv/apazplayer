@@ -29,10 +29,15 @@ const TAG_BADGE_STYLE: Record<VipNewsCategory, string> = {
 
 interface VipNewsBubbleProps {
   lang: PanelLang;
-  hideBoutiqueSection?: boolean;
+  catalogBlocked?: boolean;
+  onOpenCatalog?: () => void;
 }
 
-export function VipNewsBubble({ lang, hideBoutiqueSection = false }: VipNewsBubbleProps) {
+export function VipNewsBubble({
+  lang,
+  catalogBlocked = false,
+  onOpenCatalog,
+}: VipNewsBubbleProps) {
   const ui = getVipNewsUiCopy(lang);
   const [items, setItems] = useState<VipNewsItem[]>([]);
   const [dismissedId, setDismissedId] = useState<string | null>(null);
@@ -63,7 +68,7 @@ export function VipNewsBubble({ lang, hideBoutiqueSection = false }: VipNewsBubb
     };
   }, []);
 
-  const visibleItems = hideBoutiqueSection
+  const visibleItems = catalogBlocked
     ? items.filter((it) => !isVipNewsCatalogOnly(it))
     : items;
 
@@ -88,7 +93,12 @@ export function VipNewsBubble({ lang, hideBoutiqueSection = false }: VipNewsBubb
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, url: string) => {
     if (url.startsWith("#")) {
       e.preventDefault();
-      document.getElementById(url.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const target = document.getElementById(url.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else if (url === "#member-boutique-section" && onOpenCatalog) {
+        onOpenCatalog();
+      }
     }
   };
 

@@ -5740,7 +5740,11 @@ export function MemberHomeTab({
       {!onlyBoutiqueSection && (
         <>
       {/* Subtle cyan-magenta news pill managed from Admin -> VIP */}
-      <VipNewsBubble lang={lang} hideBoutiqueSection={hideBoutiqueSection} />
+      <VipNewsBubble
+        lang={lang}
+        catalogBlocked={Boolean(me?.vip_region_blocked || me?.vip_passes_visible === false)}
+        onOpenCatalog={() => onOpenCatalogue("b2c_pro_20", "vip_news_offer")}
+      />
 
       {/* Free +1-month activation hero card (72h trial -> +30d free in 1 click, all platforms) */}
       {me && dev && (dev.free_year_claimable || freeYearClaimedThisSession) && (
