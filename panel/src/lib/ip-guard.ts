@@ -937,11 +937,20 @@ export async function isVipCatalogNetworkBlocked(params: {
       return { blocked: false, reason: null };
     }
 
+    const companyType = (classification.company_type || "").toLowerCase();
+    const asnType = (classification.asn_type || "").toLowerCase();
+    const isConsumerNetwork =
+      classification.is_mobile || companyType === "isp" || asnType === "isp";
+    const isHostingNetwork =
+      classification.is_datacenter || companyType === "hosting" || asnType === "hosting";
+
     const catalogSettings: IpGuardSettings = {
       ...settings,
       block_bogon: true,
       block_datacenter: true,
-      block_proxy: true,
+      // Avoid false positives on residential/mobile ISP IPs flagged only as PROXY
+      // (e.g. CGNAT / Safari & Brave relays); still block datacenter/VPN/Tor/abuser/etc.
+      block_proxy: !isConsumerNetwork || isHostingNetwork,
       block_tor: true,
       block_vpn: true,
       block_abuser: true,
