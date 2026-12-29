@@ -7219,6 +7219,109 @@ function formatFriendlySubject(subject: string): string {
     .trim();
 }
 
+const FREE_TRIAL_CATALOGUE_CTA: Record<
+  PanelLang,
+  { eyebrow: string; title: string; subtitle: string; button: string }
+> = {
+  fr: {
+    eyebrow: "Aperçu inclus",
+    title: "Consulter notre catalogue",
+    subtitle: "Films 4K, séries & TV en direct",
+    button: "Ouvrir",
+  },
+  en: {
+    eyebrow: "Included preview",
+    title: "Browse our catalogue",
+    subtitle: "4K movies, series & live TV",
+    button: "Open",
+  },
+  es: {
+    eyebrow: "Vista previa",
+    title: "Consultar nuestro catálogo",
+    subtitle: "Películas 4K, series y TV en vivo",
+    button: "Abrir",
+  },
+  pt: {
+    eyebrow: "Prévia incluída",
+    title: "Consultar nosso catálogo",
+    subtitle: "Filmes 4K, séries e TV ao vivo",
+    button: "Abrir",
+  },
+  ar: {
+    eyebrow: "معاينة الكتالوج",
+    title: "تصفح الكتالوج الخاص بنا",
+    subtitle: "أفلام 4K ومسلسلات وبث مباشر",
+    button: "فتح",
+  },
+  ja: {
+    eyebrow: "プレビュー",
+    title: "カタログを見る",
+    subtitle: "4K映画・シリーズ・ライブTV",
+    button: "開く",
+  },
+  zh: {
+    eyebrow: "片库预览",
+    title: "浏览我们的片库",
+    subtitle: "4K 电影、剧集与直播电视",
+    button: "打开",
+  },
+  ru: {
+    eyebrow: "Обзор каталога",
+    title: "Смотреть наш каталог",
+    subtitle: "Фильмы 4K, сериалы и ТВ онлайн",
+    button: "Открыть",
+  },
+  de: {
+    eyebrow: "Katalog-Vorschau",
+    title: "Unseren Katalog ansehen",
+    subtitle: "4K-Filme, Serien & Live-TV",
+    button: "Öffnen",
+  },
+  it: {
+    eyebrow: "Anteprima catalogo",
+    title: "Consulta il nostro catalogo",
+    subtitle: "Film 4K, serie e TV in diretta",
+    button: "Apri",
+  },
+  nl: {
+    eyebrow: "Catalogusvoorbeeld",
+    title: "Bekijk onze catalogus",
+    subtitle: "4K-films, series & live tv",
+    button: "Openen",
+  },
+  pl: {
+    eyebrow: "Podgląd katalogu",
+    title: "Zobacz nasz katalog",
+    subtitle: "Filmy 4K, seriale i TV na żywo",
+    button: "Otwórz",
+  },
+  tr: {
+    eyebrow: "Katalog önizleme",
+    title: "Kataloğumuza göz atın",
+    subtitle: "4K filmler, diziler ve canlı TV",
+    button: "Aç",
+  },
+};
+
+function isFree14DayActivationMessage(text: string): boolean {
+  if (!text || !text.includes("+14") || !/apazplayer/i.test(text)) return false;
+  return (
+    /Vos \+14 jours d'essai gratuit du lecteur ApazPlayer/i.test(text) ||
+    /Your \+14-day free trial of the ApazPlayer app/i.test(text) ||
+    /Tus \+14 días de prueba gratuita de la app ApazPlayer/i.test(text) ||
+    /Os seus \+14 dias de teste gratuito da app ApazPlayer/i.test(text) ||
+    /تم تفعيل \+14 يوماً تجربة مجانية لتطبيق ApazPlayer/.test(text) ||
+    /ApazPlayer アプリ単体 \+14日間無料体験が/.test(text) ||
+    /ApazPlayer 应用 \+14 天免费试用已激活/.test(text) ||
+    /Ваши \+14 дней бесплатной пробы приложения ApazPlayer/i.test(text) ||
+    /Deine \+14 Tage kostenlose Testphase der ApazPlayer-App/i.test(text) ||
+    /I tuoi \+14 giorni di prova gratuita dell'app ApazPlayer/i.test(text) ||
+    /Je \+14 dagen gratis proef van de ApazPlayer-app/i.test(text) ||
+    /Twoje \+14 dni darmowego testu aplikacji ApazPlayer/i.test(text) ||
+    /ApazPlayer uygulama \+14 gün ücretsiz denemeniz/i.test(text)
+  );
+}
+
 export function MemberMessagesTab({
   lang,
   boutiqueUnlocked = false,
@@ -7231,6 +7334,7 @@ export function MemberMessagesTab({
   onUnreadChanged,
   onContactSaved,
   onRevealVipPass,
+  onOpenCatalogue,
   openAiSignal = 0,
   vipIntroMode = false,
 }: {
@@ -7245,6 +7349,7 @@ export function MemberMessagesTab({
   onUnreadChanged: (unread: number) => void;
   onContactSaved?: (contact: { email?: string; phone?: string }) => void;
   onRevealVipPass?: () => void;
+  onOpenCatalogue?: () => void;
   openAiSignal?: number;
   vipIntroMode?: boolean;
 }) {
@@ -8690,6 +8795,61 @@ export function MemberMessagesTab({
                             lightBubble={isUser}
                           />
                         </div>
+                        {!isUser &&
+                          !aiParsed.isAi &&
+                          onOpenCatalogue &&
+                          isFree14DayActivationMessage(aiParsed.text) && (() => {
+                            const cta = FREE_TRIAL_CATALOGUE_CTA[lang] || FREE_TRIAL_CATALOGUE_CTA.fr;
+                            const isRtl = lang === "ar";
+                            const teaserSrc =
+                              !lang || lang === "fr"
+                                ? "/vip/vip-teaser-card.jpg?v=4"
+                                : `/vip/vip-teaser-card-${lang}.jpg?v=4`;
+                            return (
+                              <button
+                                type="button"
+                                dir={isRtl ? "rtl" : "ltr"}
+                                onClick={() => {
+                                  trackVipEvent({
+                                    event_name: "catalogue_open_from_14d_msg",
+                                    category: "catalogue",
+                                    label: "free_trial_message_cta",
+                                  });
+                                  onOpenCatalogue();
+                                }}
+                                className="group mt-2 flex w-full max-w-[90%] cursor-pointer flex-col overflow-hidden rounded-2xl border border-[#38bdf8]/35 bg-[#071525]/90 text-left shadow-[0_14px_34px_-18px_rgba(56,189,248,0.45)] transition duration-200 hover:border-[#7dede5]/60 hover:bg-[#091c31] focus:outline-none focus:ring-2 focus:ring-[#7dede5]/40 active:scale-[0.99] sm:max-w-[360px]"
+                              >
+                                <div className="relative w-full overflow-hidden border-b border-white/[0.08] bg-[#060d18]">
+                                  <img
+                                    src={teaserSrc}
+                                    alt={cta.title}
+                                    loading="eager"
+                                    draggable={false}
+                                    className="block aspect-[1200/420] w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                                  />
+                                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#071525]/80 via-transparent to-transparent" />
+                                </div>
+                                <div className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5">
+                                  <div className={`min-w-0 ${isRtl ? "text-right" : "text-left"}`}>
+                                    <div className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#7dede5]">
+                                      <Sparkles className="h-3 w-3 shrink-0" />
+                                      <span>{cta.eyebrow}</span>
+                                    </div>
+                                    <div className="truncate text-[13px] font-bold text-white sm:text-xs">
+                                      {cta.title}
+                                    </div>
+                                    <div className="truncate text-[11px] text-[#9eb4cc]">
+                                      {cta.subtitle}
+                                    </div>
+                                  </div>
+                                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] px-3 py-1.5 text-[11px] font-bold text-[#041320] shadow-[0_6px_18px_-6px_rgba(56,189,248,0.6)] transition group-hover:brightness-110">
+                                    <span>{cta.button}</span>
+                                    <ChevronRight className={`h-3.5 w-3.5 ${isRtl ? "rotate-180" : ""}`} />
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })()}
                         {showReceipt && (
                           <span
                             className={`mt-1 inline-flex items-center gap-1 text-[10px] font-medium ${

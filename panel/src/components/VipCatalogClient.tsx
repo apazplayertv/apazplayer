@@ -1267,6 +1267,11 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
             refundEligible={Boolean(memberMe?.has_paid_purchase)}
             openAiSignal={openAiSignal}
             vipIntroMode={vipIntroMode}
+            onOpenCatalogue={
+              canShowVipPasses
+                ? () => handleOpenCatalogue("b2c_pro_20", "free_trial_message_cta")
+                : undefined
+            }
             onRevealVipPass={() => {
               if (!canShowVipPasses) return;
               setVipPassRevealedByChat(true);
