@@ -1982,6 +1982,7 @@ function MemberPlaylistsSection({
                           };
   const [sectionOpen, setSectionOpen] = useState(false);
   const [playlists, setPlaylists] = useState<VipPlaylistItem[]>([]);
+  const [serverMaxPlaylists, setServerMaxPlaylists] = useState<number | null | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -2137,6 +2138,11 @@ function MemberPlaylistsSection({
       const data = await res.json();
       const list = (data.playlists || []) as VipPlaylistItem[];
       setPlaylists(list);
+      if ("max_playlists" in data) {
+        setServerMaxPlaylists(
+          typeof data.max_playlists === "number" ? data.max_playlists : null
+        );
+      }
       onCloudCountChange(list.length);
     } catch {
       // ignore
@@ -2373,7 +2379,18 @@ function MemberPlaylistsSection({
 
   const extraLocalCount = Math.max(0, localSourcesCount - playlists.length);
   const totalCount = loading ? initialTotalCount : playlists.length + extraLocalCount;
-  const trialLimitReached = !isPaidLicense && playlists.length >= 1;
+  const fallbackMaxPlaylists =
+    effectiveStatus === "active_lifetime"
+      ? 10
+      : effectiveStatus === "active_1y"
+        ? 3
+        : 1;
+  const maxPlaylists =
+    serverMaxPlaylists !== undefined ? serverMaxPlaylists : fallbackMaxPlaylists;
+  const isLifetimeLicense = effectiveStatus === "active_lifetime";
+  const trialLimitReached =
+    maxPlaylists !== null && playlists.length >= maxPlaylists;
+  const canUpgradeForMorePlaylists = trialLimitReached && !isLifetimeLicense;
   const limitCopy: {
     trialBadge: string;
     unlimitedBadge: string;
@@ -2387,16 +2404,16 @@ function MemberPlaylistsSection({
         unlimitedBadge: "Illimité",
         upgradeTitle: "Limite de 1 playlist atteinte (essai gratuit)",
         upgradeSub:
-          "Passez à la Licence 1 An ou À vie pour ajouter autant de playlists que vous voulez.",
-        upgradeBtn: "Débloquer les playlists illimitées",
+          "Passez à la Licence 1 An (3 max) ou À vie (10 max) pour ajouter plus de playlists.",
+        upgradeBtn: "Débloquer plus de playlists",
       },
       en: {
         trialBadge: "1 max in trial",
         unlimitedBadge: "Unlimited",
         upgradeTitle: "1 playlist limit reached (free trial)",
         upgradeSub:
-          "Upgrade to a 1-Year or Lifetime License to add unlimited playlists.",
-        upgradeBtn: "Unlock unlimited playlists",
+          "Upgrade to a 1-Year (up to 3) or Lifetime (up to 10) License to add more playlists.",
+        upgradeBtn: "Unlock more playlists",
       },
       es: {
         trialBadge: "Máx. 1 en prueba",
@@ -2580,14 +2597,19 @@ function MemberPlaylistsSection({
               {p.addBtn}
             </button>
           )}
-          {!formOpen && trialLimitReached && onExploreLicenses && (
+          {!formOpen && trialLimitReached && (onExploreLicenses || isLifetimeLicense) && (
             <button
               type="button"
-              onClick={onExploreLicenses}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-300/25 bg-amber-400/10 px-3 py-1 text-[11px] font-medium text-amber-200 transition hover:border-amber-300/45 hover:bg-amber-400/15 hover:text-amber-100"
+              onClick={canUpgradeForMorePlaylists ? onExploreLicenses : undefined}
+              disabled={!canUpgradeForMorePlaylists}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-300/25 bg-amber-400/10 px-3 py-1 text-[11px] font-medium text-amber-200 transition hover:border-amber-300/45 hover:bg-amber-400/15 hover:text-amber-100 disabled:cursor-default disabled:hover:border-amber-300/25 disabled:hover:bg-amber-400/10"
             >
               <Lock className="h-3 w-3 shrink-0" />
-              <span>{limitCopy.trialBadge}</span>
+              <span>
+                {!isPaidLicense
+                  ? limitCopy.trialBadge
+                  : `${playlists.length} / ${maxPlaylists} max`}
+              </span>
             </button>
           )}
           <button
@@ -3218,18 +3240,30 @@ function MemberPlaylistsSection({
           </div>
         )}
 
-        {trialLimitReached && !formOpen && onExploreLicenses && (
+        {canUpgradeForMorePlaylists && !formOpen && onExploreLicenses && (
           <div className="mt-4 flex flex-col gap-2.5 border-t border-white/[0.07] pt-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-2 text-[12px] text-white/60">
               <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300/80" />
-              <span className="truncate">{limitCopy.upgradeTitle}</span>
+              <span className="truncate">
+                {!isPaidLicense
+                  ? limitCopy.upgradeTitle
+                  : lang === "fr"
+                    ? `Limite de ${maxPlaylists} playlists atteinte (Licence 1 An)`
+                    : `${maxPlaylists} playlist limit reached (1-Year License)`}
+              </span>
             </div>
             <button
               type="button"
               onClick={onExploreLicenses}
               className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-amber-300/25 bg-amber-400/10 px-3.5 py-1.5 text-[12px] font-medium text-amber-200 transition hover:border-amber-300/45 hover:bg-amber-400/15 hover:text-amber-100"
             >
-              <span>{limitCopy.upgradeBtn}</span>
+              <span>
+                {!isPaidLicense
+                  ? limitCopy.upgradeBtn
+                  : lang === "fr"
+                    ? "Passer À Vie (10 max)"
+                    : "Upgrade to Lifetime (10 max)"}
+              </span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>

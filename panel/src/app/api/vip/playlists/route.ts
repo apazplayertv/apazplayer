@@ -346,6 +346,8 @@ export async function GET() {
 
   // Si l'appareil est lié en Sync ON, afficher les playlists partagées du compte
   // (account_playlists) afin que l'utilisateur puisse les voir et les supprimer.
+  const eff = computeEffectiveLicense(device, new Date());
+  const maxPlaylists = getMaxPlaylistsForStatus(eff.status, device.mac_address);
   try {
     const link = await getAccountLinkForDevice(admin, device.id);
     if (link && link.sync_enabled) {
@@ -360,6 +362,7 @@ export async function GET() {
         return NextResponse.json({
           playlists: (syncedRows as AccountPlaylistRow[]).map((r) => mapRow(r, true)),
           synced: true,
+          max_playlists: maxPlaylists,
         });
       }
     }
@@ -383,7 +386,7 @@ export async function GET() {
 
   const playlists = ((data || []) as DevicePlaylistRow[]).map((row) => mapRow(row, false));
 
-  return NextResponse.json({ playlists });
+  return NextResponse.json({ playlists, max_playlists: maxPlaylists });
 }
 
 export async function POST(request: Request) {
