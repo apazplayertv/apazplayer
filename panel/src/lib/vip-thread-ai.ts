@@ -1,5 +1,5 @@
 /**
- * In-thread AI assistant helpers for automated VIP trial (+7 days / +1 free month) messaging threads.
+ * In-thread AI assistant helpers for automated VIP trial (+7 days / +14 free days) messaging threads.
  * Uses inline metadata markers inside `support_messages.body` (same pattern as
  * `[[ATTACHMENT:...]]` in `support-attachments.ts`) so no schema migration is required.
  */

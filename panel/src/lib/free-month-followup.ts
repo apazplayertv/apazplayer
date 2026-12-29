@@ -173,9 +173,9 @@ const FOLLOWUP_COPY: Record<PanelLang, FollowupCopy> = {
 };
 
 /**
- * Automated, deduplicated in-thread reminders for devices on the +1 free month trial:
+ * Automated, deduplicated in-thread reminders for devices on the +14 free days trial:
  * - J+2 (48h+ after claim, 0 playlists added): friendly guide to add a playlist or view turnkey VIP Passes.
- * - J-5 (<= 5 days before trial_ends_at): gentle heads-up before the free month ends.
+ * - J-5 (<= 5 days before trial_ends_at): gentle heads-up before the free trial ends.
  * Never mentions "IPTV" and never duplicates via audit_logs checks.
  */
 export async function processFreeMonthFollowups(

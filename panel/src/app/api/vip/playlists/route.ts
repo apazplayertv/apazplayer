@@ -510,7 +510,7 @@ export async function POST(request: Request) {
     metadata: { playlist_id: created.id, type: body.type, host: hostPreview },
   });
 
-  // Auto-activate +1 free month on first playlist add (zero friction, real DB activation)
+  // Auto-activate +14 free days on first playlist add (zero friction, real DB activation)
   let freeMonthAutoActivated = false;
   let freeMonthExpiresAt: string | null = null;
   let freeMonthDaysRemaining: number | null = null;

@@ -43,7 +43,7 @@ export function StatusBadge({ status }: { status: string }) {
       cls: "border-sky-400/30 bg-sky-400/10 text-sky-300",
     },
     trial_bonus_1m: {
-      label: "Essai +1 mois",
+      label: "Essai +14 jours",
       cls: "border-teal-400/40 bg-teal-400/15 text-teal-200",
     },
     trial_bonus_7d: {

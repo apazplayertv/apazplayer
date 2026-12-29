@@ -170,7 +170,7 @@ export function detectTextLang(rawText: string): PanelLang | null {
  *   1. High-confidence language in the member's latest message
  *   2. Most recent clear language in previous member messages
  *   3. Most recent clear language in previous assistant/welcome messages
- *   4. Thread subject (e.g. "+1 free month activated (PS5)")
+ *   4. Thread subject (e.g. "+14 free days activated (PS5)")
  *   5. UI fallback language
  */
 export function resolveConversationLang(params: {

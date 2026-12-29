@@ -14,7 +14,7 @@ import { HOME_TAB_LABEL, VIP_PASS_SECTION_LABEL } from "@/lib/vip-pass-facts";
  * Returns an empty string unless the caller proves ALL of:
  *   1. verifiedMember === true (authenticated VIP session)
  *   2. regionBlocked === false (verified IP/device country is NOT in blocked_countries)
- *   3. shopUnlocked === true (active 1Y/Lifetime license, claimed +1 free month, or MASTER)
+ *   3. shopUnlocked === true (active 1Y/Lifetime license, claimed +14 free days, or MASTER)
  *
  * Never expose this output directly in a public API response. It is strictly injected
  * into the server-side OpenAI system prompt for verified, safe member sessions.

@@ -166,7 +166,7 @@ export async function POST(request: Request) {
 
   if (!device) {
     // Premier lancement : création de la MAC virtuelle déterministe + Device Key
-    // Option 1 (toutes plateformes) : essai gratuit 72h, puis +1 mois offert (30j, 1 playlist max) à débloquer en 1 clic sur /vip.
+    // Option 1 (toutes plateformes) : essai gratuit 72h, puis +14 jours offerts (1 playlist max) à débloquer en 1 clic sur /vip.
     // Les appareils déjà existants en base (active_1y / active_lifetime) ne sont jamais modifiés.
     const virtualMac = body.hardware_fingerprint
       ? deriveVirtualMac(body.hardware_fingerprint, body.app_id)

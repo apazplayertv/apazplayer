@@ -146,7 +146,7 @@ async function handleQuickCommand(
   if (normalized === "/live") {
     const reply = await runTelegramAssistant(
       admin,
-      "Fais-moi un point concis sur les connexions de la dernière heure (pays, version, ancienneté appareil vs durée session VIP si dispo, état live, passage espace VIP, playlist cloud/locale, synchro multi-appareils, offre +1 mois offert, IP Guard)."
+      "Fais-moi un point concis sur les connexions de la dernière heure (pays, version, ancienneté appareil vs durée session VIP si dispo, état live, passage espace VIP, playlist cloud/locale, synchro multi-appareils, offre +14 jours offerts, IP Guard)."
     );
     await sendAssistantReply(reply);
     return true;
@@ -155,7 +155,7 @@ async function handleQuickCommand(
   if (normalized === "/stats") {
     const reply = await runTelegramAssistant(
       admin,
-      "Donne-moi le comparatif de conversion par version d'application sur les dernières 24h (nouveaux, espace VIP, playlists cloud, sources locales, offre +1 mois offert)."
+      "Donne-moi le comparatif de conversion par version d'application sur les dernières 24h (nouveaux, espace VIP, playlists cloud, sources locales, offre +14 jours offerts)."
     );
     await sendAssistantReply(reply);
     return true;
