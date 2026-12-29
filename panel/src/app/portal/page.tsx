@@ -929,6 +929,16 @@ function PortalContent() {
             </div>
           )}
 
+          {device.platform === "ps5" && (
+            <div className="mt-4 rounded-xl border border-amber-400/25 bg-amber-500/[0.08] px-3.5 py-2.5 text-xs text-amber-200/95">
+              <strong>PS5 :</strong> lors d&apos;une mise à jour, ne supprimez jamais le dossier{" "}
+              <code className="rounded bg-black/30 px-1 py-0.5 font-mono text-[11px] text-amber-100">
+                /data/apazplayer
+              </code>{" "}
+              (cela réinitialise votre identifiant et détache votre licence).
+            </div>
+          )}
+
           {(device.status === "active_1y" || device.status === "active_lifetime") &&
             playlists.length === 0 && (
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.1] bg-white/[0.04] px-4 py-3.5 text-xs text-[#c5d9e8]">

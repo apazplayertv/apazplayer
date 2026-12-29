@@ -215,12 +215,11 @@ export async function PATCH(
     .eq("id", id)
     .maybeSingle();
 
-  const updatePayload: Record<string, unknown> = {
-    status,
-    updated_at: new Date().toISOString(),
-  };
+  const updatePayload: Record<string, unknown> = { status };
   if (status === "resolved") {
     updatePayload.unread_by_admin = false;
+  } else {
+    updatePayload.updated_at = new Date().toISOString();
   }
 
   const { data, error } = await admin

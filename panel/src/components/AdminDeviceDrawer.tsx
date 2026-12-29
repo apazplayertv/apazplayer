@@ -7,6 +7,7 @@ import { CountryFlag } from "@/components/CountryFlag";
 import {
   Activity,
   AlertCircle,
+  ArrowRight,
   Ban,
   Check,
   CheckCircle2,
@@ -335,6 +336,7 @@ export function AdminDeviceDrawer({
   const [tickets, setTickets] = useState<ProfileTicketItem[]>([]);
   const [relatedDevices, setRelatedDevices] = useState<RelatedDeviceItem[]>([]);
   const [linkingPeerId, setLinkingPeerId] = useState<string | null>(null);
+  const [transferringPeerId, setTransferringPeerId] = useState<string | null>(null);
   const [linkSyncNotice, setLinkSyncNotice] = useState<{
     tone: "ok" | "err";
     text: string;
@@ -375,6 +377,11 @@ export function AdminDeviceDrawer({
   const [plName, setPlName] = useState("");
   const [plUrl, setPlUrl] = useState("");
   const [plServer, setPlServer] = useState("");
+  const [plTesting, setPlTesting] = useState(false);
+  const [plTestResult, setPlTestResult] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
   const [plUser, setPlUser] = useState("");
   const [plPass, setPlPass] = useState("");
   const [plLocked, setPlLocked] = useState(true);
@@ -461,6 +468,7 @@ export function AdminDeviceDrawer({
     setTickets([]);
     setRelatedDevices([]);
     setLinkingPeerId(null);
+    setTransferringPeerId(null);
     setLinkSyncNotice(null);
     setComms({ welcome_sent_at: null, vip_invite_sent_at: null });
     setVipActivity({ login_count: 0, last_login_at: null });
@@ -475,6 +483,8 @@ export function AdminDeviceDrawer({
     setPlName("");
     setPlUrl("");
     setPlServer("");
+    setPlTesting(false);
+    setPlTestResult(null);
     setPlUser("");
     setPlPass("");
     loadProfile(deviceId);
@@ -756,6 +766,8 @@ export function AdminDeviceDrawer({
         setPlName("");
         setPlUrl("");
         setPlServer("");
+    setPlTesting(false);
+    setPlTestResult(null);
         setPlUser("");
         setPlPass("");
         await loadProfile(device.id);
@@ -1625,77 +1637,134 @@ export function AdminDeviceDrawer({
                                   </span>
                                 ))}
                               </div>
-                              {isLinked ? (
-                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-200">
-                                  <Check className="h-3 w-3" />
-                                  Sync ON
-                                </span>
-                              ) : (
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <button
                                   type="button"
-                                  disabled={isBusy}
+                                  disabled={transferringPeerId === rel.id}
                                   onClick={async () => {
                                     if (!device) return;
-                                    setLinkingPeerId(rel.id);
+                                    setTransferringPeerId(rel.id);
                                     setLinkSyncNotice(null);
                                     try {
                                       const res = await fetch(
-                                        `/api/admin/devices/${device.id}/link-sync`,
+                                        `/api/admin/devices/${device.id}/transfer`,
                                         {
                                           method: "POST",
                                           headers: { "Content-Type": "application/json" },
-                                          body: JSON.stringify({
-                                            peer_device_id: rel.id,
-                                            notify_client: true,
-                                          }),
+                                          body: JSON.stringify({ target_device_id: rel.id }),
                                         }
                                       );
                                       const json = (await res.json().catch(() => ({}))) as {
                                         ok?: boolean;
                                         error?: string;
-                                        synced_playlists?: number;
-                                        ticket_code?: string | null;
+                                        target_code?: string;
+                                        copied_playlists?: number;
+                                        updated_tickets?: number;
                                       };
                                       if (!res.ok || !json.ok) {
                                         setLinkSyncNotice({
                                           tone: "err",
-                                          text: json.error || "Impossible de lier et synchroniser.",
+                                          text: json.error || "Échec du transfert.",
                                         });
                                         return;
                                       }
-                                      const plTxt =
-                                        typeof json.synced_playlists === "number" &&
-                                        json.synced_playlists > 0
-                                          ? `${json.synced_playlists} playlist(s) synchronisée(s)`
-                                          : "Appareils liés";
-                                      const msgTxt = json.ticket_code
-                                        ? ` · Message envoyé (${json.ticket_code})`
-                                        : "";
                                       setLinkSyncNotice({
                                         tone: "ok",
-                                        text: `${plTxt}${msgTxt}.`,
+                                        text: `Transféré vers ${json.target_code || rel.mac_address} (${json.copied_playlists || 0} playlist(s), ${json.updated_tickets || 0} ticket(s) mis à jour).`,
                                       });
                                       await loadProfile(device.id);
                                       onDeviceUpdated?.();
                                     } catch {
                                       setLinkSyncNotice({
                                         tone: "err",
-                                        text: "Erreur réseau lors de la liaison.",
+                                        text: "Erreur réseau lors du transfert.",
                                       });
                                     } finally {
-                                      setLinkingPeerId(null);
+                                      setTransferringPeerId(null);
                                     }
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-full border border-cyan-300/35 bg-cyan-400/20 px-2.5 py-1 text-[10px] font-semibold text-cyan-100 transition hover:bg-cyan-400/30 disabled:opacity-60"
+                                  title="Copier contact, playlists et e-mail ticket vers cet appareil"
+                                  className="inline-flex items-center gap-1 rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-1 text-[10px] font-semibold text-amber-100 transition hover:bg-amber-400/25 disabled:opacity-60"
                                 >
-                                  {isBusy ? (
+                                  {transferringPeerId === rel.id ? (
                                     <Loader2 className="h-3 w-3 animate-spin" />
                                   ) : (
-                                    <Plus className="h-3 w-3" />
+                                    <ArrowRight className="h-3 w-3" />
                                   )}
-                                  Lier &amp; synchroniser
+                                  Transférer
                                 </button>
-                              )}
+                                {isLinked ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-200">
+                                    <Check className="h-3 w-3" />
+                                    Sync ON
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={async () => {
+                                      if (!device) return;
+                                      setLinkingPeerId(rel.id);
+                                      setLinkSyncNotice(null);
+                                      try {
+                                        const res = await fetch(
+                                          `/api/admin/devices/${device.id}/link-sync`,
+                                          {
+                                            method: "POST",
+                                            headers: { "Content-Type": "application/json" },
+                                            body: JSON.stringify({
+                                              peer_device_id: rel.id,
+                                              notify_client: true,
+                                            }),
+                                          }
+                                        );
+                                        const json = (await res.json().catch(() => ({}))) as {
+                                          ok?: boolean;
+                                          error?: string;
+                                          synced_playlists?: number;
+                                          ticket_code?: string | null;
+                                        };
+                                        if (!res.ok || !json.ok) {
+                                          setLinkSyncNotice({
+                                            tone: "err",
+                                            text: json.error || "Impossible de lier et synchroniser.",
+                                          });
+                                          return;
+                                        }
+                                        const plTxt =
+                                          typeof json.synced_playlists === "number" &&
+                                          json.synced_playlists > 0
+                                            ? `${json.synced_playlists} playlist(s) synchronisée(s)`
+                                            : "Appareils liés";
+                                        const msgTxt = json.ticket_code
+                                          ? ` · Message envoyé (${json.ticket_code})`
+                                          : "";
+                                        setLinkSyncNotice({
+                                          tone: "ok",
+                                          text: `${plTxt}${msgTxt}.`,
+                                        });
+                                        await loadProfile(device.id);
+                                        onDeviceUpdated?.();
+                                      } catch {
+                                        setLinkSyncNotice({
+                                          tone: "err",
+                                          text: "Erreur réseau lors de la liaison.",
+                                        });
+                                      } finally {
+                                        setLinkingPeerId(null);
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-full border border-cyan-300/35 bg-cyan-400/20 px-2.5 py-1 text-[10px] font-semibold text-cyan-100 transition hover:bg-cyan-400/30 disabled:opacity-60"
+                                  >
+                                    {isBusy ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <Plus className="h-3 w-3" />
+                                    )}
+                                    Lier &amp; synchroniser
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           </div>
                         );
@@ -2475,6 +2544,76 @@ export function AdminDeviceDrawer({
                           placeholder="Mot de passe"
                           className="input-apaz w-full rounded-xl px-3 py-2 text-xs"
                         />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={plTesting || !plServer.trim() || !plUser.trim() || !plPass}
+                          onClick={async () => {
+                            setPlTesting(true);
+                            setPlTestResult(null);
+                            try {
+                              const res = await fetch("/api/admin/playlists/test", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  server: plServer.trim(),
+                                  username: plUser.trim(),
+                                  password: plPass,
+                                }),
+                              });
+                              const json = (await res.json().catch(() => ({}))) as {
+                                ok?: boolean;
+                                status?: string;
+                                active_cons?: string;
+                                max_connections?: string;
+                                exp_date?: string | null;
+                                ms?: number;
+                                error?: string | null;
+                              };
+                              if (json.ok) {
+                                const expTxt = json.exp_date
+                                  ? ` · exp. ${new Date(json.exp_date).toLocaleDateString("fr-FR")}`
+                                  : "";
+                                setPlTestResult({
+                                  ok: true,
+                                  text: `OK · ${json.status} (${json.active_cons}/${json.max_connections})${expTxt} · ${json.ms ?? "?"} ms`,
+                                });
+                              } else {
+                                setPlTestResult({
+                                  ok: false,
+                                  text: json.error || "Test échoué.",
+                                });
+                              }
+                            } catch {
+                              setPlTestResult({
+                                ok: false,
+                                text: "Erreur réseau lors du test.",
+                              });
+                            } finally {
+                              setPlTesting(false);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-200 transition hover:bg-cyan-500/20 disabled:opacity-45"
+                        >
+                          {plTesting ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Activity className="h-3 w-3" />
+                          )}
+                          Tester la connexion Xtream
+                        </button>
+                        {plTestResult && (
+                          <span
+                            className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                              plTestResult.ok
+                                ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
+                                : "border-rose-400/30 bg-rose-500/10 text-rose-200"
+                            }`}
+                          >
+                            {plTestResult.text}
+                          </span>
+                        )}
                       </div>
                     </>
                   ) : (

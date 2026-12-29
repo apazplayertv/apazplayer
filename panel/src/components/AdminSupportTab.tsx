@@ -430,7 +430,7 @@ export function AdminSupportTab({
   onOpenDeviceByMac?: (mac: string) => void;
 }) {
   const [tickets, setTickets] = useState<TicketSummary[]>([]);
-  const [filter, setFilter] = useState<"all" | "unread" | "open" | "in_progress" | "resolved">("all");
+  const [filter, setFilter] = useState<"all" | "unread" | "open" | "in_progress" | "resolved">("in_progress");
   const [searchQuery, setSearchQuery] = useState("");
   const [focusMode, setFocusMode] = useState(false);
   const [loading, setLoading] = useState(true);
