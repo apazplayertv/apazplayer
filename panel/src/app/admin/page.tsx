@@ -2764,10 +2764,10 @@ export default function AdminPage() {
                     type="button"
                     onClick={() => setVipVisibilityExpanded((v) => !v)}
                     aria-expanded={vipVisibilityExpanded}
-                    className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.05] px-2.5 py-2 text-[11px] font-semibold text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white sm:hidden"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3 py-2 text-[11px] font-semibold text-[#c5d9e8] transition hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
                   >
                     <Globe2 className="h-3.5 w-3.5 text-amber-300/80" />
-                    <span>{vipVisibilityExpanded ? "Réduire" : "Pays"}</span>
+                    <span>{vipVisibilityExpanded ? "Réduire" : "Déplier"}</span>
                   </button>
                   <button
                     type="button"
@@ -2807,7 +2807,7 @@ export default function AdminPage() {
               {/* BLOCAGE GÉOGRAPHIQUE DIRECT PAR PAYS */}
               <div
                 className={`mt-3 border-t border-white/10 pt-3 ${
-                  vipVisibilityExpanded ? "block" : "hidden sm:block"
+                  vipVisibilityExpanded ? "block" : "hidden"
                 }`}
               >
                 <p className="mb-2.5 text-xs text-[#9fb2cc] sm:hidden">
