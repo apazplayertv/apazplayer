@@ -25,6 +25,7 @@ function buildMultiDeviceVouchersEmail(params: {
   lang?: string | null;
   countryCode?: string | null;
   voucherCodes: string[];
+  voucherPlan?: "1y" | "lifetime";
   packLabel?: string | null;
   macAddress: string;
 }) {
@@ -32,6 +33,7 @@ function buildMultiDeviceVouchersEmail(params: {
   const count = params.voucherCodes.length;
   const codesList = params.voucherCodes.map((code, idx) => `${idx + 1}. ${code}`);
   const plural = count > 1;
+  const isLifetime = params.voucherPlan !== "1y";
   const pack = (params.packLabel || "").trim();
   const mac = params.macAddress;
 
@@ -41,7 +43,9 @@ function buildMultiDeviceVouchersEmail(params: {
         locale,
         subject: `Ihre ${count} ApazPlayer-Aktivierungscodes — ${pack || "Multi-Geräte-Paket"}`,
         badge: "MULTI-GERÄTE-PAKET",
-        headline: `Ihre ${count} Lebenslang-Aktivierungscodes`,
+        headline: isLifetime
+          ? `Ihre ${count} Lebenslang-Aktivierungscodes`
+          : `Ihr${plural ? "e" : ""} ${count} 1-Jahres-Aktivierungscode${plural ? "s" : ""}`,
         ctaLabel: "Mein ApazPlayer-Portal öffnen",
         text: [
           "Vielen Dank für Ihre ApazPlayer-Bestellung!",
@@ -49,7 +53,9 @@ function buildMultiDeviceVouchersEmail(params: {
           `Angebot: ${pack || "Multi-Geräte-Paket"}`,
           `1. aktiviertes Gerät (MAC): ${mac}`,
           "",
-          `Hier sind Ihre ${count} Lebenslang-Aktivierungscodes (nutzbar auf Android, Fire Stick, Windows, Samsung, LG und PS5):`,
+          isLifetime
+            ? `Hier sind Ihre ${count} Lebenslang-Aktivierungscodes (nutzbar auf Android, Fire Stick, Windows, Samsung, LG und PS5):`
+            : `Hier ${plural ? `sind Ihre ${count} 1-Jahres-Aktivierungscodes` : "ist Ihr 1-Jahres-Aktivierungscode"} (nutzbar auf Android, Fire Stick, Windows, Samsung, LG und PS5):`,
           "",
           ...codesList,
           "",
@@ -62,7 +68,9 @@ function buildMultiDeviceVouchersEmail(params: {
         locale,
         subject: `Your ${count} ApazPlayer activation code${plural ? "s" : ""} — ${pack || "Multi-Device Pack"}`,
         badge: "MULTI-DEVICE PACK",
-        headline: `Your ${count} Lifetime activation code${plural ? "s" : ""}`,
+        headline: isLifetime
+          ? `Your ${count} Lifetime activation code${plural ? "s" : ""}`
+          : `Your ${count} 1-Year activation code${plural ? "s" : ""}`,
         ctaLabel: "Open my ApazPlayer Portal",
         text: [
           "Thank you for your ApazPlayer order!",
@@ -70,7 +78,7 @@ function buildMultiDeviceVouchersEmail(params: {
           `Offer: ${pack || "Multi-Device Pack"}`,
           `1st activated device (MAC): ${mac}`,
           "",
-          `Here are your ${count} Lifetime activation code${plural ? "s" : ""} (usable on Android, Fire Stick, Windows, Samsung, LG and PS5):`,
+          `Here ${plural ? "are" : "is"} your ${count} ${isLifetime ? "Lifetime" : "1-Year"} activation code${plural ? "s" : ""} (usable on Android, Fire Stick, Windows, Samsung, LG and PS5):`,
           "",
           ...codesList,
           "",
@@ -83,7 +91,9 @@ function buildMultiDeviceVouchersEmail(params: {
         locale,
         subject: `Tus ${count} código${plural ? "s" : ""} de activación ApazPlayer — ${pack || "Pack Multidispositivo"}`,
         badge: "PACK MULTIDISPOSITIVO",
-        headline: `Tus ${count} código${plural ? "s" : ""} de activación De por vida`,
+        headline: isLifetime
+          ? `Tus ${count} código${plural ? "s" : ""} de activación De por vida`
+          : `Tu${plural ? "s" : ""} ${count} código${plural ? "s" : ""} de activación de 1 año`,
         ctaLabel: "Abrir mi Portal ApazPlayer",
         text: [
           "¡Gracias por tu pedido de ApazPlayer!",
@@ -91,7 +101,7 @@ function buildMultiDeviceVouchersEmail(params: {
           `Oferta: ${pack || "Pack Multidispositivo"}`,
           `1.er dispositivo activado (MAC): ${mac}`,
           "",
-          `Aquí tienes tus ${count} código${plural ? "s" : ""} de activación De por vida (válidos en Android, Fire Stick, Windows, Samsung, LG y PS5):`,
+          `Aquí tienes ${plural ? `tus ${count} códigos de activación` : "tu código de activación"} ${isLifetime ? "De por vida" : "de 1 año"} (válidos en Android, Fire Stick, Windows, Samsung, LG y PS5):`,
           "",
           ...codesList,
           "",
@@ -104,7 +114,9 @@ function buildMultiDeviceVouchersEmail(params: {
         locale,
         subject: `Seus ${count} código${plural ? "s" : ""} de ativação ApazPlayer — ${pack || "Pacote Multi-Aparelhos"}`,
         badge: "PACOTE MULTI-APARELHOS",
-        headline: `Seus ${count} código${plural ? "s" : ""} de ativação Vitalícios`,
+        headline: isLifetime
+          ? `Seus ${count} código${plural ? "s" : ""} de ativação Vitalícios`
+          : `${plural ? `Seus ${count} códigos` : "Seu 1 código"} de ativação de 1 ano`,
         ctaLabel: "Abrir meu Portal ApazPlayer",
         text: [
           "Obrigado pelo seu pedido ApazPlayer!",
@@ -112,7 +124,7 @@ function buildMultiDeviceVouchersEmail(params: {
           `Oferta: ${pack || "Pacote Multi-Aparelhos"}`,
           `1.º aparelho ativado (MAC): ${mac}`,
           "",
-          `Aqui estão seus ${count} código${plural ? "s" : ""} de ativação Vitalícios (utilizáveis no Android, Fire Stick, Windows, Samsung, LG e PS5):`,
+          `Aqui ${plural ? `estão seus ${count} códigos de ativação` : "está seu código de ativação"} ${isLifetime ? "Vitalícios" : "de 1 ano"} (utilizáveis no Android, Fire Stick, Windows, Samsung, LG e PS5):`,
           "",
           ...codesList,
           "",
@@ -125,7 +137,9 @@ function buildMultiDeviceVouchersEmail(params: {
         locale,
         subject: `I tuoi ${count} codic${plural ? "i" : "e"} di attivazione ApazPlayer — ${pack || "Pacchetto Multi-Dispositivo"}`,
         badge: "PACCHETTO MULTI-DISPOSITIVO",
-        headline: `I tuoi ${count} codic${plural ? "i" : "e"} di attivazione A Vita`,
+        headline: isLifetime
+          ? `I tuoi ${count} codic${plural ? "i" : "e"} di attivazione A Vita`
+          : `${plural ? `I tuoi ${count} codici` : "Il tuo codice"} di attivazione 1 Anno`,
         ctaLabel: "Apri il mio Portale ApazPlayer",
         text: [
           "Grazie per il tuo ordine ApazPlayer!",
@@ -133,7 +147,7 @@ function buildMultiDeviceVouchersEmail(params: {
           `Offerta: ${pack || "Pacchetto Multi-Dispositivo"}`,
           `1° dispositivo attivato (MAC): ${mac}`,
           "",
-          `Ecco i tuoi ${count} codic${plural ? "i" : "e"} di attivazione A Vita (utilizzabili su Android, Fire Stick, Windows, Samsung, LG e PS5):`,
+          `Ecco ${plural ? `i tuoi ${count} codici` : "il tuo codice"} di attivazione ${isLifetime ? "A Vita" : "1 Anno"} (utilizzabili su Android, Fire Stick, Windows, Samsung, LG e PS5):`,
           "",
           ...codesList,
           "",
@@ -146,7 +160,9 @@ function buildMultiDeviceVouchersEmail(params: {
         locale,
         subject: `Je ${count} ApazPlayer-activatiecode${plural ? "s" : ""} — ${pack || "Multi-Apparaatpakket"}`,
         badge: "MULTI-APPARAATPAKKET",
-        headline: `Je ${count} Levenslange activatiecode${plural ? "s" : ""}`,
+        headline: isLifetime
+          ? `Je ${count} Levenslange activatiecode${plural ? "s" : ""}`
+          : `Je ${count} activatiecode${plural ? "s" : ""} voor 1 jaar`,
         ctaLabel: "Open mijn ApazPlayer-portaal",
         text: [
           "Bedankt voor je ApazPlayer-bestelling!",
@@ -154,7 +170,7 @@ function buildMultiDeviceVouchersEmail(params: {
           `Aanbieding: ${pack || "Multi-Apparaatpakket"}`,
           `1e geactiveerde apparaat (MAC): ${mac}`,
           "",
-          `Hier zijn je ${count} Levenslange activatiecode${plural ? "s" : ""} (bruikbaar op Android, Fire Stick, Windows, Samsung, LG en PS5):`,
+          `Hier ${plural ? "zijn" : "is"} je ${count} ${isLifetime ? "Levenslange activatiecode" : "activatiecode"}${plural ? "s" : ""}${isLifetime ? "" : " voor 1 jaar"} (bruikbaar op Android, Fire Stick, Windows, Samsung, LG en PS5):`,
           "",
           ...codesList,
           "",
@@ -167,7 +183,9 @@ function buildMultiDeviceVouchersEmail(params: {
         locale,
         subject: `رموز تفعيل ApazPlayer الخاصة بك (${count}) — ${pack || "باقة الأجهزة المتعددة"}`,
         badge: "باقة الأجهزة المتعددة",
-        headline: `رموز التفعيل مدى الحياة الخاصة بك (${count})`,
+        headline: isLifetime
+          ? `رموز التفعيل مدى الحياة الخاصة بك (${count})`
+          : `رمز التفعيل لمدة سنة واحدة الخاص بك (${count})`,
         ctaLabel: "افتح بوابة ApazPlayer الخاصة بي",
         text: [
           "شكراً لطلبك من ApazPlayer!",
@@ -175,7 +193,9 @@ function buildMultiDeviceVouchersEmail(params: {
           `العرض: ${pack || "باقة الأجهزة المتعددة"}`,
           `أول جهاز مفعّل (MAC): ${mac}`,
           "",
-          `إليك رموز التفعيل مدى الحياة الخاصة بك (${count}) (صالحة لأجهزة Android و Fire Stick و Windows و Samsung و LG و PS5):`,
+          isLifetime
+            ? `إليك رموز التفعيل مدى الحياة الخاصة بك (${count}) (صالحة لأجهزة Android و Fire Stick و Windows و Samsung و LG و PS5):`
+            : `إليك ${plural ? `رموز التفعيل لمدة سنة واحدة الخاصة بك (${count})` : "رمز التفعيل لمدة سنة واحدة الخاص بك"} (صالح لأجهزة Android و Fire Stick و Windows و Samsung و LG و PS5):`,
           "",
           ...codesList,
           "",
@@ -188,7 +208,9 @@ function buildMultiDeviceVouchersEmail(params: {
         locale,
         subject: `ApazPlayer アクティベーションコード（${count}件）— ${pack || "マルチデバイスパック"}`,
         badge: "マルチデバイスパック",
-        headline: `永久ライセンス用アクティベーションコード（${count}件）`,
+        headline: isLifetime
+          ? `永久ライセンス用アクティベーションコード（${count}件）`
+          : `1年ライセンス用アクティベーションコード（${count}件）`,
         ctaLabel: "ApazPlayer ポータルを開く",
         text: [
           "ApazPlayer をご注文いただきありがとうございます！",
@@ -196,7 +218,7 @@ function buildMultiDeviceVouchersEmail(params: {
           `プラン：${pack || "マルチデバイスパック"}`,
           `1台目の有効化デバイス（MAC）：${mac}`,
           "",
-          `以下は ${count} 件の永久ライセンス用アクティベーションコードです（Android / Fire Stick / Windows / Samsung / LG / PS5 で利用可能）：`,
+          `以下は ${count} 件の${isLifetime ? "永久" : "1年"}ライセンス用アクティベーションコードです（Android / Fire Stick / Windows / Samsung / LG / PS5 で利用可能）：`,
           "",
           ...codesList,
           "",
@@ -209,7 +231,9 @@ function buildMultiDeviceVouchersEmail(params: {
         locale,
         subject: `您的 ${count} 个 ApazPlayer 激活码 — ${pack || "多设备套装"}`,
         badge: "多设备套装",
-        headline: `您的 ${count} 个终身版激活码`,
+        headline: isLifetime
+          ? `您的 ${count} 个终身版激活码`
+          : `您的 ${count} 个 1 年版激活码`,
         ctaLabel: "打开我的 ApazPlayer 门户",
         text: [
           "感谢您订购 ApazPlayer！",
@@ -217,7 +241,7 @@ function buildMultiDeviceVouchersEmail(params: {
           `套餐：${pack || "多设备套装"}`,
           `首个已激活设备（MAC）：${mac}`,
           "",
-          `以下是您的 ${count} 个终身版激活码（适用于 Android、Fire Stick、Windows、Samsung、LG 和 PS5）：`,
+          `以下是您的 ${count} 个${isLifetime ? "终身版" : " 1 年版"}激活码（适用于 Android、Fire Stick、Windows、Samsung、LG 和 PS5）：`,
           "",
           ...codesList,
           "",
@@ -230,7 +254,9 @@ function buildMultiDeviceVouchersEmail(params: {
         locale,
         subject: `Ваши ${count} код${plural ? "а" : ""} активации ApazPlayer — ${pack || "Пакет для нескольких устройств"}`,
         badge: "ПАКЕТ ДЛЯ НЕСКОЛЬКИХ УСТРОЙСТВ",
-        headline: `Ваши ${count} код${plural ? "а" : ""} пожизненной активации`,
+        headline: isLifetime
+          ? `Ваши ${count} код${plural ? "а" : ""} пожизненной активации`
+          : `${plural ? `Ваши ${count} кода` : "Ваш 1 код"} активации на 1 год`,
         ctaLabel: "Открыть мой портал ApazPlayer",
         text: [
           "Спасибо за ваш заказ ApazPlayer!",
@@ -238,7 +264,9 @@ function buildMultiDeviceVouchersEmail(params: {
           `Предложение: ${pack || "Пакет для нескольких устройств"}`,
           `1-е активированное устройство (MAC): ${mac}`,
           "",
-          `Вот ваши ${count} код${plural ? "а" : ""} пожизненной активации (подходят для Android, Fire Stick, Windows, Samsung, LG и PS5):`,
+          isLifetime
+            ? `Вот ваши ${count} код${plural ? "а" : ""} пожизненной активации (подходят для Android, Fire Stick, Windows, Samsung, LG и PS5):`
+            : `Вот ${plural ? `ваши ${count} кода` : "ваш код"} активации на 1 год (подходят для Android, Fire Stick, Windows, Samsung, LG и PS5):`,
           "",
           ...codesList,
           "",
@@ -249,9 +277,11 @@ function buildMultiDeviceVouchersEmail(params: {
     default:
       return {
         locale: "fr" as const,
-        subject: `Vos ${count} codes d'activation ApazPlayer — ${pack || "Pack Multi-Appareils"}`,
+        subject: `${plural ? `Vos ${count} codes` : "Votre code"} d'activation ApazPlayer — ${pack || "Pack Multi-Appareils"}`,
         badge: "PACK MULTI-APPAREILS",
-        headline: `Vos ${count} codes d'activation À Vie`,
+        headline: isLifetime
+          ? `${plural ? `Vos ${count} codes` : "Votre code"} d'activation À Vie`
+          : `${plural ? `Vos ${count} codes` : "Votre code"} d'activation 1 An`,
         ctaLabel: "Ouvrir mon Portail ApazPlayer",
         text: [
           "Merci pour votre commande ApazPlayer !",
@@ -259,7 +289,7 @@ function buildMultiDeviceVouchersEmail(params: {
           `Offre : ${pack || "Pack Multi-Appareils"}`,
           `1er appareil activé (MAC) : ${mac}`,
           "",
-          `Voici vos ${count} codes d'activation À Vie (utilisables sur Android, Fire Stick, Windows, Samsung, LG et PS5) :`,
+          `Voici ${plural ? `vos ${count} codes` : "votre code"} d'activation ${isLifetime ? "À Vie" : "1 An"} (utilisable${plural ? "s" : ""} sur Android, Fire Stick, Windows, Samsung, LG et PS5) :`,
           "",
           ...codesList,
           "",
@@ -1537,6 +1567,7 @@ export async function fulfillCompletedPayment(params: {
             lang: orderLang,
             countryCode: device.country_code,
             voucherCodes: generatedVoucherCodes,
+            voucherPlan: !isOrderVoucher && payment.kind === "b2c_1y" ? "1y" : "lifetime",
             packLabel,
             macAddress: device.mac_address,
           });
