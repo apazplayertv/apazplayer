@@ -979,12 +979,12 @@ export async function isVipCatalogNetworkBlocked(params: {
     const catalogSettings: IpGuardSettings = {
       ...settings,
       block_bogon: true,
-      // Allow legitimate Apple iCloud Private Relay egress (flagged as hosting/datacenter by ipapi.is)
+      // Allow legitimate Apple iCloud Private Relay egress (flagged as hosting/datacenter/vpn by ipapi.is)
       block_datacenter: !isPrivateRelay,
       // Avoid false positives on residential/mobile ISP IPs or consumer private relay flagged as PROXY
       block_proxy: !isPrivateRelay && (!isConsumerNetwork || isHostingNetwork),
       block_tor: true,
-      block_vpn: true,
+      block_vpn: !isPrivateRelay,
       block_abuser: true,
       block_crawler: true,
       block_government: true,
