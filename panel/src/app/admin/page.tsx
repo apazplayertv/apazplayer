@@ -4040,6 +4040,19 @@ export default function AdminPage() {
                             disabled={busy}
                             onClick={() =>
                               runDeviceAction(
+                                { action: "extend_trial", device_id: d.id, extra_days: 14 },
+                                `Essai prolongé de 14 jours`
+                              )
+                            }
+                            className="whitespace-nowrap rounded-lg bg-sky-500/15 px-2 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25 disabled:opacity-50"
+                          >
+                            +14j essai
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              runDeviceAction(
                                 { action: "extend_trial", device_id: d.id, extra_days: 30 },
                                 `Essai prolongé de 30 jours`
                               )

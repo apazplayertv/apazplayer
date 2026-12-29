@@ -34,11 +34,11 @@ interface PlaylistAddedCopy {
 const PLAYLIST_ADDED_MSG: Record<PanelLang, PlaylistAddedCopy> = {
   fr: {
     subject: (autoMonth) =>
-      autoMonth ? "Playlist ajoutée · +1 mois offert activé" : "Playlist ajoutée",
+      autoMonth ? "Playlist ajoutée · +14 jours offerts activés" : "Playlist ajoutée",
     body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Bonjour ${name},` : "Bonjour,"}\n\nVotre playlist « ${playlistName} » a bien été ajoutée et synchronisée avec votre appareil.${
         autoMonth && expiresLabel
-          ? `\nVotre +1 mois d'essai offert est également actif jusqu'au ${expiresLabel}.`
+          ? `\nVos +14 jours d'essai offerts sont également actifs jusqu'au ${expiresLabel}.`
           : ""
       }\n\nActualisez ApazPlayer si nécessaire pour la charger.${
         isPaid
@@ -48,11 +48,11 @@ const PLAYLIST_ADDED_MSG: Record<PanelLang, PlaylistAddedCopy> = {
   },
   en: {
     subject: (autoMonth) =>
-      autoMonth ? "Playlist added · +1 free month activated" : "Playlist added",
+      autoMonth ? "Playlist added · +14 free days activated" : "Playlist added",
     body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Hello ${name},` : "Hello,"}\n\nYour playlist "${playlistName}" has been added and synced with your device.${
         autoMonth && expiresLabel
-          ? `\nYour +1 free trial month is also active until ${expiresLabel}.`
+          ? `\nYour +14 free trial days are also active until ${expiresLabel}.`
           : ""
       }\n\nRefresh ApazPlayer if needed to load it.${
         isPaid
@@ -62,11 +62,11 @@ const PLAYLIST_ADDED_MSG: Record<PanelLang, PlaylistAddedCopy> = {
   },
   es: {
     subject: (autoMonth) =>
-      autoMonth ? "Lista añadida · +1 mes gratis activado" : "Lista añadida",
+      autoMonth ? "Lista añadida · +14 días gratis activados" : "Lista añadida",
     body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Hola ${name},` : "Hola,"}\n\nTu lista "${playlistName}" se ha añadido y sincronizado con tu dispositivo.${
         autoMonth && expiresLabel
-          ? `\nTu +1 mes gratis también está activo hasta el ${expiresLabel}.`
+          ? `\nTus +14 días gratis también están activos hasta el ${expiresLabel}.`
           : ""
       }\n\nActualiza ApazPlayer si hace falta para cargarla.${
         isPaid
@@ -76,11 +76,11 @@ const PLAYLIST_ADDED_MSG: Record<PanelLang, PlaylistAddedCopy> = {
   },
   pt: {
     subject: (autoMonth) =>
-      autoMonth ? "Playlist adicionada · +1 mês grátis ativado" : "Playlist adicionada",
+      autoMonth ? "Playlist adicionada · +14 dias grátis ativados" : "Playlist adicionada",
     body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Olá ${name},` : "Olá,"}\n\nA sua playlist "${playlistName}" foi adicionada e sincronizada com o seu aparelho.${
         autoMonth && expiresLabel
-          ? `\nO seu +1 mês grátis também está ativo até ${expiresLabel}.`
+          ? `\nOs seus +14 dias grátis também estão ativos até ${expiresLabel}.`
           : ""
       }\n\nAtualize o ApazPlayer se necessário para carregá-la.${
         isPaid
@@ -90,11 +90,11 @@ const PLAYLIST_ADDED_MSG: Record<PanelLang, PlaylistAddedCopy> = {
   },
   ar: {
     subject: (autoMonth) =>
-      autoMonth ? "تمت إضافة القائمة · تفعيل شهر مجاني" : "تمت إضافة قائمة التشغيل",
+      autoMonth ? "تمت إضافة القائمة · تفعيل 14 يوماً مجانياً" : "تمت إضافة قائمة التشغيل",
     body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `مرحباً ${name}،` : "مرحباً،"}\n\nتمت إضافة قائمة التشغيل "${playlistName}" ومزامنتها مع جهازك بنجاح.${
         autoMonth && expiresLabel
-          ? `\nكما تم تفعيل شهر مجاني إضافي حتى ${expiresLabel}.`
+          ? `\nكما تم تفعيل 14 يوماً مجانياً إضافياً حتى ${expiresLabel}.`
           : ""
       }\n\nقم بتحديث ApazPlayer إذا لزم الأمر لتحميلها.${
         isPaid
@@ -104,11 +104,11 @@ const PLAYLIST_ADDED_MSG: Record<PanelLang, PlaylistAddedCopy> = {
   },
   ja: {
     subject: (autoMonth) =>
-      autoMonth ? "プレイリスト追加完了 · +1ヶ月無料有効" : "プレイリスト追加完了",
+      autoMonth ? "プレイリスト追加完了 · +14日間無料有効" : "プレイリスト追加完了",
     body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `${name} 様、` : ""}こんにちは。\n\nプレイリスト「${playlistName}」が追加され、デバイスと同期されました。${
         autoMonth && expiresLabel
-          ? `\n+1ヶ月無料トライアルも ${expiresLabel} まで有効です。`
+          ? `\n+14日間無料トライアルも ${expiresLabel} まで有効です。`
           : ""
       }\n\n必要に応じて ApazPlayer を更新して読み込んでください。${
         isPaid
@@ -118,11 +118,11 @@ const PLAYLIST_ADDED_MSG: Record<PanelLang, PlaylistAddedCopy> = {
   },
   zh: {
     subject: (autoMonth) =>
-      autoMonth ? "播放列表已添加 · +1个月免费已激活" : "播放列表已添加",
+      autoMonth ? "播放列表已添加 · +14天免费已激活" : "播放列表已添加",
     body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `您好 ${name}，` : "您好，"}\n\n您的播放列表“${playlistName}”已成功添加并同步至您的设备。${
         autoMonth && expiresLabel
-          ? `\n您的 +1 个月免费试用也已激活，有效期至 ${expiresLabel}。`
+          ? `\n您的 +14 天免费试用也已激活，有效期至 ${expiresLabel}。`
           : ""
       }\n\n如有需要，请刷新 ApazPlayer 以加载。${
         isPaid
@@ -132,11 +132,11 @@ const PLAYLIST_ADDED_MSG: Record<PanelLang, PlaylistAddedCopy> = {
   },
   ru: {
     subject: (autoMonth) =>
-      autoMonth ? "Плейлист добавлен · +1 бесплатный месяц" : "Плейлист добавлен",
+      autoMonth ? "Плейлист добавлен · +14 бесплатных дней" : "Плейлист добавлен",
     body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Здравствуйте, ${name}!` : "Здравствуйте!"}\n\nВаш плейлист «${playlistName}» успешно добавлен и синхронизирован с устройством.${
         autoMonth && expiresLabel
-          ? `\nТакже активирован +1 бесплатный месяц до ${expiresLabel}.`
+          ? `\nТакже активированы +14 бесплатных дней до ${expiresLabel}.`
           : ""
       }\n\nПри необходимости обновите ApazPlayer.${
         isPaid
@@ -146,11 +146,11 @@ const PLAYLIST_ADDED_MSG: Record<PanelLang, PlaylistAddedCopy> = {
   },
   de: {
     subject: (autoMonth) =>
-      autoMonth ? "Playlist hinzugefügt · +1 Gratis-Monat aktiv" : "Playlist hinzugefügt",
+      autoMonth ? "Playlist hinzugefügt · +14 Gratis-Tage aktiv" : "Playlist hinzugefügt",
     body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Hallo ${name},` : "Hallo,"}\n\nDeine Playlist „${playlistName}“ wurde hinzugefügt und mit deinem Gerät synchronisiert.${
         autoMonth && expiresLabel
-          ? `\nDein +1 Gratis-Monat ist ebenfalls bis zum ${expiresLabel} aktiv.`
+          ? `\nDeine +14 Gratis-Tage sind ebenfalls bis zum ${expiresLabel} aktiv.`
           : ""
       }\n\nAktualisiere ApazPlayer bei Bedarf, um sie zu laden.${
         isPaid
@@ -160,11 +160,11 @@ const PLAYLIST_ADDED_MSG: Record<PanelLang, PlaylistAddedCopy> = {
   },
   it: {
     subject: (autoMonth) =>
-      autoMonth ? "Playlist aggiunta · +1 mese gratis attivo" : "Playlist aggiunta",
+      autoMonth ? "Playlist aggiunta · +14 giorni gratis attivi" : "Playlist aggiunta",
     body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Ciao ${name},` : "Ciao,"}\n\nLa tua playlist "${playlistName}" è stata aggiunta e sincronizzata con il tuo dispositivo.${
         autoMonth && expiresLabel
-          ? `\nIl tuo +1 mese gratis è attivo fino al ${expiresLabel}.`
+          ? `\nI tuoi +14 giorni gratis sono attivi fino al ${expiresLabel}.`
           : ""
       }\n\nAggiorna ApazPlayer se necessario per caricarla.${
         isPaid
@@ -174,11 +174,11 @@ const PLAYLIST_ADDED_MSG: Record<PanelLang, PlaylistAddedCopy> = {
   },
   nl: {
     subject: (autoMonth) =>
-      autoMonth ? "Afspeellijst toegevoegd · +1 gratis maand actief" : "Afspeellijst toegevoegd",
+      autoMonth ? "Afspeellijst toegevoegd · +14 gratis dagen actief" : "Afspeellijst toegevoegd",
     body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Hallo ${name},` : "Hallo,"}\n\nJe afspeellijst "${playlistName}" is toegevoegd en gesynchroniseerd met je apparaat.${
         autoMonth && expiresLabel
-          ? `\nJe +1 gratis maand is ook actief tot ${expiresLabel}.`
+          ? `\nJe +14 gratis dagen zijn ook actief tot ${expiresLabel}.`
           : ""
       }\n\nVernieuw ApazPlayer indien nodig om deze te laden.${
         isPaid
@@ -188,11 +188,11 @@ const PLAYLIST_ADDED_MSG: Record<PanelLang, PlaylistAddedCopy> = {
   },
   pl: {
     subject: (autoMonth) =>
-      autoMonth ? "Lista dodana · +1 darmowy miesiąc aktywny" : "Lista dodana",
+      autoMonth ? "Lista dodana · +14 darmowych dni aktywnych" : "Lista dodana",
     body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Cześć ${name},` : "Cześć,"}\n\nTwoja lista „${playlistName}” została dodana i zsynchronizowana z Twoim urządzeniem.${
         autoMonth && expiresLabel
-          ? `\nTwój +1 darmowy miesiąc próbny jest również aktywny do ${expiresLabel}.`
+          ? `\nTwoje +14 darmowych dni próbnych jest również aktywne do ${expiresLabel}.`
           : ""
       }\n\nW razie potrzeby odśwież ApazPlayer, aby ją wczytać.${
         isPaid
@@ -202,11 +202,11 @@ const PLAYLIST_ADDED_MSG: Record<PanelLang, PlaylistAddedCopy> = {
   },
   tr: {
     subject: (autoMonth) =>
-      autoMonth ? "Liste eklendi · +1 ücretsiz ay aktif" : "Liste eklendi",
+      autoMonth ? "Liste eklendi · +14 ücretsiz gün aktif" : "Liste eklendi",
     body: ({ name, playlistName, autoMonth, expiresLabel, isPaid }) =>
       `${name ? `Merhaba ${name},` : "Merhaba,"}\n\n"${playlistName}" listeniz başarıyla eklendi ve cihazınızla eşitlendi.${
         autoMonth && expiresLabel
-          ? `\n+1 ücretsiz deneme ayınız da ${expiresLabel} tarihine kadar aktif.`
+          ? `\n+14 ücretsiz deneme gününüz de ${expiresLabel} tarihine kadar aktif.`
           : ""
       }\n\nYüklemek için gerekirse ApazPlayer'ı yenileyin.${
         isPaid

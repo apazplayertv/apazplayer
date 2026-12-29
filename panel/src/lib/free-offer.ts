@@ -1,15 +1,17 @@
 import type { PanelLang } from "./i18n";
 
 /**
- * Free +1-month (30-day) trial extension offer enabled for all platforms.
- * New devices start with a 72-hour trial and can unlock +1 extra month for free
+ * Free +14-day trial extension offer enabled for all platforms.
+ * New devices start with a 72-hour trial and can unlock +14 extra days for free
  * (0 €, no card) directly inside their /vip Member Area while staying in `trial`
  * status (1 playlist max until a paid 1-Year or Lifetime license is activated).
  *
  * Existing devices already in `active_1y` or `active_lifetime` are never affected.
+ * NOTE: `FREE_OFFER_NOTE_TAG` stays unchanged for backward compatibility with
+ * existing devices that already claimed the legacy +30-day offer (prevents double-claim).
  */
 export const FREE_OFFER_TRIAL_HOURS = 72;
-export const FREE_OFFER_DURATION_DAYS = 30;
+export const FREE_OFFER_DURATION_DAYS = 14;
 export const FREE_OFFER_NOTE_TAG = "Offre +1 mois offert (VIP)";
 export const TRIAL_MAX_PLAYLISTS = 1;
 

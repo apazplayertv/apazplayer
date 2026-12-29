@@ -88,7 +88,7 @@ const COPY: Record<
   },
   en: {
     title: "VIP Pass Catalogue",
-    subtitle: "Turnkey VIP Pass with content (separate from the free 30-day ApazPlayer app trial).",
+    subtitle: "Turnkey VIP Pass with content (separate from the free 14-day ApazPlayer app trial).",
     fullscreen: "Fullscreen",
     loading: "Loading catalogue…",
     errorLoad: "Unable to load the catalogue right now.",

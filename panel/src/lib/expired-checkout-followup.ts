@@ -244,6 +244,10 @@ export async function processExpiredCheckoutFollowups(
             body.includes("a été ajoutée et synchronisée") ||
             body.includes("+1 free month") ||
             body.includes("+1 mois offert") ||
+            body.includes("+14 free days") ||
+            body.includes("+14 jours offerts") ||
+            body.includes("+14-day") ||
+            body.includes("+14 jours") ||
             body.includes("+30-day") ||
             body.includes("+7 free days") ||
             body.includes("+7 jours offerts");

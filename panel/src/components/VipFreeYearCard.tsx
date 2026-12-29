@@ -27,12 +27,12 @@ interface FreeYearCopy {
 const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
   fr: {
     badge: (plat) => `ESSAI LECTEUR ${plat.toUpperCase()}`,
-    heroTitle: (plat) => `+30 jours d'essai gratuit du lecteur ${plat}`,
-    cta: "Prolonger mon essai gratuit (30 j)",
+    heroTitle: (plat) => `+14 jours d'essai gratuit du lecteur ${plat}`,
+    cta: "Prolonger mon essai gratuit (14 j)",
     activating: "Activation en cours…",
     trustLine: "Sans carte · Activation immédiate",
-    successBadge: "+30 JOURS D'ESSAI LECTEUR",
-    successTitle: (plat) => `Votre lecteur ${plat} est prolongé de 30 jours !`,
+    successBadge: "+14 JOURS D'ESSAI LECTEUR",
+    successTitle: (plat) => `Votre lecteur ${plat} est prolongé de 14 jours !`,
     successSub: (dateStr) =>
       `Valable jusqu'au ${dateStr}. Lecteur ApazPlayer seul (aucune chaîne ni contenu inclus) : ajoutez votre propre playlist ci-dessous.`,
     successVipHint:
@@ -46,12 +46,12 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
   },
   en: {
     badge: (plat) => `${plat.toUpperCase()} PLAYER TRIAL`,
-    heroTitle: (plat) => `+30 Free Days on your ${plat} Player`,
-    cta: "Extend my free app trial (30 days)",
+    heroTitle: (plat) => `+14 Free Days on your ${plat} Player`,
+    cta: "Extend my free app trial (14 days)",
     activating: "Activating…",
     trustLine: "No card · Instant activation",
-    successBadge: "+30 DAYS PLAYER TRIAL",
-    successTitle: (plat) => `Your ${plat} player is extended by 30 days!`,
+    successBadge: "+14 DAYS PLAYER TRIAL",
+    successTitle: (plat) => `Your ${plat} player is extended by 14 days!`,
     successSub: (dateStr) =>
       `Valid until ${dateStr}. Empty ApazPlayer app only (no channels or content included): add your own playlist below.`,
     successVipHint:
@@ -65,12 +65,12 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
   },
   es: {
     badge: (plat) => `PRUEBA REPRODUCTOR ${plat.toUpperCase()}`,
-    heroTitle: (plat) => `+30 días gratis del reproductor ${plat}`,
-    cta: "Ampliar prueba gratuita (30 días)",
+    heroTitle: (plat) => `+14 días gratis del reproductor ${plat}`,
+    cta: "Ampliar prueba gratuita (14 días)",
     activating: "Activando…",
     trustLine: "Sin tarjeta · Activación inmediata",
-    successBadge: "+30 DÍAS DE PRUEBA APP",
-    successTitle: (plat) => `¡Tu reproductor ${plat} se amplió 30 días!`,
+    successBadge: "+14 DÍAS DE PRUEBA APP",
+    successTitle: (plat) => `¡Tu reproductor ${plat} se amplió 14 días!`,
     successSub: (dateStr) =>
       `Válido hasta el ${dateStr}. Solo app ApazPlayer (sin canales ni contenido): añade tu propia lista abajo.`,
     successVipHint:
@@ -84,12 +84,12 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
   },
   pt: {
     badge: (plat) => `TESTE REPRODUTOR ${plat.toUpperCase()}`,
-    heroTitle: (plat) => `+30 dias grátis no leitor ${plat}`,
-    cta: "Prolongar teste gratuito (30 dias)",
+    heroTitle: (plat) => `+14 dias grátis no leitor ${plat}`,
+    cta: "Prolongar teste gratuito (14 dias)",
     activating: "A ativar…",
     trustLine: "Sem cartão · Ativação imediata",
-    successBadge: "+30 DIAS DE TESTE APP",
-    successTitle: (plat) => `O seu leitor ${plat} foi prolongado por 30 dias!`,
+    successBadge: "+14 DIAS DE TESTE APP",
+    successTitle: (plat) => `O seu leitor ${plat} foi prolongado por 14 dias!`,
     successSub: (dateStr) =>
       `Válido até ${dateStr}. Apenas app ApazPlayer (sem canais nem conteúdo): adicione a sua playlist abaixo.`,
     successVipHint:
@@ -103,12 +103,12 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
   },
   ar: {
     badge: (plat) => `تجربة مشغل ${plat.toUpperCase()}`,
-    heroTitle: (plat) => `+30 يوماً تجربة مجانية لمشغل ${plat}`,
-    cta: "تمديد تجربة التطبيق المجانية (30 يوماً)",
+    heroTitle: (plat) => `+14 يوماً تجربة مجانية لمشغل ${plat}`,
+    cta: "تمديد تجربة التطبيق المجانية (14 يوماً)",
     activating: "جارٍ التفعيل…",
     trustLine: "بدون بطاقة · تفعيل فوري",
-    successBadge: "تم تمديد تجربة التطبيق +30 يوماً",
-    successTitle: (plat) => `تم تمديد مشغل ${plat} لمدة 30 يوماً!`,
+    successBadge: "تم تمديد تجربة التطبيق +14 يوماً",
+    successTitle: (plat) => `تم تمديد مشغل ${plat} لمدة 14 يوماً!`,
     successSub: (dateStr) =>
       `صالح حتى ${dateStr}. تطبيق ApazPlayer فقط (بدون قنوات أو محتوى): أضف قائمتك أدناه.`,
     successVipHint:
@@ -122,12 +122,12 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
   },
   ja: {
     badge: (plat) => `${plat.toUpperCase()} プレーヤー体験`,
-    heroTitle: (plat) => `${plat} プレーヤー無料体験を +30日延長`,
-    cta: "アプリ無料体験を延長（+30日）",
+    heroTitle: (plat) => `${plat} プレーヤー無料体験を +14日延長`,
+    cta: "アプリ無料体験を延長（+14日）",
     activating: "有効化中…",
     trustLine: "カード不要 · 即時反映",
-    successBadge: "+30日 アプリ無料体験",
-    successTitle: (plat) => `${plat} プレーヤーが30日間延長されました！`,
+    successBadge: "+14日 アプリ無料体験",
+    successTitle: (plat) => `${plat} プレーヤーが14日間延長されました！`,
     successSub: (dateStr) =>
       `有効期限：${dateStr}。ApazPlayerアプリ単体（チャンネル・コンテンツ不含）です。下からご自身のプレイリストを追加してください。`,
     successVipHint:
@@ -141,12 +141,12 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
   },
   zh: {
     badge: (plat) => `${plat.toUpperCase()} 播放器试用`,
-    heroTitle: (plat) => `${plat} 播放器免费试用 +30 天`,
-    cta: "延长应用免费试用（+30 天）",
+    heroTitle: (plat) => `${plat} 播放器免费试用 +14 天`,
+    cta: "延长应用免费试用（+14 天）",
     activating: "正在激活…",
     trustLine: "无需银行卡 · 立即激活",
-    successBadge: "+30 天应用试用",
-    successTitle: (plat) => `您的 ${plat} 播放器已延长 30 天！`,
+    successBadge: "+14 天应用试用",
+    successTitle: (plat) => `您的 ${plat} 播放器已延长 14 天！`,
     successSub: (dateStr) =>
       `有效期至 ${dateStr}。仅限 ApazPlayer 空播放器（不含频道或内容），请在下方添加您自己的播放列表。`,
     successVipHint:
@@ -160,12 +160,12 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
   },
   ru: {
     badge: (plat) => `ПРОБНЫЙ ПЕРИОД ${plat.toUpperCase()}`,
-    heroTitle: (plat) => `+30 дней бесплатно для плеера ${plat}`,
-    cta: "Продлить пробу приложения (+30 дн.)",
+    heroTitle: (plat) => `+14 дней бесплатно для плеера ${plat}`,
+    cta: "Продлить пробу приложения (+14 дн.)",
     activating: "Активация…",
     trustLine: "Без карты · Мгновенная активация",
-    successBadge: "+30 ДНЕЙ ПРОБНОГО ПЛЕЕРА",
-    successTitle: (plat) => `Ваш плеер ${plat} продлён на 30 дней!`,
+    successBadge: "+14 ДНЕЙ ПРОБНОГО ПЛЕЕРА",
+    successTitle: (plat) => `Ваш плеер ${plat} продлён на 14 дней!`,
     successSub: (dateStr) =>
       `Действует до ${dateStr}. Только приложение ApazPlayer (без каналов и контента): добавьте свой плейлист ниже.`,
     successVipHint:
@@ -179,12 +179,12 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
   },
   de: {
     badge: (plat) => `${plat.toUpperCase()}-PLAYER-TEST`,
-    heroTitle: (plat) => `+30 Tage kostenloser ${plat}-Player-Test`,
-    cta: "Kostenlosen App-Test verlängern (30 T.)",
+    heroTitle: (plat) => `+14 Tage kostenloser ${plat}-Player-Test`,
+    cta: "Kostenlosen App-Test verlängern (14 T.)",
     activating: "Wird aktiviert…",
     trustLine: "Ohne Kreditkarte · Sofort aktiv",
-    successBadge: "+30 TAGE PLAYER-TEST",
-    successTitle: (plat) => `Dein ${plat}-Player wurde um 30 Tage verlängert!`,
+    successBadge: "+14 TAGE PLAYER-TEST",
+    successTitle: (plat) => `Dein ${plat}-Player wurde um 14 Tage verlängert!`,
     successSub: (dateStr) =>
       `Gültig bis ${dateStr}. Nur leere ApazPlayer-App (keine Sender/Inhalte enthalten): füge unten deine eigene Playlist hinzu.`,
     successVipHint:
@@ -198,12 +198,12 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
   },
   it: {
     badge: (plat) => `PROVA PLAYER ${plat.toUpperCase()}`,
-    heroTitle: (plat) => `+30 giorni gratis per il player ${plat}`,
-    cta: "Estendi prova gratuita app (30 gg)",
+    heroTitle: (plat) => `+14 giorni gratis per il player ${plat}`,
+    cta: "Estendi prova gratuita app (14 gg)",
     activating: "Attivazione in corso…",
     trustLine: "Senza carta · Attivazione immediata",
-    successBadge: "+30 GIORNI PROVA APP",
-    successTitle: (plat) => `Il tuo player ${plat} è stato esteso di 30 giorni!`,
+    successBadge: "+14 GIORNI PROVA APP",
+    successTitle: (plat) => `Il tuo player ${plat} è stato esteso di 14 giorni!`,
     successSub: (dateStr) =>
       `Valido fino al ${dateStr}. Solo app ApazPlayer (senza canali o contenuti inclusi): aggiungi la tua playlist qui sotto.`,
     successVipHint:
@@ -217,12 +217,12 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
   },
   nl: {
     badge: (plat) => `${plat.toUpperCase()} SPELER-PROEF`,
-    heroTitle: (plat) => `+30 dagen gratis voor je ${plat}-speler`,
-    cta: "Gratis app-proef verlengen (30 dgn)",
+    heroTitle: (plat) => `+14 dagen gratis voor je ${plat}-speler`,
+    cta: "Gratis app-proef verlengen (14 dgn)",
     activating: "Activeren…",
     trustLine: "Zonder kaart · Direct actief",
-    successBadge: "+30 DAGEN SPELER-PROEF",
-    successTitle: (plat) => `Je ${plat}-speler is met 30 dagen verlengd!`,
+    successBadge: "+14 DAGEN SPELER-PROEF",
+    successTitle: (plat) => `Je ${plat}-speler is met 14 dagen verlengd!`,
     successSub: (dateStr) =>
       `Geldig tot ${dateStr}. Alleen lege ApazPlayer-app (geen zenders of inhoud inbegrepen): voeg hieronder je eigen lijst toe.`,
     successVipHint:
@@ -236,12 +236,12 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
   },
   pl: {
     badge: (plat) => `TEST ODTWARZACZA ${plat.toUpperCase()}`,
-    heroTitle: (plat) => `+30 dni darmowego testu odtwarzacza ${plat}`,
-    cta: "Przedłuż darmowy test aplikacji (30 dni)",
+    heroTitle: (plat) => `+14 dni darmowego testu odtwarzacza ${plat}`,
+    cta: "Przedłuż darmowy test aplikacji (14 dni)",
     activating: "Aktywowanie…",
     trustLine: "Bez karty · Natychmiast aktywny",
-    successBadge: "+30 DNI TESTU APLIKACJI",
-    successTitle: (plat) => `Twój odtwarzacz ${plat} został przedłużony o 30 dni!`,
+    successBadge: "+14 DNI TESTU APLIKACJI",
+    successTitle: (plat) => `Twój odtwarzacz ${plat} został przedłużony o 14 dni!`,
     successSub: (dateStr) =>
       `Ważny do ${dateStr}. Tylko pusta aplikacja ApazPlayer (bez kanałów i treści): dodaj własną listę poniżej.`,
     successVipHint:
@@ -255,12 +255,12 @@ const FREE_YEAR_COPY: Record<PanelLang, FreeYearCopy> = {
   },
   tr: {
     badge: (plat) => `${plat.toUpperCase()} OYNATICI DENEMESİ`,
-    heroTitle: (plat) => `${plat} oynatıcıda +30 gün ücretsiz deneme`,
-    cta: "Ücretsiz uygulama denemesini uzat (+30 gün)",
+    heroTitle: (plat) => `${plat} oynatıcıda +14 gün ücretsiz deneme`,
+    cta: "Ücretsiz uygulama denemesini uzat (+14 gün)",
     activating: "Etkinleştiriliyor…",
     trustLine: "Kart gerekmez · Anında aktif",
-    successBadge: "+30 GÜN UYGULAMA DENEMESİ",
-    successTitle: (plat) => `${plat} oynatıcınız 30 gün uzatıldı!`,
+    successBadge: "+14 GÜN UYGULAMA DENEMESİ",
+    successTitle: (plat) => `${plat} oynatıcınız 14 gün uzatıldı!`,
     successSub: (dateStr) =>
       `${dateStr} tarihine kadar geçerli. Yalnızca ApazPlayer boş uygulaması (kanal veya içerik dahil değil): kendi listenizi aşağıdan ekleyin.`,
     successVipHint:

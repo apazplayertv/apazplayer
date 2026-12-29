@@ -2521,7 +2521,7 @@ export function AdminDeviceDrawer({
         {/* Sticky Frosted Footer Quick Actions */}
         {device && (
           <div className="relative z-10 border-t border-white/[0.08] bg-[#040a16]/85 px-6 py-4 backdrop-blur-xl">
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-5 gap-2">
               <button
                 type="button"
                 disabled={busy}
@@ -2555,6 +2555,19 @@ export function AdminDeviceDrawer({
                 className="rounded-xl border border-[#7dede5]/25 bg-[#7dede5]/[0.12] py-2.5 text-[11px] font-semibold text-[#b8fff9] transition hover:bg-[#7dede5]/[0.22] disabled:opacity-50"
               >
                 À Vie
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  handleRunActionAndReload(
+                    { action: "extend_trial", device_id: device.id, extra_days: 14 },
+                    `Essai prolongé de 14 jours`
+                  )
+                }
+                className="rounded-xl border border-sky-400/20 bg-sky-500/[0.12] py-2.5 text-[11px] font-semibold text-sky-200 transition hover:bg-sky-500/[0.22] disabled:opacity-50"
+              >
+                +14j
               </button>
               <button
                 type="button"

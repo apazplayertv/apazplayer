@@ -28,7 +28,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Comment fonctionne l'essai gratuit ?",
-    a: "Dès la première ouverture d'ApazPlayer sur votre TV, PS5, PC ou mobile, vous profitez de 72 heures gratuites sans carte bancaire. Depuis votre Espace Membre (/vip), vous pouvez ensuite débloquer +1 mois offert supplémentaire (30 jours, 1 playlist max pendant l'essai).",
+    a: "Dès la première ouverture d'ApazPlayer sur votre TV, PS5, PC ou mobile, vous profitez de 72 heures gratuites sans carte bancaire. Depuis votre Espace Membre (/vip), vous pouvez ensuite débloquer +14 jours offerts supplémentaires (1 playlist max pendant l'essai).",
   },
   {
     q: "Comment synchroniser mes playlists et ma bibliothèque entre mes écrans ?",
@@ -75,7 +75,7 @@ export default function HomePage() {
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1 text-xs font-medium tracking-wide text-[#a8bcd6]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#7dede5]" />
-              <span>72h gratuites · +1 mois offert</span>
+              <span>72h gratuites · +14 jours offerts</span>
             </div>
           </div>
           <h1 className="mt-5 flex flex-wrap items-baseline justify-center gap-x-2.5 gap-y-1 text-4xl font-semibold tracking-tight text-white sm:gap-x-3.5 sm:text-6xl sm:leading-[1.08]">
@@ -412,7 +412,7 @@ export default function HomePage() {
                     Déjà sur ApazPlayer ? Passez au niveau supérieur.
                   </h3>
                   <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-[#9dabc4] sm:text-sm">
-                    Centralisez tous vos écrans, débloquez <strong className="text-white">+1 mois offert</strong> après
+                    Centralisez tous vos écrans, débloquez <strong className="text-white">+14 jours offerts</strong> après
                     les 72h d&apos;essai, et profitez d&apos;un accompagnement clé en main avec le Pass VIP.
                   </p>
                 </div>

@@ -137,7 +137,7 @@ const COPY: Record<
     pageOf: (cur, total) => `Page ${cur} / ${total}`,
     tapToZoom: "Click to zoom",
     choosePackTitle: "Choose your VIP Pass",
-    choosePackSub: "Turnkey VIP Pass with content — separate from the free 30-day ApazPlayer app trial.",
+    choosePackSub: "Turnkey VIP Pass with content — separate from the free 14-day ApazPlayer app trial.",
     perMonth: (p) => `${p}/mo`,
     shortMonths: { b2c_vip_1m: "1 mo", b2c_family_5: "3 mo", b2c_home_10: "6 mo", b2c_pro_20: "12 mo" },
     orderBtn: (p) => `Add to cart — ${p}`,
