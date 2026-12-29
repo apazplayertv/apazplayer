@@ -34,6 +34,7 @@ import {
   X,
 } from "lucide-react";
 import { AdminAiCopilotPanel } from "@/components/AdminAiCopilotPanel";
+import { resolveCatalogueFollowupLang } from "@/lib/catalogue-followup-rules";
 import {
   buildCatalogueCardMessage,
   detectFree14DayMessageLang,
@@ -176,6 +177,27 @@ const VALID_QUICK_LANGS: UpdateMsgLang[] = [
   "it",
   "nl",
 ];
+
+function resolveQuickMsgLang(
+  autoTranslateLang: string | null | undefined,
+  aiDetectedLang: string | null | undefined,
+  countryCode: string | null | undefined
+): UpdateMsgLang {
+  if (autoTranslateLang && VALID_QUICK_LANGS.includes(autoTranslateLang as UpdateMsgLang)) {
+    return autoTranslateLang as UpdateMsgLang;
+  }
+  if (aiDetectedLang && VALID_QUICK_LANGS.includes(aiDetectedLang as UpdateMsgLang)) {
+    return aiDetectedLang as UpdateMsgLang;
+  }
+  if (countryCode && countryCode.trim()) {
+    const inferred = resolveCatalogueFollowupLang({ countryCode });
+    if (VALID_QUICK_LANGS.includes(inferred as UpdateMsgLang)) {
+      return inferred as UpdateMsgLang;
+    }
+    return "en";
+  }
+  return "fr";
+}
 
 const AUTO_TRANSLATE_LANGS: ReadonlyArray<{ code: string; label: string }> = [
   { code: "en", label: "Anglais (EN)" },
@@ -1995,14 +2017,12 @@ export function AdminSupportTab({
                 <button
                   type="button"
                   onClick={() => {
-                    const resolvedLang: UpdateMsgLang = VALID_QUICK_LANGS.includes(
-                      autoTranslateLang as UpdateMsgLang
-                    )
-                      ? (autoTranslateLang as UpdateMsgLang)
-                      : VALID_QUICK_LANGS.includes(aiDetectedLang as UpdateMsgLang)
-                        ? (aiDetectedLang as UpdateMsgLang)
-                        : "fr";
                     const cc = selected?.presence?.country_code || null;
+                    const resolvedLang = resolveQuickMsgLang(
+                      autoTranslateLang,
+                      aiDetectedLang,
+                      cc
+                    );
                     const msg = buildCatalogueCardMessage(resolvedLang, cc);
                     setReply(msg);
                     setDraftAlreadyTranslated(
@@ -2044,13 +2064,11 @@ export function AdminSupportTab({
                   </button>
 
                   {updateMenuOpen && (() => {
-                    const resolvedLang: UpdateMsgLang = VALID_QUICK_LANGS.includes(
-                      autoTranslateLang as UpdateMsgLang
-                    )
-                      ? (autoTranslateLang as UpdateMsgLang)
-                      : VALID_QUICK_LANGS.includes(aiDetectedLang as UpdateMsgLang)
-                        ? (aiDetectedLang as UpdateMsgLang)
-                        : "fr";
+                    const resolvedLang = resolveQuickMsgLang(
+                      autoTranslateLang,
+                      aiDetectedLang,
+                      selected?.presence?.country_code
+                    );
                     const clientPlatform = String(selected?.platform || "").toLowerCase();
                     const options: Array<{
                       key: UpdatePlatformKey;
@@ -2150,13 +2168,11 @@ export function AdminSupportTab({
                 </div>
 
                 {(() => {
-                  const resolvedLang: UpdateMsgLang = VALID_QUICK_LANGS.includes(
-                    autoTranslateLang as UpdateMsgLang
-                  )
-                    ? (autoTranslateLang as UpdateMsgLang)
-                    : VALID_QUICK_LANGS.includes(aiDetectedLang as UpdateMsgLang)
-                      ? (aiDetectedLang as UpdateMsgLang)
-                      : "fr";
+                  const resolvedLang = resolveQuickMsgLang(
+                    autoTranslateLang,
+                    aiDetectedLang,
+                    selected?.presence?.country_code
+                  );
                   return (
                     <div
                       className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-0.5"
