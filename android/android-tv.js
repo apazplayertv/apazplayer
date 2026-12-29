@@ -6,7 +6,7 @@
  const TEXT_INPUT='input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea';
  const CLOSE_BTN='[data-action=close],.close-button,[aria-label="Fermer"],[aria-label="Fermer la fiche"],[aria-label="Close"]';
  const PRIMARY_BTN='.primary,[data-library=play],[data-action=play],[data-action=resume],[data-action=retry]';
- const root=()=>selection?.open?selection:document.querySelector('dialog[open]')||document;
+ const root=()=>selection?.open?selection:document.getElementById('apaz-who-overlay')||document.querySelector('dialog[open]')||document;
  const visible=el=>el&&el.isConnected&&!el.disabled&&!el.hidden&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden';
  const targets=()=>[...root().querySelectorAll('[data-focus],.brand')].filter(visible);
  function lockInputs(){
@@ -33,13 +33,18 @@
    if(editing.isConnected)return;
    editing=null;document.documentElement.classList.remove('tv-editing');window.ApazAndroid?.setTextEditing?.(false);
   }
-  const activeDialog=document.querySelector('dialog[open]')||null;
+  const activeDialog=document.getElementById('apaz-who-overlay')||document.querySelector('dialog[open]')||null;
   const dialogJustOpened=activeDialog&&activeDialog!==lastDialog;
   if(activeDialog!==lastDialog){lastDialog=activeDialog;dialogUserNavigated=false;}
   const list=targets();
   if(!list.length)return;
   if(dialogJustOpened){
    focus(preferredDialogTarget(list));
+   return;
+  }
+  if(activeDialog&&activeDialog.id==='apaz-who-overlay'){
+   const pick=list.find(el=>el.matches('[data-who-pick]'));
+   if(pick&&!list.includes(document.activeElement))focus(pick);
    return;
   }
   if(activeDialog&&!dialogUserNavigated){
@@ -120,7 +125,7 @@
   }
   focus(best);return true;
  }
- function back(){if(endEdit())return true;if(selection){closeOptions();return true;}return false;}
+ function back(){if(endEdit())return true;if(selection){closeOptions();return true;}const who=document.getElementById('apaz-who-overlay');if(who){if(who.dataset.mandatory!=='1')who.remove();return true;}return false;}
  function focusTop(preserveScroll=false){
   lastFocus=null;
   if(!preserveScroll){

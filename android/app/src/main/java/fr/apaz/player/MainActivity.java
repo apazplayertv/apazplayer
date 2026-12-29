@@ -109,6 +109,17 @@ public final class MainActivity extends AppCompatActivity {
                 }catch(Exception ignored){return response("text/plain",404,new byte[0]);}
             }
             @Override public void onReceivedSslError(WebView view,android.webkit.SslErrorHandler handler,android.net.http.SslError error){handler.cancel();}
+            @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
+                if(!destroyed&&view==web){
+                    main.post(()->{
+                        if(destroyed||root==null)return;
+                        try{root.removeView(web);web.removeJavascriptInterface("ApazAndroid");web.destroy();}catch(Exception ignored){}
+                        web=null;
+                        recreate();
+                    });
+                }
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
