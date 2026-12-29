@@ -6,6 +6,9 @@ import type { PanelLang } from "@/lib/i18n";
 import {
   formatRelativeNewsDate,
   getVipNewsTagLabel,
+  getVipNewsUiCopy,
+  resolveVipNewsLinkLabel,
+  resolveVipNewsText,
   type VipNewsCategory,
   type VipNewsItem,
 } from "@/lib/vip-news";
@@ -27,7 +30,7 @@ interface VipNewsBubbleProps {
 }
 
 export function VipNewsBubble({ lang }: VipNewsBubbleProps) {
-  const isFr = lang === "fr";
+  const ui = getVipNewsUiCopy(lang);
   const [items, setItems] = useState<VipNewsItem[]>([]);
   const [dismissedId, setDismissedId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -62,9 +65,8 @@ export function VipNewsBubble({ lang }: VipNewsBubbleProps) {
   if (!latest || dismissedId === latest.id) return null;
 
   const extraItems = items.slice(1);
-  const headline = (!isFr && latest.text_en) || latest.text_fr;
-  const linkLabel =
-    (!isFr && latest.link_label_en) || latest.link_label_fr || (isFr ? "Voir" : "View");
+  const headline = resolveVipNewsText(latest, lang);
+  const linkLabel = resolveVipNewsLinkLabel(latest, lang);
   const isExternal = Boolean(latest.link_url && /^https?:\/\//i.test(latest.link_url));
 
   const handleDismiss = () => {
@@ -102,7 +104,7 @@ export function VipNewsBubble({ lang }: VipNewsBubbleProps) {
           <span
             className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide ${TAG_BADGE_STYLE[latest.tag]}`}
           >
-            {getVipNewsTagLabel(latest.tag, isFr)}
+            {getVipNewsTagLabel(latest.tag, lang)}
           </span>
 
           {/* Headline */}
@@ -112,7 +114,7 @@ export function VipNewsBubble({ lang }: VipNewsBubbleProps) {
 
           {/* Date (desktop) */}
           <span className="hidden md:inline shrink-0 text-[11px] text-slate-300/65">
-            {formatRelativeNewsDate(latest.created_at, isFr)}
+            {formatRelativeNewsDate(latest.created_at, lang)}
           </span>
 
           {/* Optional link */}
@@ -135,7 +137,7 @@ export function VipNewsBubble({ lang }: VipNewsBubbleProps) {
               type="button"
               onClick={() => setExpanded((v) => !v)}
               aria-expanded={expanded}
-              title={isFr ? "Voir les dernières actualités" : "See recent updates"}
+              title={ui.moreTitle}
               className="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] px-2 py-0.5 text-[10px] font-medium text-slate-200 transition"
             >
               +{extraItems.length}
@@ -149,8 +151,8 @@ export function VipNewsBubble({ lang }: VipNewsBubbleProps) {
           <button
             type="button"
             onClick={handleDismiss}
-            aria-label={isFr ? "Fermer l'actualité" : "Dismiss update"}
-            title={isFr ? "Fermer" : "Dismiss"}
+            aria-label={ui.dismiss}
+            title={ui.dismiss}
             className="shrink-0 rounded-full p-1 text-slate-300/60 hover:bg-white/10 hover:text-white transition"
           >
             <X className="h-3.5 w-3.5" />
@@ -162,10 +164,9 @@ export function VipNewsBubble({ lang }: VipNewsBubbleProps) {
       {expanded && extraItems.length > 0 && (
         <div className="mt-2 rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-slate-950/75 via-slate-900/65 to-slate-950/75 px-3.5 py-2.5 backdrop-blur-md space-y-2">
           {extraItems.map((item) => {
-            const text = (!isFr && item.text_en) || item.text_fr;
+            const text = resolveVipNewsText(item, lang);
             const ext = Boolean(item.link_url && /^https?:\/\//i.test(item.link_url));
-            const lbl =
-              (!isFr && item.link_label_en) || item.link_label_fr || (isFr ? "Voir" : "View");
+            const lbl = resolveVipNewsLinkLabel(item, lang);
             return (
               <div
                 key={item.id}
@@ -174,11 +175,11 @@ export function VipNewsBubble({ lang }: VipNewsBubbleProps) {
                 <span
                   className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${TAG_BADGE_STYLE[item.tag]}`}
                 >
-                  {getVipNewsTagLabel(item.tag, isFr)}
+                  {getVipNewsTagLabel(item.tag, lang)}
                 </span>
                 <span className="flex-1 min-w-0 leading-snug">{text}</span>
                 <span className="shrink-0 text-[10px] text-slate-400">
-                  {formatRelativeNewsDate(item.created_at, isFr)}
+                  {formatRelativeNewsDate(item.created_at, lang)}
                 </span>
                 {item.link_url && (
                   <a

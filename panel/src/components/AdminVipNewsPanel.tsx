@@ -121,7 +121,8 @@ export function AdminVipNewsPanel() {
         }
         setEnabled(Boolean(data.enabled));
         setItems(Array.isArray(data.items) ? data.items : nextItems);
-        flash("ok", okMsg);
+        const translated = typeof data.translated_count === "number" ? data.translated_count : 0;
+        flash("ok", translated > 0 ? `${okMsg} (${translated} traduite en 13 langues)` : okMsg);
         return true;
       } catch {
         flash("err", "Erreur réseau.");
@@ -481,6 +482,11 @@ export function AdminVipNewsPanel() {
                   {getVipNewsTagLabel(item.tag, true)}
                 </span>
                 <span className="flex-1 min-w-[160px] truncate">{item.text_fr}</span>
+                {item.translations && Object.keys(item.translations).length >= 5 && (
+                  <span className="shrink-0 rounded-full border border-cyan-400/20 bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-medium text-cyan-200/90">
+                    {Object.keys(item.translations).length} langues
+                  </span>
+                )}
                 {item.link_url && (
                   <ExternalLink className="h-3 w-3 shrink-0 text-cyan-300/70" />
                 )}

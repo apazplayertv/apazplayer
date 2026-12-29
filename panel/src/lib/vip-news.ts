@@ -1,7 +1,25 @@
+import type { PanelLang } from "@/lib/i18n";
+
 export const VIP_NEWS_ACTION = "admin.settings.vip_news";
 export const VIP_NEWS_TARGET = "vip_news";
 export const MAX_VIP_NEWS_ITEMS = 12;
 export const MAX_PUBLIC_VIP_NEWS_ITEMS = 4;
+
+export const VIP_NEWS_LANG_CODES: readonly PanelLang[] = [
+  "fr",
+  "en",
+  "es",
+  "pt",
+  "ar",
+  "ja",
+  "zh",
+  "ru",
+  "de",
+  "it",
+  "nl",
+  "pl",
+  "tr",
+];
 
 export type VipNewsCategory =
   | "ps5"
@@ -12,14 +30,18 @@ export type VipNewsCategory =
   | "feature"
   | "info";
 
+export type VipNewsTranslations = Partial<Record<PanelLang, string>>;
+
 export interface VipNewsItem {
   id: string;
   tag: VipNewsCategory;
   text_fr: string;
   text_en?: string;
+  translations?: VipNewsTranslations;
   link_url?: string;
   link_label_fr?: string;
   link_label_en?: string;
+  link_label_translations?: VipNewsTranslations;
   active: boolean;
   created_at: string;
 }
@@ -45,7 +67,59 @@ export const VIP_NEWS_CATEGORIES: Array<{
   { id: "info", label_fr: "Info", label_en: "Info" },
 ];
 
+const TAG_LABELS_I18N: Record<PanelLang, Record<"sync" | "feature" | "info", string>> = {
+  fr: { sync: "Synchro", feature: "Nouveauté", info: "Info" },
+  en: { sync: "Sync", feature: "New", info: "Info" },
+  es: { sync: "Sincro", feature: "Novedad", info: "Info" },
+  pt: { sync: "Sincro", feature: "Novidade", info: "Info" },
+  ar: { sync: "مزامنة", feature: "جديد", info: "معلومات" },
+  ja: { sync: "同期", feature: "新機能", info: "お知らせ" },
+  zh: { sync: "同步", feature: "新功能", info: "通知" },
+  ru: { sync: "Синхр.", feature: "Новое", info: "Инфо" },
+  de: { sync: "Sync", feature: "Neu", info: "Info" },
+  it: { sync: "Sync", feature: "Novità", info: "Info" },
+  nl: { sync: "Sync", feature: "Nieuw", info: "Info" },
+  pl: { sync: "Sync", feature: "Nowość", info: "Info" },
+  tr: { sync: "Eşitleme", feature: "Yeni", info: "Bilgi" },
+};
+
+const RELATIVE_DATE_I18N: Record<
+  PanelLang,
+  { today: string; yesterday: string; daysAgo: (n: number) => string; locale: string }
+> = {
+  fr: { today: "Aujourd'hui", yesterday: "Hier", daysAgo: (n) => `Il y a ${n} j`, locale: "fr-FR" },
+  en: { today: "Today", yesterday: "Yesterday", daysAgo: (n) => `${n}d ago`, locale: "en-US" },
+  es: { today: "Hoy", yesterday: "Ayer", daysAgo: (n) => `Hace ${n} d`, locale: "es-ES" },
+  pt: { today: "Hoje", yesterday: "Ontem", daysAgo: (n) => `Há ${n} d`, locale: "pt-PT" },
+  ar: { today: "اليوم", yesterday: "أمس", daysAgo: (n) => `قبل ${n} ي`, locale: "ar" },
+  ja: { today: "今日", yesterday: "昨日", daysAgo: (n) => `${n}日前`, locale: "ja-JP" },
+  zh: { today: "今天", yesterday: "昨天", daysAgo: (n) => `${n}天前`, locale: "zh-CN" },
+  ru: { today: "Сегодня", yesterday: "Вчера", daysAgo: (n) => `${n} дн. назад`, locale: "ru-RU" },
+  de: { today: "Heute", yesterday: "Gestern", daysAgo: (n) => `Vor ${n} T.`, locale: "de-DE" },
+  it: { today: "Oggi", yesterday: "Ieri", daysAgo: (n) => `${n} g fa`, locale: "it-IT" },
+  nl: { today: "Vandaag", yesterday: "Gisteren", daysAgo: (n) => `${n} d geleden`, locale: "nl-NL" },
+  pl: { today: "Dzisiaj", yesterday: "Wczoraj", daysAgo: (n) => `${n} dn. temu`, locale: "pl-PL" },
+  tr: { today: "Bugün", yesterday: "Dün", daysAgo: (n) => `${n} g önce`, locale: "tr-TR" },
+};
+
+const UI_COPY_I18N: Record<PanelLang, { view: string; moreTitle: string; dismiss: string }> = {
+  fr: { view: "Voir", moreTitle: "Voir les dernières actualités", dismiss: "Fermer l'actualité" },
+  en: { view: "View", moreTitle: "See recent updates", dismiss: "Dismiss update" },
+  es: { view: "Ver", moreTitle: "Ver novedades recientes", dismiss: "Cerrar aviso" },
+  pt: { view: "Ver", moreTitle: "Ver novidades recentes", dismiss: "Fechar aviso" },
+  ar: { view: "عرض", moreTitle: "عرض آخر التحديثات", dismiss: "إغلاق الإشعار" },
+  ja: { view: "見る", moreTitle: "最新情報を見る", dismiss: "閉じる" },
+  zh: { view: "查看", moreTitle: "查看最新动态", dismiss: "关闭通知" },
+  ru: { view: "Открыть", moreTitle: "Последние обновления", dismiss: "Закрыть" },
+  de: { view: "Ansehen", moreTitle: "Letzte Neuigkeiten", dismiss: "Schließen" },
+  it: { view: "Vedi", moreTitle: "Vedi gli ultimi aggiornamenti", dismiss: "Chiudi" },
+  nl: { view: "Bekijk", moreTitle: "Recente updates bekijken", dismiss: "Sluiten" },
+  pl: { view: "Zobacz", moreTitle: "Zobacz ostatnie zmiany", dismiss: "Zamknij" },
+  tr: { view: "Gör", moreTitle: "Son güncellemeleri gör", dismiss: "Kapat" },
+};
+
 const VALID_TAGS = new Set<VipNewsCategory>(VIP_NEWS_CATEGORIES.map((c) => c.id));
+const VALID_LANGS = new Set<PanelLang>(VIP_NEWS_LANG_CODES);
 
 export function normalizeVipNewsTag(value: unknown): VipNewsCategory {
   if (typeof value === "string" && VALID_TAGS.has(value as VipNewsCategory)) {
@@ -73,6 +147,21 @@ export function sanitizeVipNewsUrl(value: unknown): string | undefined {
   return undefined;
 }
 
+export function sanitizeVipNewsTranslations(
+  raw: unknown,
+  maxLen: number
+): VipNewsTranslations | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: VipNewsTranslations = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!VALID_LANGS.has(key as PanelLang)) continue;
+    if (typeof value === "string" && value.trim()) {
+      out[key as PanelLang] = value.trim().slice(0, maxLen);
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export function sanitizeVipNewsItems(raw: unknown): VipNewsItem[] {
   if (!Array.isArray(raw)) return [];
   const items: VipNewsItem[] = [];
@@ -89,6 +178,7 @@ export function sanitizeVipNewsItems(raw: unknown): VipNewsItem[] {
       typeof obj.text_en === "string" && obj.text_en.trim()
         ? obj.text_en.trim().slice(0, 160)
         : undefined;
+    const translations = sanitizeVipNewsTranslations(obj.translations, 260);
     const link_url = sanitizeVipNewsUrl(obj.link_url);
     const link_label_fr =
       link_url && typeof obj.link_label_fr === "string" && obj.link_label_fr.trim()
@@ -98,6 +188,9 @@ export function sanitizeVipNewsItems(raw: unknown): VipNewsItem[] {
       link_url && typeof obj.link_label_en === "string" && obj.link_label_en.trim()
         ? obj.link_label_en.trim().slice(0, 40)
         : undefined;
+    const link_label_translations = link_url
+      ? sanitizeVipNewsTranslations(obj.link_label_translations, 60)
+      : undefined;
     const created_at =
       typeof obj.created_at === "string" && !Number.isNaN(Date.parse(obj.created_at))
         ? obj.created_at
@@ -108,9 +201,11 @@ export function sanitizeVipNewsItems(raw: unknown): VipNewsItem[] {
       tag: normalizeVipNewsTag(obj.tag),
       text_fr,
       ...(text_en ? { text_en } : {}),
+      ...(translations ? { translations } : {}),
       ...(link_url ? { link_url } : {}),
       ...(link_label_fr ? { link_label_fr } : {}),
       ...(link_label_en ? { link_label_en } : {}),
+      ...(link_label_translations ? { link_label_translations } : {}),
       active: typeof obj.active === "boolean" ? obj.active : true,
       created_at,
     });
@@ -126,16 +221,43 @@ export function getActiveVipNewsItems(state: VipNewsState): VipNewsItem[] {
   return state.items.filter((item) => item.active).slice(0, MAX_PUBLIC_VIP_NEWS_ITEMS);
 }
 
-export function formatRelativeNewsDate(iso: string, isFr: boolean): string {
+export function resolveVipNewsText(item: VipNewsItem, lang: PanelLang): string {
+  if (lang === "fr") return item.text_fr;
+  return item.translations?.[lang] || item.text_en || item.translations?.en || item.text_fr;
+}
+
+export function resolveVipNewsLinkLabel(item: VipNewsItem, lang: PanelLang): string {
+  if (lang === "fr") return item.link_label_fr || UI_COPY_I18N.fr.view;
+  return (
+    item.link_label_translations?.[lang] ||
+    item.link_label_en ||
+    item.link_label_translations?.en ||
+    item.link_label_fr ||
+    UI_COPY_I18N[lang]?.view ||
+    UI_COPY_I18N.en.view
+  );
+}
+
+export function getVipNewsUiCopy(lang: PanelLang): {
+  view: string;
+  moreTitle: string;
+  dismiss: string;
+} {
+  return UI_COPY_I18N[lang] || UI_COPY_I18N.en;
+}
+
+export function formatRelativeNewsDate(iso: string, lang: PanelLang | boolean): string {
+  const code: PanelLang = typeof lang === "boolean" ? (lang ? "fr" : "en") : lang;
+  const copy = RELATIVE_DATE_I18N[code] || RELATIVE_DATE_I18N.en;
   const ts = Date.parse(iso);
   if (Number.isNaN(ts)) return "";
   const diffMs = Date.now() - ts;
   const diffDays = Math.floor(diffMs / 86_400_000);
-  if (diffDays <= 0) return isFr ? "Aujourd'hui" : "Today";
-  if (diffDays === 1) return isFr ? "Hier" : "Yesterday";
-  if (diffDays < 14) return isFr ? `Il y a ${diffDays} j` : `${diffDays}d ago`;
+  if (diffDays <= 0) return copy.today;
+  if (diffDays === 1) return copy.yesterday;
+  if (diffDays < 14) return copy.daysAgo(diffDays);
   try {
-    return new Intl.DateTimeFormat(isFr ? "fr-FR" : "en-US", {
+    return new Intl.DateTimeFormat(copy.locale, {
       day: "numeric",
       month: "short",
     }).format(new Date(ts));
@@ -144,8 +266,11 @@ export function formatRelativeNewsDate(iso: string, isFr: boolean): string {
   }
 }
 
-export function getVipNewsTagLabel(tag: VipNewsCategory, isFr: boolean): string {
+export function getVipNewsTagLabel(tag: VipNewsCategory, lang: PanelLang | boolean): string {
+  const code: PanelLang = typeof lang === "boolean" ? (lang ? "fr" : "en") : lang;
+  if (tag === "sync" || tag === "feature" || tag === "info") {
+    return (TAG_LABELS_I18N[code] || TAG_LABELS_I18N.en)[tag];
+  }
   const found = VIP_NEWS_CATEGORIES.find((c) => c.id === tag);
-  if (!found) return isFr ? "Nouveauté" : "New";
-  return isFr ? found.label_fr : found.label_en;
+  return found ? found.label_en : (TAG_LABELS_I18N[code] || TAG_LABELS_I18N.en).feature;
 }
