@@ -48,6 +48,7 @@ export async function GET(request: Request) {
     vipBonusFollowupAuditsRes,
     vipPassesVisibilityState,
     stripeRecon,
+    recentCatalogueViewsRes,
   ] = await Promise.all([
     admin
       .from("devices")
@@ -179,6 +180,12 @@ export async function GET(request: Request) {
       .limit(250),
     getVipPassesVisibilityState(admin),
     isStripeConfigured() ? fetchStripeReconciliationSnapshot() : Promise.resolve(null),
+    admin
+      .from("vip_analytics_events")
+      .select("id, device_id, vip_code, country_code, created_at")
+      .eq("event_name", "catalogue_open")
+      .order("created_at", { ascending: false })
+      .limit(25),
   ]);
 
   // Aggregate VIP member logins per device (by target_id and by MAC)
@@ -1164,6 +1171,22 @@ export async function GET(request: Request) {
     vip_bonus_claims: enrichedBonusClaims,
     vip_bonus_followups: vipBonusFollowups,
     vip_passes_visibility: vipPassesVisibilityState,
+    recent_catalogue_views: (recentCatalogueViewsRes?.data || []).map((row) => {
+      const dev = row.device_id ? deviceById.get(row.device_id) : undefined;
+      return {
+        id: String(row.id),
+        device_id: row.device_id ? String(row.device_id) : null,
+        vip_code: row.vip_code ? String(row.vip_code).trim().toUpperCase() : null,
+        member_code:
+          dev?.member_code || (dev?.mac_address ? deriveDeviceMemberCode(dev.mac_address) : null),
+        mac_address: dev?.mac_address || null,
+        contact_name: dev?.contact_name || null,
+        platform: dev?.platform || null,
+        city: dev?.city || null,
+        country_code: row.country_code || dev?.country_code || null,
+        created_at: String(row.created_at),
+      };
+    }),
     vouchers: (vouchersRes.data || []).map((v) => {
       const dev = v.redeemed_by_device_id ? deviceById.get(v.redeemed_by_device_id) : undefined;
       return {

@@ -314,6 +314,18 @@ interface AdminOverview {
   vip_orders?: AdminVipOrder[];
   vip_bonus_claims?: AdminVipBonusClaim[];
   vip_bonus_followups?: AdminVipBonusFollowup[];
+  recent_catalogue_views?: Array<{
+    id: string;
+    device_id: string | null;
+    vip_code: string | null;
+    member_code: string | null;
+    mac_address: string | null;
+    contact_name: string | null;
+    platform: string | null;
+    city: string | null;
+    country_code: string | null;
+    created_at: string;
+  }>;
   vip_passes_visibility?: {
     visible: boolean;
     blocked_countries?: string[];
@@ -573,6 +585,8 @@ export default function AdminPage() {
   soundEnabledRef.current = soundEnabled;
   const knownOrderKeysRef = useRef<Set<string> | null>(null);
   const knownDeviceIdsRef = useRef<Set<string> | null>(null);
+  const knownCatalogueViewIdsRef = useRef<Set<string> | null>(null);
+  const [catalogueAlerts, setCatalogueAlerts] = useState<NonNullable<AdminOverview["recent_catalogue_views"]>>([]);
   const prevSupportUnreadRef = useRef<number | null>(null);
   const knownTicketTimestampsRef = useRef<Map<string, string> | null>(null);
 
@@ -1113,6 +1127,71 @@ export default function AdminPage() {
       }
     }
   }, [data?.devices]);
+
+  // Real-time alert when a member opens the VIP Pass catalogue
+  useEffect(() => {
+    const views = data?.recent_catalogue_views || [];
+    if (views.length === 0) return;
+
+    if (knownCatalogueViewIdsRef.current === null) {
+      knownCatalogueViewIdsRef.current = new Set(views.map((v) => v.id));
+      return;
+    }
+
+    const known = knownCatalogueViewIdsRef.current;
+    const newcomers: NonNullable<AdminOverview["recent_catalogue_views"]> = [];
+    for (const v of views) {
+      if (!known.has(v.id)) {
+        known.add(v.id);
+        newcomers.push(v);
+      }
+    }
+
+    if (newcomers.length === 0) return;
+
+    setCatalogueAlerts((prev) => {
+      const seen = new Set(prev.map((x) => x.id));
+      const merged = [...newcomers.filter((x) => !seen.has(x.id)), ...prev];
+      return merged.slice(0, 5);
+    });
+
+    if (soundEnabledRef.current) {
+      playMessageNotificationChime();
+    }
+
+    if (
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      window.Notification.permission === "granted"
+    ) {
+      const first = newcomers[0];
+      const who = first.contact_name || first.member_code || first.vip_code || first.mac_address || "Un membre";
+      const loc = [first.city, first.country_code].filter(Boolean).join(", ");
+      const title =
+        newcomers.length === 1
+          ? `👀 Catalogue consulté — ${who}`
+          : `👀 ${newcomers.length} consultations du catalogue (${who}…)`;
+      const body = [loc || null, first.member_code || first.vip_code || null, first.platform || null]
+        .filter(Boolean)
+        .join(" · ") || "Ouverture du catalogue détectée.";
+      try {
+        const n = new window.Notification(title, {
+          body,
+          icon: "/apaz-bird-gold.svg",
+          tag: newcomers.length === 1 ? `apaz-cat-${first.id}` : "apaz-cat-batch",
+        });
+        n.onclick = () => {
+          window.focus();
+          if (first.device_id) {
+            setSelectedDeviceId(first.device_id);
+          }
+          n.close();
+        };
+      } catch {
+        // ignore notification errors
+      }
+    }
+  }, [data?.recent_catalogue_views]);
 
   // Detect brand-new VIP orders, 24h trial requests, or fresh Stripe/PayPal confirmations -> chime + browser notification + tab title
   useEffect(() => {
@@ -2460,6 +2539,56 @@ export default function AdminPage() {
                 <ArrowRight className="h-3 w-3 shrink-0" />
               </button>
             )}
+          </div>
+        )}
+
+        {catalogueAlerts.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-400/30 bg-sky-500/[0.10] px-5 py-3.5 backdrop-blur-xl">
+            <div className="flex items-center gap-3 text-sm font-medium text-sky-100">
+              <Eye className="h-4 w-4 shrink-0 text-sky-300" />
+              <span>
+                {catalogueAlerts.length === 1 ? (
+                  <>
+                    <strong>
+                      {catalogueAlerts[0].contact_name ||
+                        catalogueAlerts[0].member_code ||
+                        catalogueAlerts[0].vip_code ||
+                        catalogueAlerts[0].mac_address ||
+                        "Un membre"}
+                    </strong>{" "}
+                    consulte le catalogue Pass VIP
+                    {[catalogueAlerts[0].city, catalogueAlerts[0].country_code].filter(Boolean).length > 0
+                      ? ` (${[catalogueAlerts[0].city, catalogueAlerts[0].country_code].filter(Boolean).join(", ")})`
+                      : ""}
+                  </>
+                ) : (
+                  `${catalogueAlerts.length} consultations du catalogue Pass VIP détectées !`
+                )}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {catalogueAlerts[0].device_id && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const devId = catalogueAlerts[0].device_id;
+                    if (devId) setSelectedDeviceId(devId);
+                    setCatalogueAlerts([]);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black transition hover:bg-white/90"
+                >
+                  Voir le profil
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setCatalogueAlerts([])}
+                className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.06] px-3 py-2 text-xs font-medium text-white/80 transition hover:bg-white/[0.12] hover:text-white"
+              >
+                Fermer
+              </button>
+            </div>
           </div>
         )}
 
