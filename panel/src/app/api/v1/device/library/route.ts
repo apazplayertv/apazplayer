@@ -239,6 +239,33 @@ function mergeArrayByKey(
   return [...active, ...tombstones];
 }
 
+function filterDeletedPositions(
+  watchHistory: Array<Record<string, unknown>>,
+  resumePositions: Record<string, { position: number; duration?: number; updated_at: number }>
+) {
+  const deletedPrefixes = new Set<string>();
+  for (const item of watchHistory) {
+    if (!item || !item.deleted) continue;
+    const s = String(item.source || "");
+    const k = String(item.kind || "");
+    const id = String(item.id || "");
+    if (s && k && id) deletedPrefixes.add(`apaz-position:${s}:${k}:${id}:`);
+  }
+  if (deletedPrefixes.size === 0) return resumePositions;
+  const out: Record<string, { position: number; duration?: number; updated_at: number }> = {};
+  for (const [key, val] of Object.entries(resumePositions)) {
+    let blocked = false;
+    for (const p of deletedPrefixes) {
+      if (key.startsWith(p)) {
+        blocked = true;
+        break;
+      }
+    }
+    if (!blocked) out[key] = val;
+  }
+  return out;
+}
+
 /**
  * GET /api/v1/device/library
  * Returns merged cloud library state (Continue Watching, Favorites, Recents)
@@ -289,7 +316,7 @@ export async function GET(request: Request) {
       my_list: slice.my_list,
       live_favorites: slice.live_favorites,
       watch_history: slice.watch_history,
-      resume_positions: slice.resume_positions,
+      resume_positions: filterDeletedPositions(slice.watch_history, slice.resume_positions),
       series_progress: slice.series_progress,
       updated_at: slice.updated_at,
     });
@@ -309,13 +336,14 @@ export async function GET(request: Request) {
     });
   }
 
+  const principalHistory = Array.isArray(row.watch_history) ? row.watch_history : [];
   return jsonCors({
     synced: true,
     version: row.version || 1,
     my_list: Array.isArray(row.my_list) ? row.my_list : [],
     live_favorites: Array.isArray(row.live_favorites) ? row.live_favorites : [],
-    watch_history: Array.isArray(row.watch_history) ? row.watch_history : [],
-    resume_positions: row.resume_positions || {},
+    watch_history: principalHistory,
+    resume_positions: filterDeletedPositions(principalHistory, row.resume_positions || {}),
     series_progress: row.series_progress || {},
     updated_at: row.updated_at,
     ...(includeProfiles ? { profile: "principal", profiles: parsedProfiles?.profiles || [] } : {}),
