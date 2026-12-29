@@ -1481,23 +1481,55 @@ export async function fulfillCompletedPayment(params: {
           },
         });
 
-        await sendAdminTelegramAlert({
-          title: `✅ COMMANDE PASS VIP VALIDÉE (${amountStr})`,
-          lines: [
-            `Commande : ${orderCode}`,
-            `Offre : ${packLabel || "Pass VIP"}`,
-            `Montant : ${amountStr} (${payment.provider.toUpperCase()})`,
-            `Client : ${contactName || "Non renseigné"}`,
-            contactPhone ? `Téléphone : ${contactPhone}` : null,
-            contactEmail ? `E-mail : ${contactEmail}` : null,
-            `MAC : ${device.mac_address}`,
-            locLabel ? `Localisation : ${locLabel}` : null,
-          ],
-          ctaLabel: "Ouvrir le panel Admin",
-          ctaUrl: "https://panel.apazplayer.com/admin",
-        }).catch((err) => {
-          console.error("[fulfillment] boutique order paid telegram alert failed:", err);
-        });
+        const adminMailCfg = getMailConfig();
+        await Promise.all([
+          sendAdminTelegramAlert({
+            title: `✅ COMMANDE PASS VIP VALIDÉE (${amountStr})`,
+            lines: [
+              `Commande : ${orderCode}`,
+              `Offre : ${packLabel || "Pass VIP"}`,
+              `Montant : ${amountStr} (${payment.provider.toUpperCase()})`,
+              `Client : ${contactName || "Non renseigné"}`,
+              contactPhone ? `Téléphone : ${contactPhone}` : null,
+              contactEmail ? `E-mail : ${contactEmail}` : null,
+              `MAC : ${device.mac_address}`,
+              locLabel ? `Localisation : ${locLabel}` : null,
+            ],
+            ctaLabel: "Ouvrir le panel Admin",
+            ctaUrl: "https://panel.apazplayer.com/admin",
+          }).catch((err) => {
+            console.error("[fulfillment] boutique order paid telegram alert failed:", err);
+          }),
+          adminMailCfg
+            ? sendSupportEmail({
+                to: adminMailCfg.user,
+                replyTo: contactEmail || undefined,
+                subject: `✅ Nouveau paiement ${amountStr} — ${packLabel || "Pass VIP"} (${orderCode})`,
+                badge: `PAIEMENT ${payment.provider.toUpperCase()}`,
+                headline: `Vente confirmée : ${amountStr}`,
+                includeSignature: true,
+                ctaLabel: "Ouvrir le panel Admin",
+                ctaUrl: "https://panel.apazplayer.com/admin",
+                text: [
+                  "Bonne nouvelle ! Un nouveau paiement Pass VIP vient d'être validé sur ApazPlayer :",
+                  "",
+                  `Commande : ${orderCode}`,
+                  `Offre : ${packLabel || "Pass VIP"}`,
+                  `Montant : ${amountStr} (${payment.provider.toUpperCase()})`,
+                  ...(preferredBouquetLabel
+                    ? [`Bouquet demandé : ${preferredBouquetLabel}${detectedCountry ? ` (IP: ${detectedCountry})` : ""}`]
+                    : []),
+                  `Client : ${contactName || "Non renseigné"}`,
+                  ...(contactPhone ? [`Téléphone : ${contactPhone}`] : []),
+                  `E-mail : ${contactEmail || "Non renseigné"}`,
+                  `MAC : ${device.mac_address}`,
+                  ...(locLabel ? [`Localisation : ${locLabel}`] : []),
+                ].join("\n"),
+              }).catch((err) => {
+                console.error("[fulfillment] boutique order paid admin email failed:", err);
+              })
+            : Promise.resolve(),
+        ]);
       } catch (err) {
         console.error("[fulfillment] boutique live alert creation failed:", err);
       }
@@ -1631,6 +1663,7 @@ export async function fulfillCompletedPayment(params: {
           : payment.kind === "b2c_1y"
             ? "Licence 1 An"
             : payment.kind;
+      const adminMailCfg = getMailConfig();
       emailTasks.push(
         sendAdminTelegramAlert({
           title: `✅ ${licLabel.toUpperCase()} PAYÉE (${amountStr})`,
@@ -1647,6 +1680,32 @@ export async function fulfillCompletedPayment(params: {
           console.error("[fulfillment] license sale telegram alert failed:", err);
         })
       );
+      if (adminMailCfg) {
+        emailTasks.push(
+          sendSupportEmail({
+            to: adminMailCfg.user,
+            replyTo: contactEmail || undefined,
+            subject: `✅ Nouveau paiement ${amountStr} — ${licLabel}`,
+            badge: `PAIEMENT ${payment.provider.toUpperCase()}`,
+            headline: `Vente confirmée : ${amountStr}`,
+            includeSignature: true,
+            ctaLabel: "Ouvrir le panel Admin",
+            ctaUrl: "https://panel.apazplayer.com/admin",
+            text: [
+              "Bonne nouvelle ! Un nouveau paiement vient d'être validé sur ApazPlayer :",
+              "",
+              `Offre : ${licLabel} (${payment.provider.toUpperCase()})`,
+              `Montant : ${amountStr}`,
+              `MAC : ${device.mac_address}`,
+              ...(device.platform ? [`Plateforme : ${device.platform.toUpperCase()}${device.app_version ? ` v${device.app_version}` : ""}`] : []),
+              `E-mail : ${contactEmail || "Non renseigné"}`,
+              ...(locLabel ? [`Localisation : ${locLabel}`] : []),
+            ].join("\n"),
+          }).catch((err) => {
+            console.error("[fulfillment] license sale admin email failed:", err);
+          })
+        );
+      }
     }
 
     await Promise.all(emailTasks);
