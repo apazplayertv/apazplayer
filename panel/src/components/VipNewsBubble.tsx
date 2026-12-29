@@ -7,6 +7,7 @@ import {
   formatRelativeNewsDate,
   getVipNewsTagLabel,
   getVipNewsUiCopy,
+  isVipNewsCatalogOnly,
   resolveVipNewsLinkLabel,
   resolveVipNewsText,
   type VipNewsCategory,
@@ -22,14 +23,16 @@ const TAG_BADGE_STYLE: Record<VipNewsCategory, string> = {
   tv: "bg-indigo-400/15 text-indigo-200 border-indigo-300/30",
   sync: "bg-fuchsia-400/15 text-fuchsia-200 border-fuchsia-300/30",
   feature: "bg-cyan-400/15 text-cyan-100 border-cyan-300/30",
+  offer: "bg-gradient-to-r from-fuchsia-400/20 to-amber-300/20 text-amber-100 border-amber-300/35",
   info: "bg-white/10 text-slate-100 border-white/20",
 };
 
 interface VipNewsBubbleProps {
   lang: PanelLang;
+  hideBoutiqueSection?: boolean;
 }
 
-export function VipNewsBubble({ lang }: VipNewsBubbleProps) {
+export function VipNewsBubble({ lang, hideBoutiqueSection = false }: VipNewsBubbleProps) {
   const ui = getVipNewsUiCopy(lang);
   const [items, setItems] = useState<VipNewsItem[]>([]);
   const [dismissedId, setDismissedId] = useState<string | null>(null);
@@ -60,11 +63,15 @@ export function VipNewsBubble({ lang }: VipNewsBubbleProps) {
     };
   }, []);
 
-  if (items.length === 0) return null;
-  const latest = items[0];
+  const visibleItems = hideBoutiqueSection
+    ? items.filter((it) => !isVipNewsCatalogOnly(it))
+    : items;
+
+  if (visibleItems.length === 0) return null;
+  const latest = visibleItems[0];
   if (!latest || dismissedId === latest.id) return null;
 
-  const extraItems = items.slice(1);
+  const extraItems = visibleItems.slice(1);
   const headline = resolveVipNewsText(latest, lang);
   const linkLabel = resolveVipNewsLinkLabel(latest, lang);
   const isExternal = Boolean(latest.link_url && /^https?:\/\//i.test(latest.link_url));

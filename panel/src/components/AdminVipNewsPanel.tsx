@@ -2,22 +2,28 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Calendar,
   Check,
+  ChevronDown,
+  ExternalLink,
   Eye,
   EyeOff,
+  Globe,
   Loader2,
   Pencil,
   Plus,
+  ShieldCheck,
   Sparkles,
   Trash2,
   X,
-  ChevronDown,
-  ExternalLink,
 } from "lucide-react";
 import {
   formatRelativeNewsDate,
+  formatShortNewsDate,
   getVipNewsTagLabel,
+  isVipNewsCatalogOnly,
   VIP_NEWS_CATEGORIES,
+  type VipNewsAudience,
   type VipNewsCategory,
   type VipNewsItem,
 } from "@/lib/vip-news";
@@ -25,26 +31,45 @@ import {
 const QUICK_TEMPLATES: Array<{
   label: string;
   tag: VipNewsCategory;
+  audience: VipNewsAudience;
   text_fr: string;
   text_en: string;
+  link_url?: string;
+  link_label_fr?: string;
+  link_label_en?: string;
+  expires_at?: string;
 }> = [
   {
     label: "MàJ PS5",
     tag: "ps5",
+    audience: "all",
     text_fr: "Nouvelle mise à jour de l'application PS5 disponible.",
     text_en: "New PS5 app update is now available.",
   },
   {
     label: "MàJ Android",
     tag: "android",
+    audience: "all",
     text_fr: "Nouvelle mise à jour Android & Android TV disponible.",
     text_en: "New Android & Android TV update is now available.",
   },
   {
     label: "Synchro",
     tag: "sync",
+    audience: "all",
     text_fr: "Synchronisation de vos playlists entre tous vos appareils ajoutée.",
     text_en: "Playlist sync across all your devices is now available.",
+  },
+  {
+    label: "Offre VIP 12m",
+    tag: "offer",
+    audience: "catalog",
+    text_fr: "Offre spéciale Pass VIP 12 mois valable jusqu'au 31 décembre !",
+    text_en: "Special 12-month VIP Pass offer valid until December 31!",
+    link_url: "#member-boutique-section",
+    link_label_fr: "Voir l'offre",
+    link_label_en: "See offer",
+    expires_at: "2026-12-31",
   },
 ];
 
@@ -55,11 +80,18 @@ const TAG_STYLE: Record<VipNewsCategory, string> = {
   tv: "bg-indigo-500/15 text-indigo-300 border-indigo-400/30",
   sync: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-400/30",
   feature: "bg-cyan-500/15 text-cyan-200 border-cyan-300/30",
+  offer: "bg-gradient-to-r from-fuchsia-500/20 to-amber-400/20 text-amber-200 border-amber-300/35",
   info: "bg-slate-500/20 text-slate-200 border-slate-400/30",
 };
 
 function makeNewsId(): string {
   return `news_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function isoToDateInput(iso?: string): string {
+  if (!iso) return "";
+  const match = iso.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : "";
 }
 
 export function AdminVipNewsPanel() {
@@ -72,18 +104,20 @@ export function AdminVipNewsPanel() {
   // Composer state
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tag, setTag] = useState<VipNewsCategory>("ps5");
+  const [audience, setAudience] = useState<VipNewsAudience>("all");
   const [textFr, setTextFr] = useState("");
   const [textEn, setTextEn] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
   const [linkLabelFr, setLinkLabelFr] = useState("");
   const [linkLabelEn, setLinkLabelEn] = useState("");
+  const [expiresDate, setExpiresDate] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const flash = useCallback((type: "ok" | "err", text: string) => {
     setFeedback({ type, text });
     window.setTimeout(() => {
       setFeedback((prev) => (prev?.text === text ? null : prev));
-    }, 3000);
+    }, 3500);
   }, []);
 
   const load = useCallback(async () => {
@@ -137,12 +171,21 @@ export function AdminVipNewsPanel() {
   const resetForm = () => {
     setEditingId(null);
     setTag("ps5");
+    setAudience("all");
     setTextFr("");
     setTextEn("");
     setLinkUrl("");
     setLinkLabelFr("");
     setLinkLabelEn("");
+    setExpiresDate("");
     setShowAdvanced(false);
+  };
+
+  const handleSelectTag = (nextTag: VipNewsCategory) => {
+    setTag(nextTag);
+    if (nextTag === "offer") {
+      setAudience("catalog");
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -154,6 +197,7 @@ export function AdminVipNewsPanel() {
     const cleanedUrl = linkUrl.trim() || undefined;
     const cleanedLabelFr = cleanedUrl ? linkLabelFr.trim() || undefined : undefined;
     const cleanedLabelEn = cleanedUrl ? linkLabelEn.trim() || undefined : undefined;
+    const cleanedExpires = expiresDate.trim() || undefined;
 
     let nextItems: VipNewsItem[];
     if (editingId) {
@@ -162,11 +206,13 @@ export function AdminVipNewsPanel() {
           ? {
               ...it,
               tag,
+              audience,
               text_fr: cleanedFr,
               text_en: cleanedEn,
               link_url: cleanedUrl,
               link_label_fr: cleanedLabelFr,
               link_label_en: cleanedLabelEn,
+              expires_at: cleanedExpires,
             }
           : it
       );
@@ -174,11 +220,13 @@ export function AdminVipNewsPanel() {
       const created: VipNewsItem = {
         id: makeNewsId(),
         tag,
+        audience,
         text_fr: cleanedFr,
         text_en: cleanedEn,
         link_url: cleanedUrl,
         link_label_fr: cleanedLabelFr,
         link_label_en: cleanedLabelEn,
+        expires_at: cleanedExpires,
         active: true,
         created_at: new Date().toISOString(),
       };
@@ -196,12 +244,14 @@ export function AdminVipNewsPanel() {
   const handleEdit = (item: VipNewsItem) => {
     setEditingId(item.id);
     setTag(item.tag);
+    setAudience(isVipNewsCatalogOnly(item) ? "catalog" : "all");
     setTextFr(item.text_fr);
     setTextEn(item.text_en || "");
     setLinkUrl(item.link_url || "");
     setLinkLabelFr(item.link_label_fr || "");
     setLinkLabelEn(item.link_label_en || "");
-    if (item.text_en || item.link_url) setShowAdvanced(true);
+    setExpiresDate(isoToDateInput(item.expires_at));
+    if (item.text_en || item.link_url || item.expires_at) setShowAdvanced(true);
   };
 
   const handleToggleItem = (id: string) => {
@@ -225,8 +275,14 @@ export function AdminVipNewsPanel() {
   };
 
   const activeItems = items.filter((it) => it.active);
-  const previewText = textFr.trim() || activeItems[0]?.text_fr || "Nouvelle mise à jour ApazPlayer disponible.";
+  const previewText =
+    textFr.trim() || activeItems[0]?.text_fr || "Nouvelle mise à jour ApazPlayer disponible.";
   const previewTag = textFr.trim() ? tag : activeItems[0]?.tag || "feature";
+  const previewCatalogOnly = textFr.trim()
+    ? audience === "catalog"
+    : activeItems[0]
+      ? isVipNewsCatalogOnly(activeItems[0])
+      : false;
 
   return (
     <section className="rounded-2xl border border-cyan-400/20 bg-slate-950/60 p-4 sm:p-5 backdrop-blur-md">
@@ -251,7 +307,7 @@ export function AdminVipNewsPanel() {
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ${
                 feedback.type === "ok"
                   ? "bg-emerald-500/15 text-emerald-300 border border-emerald-400/25"
-                  : "bg-rose-500/15 text-rose-300 border border-rose-400/25"
+                  : "bg-rose-500/15 text-rose-300 border-rose-400/25"
               }`}
             >
               {feedback.type === "ok" && <Check className="h-3 w-3" />}
@@ -276,8 +332,14 @@ export function AdminVipNewsPanel() {
 
       {/* Live Preview */}
       <div className="mb-4">
-        <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1.5">
-          Aperçu membre
+        <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-500 mb-1.5">
+          <span>Aperçu membre</span>
+          {previewCatalogOnly && (
+            <span className="inline-flex items-center gap-1 text-amber-300/90 normal-case">
+              <ShieldCheck className="h-3 w-3" />
+              Visible uniquement si catalogue autorisé
+            </span>
+          )}
         </div>
         <div className="relative overflow-hidden rounded-full border border-cyan-300/25 bg-gradient-to-r from-cyan-500/[0.10] via-sky-500/[0.06] to-fuchsia-500/[0.10] px-3.5 py-2 flex items-center gap-2.5 text-xs text-slate-100">
           <div className="pointer-events-none absolute -left-6 top-0 h-full w-24 rounded-full bg-cyan-400/20 blur-xl" />
@@ -310,10 +372,20 @@ export function AdminVipNewsPanel() {
                 type="button"
                 onClick={() => {
                   setTag(tpl.tag);
+                  setAudience(tpl.audience);
                   setTextFr(tpl.text_fr);
                   setTextEn(tpl.text_en);
+                  setLinkUrl(tpl.link_url || "");
+                  setLinkLabelFr(tpl.link_label_fr || "");
+                  setLinkLabelEn(tpl.link_label_en || "");
+                  setExpiresDate(tpl.expires_at || "");
+                  if (tpl.link_url || tpl.expires_at) setShowAdvanced(true);
                 }}
-                className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[11px] text-slate-300 hover:border-cyan-400/40 hover:text-cyan-200 transition"
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] transition ${
+                  tpl.tag === "offer"
+                    ? "border-amber-300/30 bg-amber-500/10 text-amber-200 hover:border-amber-300/50"
+                    : "border-white/10 bg-white/[0.04] text-slate-300 hover:border-cyan-400/40 hover:text-cyan-200"
+                }`}
               >
                 + {tpl.label}
               </button>
@@ -329,7 +401,7 @@ export function AdminVipNewsPanel() {
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => setTag(cat.id)}
+                onClick={() => handleSelectTag(cat.id)}
                 className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                   active
                     ? TAG_STYLE[cat.id]
@@ -342,6 +414,40 @@ export function AdminVipNewsPanel() {
           })}
         </div>
 
+        {/* Audience visibility selector */}
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <span className="text-slate-500">Audience :</span>
+          <button
+            type="button"
+            onClick={() => setAudience("all")}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium transition ${
+              audience === "all"
+                ? "border-cyan-400/40 bg-cyan-500/15 text-cyan-200"
+                : "border-white/10 bg-white/[0.03] text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <Globe className="h-3 w-3" />
+            Tout le monde
+          </button>
+          <button
+            type="button"
+            onClick={() => setAudience("catalog")}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium transition ${
+              audience === "catalog"
+                ? "border-amber-300/40 bg-amber-500/15 text-amber-200"
+                : "border-white/10 bg-white/[0.03] text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <ShieldCheck className="h-3 w-3" />
+            Catalogue autorisé uniquement
+          </button>
+          {audience === "catalog" && (
+            <span className="text-[10px] text-amber-200/75">
+              Respecte automatiquement les blocages pays, VPN/IP et le bouton global catalogue.
+            </span>
+          )}
+        </div>
+
         {/* Main input + Publish button */}
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="relative flex-1">
@@ -349,7 +455,11 @@ export function AdminVipNewsPanel() {
               type="text"
               value={textFr}
               onChange={(e) => setTextFr(e.target.value.slice(0, 160))}
-              placeholder="Ex. Nouvelle mise à jour PS5 v1.0.64 disponible !"
+              placeholder={
+                tag === "offer"
+                  ? "Ex. Offre spéciale Pass VIP 12 mois jusqu'au 31 décembre !"
+                  : "Ex. Nouvelle mise à jour PS5 v1.0.64 disponible !"
+              }
               className="w-full rounded-xl border border-white/10 bg-slate-900/80 px-3.5 py-2 pr-14 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-cyan-400/50 focus:outline-none"
             />
             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-500">
@@ -384,7 +494,7 @@ export function AdminVipNewsPanel() {
           </div>
         </div>
 
-        {/* Optional EN + Link */}
+        {/* Optional EN + Link + Expiry */}
         <div>
           <button
             type="button"
@@ -394,32 +504,43 @@ export function AdminVipNewsPanel() {
             <ChevronDown
               className={`h-3.5 w-3.5 transition-transform ${showAdvanced ? "rotate-180" : ""}`}
             />
-            Traduction EN / Lien cliquable (optionnel)
+            Traduction EN / Lien / Date de fin (optionnel)
           </button>
 
           {showAdvanced && (
             <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl border border-white/10 bg-slate-900/40 p-3">
-              <div className="sm:col-span-2">
+              <div>
                 <label className="block text-[10px] uppercase tracking-wide text-slate-500 mb-1">
-                  Texte anglais (fallback autres langues)
+                  Texte anglais (sinon traduit auto)
                 </label>
                 <input
                   type="text"
                   value={textEn}
                   onChange={(e) => setTextEn(e.target.value.slice(0, 160))}
-                  placeholder="Ex. New PS5 update v1.0.64 is now available!"
+                  placeholder="Ex. Special 12-month VIP Pass offer..."
                   className="w-full rounded-lg border border-white/10 bg-slate-950/70 px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-cyan-400/50 focus:outline-none"
                 />
               </div>
               <div>
                 <label className="block text-[10px] uppercase tracking-wide text-slate-500 mb-1">
-                  Lien (https://..., /vip ou #section)
+                  Fin d&apos;affichage (masqué auto après cette date)
+                </label>
+                <input
+                  type="date"
+                  value={expiresDate}
+                  onChange={(e) => setExpiresDate(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-slate-950/70 px-3 py-1.5 text-xs text-white focus:border-cyan-400/50 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] uppercase tracking-wide text-slate-500 mb-1">
+                  Lien (https://..., /vip ou #member-boutique-section)
                 </label>
                 <input
                   type="text"
                   value={linkUrl}
                   onChange={(e) => setLinkUrl(e.target.value.slice(0, 300))}
-                  placeholder="https://apazplayer.com"
+                  placeholder="#member-boutique-section"
                   className="w-full rounded-lg border border-white/10 bg-slate-950/70 px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-cyan-400/50 focus:outline-none"
                 />
               </div>
@@ -432,7 +553,7 @@ export function AdminVipNewsPanel() {
                     type="text"
                     value={linkLabelFr}
                     onChange={(e) => setLinkLabelFr(e.target.value.slice(0, 40))}
-                    placeholder="Voir"
+                    placeholder="Voir l'offre"
                     className="w-full rounded-lg border border-white/10 bg-slate-950/70 px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-cyan-400/50 focus:outline-none"
                   />
                 </div>
@@ -444,7 +565,7 @@ export function AdminVipNewsPanel() {
                     type="text"
                     value={linkLabelEn}
                     onChange={(e) => setLinkLabelEn(e.target.value.slice(0, 40))}
-                    placeholder="View"
+                    placeholder="See offer"
                     className="w-full rounded-lg border border-white/10 bg-slate-950/70 px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-cyan-400/50 focus:outline-none"
                   />
                 </div>
@@ -467,67 +588,96 @@ export function AdminVipNewsPanel() {
           </p>
         ) : (
           <ul className="space-y-2">
-            {items.map((item) => (
-              <li
-                key={item.id}
-                className={`flex flex-wrap sm:flex-nowrap items-center gap-2 rounded-xl border px-3 py-2 text-xs transition ${
-                  item.active
-                    ? "border-white/10 bg-white/[0.03] text-slate-200"
-                    : "border-white/5 bg-white/[0.01] text-slate-500 opacity-70"
-                }`}
-              >
-                <span
-                  className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${TAG_STYLE[item.tag]}`}
+            {items.map((item) => {
+              const catalogOnly = isVipNewsCatalogOnly(item);
+              const isExpired = Boolean(
+                item.expires_at && !Number.isNaN(Date.parse(item.expires_at)) && Date.parse(item.expires_at) <= Date.now()
+              );
+              return (
+                <li
+                  key={item.id}
+                  className={`flex flex-wrap sm:flex-nowrap items-center gap-2 rounded-xl border px-3 py-2 text-xs transition ${
+                    item.active && !isExpired
+                      ? "border-white/10 bg-white/[0.03] text-slate-200"
+                      : "border-white/5 bg-white/[0.01] text-slate-500 opacity-70"
+                  }`}
                 >
-                  {getVipNewsTagLabel(item.tag, true)}
-                </span>
-                <span className="flex-1 min-w-[160px] truncate">{item.text_fr}</span>
-                {item.translations && Object.keys(item.translations).length >= 5 && (
-                  <span className="shrink-0 rounded-full border border-cyan-400/20 bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-medium text-cyan-200/90">
-                    {Object.keys(item.translations).length} langues
+                  <span
+                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${TAG_STYLE[item.tag]}`}
+                  >
+                    {getVipNewsTagLabel(item.tag, true)}
                   </span>
-                )}
-                {item.link_url && (
-                  <ExternalLink className="h-3 w-3 shrink-0 text-cyan-300/70" />
-                )}
-                <span className="shrink-0 text-[10px] text-slate-500">
-                  {formatRelativeNewsDate(item.created_at, true)}
-                </span>
-                <div className="flex items-center gap-1 shrink-0 ml-auto">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    title={item.active ? "Masquer" : "Afficher"}
-                    onClick={() => handleToggleItem(item.id)}
-                    className="rounded-lg p-1.5 hover:bg-white/10 text-slate-400 hover:text-cyan-200 transition"
-                  >
-                    {item.active ? (
-                      <Eye className="h-3.5 w-3.5" />
-                    ) : (
-                      <EyeOff className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    title="Modifier"
-                    onClick={() => handleEdit(item)}
-                    className="rounded-lg p-1.5 hover:bg-white/10 text-slate-400 hover:text-white transition"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    title="Supprimer"
-                    onClick={() => handleDeleteItem(item.id)}
-                    className="rounded-lg p-1.5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 transition"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </li>
-            ))}
+                  <span className="flex-1 min-w-[160px] truncate">{item.text_fr}</span>
+                  {catalogOnly && (
+                    <span
+                      title="Visible uniquement pour les comptes ayant accès au catalogue"
+                      className="shrink-0 inline-flex items-center gap-1 rounded-full border border-amber-300/25 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-medium text-amber-200"
+                    >
+                      <ShieldCheck className="h-2.5 w-2.5" />
+                      Catalogue
+                    </span>
+                  )}
+                  {item.expires_at && (
+                    <span
+                      className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-medium ${
+                        isExpired
+                          ? "border-rose-400/25 bg-rose-500/10 text-rose-300"
+                          : "border-white/10 bg-white/5 text-slate-300"
+                      }`}
+                    >
+                      <Calendar className="h-2.5 w-2.5" />
+                      {isExpired
+                        ? "Expirée"
+                        : `jusqu'au ${formatShortNewsDate(item.expires_at, "fr")}`}
+                    </span>
+                  )}
+                  {item.translations && Object.keys(item.translations).length >= 5 && (
+                    <span className="shrink-0 rounded-full border border-cyan-400/20 bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-medium text-cyan-200/90">
+                      {Object.keys(item.translations).length} langues
+                    </span>
+                  )}
+                  {item.link_url && (
+                    <ExternalLink className="h-3 w-3 shrink-0 text-cyan-300/70" />
+                  )}
+                  <span className="shrink-0 text-[10px] text-slate-500">
+                    {formatRelativeNewsDate(item.created_at, true)}
+                  </span>
+                  <div className="flex items-center gap-1 shrink-0 ml-auto">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      title={item.active ? "Masquer" : "Afficher"}
+                      onClick={() => handleToggleItem(item.id)}
+                      className="rounded-lg p-1.5 hover:bg-white/10 text-slate-400 hover:text-cyan-200 transition"
+                    >
+                      {item.active ? (
+                        <Eye className="h-3.5 w-3.5" />
+                      ) : (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      title="Modifier"
+                      onClick={() => handleEdit(item)}
+                      className="rounded-lg p-1.5 hover:bg-white/10 text-slate-400 hover:text-white transition"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      title="Supprimer"
+                      onClick={() => handleDeleteItem(item.id)}
+                      className="rounded-lg p-1.5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 transition"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

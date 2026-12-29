@@ -21,7 +21,8 @@ const TranslationsSchema = z.record(z.string(), z.string().max(260)).optional();
 
 const NewsItemSchema = z.object({
   id: z.string().min(1).max(64),
-  tag: z.enum(["ps5", "android", "windows", "tv", "sync", "feature", "info"]),
+  tag: z.enum(["ps5", "android", "windows", "tv", "sync", "feature", "offer", "info"]),
+  audience: z.enum(["all", "catalog"]).optional(),
   text_fr: z.string().trim().min(1).max(160),
   text_en: z.string().trim().max(160).optional(),
   translations: TranslationsSchema,
@@ -29,6 +30,7 @@ const NewsItemSchema = z.object({
   link_label_fr: z.string().trim().max(40).optional(),
   link_label_en: z.string().trim().max(40).optional(),
   link_label_translations: z.record(z.string(), z.string().max(60)).optional(),
+  expires_at: z.string().trim().max(64).optional(),
   active: z.boolean(),
   created_at: z.string().min(1).max(64),
 });

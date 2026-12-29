@@ -5740,7 +5740,7 @@ export function MemberHomeTab({
       {!onlyBoutiqueSection && (
         <>
       {/* Subtle cyan-magenta news pill managed from Admin -> VIP */}
-      <VipNewsBubble lang={lang} />
+      <VipNewsBubble lang={lang} hideBoutiqueSection={hideBoutiqueSection} />
 
       {/* Free +1-month activation hero card (72h trial -> +30d free in 1 click, all platforms) */}
       {me && dev && (dev.free_year_claimable || freeYearClaimedThisSession) && (

@@ -28,13 +28,17 @@ export type VipNewsCategory =
   | "tv"
   | "sync"
   | "feature"
+  | "offer"
   | "info";
+
+export type VipNewsAudience = "all" | "catalog";
 
 export type VipNewsTranslations = Partial<Record<PanelLang, string>>;
 
 export interface VipNewsItem {
   id: string;
   tag: VipNewsCategory;
+  audience?: VipNewsAudience;
   text_fr: string;
   text_en?: string;
   translations?: VipNewsTranslations;
@@ -42,6 +46,7 @@ export interface VipNewsItem {
   link_label_fr?: string;
   link_label_en?: string;
   link_label_translations?: VipNewsTranslations;
+  expires_at?: string;
   active: boolean;
   created_at: string;
 }
@@ -64,23 +69,24 @@ export const VIP_NEWS_CATEGORIES: Array<{
   { id: "tv", label_fr: "TV", label_en: "TV" },
   { id: "sync", label_fr: "Synchro", label_en: "Sync" },
   { id: "feature", label_fr: "Nouveauté", label_en: "New" },
+  { id: "offer", label_fr: "Offre", label_en: "Offer" },
   { id: "info", label_fr: "Info", label_en: "Info" },
 ];
 
-const TAG_LABELS_I18N: Record<PanelLang, Record<"sync" | "feature" | "info", string>> = {
-  fr: { sync: "Synchro", feature: "Nouveauté", info: "Info" },
-  en: { sync: "Sync", feature: "New", info: "Info" },
-  es: { sync: "Sincro", feature: "Novedad", info: "Info" },
-  pt: { sync: "Sincro", feature: "Novidade", info: "Info" },
-  ar: { sync: "مزامنة", feature: "جديد", info: "معلومات" },
-  ja: { sync: "同期", feature: "新機能", info: "お知らせ" },
-  zh: { sync: "同步", feature: "新功能", info: "通知" },
-  ru: { sync: "Синхр.", feature: "Новое", info: "Инфо" },
-  de: { sync: "Sync", feature: "Neu", info: "Info" },
-  it: { sync: "Sync", feature: "Novità", info: "Info" },
-  nl: { sync: "Sync", feature: "Nieuw", info: "Info" },
-  pl: { sync: "Sync", feature: "Nowość", info: "Info" },
-  tr: { sync: "Eşitleme", feature: "Yeni", info: "Bilgi" },
+const TAG_LABELS_I18N: Record<PanelLang, Record<"sync" | "feature" | "offer" | "info", string>> = {
+  fr: { sync: "Synchro", feature: "Nouveauté", offer: "Offre", info: "Info" },
+  en: { sync: "Sync", feature: "New", offer: "Offer", info: "Info" },
+  es: { sync: "Sincro", feature: "Novedad", offer: "Oferta", info: "Info" },
+  pt: { sync: "Sincro", feature: "Novidade", offer: "Oferta", info: "Info" },
+  ar: { sync: "مزامنة", feature: "جديد", offer: "عرض", info: "معلومات" },
+  ja: { sync: "同期", feature: "新機能", offer: "特典", info: "お知らせ" },
+  zh: { sync: "同步", feature: "新功能", offer: "优惠", info: "通知" },
+  ru: { sync: "Синхр.", feature: "Новое", offer: "Акция", info: "Инфо" },
+  de: { sync: "Sync", feature: "Neu", offer: "Angebot", info: "Info" },
+  it: { sync: "Sync", feature: "Novità", offer: "Offerta", info: "Info" },
+  nl: { sync: "Sync", feature: "Nieuw", offer: "Aanbieding", info: "Info" },
+  pl: { sync: "Sync", feature: "Nowość", offer: "Oferta", info: "Info" },
+  tr: { sync: "Eşitleme", feature: "Yeni", offer: "Fırsat", info: "Bilgi" },
 };
 
 const RELATIVE_DATE_I18N: Record<
@@ -128,6 +134,15 @@ export function normalizeVipNewsTag(value: unknown): VipNewsCategory {
   return "feature";
 }
 
+export function normalizeVipNewsAudience(
+  value: unknown,
+  tag: VipNewsCategory
+): VipNewsAudience {
+  if (value === "catalog" || value === "all") return value;
+  // Offer items default strictly to catalog-authorized users for safety
+  return tag === "offer" ? "catalog" : "all";
+}
+
 export function sanitizeVipNewsUrl(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const trimmed = value.trim();
@@ -145,6 +160,20 @@ export function sanitizeVipNewsUrl(value: unknown): string | undefined {
     return undefined;
   }
   return undefined;
+}
+
+export function sanitizeVipNewsExpiresAt(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  // Accept YYYY-MM-DD (interpreted as end of day UTC so the offer stays visible all day)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const iso = `${trimmed}T23:59:59.999Z`;
+    return Number.isNaN(Date.parse(iso)) ? undefined : iso;
+  }
+  const ts = Date.parse(trimmed);
+  if (Number.isNaN(ts)) return undefined;
+  return new Date(ts).toISOString();
 }
 
 export function sanitizeVipNewsTranslations(
@@ -174,6 +203,8 @@ export function sanitizeVipNewsItems(raw: unknown): VipNewsItem[] {
       typeof obj.id === "string" && obj.id.trim()
         ? obj.id.trim().slice(0, 64)
         : `news_${Date.now()}_${items.length}`;
+    const tag = normalizeVipNewsTag(obj.tag);
+    const audience = normalizeVipNewsAudience(obj.audience, tag);
     const text_en =
       typeof obj.text_en === "string" && obj.text_en.trim()
         ? obj.text_en.trim().slice(0, 160)
@@ -191,6 +222,7 @@ export function sanitizeVipNewsItems(raw: unknown): VipNewsItem[] {
     const link_label_translations = link_url
       ? sanitizeVipNewsTranslations(obj.link_label_translations, 60)
       : undefined;
+    const expires_at = sanitizeVipNewsExpiresAt(obj.expires_at);
     const created_at =
       typeof obj.created_at === "string" && !Number.isNaN(Date.parse(obj.created_at))
         ? obj.created_at
@@ -198,7 +230,8 @@ export function sanitizeVipNewsItems(raw: unknown): VipNewsItem[] {
 
     items.push({
       id,
-      tag: normalizeVipNewsTag(obj.tag),
+      tag,
+      audience,
       text_fr,
       ...(text_en ? { text_en } : {}),
       ...(translations ? { translations } : {}),
@@ -206,6 +239,7 @@ export function sanitizeVipNewsItems(raw: unknown): VipNewsItem[] {
       ...(link_label_fr ? { link_label_fr } : {}),
       ...(link_label_en ? { link_label_en } : {}),
       ...(link_label_translations ? { link_label_translations } : {}),
+      ...(expires_at ? { expires_at } : {}),
       active: typeof obj.active === "boolean" ? obj.active : true,
       created_at,
     });
@@ -216,9 +250,28 @@ export function sanitizeVipNewsItems(raw: unknown): VipNewsItem[] {
   return items;
 }
 
-export function getActiveVipNewsItems(state: VipNewsState): VipNewsItem[] {
+export function isVipNewsCatalogOnly(item: VipNewsItem): boolean {
+  return item.audience === "catalog" || (item.audience === undefined && item.tag === "offer");
+}
+
+export function getActiveVipNewsItems(
+  state: VipNewsState,
+  options?: { canSeeCatalog?: boolean; now?: Date }
+): VipNewsItem[] {
   if (!state.enabled) return [];
-  return state.items.filter((item) => item.active).slice(0, MAX_PUBLIC_VIP_NEWS_ITEMS);
+  const canSeeCatalog = Boolean(options?.canSeeCatalog);
+  const nowMs = (options?.now ?? new Date()).getTime();
+  return state.items
+    .filter((item) => {
+      if (!item.active) return false;
+      if (item.expires_at) {
+        const expMs = Date.parse(item.expires_at);
+        if (!Number.isNaN(expMs) && expMs <= nowMs) return false;
+      }
+      if (isVipNewsCatalogOnly(item) && !canSeeCatalog) return false;
+      return true;
+    })
+    .slice(0, MAX_PUBLIC_VIP_NEWS_ITEMS);
 }
 
 export function resolveVipNewsText(item: VipNewsItem, lang: PanelLang): string {
@@ -266,9 +319,23 @@ export function formatRelativeNewsDate(iso: string, lang: PanelLang | boolean): 
   }
 }
 
+export function formatShortNewsDate(iso: string, lang: PanelLang = "fr"): string {
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return "";
+  const copy = RELATIVE_DATE_I18N[lang] || RELATIVE_DATE_I18N.en;
+  try {
+    return new Intl.DateTimeFormat(copy.locale, {
+      day: "numeric",
+      month: "short",
+    }).format(new Date(ts));
+  } catch {
+    return "";
+  }
+}
+
 export function getVipNewsTagLabel(tag: VipNewsCategory, lang: PanelLang | boolean): string {
   const code: PanelLang = typeof lang === "boolean" ? (lang ? "fr" : "en") : lang;
-  if (tag === "sync" || tag === "feature" || tag === "info") {
+  if (tag === "sync" || tag === "feature" || tag === "offer" || tag === "info") {
     return (TAG_LABELS_I18N[code] || TAG_LABELS_I18N.en)[tag];
   }
   const found = VIP_NEWS_CATEGORIES.find((c) => c.id === tag);
