@@ -702,7 +702,10 @@ export default function AdminPage() {
     pollMail();
     const ticketTimer = window.setInterval(() => {
       if (!document.hidden) void pollTickets();
-    }, 45_000);
+    }, 15_000);
+    const ticketBgTimer = window.setInterval(() => {
+      if (document.hidden) void pollTickets();
+    }, 25_000);
     const mailTimer = window.setInterval(() => {
       if (!document.hidden) pollMail();
     }, 120_000);
@@ -716,6 +719,7 @@ export default function AdminPage() {
     return () => {
       active = false;
       window.clearInterval(ticketTimer);
+      window.clearInterval(ticketBgTimer);
       window.clearInterval(mailTimer);
       document.removeEventListener("visibilitychange", onVis);
     };
@@ -1057,13 +1061,13 @@ export default function AdminPage() {
   useEffect(() => {
     loadOverview();
     const id = window.setInterval(() => {
-      // Poll every 60s when visible, and skip background spikes (visibilitychange refreshes immediately)
+      // Poll every 20s when visible (matches "Live 20s" badge)
       if (!document.hidden) loadOverview();
-    }, 60_000);
+    }, 20_000);
     const bgId = window.setInterval(() => {
-      // Light background heartbeat every 3 min so VIP orders still alert in the background
+      // Keep polling every 30s in the background so messages/catalogue/VIP orders alert promptly
       if (document.hidden) loadOverview();
-    }, 180_000);
+    }, 30_000);
     const onVis = () => {
       if (!document.hidden) loadOverview();
     };
