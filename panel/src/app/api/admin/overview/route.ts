@@ -184,6 +184,7 @@ export async function GET(request: Request) {
       .from("vip_analytics_events")
       .select("id, device_id, vip_code, country_code, created_at")
       .eq("event_name", "catalogue_open")
+      .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
       .order("created_at", { ascending: false })
       .limit(25),
   ]);

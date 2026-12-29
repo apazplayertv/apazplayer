@@ -1145,11 +1145,15 @@ export default function AdminPage() {
     }
 
     const known = knownCatalogueViewIdsRef.current;
+    const freshThresholdMs = Date.now() - 10 * 60 * 1000;
     const newcomers: NonNullable<AdminOverview["recent_catalogue_views"]> = [];
     for (const v of views) {
       if (!known.has(v.id)) {
         known.add(v.id);
-        newcomers.push(v);
+        const ts = v.created_at ? Date.parse(v.created_at) : NaN;
+        if (Number.isFinite(ts) && ts >= freshThresholdMs) {
+          newcomers.push(v);
+        }
       }
     }
 
