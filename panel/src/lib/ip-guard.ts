@@ -899,6 +899,37 @@ export async function enforceIpGuard(
 }
 
 /**
+ * Detects consumer private relay egress (e.g. Apple iCloud Private Relay),
+ * which routes through Cloudflare/Fastly hosting IPs and gets flagged as
+ * `datacenter` / `hosting` by ipapi.is even for normal iPhone/Safari users.
+ */
+export function isConsumerPrivateRelay(classification: IpClassification): boolean {
+  const raw = classification.raw;
+  if (!raw || typeof raw !== "object") return false;
+
+  const egress = raw.egress_service;
+  if (egress && typeof egress === "object") {
+    const e = egress as Record<string, unknown>;
+    const egressType = typeof e.type === "string" ? e.type.trim().toLowerCase() : "";
+    const provider = typeof e.provider === "string" ? e.provider.trim().toLowerCase() : "";
+    if (egressType === "private_relay" || provider.includes("icloud private relay")) {
+      return true;
+    }
+  }
+
+  const dc = raw.datacenter;
+  if (dc && typeof dc === "object") {
+    const d = dc as Record<string, unknown>;
+    const dcName = typeof d.datacenter === "string" ? d.datacenter.trim().toLowerCase() : "";
+    if (dcName.includes("icloud private relay")) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
  * Checks whether the VIP Pass catalogue should be hidden/blocked for high-risk
  * non-consumer networks (datacenter/hosting, VPN, proxy, Tor, bogon, abuser, crawler, government)
  * without blocking logins or app handshakes.
@@ -939,6 +970,7 @@ export async function isVipCatalogNetworkBlocked(params: {
 
     const companyType = (classification.company_type || "").toLowerCase();
     const asnType = (classification.asn_type || "").toLowerCase();
+    const isPrivateRelay = isConsumerPrivateRelay(classification);
     const isConsumerNetwork =
       classification.is_mobile || companyType === "isp" || asnType === "isp";
     const isHostingNetwork =
@@ -947,10 +979,10 @@ export async function isVipCatalogNetworkBlocked(params: {
     const catalogSettings: IpGuardSettings = {
       ...settings,
       block_bogon: true,
-      block_datacenter: true,
-      // Avoid false positives on residential/mobile ISP IPs flagged only as PROXY
-      // (e.g. CGNAT / Safari & Brave relays); still block datacenter/VPN/Tor/abuser/etc.
-      block_proxy: !isConsumerNetwork || isHostingNetwork,
+      // Allow legitimate Apple iCloud Private Relay egress (flagged as hosting/datacenter by ipapi.is)
+      block_datacenter: !isPrivateRelay,
+      // Avoid false positives on residential/mobile ISP IPs or consumer private relay flagged as PROXY
+      block_proxy: !isPrivateRelay && (!isConsumerNetwork || isHostingNetwork),
       block_tor: true,
       block_vpn: true,
       block_abuser: true,
