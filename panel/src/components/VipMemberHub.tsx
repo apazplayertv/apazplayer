@@ -41,6 +41,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  extractCatalogueCardMarker,
   FREE_TRIAL_CATALOGUE_CTA,
   getFreeTrialTeaserImageSrc,
   isFree14DayActivationMessage,
@@ -8607,6 +8608,8 @@ export function MemberMessagesTab({
                     const isUser = msg.sender === "user";
                     const parsed = parseMessageAttachments(msg.body);
                     const aiParsed = stripAiMarkers(parsed.text);
+                    const catParsed = extractCatalogueCardMarker(aiParsed.text);
+                    const visibleText = catParsed.text;
                     const isConfirming = confirmDeleteMsgId === msg.id;
                     const lastUserIdx = activeThread.messages.reduce(
                       (acc, item, i) =>
@@ -8691,7 +8694,7 @@ export function MemberMessagesTab({
                                 : "rounded-tl-sm border border-white/[0.08] bg-white/[0.06] text-white/95"
                           }`}
                         >
-                          {aiParsed.text}
+                          {visibleText}
                           <MessageAttachmentsView
                             attachments={parsed.attachments}
                             lightBubble={isUser}
@@ -8700,10 +8703,12 @@ export function MemberMessagesTab({
                         {!isUser &&
                           !aiParsed.isAi &&
                           onOpenCatalogue &&
-                          isFree14DayActivationMessage(aiParsed.text) && (() => {
-                            const cta = FREE_TRIAL_CATALOGUE_CTA[lang] || FREE_TRIAL_CATALOGUE_CTA.fr;
-                            const isRtl = lang === "ar";
-                            const teaserSrc = getFreeTrialTeaserImageSrc(lang);
+                          (catParsed.hasCatalogueCard ||
+                            isFree14DayActivationMessage(visibleText)) && (() => {
+                            const cardLang = catParsed.lang || lang;
+                            const cta = FREE_TRIAL_CATALOGUE_CTA[cardLang] || FREE_TRIAL_CATALOGUE_CTA.fr;
+                            const isRtl = cardLang === "ar";
+                            const teaserSrc = getFreeTrialTeaserImageSrc(cardLang);
                             return (
                               <button
                                 type="button"

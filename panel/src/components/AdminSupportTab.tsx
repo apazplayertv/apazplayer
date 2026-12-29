@@ -35,7 +35,9 @@ import {
 } from "lucide-react";
 import { AdminAiCopilotPanel } from "@/components/AdminAiCopilotPanel";
 import {
+  buildCatalogueCardMessage,
   detectFree14DayMessageLang,
+  extractCatalogueCardMarker,
   FREE_TRIAL_CATALOGUE_CTA,
   getFreeTrialTeaserImageSrc,
 } from "@/lib/free-trial-catalogue-card";
@@ -65,6 +67,7 @@ interface TicketPresence {
   app_last_seen_at: string | null;
   device_status: string | null;
   playlists_count: number;
+  country_code?: string | null;
 }
 
 interface TicketContact {
@@ -1650,6 +1653,8 @@ export function AdminSupportTab({
                 messages.map((m, idx) => {
                   const parsed = parseMessageAttachments(m.body);
                   const aiParsed = stripAiMarkers(parsed.text);
+                  const catParsed = extractCatalogueCardMarker(aiParsed.text);
+                  const visibleText = catParsed.text;
                   const isAdmin = m.sender === "admin";
                   const isConfirming = confirmDeleteMsgId === m.id;
                   const lastAdminIdx = messages.reduce(
@@ -1723,7 +1728,7 @@ export function AdminSupportTab({
                             : "rounded-tl-sm border border-white/10 bg-white/[0.06] text-[#e6f1fb]"
                         }`}
                       >
-                        {aiParsed.text}
+                        {visibleText}
                         <MessageAttachmentsView
                           attachments={parsed.attachments}
                           lightBubble={isAdmin && !aiParsed.isAi}
@@ -1732,11 +1737,14 @@ export function AdminSupportTab({
                       {isAdmin &&
                         !aiParsed.isAi &&
                         (() => {
-                          const msgLang = detectFree14DayMessageLang(aiParsed.text);
+                          const msgLang = catParsed.hasCatalogueCard
+                            ? catParsed.lang || "fr"
+                            : detectFree14DayMessageLang(visibleText);
                           if (!msgLang) return null;
                           const cta = FREE_TRIAL_CATALOGUE_CTA[msgLang] || FREE_TRIAL_CATALOGUE_CTA.fr;
                           const isRtl = msgLang === "ar";
                           const teaserSrc = getFreeTrialTeaserImageSrc(msgLang);
+                          const ccBadge = catParsed.countryCode ? ` · ${catParsed.countryCode}` : "";
                           return (
                             <a
                               href="/vip"
@@ -1758,7 +1766,7 @@ export function AdminSupportTab({
                                     isRtl ? "left-2" : "right-2"
                                   }`}
                                 >
-                                  Aperçu client · {msgLang.toUpperCase()}
+                                  Aperçu client · {msgLang.toUpperCase()}{ccBadge}
                                 </span>
                                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#071525]/80 via-transparent to-transparent" />
                               </div>
@@ -1982,6 +1990,42 @@ export function AdminSupportTab({
                 >
                   <Bot className="h-3.5 w-3.5 text-violet-300" />
                   Copilote IA
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const resolvedLang: UpdateMsgLang = VALID_QUICK_LANGS.includes(
+                      autoTranslateLang as UpdateMsgLang
+                    )
+                      ? (autoTranslateLang as UpdateMsgLang)
+                      : VALID_QUICK_LANGS.includes(aiDetectedLang as UpdateMsgLang)
+                        ? (aiDetectedLang as UpdateMsgLang)
+                        : "fr";
+                    const cc = selected?.presence?.country_code || null;
+                    const msg = buildCatalogueCardMessage(resolvedLang, cc);
+                    setReply(msg);
+                    setDraftAlreadyTranslated(
+                      Boolean(autoTranslateLang && resolvedLang === autoTranslateLang)
+                    );
+                    setAiReplyFr(
+                      resolvedLang !== "fr"
+                        ? extractCatalogueCardMarker(buildCatalogueCardMessage("fr", cc)).text
+                        : null
+                    );
+                  }}
+                  title={`Insérer la carte Catalogue adaptée à la langue & localisation du client${
+                    selected?.presence?.country_code ? ` (${selected.presence.country_code})` : ""
+                  }`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/35 bg-sky-400/12 px-3 py-1.5 text-[11px] font-bold text-sky-200 transition hover:border-sky-300/60 hover:bg-sky-400/22 hover:text-white"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-sky-300" />
+                  Catalogue
+                  {selected?.presence?.country_code ? (
+                    <span className="rounded bg-sky-400/20 px-1 py-0.5 text-[9px] font-semibold uppercase text-sky-100">
+                      {selected.presence.country_code}
+                    </span>
+                  ) : null}
                 </button>
 
                 <div ref={updateMenuRef} className="relative">

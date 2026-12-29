@@ -105,6 +105,7 @@ export async function GET(request: Request) {
       last_seen_at: string | null;
       status: string | null;
       local_sources_count: number;
+      country_code: string | null;
       contact: DeviceContact;
     }
   >();
@@ -121,6 +122,10 @@ export async function GET(request: Request) {
           last_seen_at: typeof d.last_seen_at === "string" ? d.last_seen_at : null,
           status: typeof d.status === "string" ? d.status : null,
           local_sources_count: Number(d.local_sources_count || 0),
+          country_code:
+            typeof d.country_code === "string" && /^[A-Z]{2}$/i.test(d.country_code.trim())
+              ? d.country_code.trim().toUpperCase()
+              : null,
           contact: extractDeviceContact(d),
         });
       }
@@ -177,6 +182,7 @@ export async function GET(request: Request) {
               app_last_seen_at: dev?.last_seen_at || null,
               device_status: dev?.status || null,
               playlists_count: dev?.local_sources_count || 0,
+              country_code: dev?.country_code || null,
             }
           : null,
     };

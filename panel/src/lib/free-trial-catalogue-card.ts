@@ -134,3 +134,80 @@ export function detectFree14DayMessageLang(text: string): PanelLang | null {
 export function isFree14DayActivationMessage(text: string): boolean {
   return detectFree14DayMessageLang(text) !== null;
 }
+
+const CATALOGUE_CARD_MARKER_RE = /\n?\[APAZ_CATALOGUE_CARD(?::([a-z]{2}))?(?::([A-Z]{2}))?\]\s*/i;
+
+export interface ParsedCatalogueCardMarker {
+  text: string;
+  hasCatalogueCard: boolean;
+  lang: PanelLang | null;
+  countryCode: string | null;
+}
+
+const SUPPORTED_CARD_LANGS = new Set<PanelLang>([
+  "fr",
+  "en",
+  "es",
+  "pt",
+  "ar",
+  "ja",
+  "zh",
+  "ru",
+  "de",
+  "it",
+  "nl",
+  "pl",
+  "tr",
+]);
+
+/**
+ * Extracts and strips the invisible `[APAZ_CATALOGUE_CARD:lang:CC]` marker
+ * inserted by the admin "Catalogue" button in Support messaging.
+ */
+export function extractCatalogueCardMarker(raw: string): ParsedCatalogueCardMarker {
+  if (!raw) return { text: "", hasCatalogueCard: false, lang: null, countryCode: null };
+  const match = raw.match(CATALOGUE_CARD_MARKER_RE);
+  if (!match) {
+    return { text: raw, hasCatalogueCard: false, lang: null, countryCode: null };
+  }
+  const rawLang = (match[1] || "").toLowerCase() as PanelLang;
+  const lang = SUPPORTED_CARD_LANGS.has(rawLang) ? rawLang : null;
+  const rawCc = (match[2] || "").toUpperCase();
+  const countryCode = /^[A-Z]{2}$/.test(rawCc) ? rawCc : null;
+  const cleaned = raw.replace(new RegExp(CATALOGUE_CARD_MARKER_RE.source, "gi"), "").trimEnd();
+  return {
+    text: cleaned,
+    hasCatalogueCard: true,
+    lang,
+    countryCode,
+  };
+}
+
+const CATALOGUE_CARD_INTRO: Record<PanelLang, string> = {
+  fr: "Voici notre catalogue adapté à votre région 👇 Cliquez sur « Ouvrir » ci-dessous pour découvrir les packs disponibles :",
+  en: "Here is our catalogue tailored to your region 👇 Tap “Open” below to view all available packs:",
+  es: "Aquí tienes nuestro catálogo adaptado a tu región 👇 Pulsa «Abrir» abajo para ver todos los packs disponibles:",
+  pt: "Aqui está o nosso catálogo adaptado à sua região 👇 Clique em «Abrir» abaixo para ver todos os pacotes disponíveis:",
+  ar: "إليك الكتالوج الخاص بمنطقتك 👇 اضغط على «فتح» أدناه لاكتشاف جميع الباقات المتاحة:",
+  ja: "お住まいの地域向けカタログはこちらです 👇 下の「開く」をタップして全プランをご覧ください：",
+  zh: "以下是为您所在地区精选的片库目录 👇 点击下方“打开”查看全部可用套餐：",
+  ru: "Вот наш каталог для вашего региона 👇 Нажмите «Открыть» ниже, чтобы посмотреть все доступные пакеты:",
+  de: "Hier ist unser Katalog für Ihre Region 👇 Tippen Sie unten auf „Öffnen“, um alle verfügbaren Pakete zu sehen:",
+  it: "Ecco il nostro catalogo adatto alla tua regione 👇 Tocca «Apri» qui sotto per vedere tutti i pacchetti disponibili:",
+  nl: "Hier is onze catalogus voor jouw regio 👇 Tik hieronder op “Openen” om alle beschikbare pakketten te bekijken:",
+  pl: "Oto nasz katalog dopasowany do Twojego regionu 👇 Kliknij „Otwórz” poniżej, aby zobaczyć wszystkie dostępne pakiety:",
+  tr: "Bölgenize özel kataloğumuz burada 👇 Mevcut tüm paketleri görmek için aşağıdan «Aç» butonuna dokunun:",
+};
+
+export function buildCatalogueCardMessage(
+  lang: PanelLang,
+  countryCode?: string | null
+): string {
+  const safeLang = SUPPORTED_CARD_LANGS.has(lang) ? lang : "fr";
+  const cc = (countryCode || "").trim().toUpperCase();
+  const marker = /^[A-Z]{2}$/.test(cc)
+    ? `[APAZ_CATALOGUE_CARD:${safeLang}:${cc}]`
+    : `[APAZ_CATALOGUE_CARD:${safeLang}]`;
+  const intro = CATALOGUE_CARD_INTRO[safeLang] || CATALOGUE_CARD_INTRO.fr;
+  return `${intro}\n${marker}`;
+}
