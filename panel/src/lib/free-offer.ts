@@ -14,14 +14,29 @@ export const FREE_OFFER_TRIAL_HOURS = 72;
 export const FREE_OFFER_DURATION_DAYS = 14;
 export const FREE_OFFER_NOTE_TAG = "Offre +1 mois offert (VIP)";
 export const TRIAL_MAX_PLAYLISTS = 1;
+export const YEARLY_MAX_PLAYLISTS = 10;
+
+// Existing devices temporarily exempted from the 1-Year 10-playlist cap
+const GRANDFATHERED_UNLIMITED_PLAYLIST_MACS = new Set<string>([
+  "4A:9A:64:5A:B9:8F",
+]);
 
 export function isDeviceLicensePaid(effectiveStatus: string | null | undefined): boolean {
   const eff = String(effectiveStatus || "").toLowerCase();
   return eff === "active_1y" || eff === "active_lifetime";
 }
 
-export function getMaxPlaylistsForStatus(effectiveStatus: string | null | undefined): number | null {
-  return isDeviceLicensePaid(effectiveStatus) ? null : TRIAL_MAX_PLAYLISTS;
+export function getMaxPlaylistsForStatus(
+  effectiveStatus: string | null | undefined,
+  macAddress?: string | null
+): number | null {
+  if (macAddress && GRANDFATHERED_UNLIMITED_PLAYLIST_MACS.has(macAddress.toUpperCase())) {
+    return null;
+  }
+  const eff = String(effectiveStatus || "").toLowerCase();
+  if (eff === "active_lifetime") return null;
+  if (eff === "active_1y") return YEARLY_MAX_PLAYLISTS;
+  return TRIAL_MAX_PLAYLISTS;
 }
 
 export const FREE_1Y_CLAIM_PLATFORMS = new Set<string>([

@@ -449,17 +449,20 @@ export async function POST(request: Request) {
   const admin = createSupabaseAdmin();
 
   const eff = computeEffectiveLicense(device, new Date());
-  const maxPlaylists = getMaxPlaylistsForStatus(eff.status);
+  const maxPlaylists = getMaxPlaylistsForStatus(eff.status, device.mac_address);
   if (maxPlaylists !== null) {
     const { count: existingCount } = await admin
       .from("device_playlists")
       .select("id", { count: "exact", head: true })
       .eq("device_id", device.id);
     if ((existingCount ?? 0) >= maxPlaylists) {
+      const errorMessage =
+        eff.status === "active_1y"
+          ? `Votre Licence 1 An est limitée à ${maxPlaylists} playlists. Passez à la Licence À vie pour ajouter des playlists illimitées.`
+          : "Votre essai gratuit est limité à 1 playlist. Activez une Licence 1 An (jusqu'à 10 playlists) ou À vie (illimité).";
       return NextResponse.json(
         {
-          error:
-            "Votre essai gratuit est limité à 1 playlist. Activez une Licence 1 An ou À vie pour ajouter des playlists illimitées.",
+          error: errorMessage,
           error_code: "playlist_limit_reached",
           max_playlists: maxPlaylists,
         },
