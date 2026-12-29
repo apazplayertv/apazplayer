@@ -69,6 +69,7 @@ import {
 } from "@/lib/portal-packs";
 import type { CartEntry } from "@/components/PortalCartDrawer";
 import { VipInstallAppBanner } from "@/components/VipInstallAppBanner";
+import { VipNewsBubble } from "@/components/VipNewsBubble";
 import { VipAiTriagePanel } from "@/components/VipAiTriagePanel";
 import { SupportHoursBanner } from "@/components/SupportHoursBanner";
 import {
@@ -5738,6 +5739,9 @@ export function MemberHomeTab({
     <div className="flex flex-col gap-6 sm:gap-8">
       {!onlyBoutiqueSection && (
         <>
+      {/* Subtle cyan-magenta news pill managed from Admin -> VIP */}
+      <VipNewsBubble lang={lang} />
+
       {/* Free +1-month activation hero card (72h trial -> +30d free in 1 click, all platforms) */}
       {me && dev && (dev.free_year_claimable || freeYearClaimedThisSession) && (
         <VipFreeYearCard

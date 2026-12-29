@@ -54,6 +54,7 @@ import { AdminVipCodesTab } from "@/components/AdminVipCodesTab";
 import { AdminVipReviewsPanel } from "@/components/AdminVipReviewsPanel";
 import { AdminVipAnalyticsPanel } from "@/components/AdminVipAnalyticsPanel";
 import { AdminActiveVipBubble } from "@/components/AdminActiveVipBubble";
+import { AdminVipNewsPanel } from "@/components/AdminVipNewsPanel";
 import { AdminWorldMap } from "@/components/AdminWorldMap";
 import { CountryFlag } from "@/components/CountryFlag";
 import { AdminInsightsPanel } from "@/components/AdminInsightsPanel";
@@ -3461,6 +3462,7 @@ export default function AdminPage() {
               }}
             />
             <AdminVipAnalyticsPanel onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
+            <AdminVipNewsPanel />
             <AdminVipCodesTab onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
             <AdminVipReviewsPanel onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
           </div>
