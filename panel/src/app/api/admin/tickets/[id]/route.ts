@@ -162,6 +162,7 @@ export async function POST(
         headline: ticket.subject,
         ctaLabel: copy.ctaLabel,
         ctaUrl: "https://panel.apazplayer.com",
+        lang: locale,
       });
       emailSent = true;
       emailedAt = new Date().toISOString();
@@ -259,6 +260,7 @@ export async function PATCH(
         headline: meta.headline,
         ctaLabel: meta.ctaLabel,
         ctaUrl: "https://panel.apazplayer.com",
+        lang: locale,
       }).catch(() => {});
     }
   }

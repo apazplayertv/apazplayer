@@ -207,6 +207,7 @@ export async function POST(request: Request) {
           : createdCopy.headline,
         ctaLabel: isResellerReq ? "Découvrir le Panel ApazPlayer" : createdCopy.ctaLabel,
         ctaUrl: isResellerReq ? "https://panel.apazplayer.com" : "https://panel.apazplayer.com/portal",
+        lang: isResellerReq ? "fr" : locale,
       }).catch(() => {}),
     ]);
   } else {
