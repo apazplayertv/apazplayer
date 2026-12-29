@@ -3,6 +3,12 @@ import { z } from "zod";
 import { computeEffectiveLicense } from "@/lib/crypto";
 import { saveDeviceContact } from "@/lib/device-contact";
 import {
+  computeLicenseCreditDiscount,
+  getAvailableLicenseCredit,
+  getLicenseCreditLabel,
+  isLicenseCreditEligiblePack,
+} from "@/lib/payments/license-credit";
+import {
   createStripeCheckout,
   isStripeConfigured,
   type StripeCheckoutLineItem,
@@ -347,6 +353,53 @@ export async function POST(request: Request) {
         : "b2c_lifetime");
   const skipLicenseActivation = !licenseCode && !includeFreeLicense;
 
+  // Option A: automatic one-time credit (up to 5.99 €) for devices with a standalone paid 1-Year license
+  // buying a 3, 6, or 12-month VIP Pass (never multiplied by quantity).
+  let appliedCreditCents = 0;
+  let creditSourcePaymentId: string | null = null;
+  const hasEligibleCreditPack =
+    !body.target_member_code &&
+    Array.from(mergedMap.keys()).some((c) => isLicenseCreditEligiblePack(c));
+
+  if (hasEligibleCreditPack) {
+    const credit = await getAvailableLicenseCredit(admin, device.id);
+    if (credit.eligible && credit.currency === currency.toUpperCase() && credit.sourcePaymentId) {
+      const calc = computeLicenseCreditDiscount(
+        cartSummary.map((c) => ({ code: c.code, unitCents: c.unit_cents, quantity: c.quantity })),
+        credit.amountCents
+      );
+      if (calc.discountCents > 0 && calc.targetCode) {
+        const targetEntry = cartSummary.find((c) => c.code === calc.targetCode);
+        const lineIdx = cartSummary.findIndex((c) => c.code === calc.targetCode);
+        if (targetEntry && lineIdx !== -1 && lineItems[lineIdx]) {
+          appliedCreditCents = calc.discountCents;
+          creditSourcePaymentId = credit.sourcePaymentId;
+          totalCents = Math.max(100, totalCents - appliedCreditCents);
+          const creditDesc = `${getLicenseCreditLabel(clientLang)} (-${(appliedCreditCents / 100).toFixed(2).replace(".", clientLang === "en" || clientLang === "ja" || clientLang === "zh" ? "." : ",")} €)`;
+          const targetLine = lineItems[lineIdx];
+          if (targetLine.quantity > 1) {
+            const remainderQty = targetLine.quantity - 1;
+            const discountedLine: StripeCheckoutLineItem = {
+              name: targetLine.name,
+              description: targetLine.description
+                ? `${targetLine.description} · ${creditDesc}`
+                : creditDesc,
+              amountCents: Math.max(100, targetLine.amountCents - appliedCreditCents),
+              quantity: 1,
+            };
+            targetLine.quantity = remainderQty;
+            lineItems.splice(lineIdx, 0, discountedLine);
+          } else {
+            targetLine.amountCents = Math.max(100, targetLine.amountCents - appliedCreditCents);
+            targetLine.description = targetLine.description
+              ? `${targetLine.description} · ${creditDesc}`
+              : creditDesc;
+          }
+        }
+      }
+    }
+  }
+
   const baseUrl = (
     process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin
   ).replace(/\/+$/, "");
@@ -400,6 +453,13 @@ export async function POST(request: Request) {
         ...(cleanContact.name ? { contact_name: cleanContact.name } : {}),
         ...(cleanContact.email ? { contact_email: cleanContact.email } : {}),
         ...(cleanContact.phone ? { contact_phone: cleanContact.phone } : {}),
+        ...(appliedCreditCents > 0 && creditSourcePaymentId
+          ? {
+              license_credit_applied: true,
+              license_credit_cents: appliedCreditCents,
+              license_credit_source_payment_id: creditSourcePaymentId,
+            }
+          : {}),
       },
     })
     .select("*")

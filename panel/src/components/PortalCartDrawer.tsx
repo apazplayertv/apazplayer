@@ -17,6 +17,10 @@ import {
   X,
 } from "lucide-react";
 import {
+  computeLicenseCreditDiscount,
+  getLicenseCreditLabel,
+} from "@/lib/payments/license-credit";
+import {
   getLocalizedPortalMultiPack,
   getPortalMultiPack,
   type PortalPlanCode,
@@ -882,6 +886,7 @@ export function PortalCartDrawer({
   paypalEnabled = false,
   initialContact,
   eligibleForFree1yLicense = false,
+  licenseCreditCents = 0,
   countryCode = null,
   hidePill = false,
 }: {
@@ -900,6 +905,7 @@ export function PortalCartDrawer({
   paypalEnabled?: boolean;
   initialContact?: Partial<CartContact>;
   eligibleForFree1yLicense?: boolean;
+  licenseCreditCents?: number;
   countryCode?: string | null;
   hidePill?: boolean;
 }) {
@@ -952,7 +958,10 @@ export function PortalCartDrawer({
       : null;
 
   const totalCount = items.reduce((acc, item) => acc + item.quantity, 0);
-  const totalCents = items.reduce((acc, item) => acc + item.unitCents * item.quantity, 0);
+  const rawTotalCents = items.reduce((acc, item) => acc + item.unitCents * item.quantity, 0);
+  const creditCalc = computeLicenseCreditDiscount(items, licenseCreditCents);
+  const appliedCreditCents = creditCalc.discountCents;
+  const totalCents = Math.max(0, rawTotalCents - appliedCreditCents);
   const currency = items[0]?.currency || "EUR";
   const localCurrency = currency.toUpperCase() === "EUR" ? resolveLocalCurrency(countryCode) : null;
   const localApprox = (cents: number, itemCurrency = currency) =>
@@ -1394,9 +1403,26 @@ export function PortalCartDrawer({
                   </div>
                 )}
 
+                {appliedCreditCents > 0 && (
+                  <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-3 py-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-200">
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                      {getLicenseCreditLabel(activeLang)}
+                    </span>
+                    <span className="shrink-0 font-extrabold text-emerald-300">
+                      -{formatCartPrice(appliedCreditCents, currency, activeLang)}
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-xs font-semibold text-[#9fb8d4]">{t.totalDue}</span>
                   <div className="flex flex-wrap items-baseline justify-end gap-2">
+                    {appliedCreditCents > 0 && (
+                      <span className="text-xs font-semibold text-[#8e9bb5] line-through">
+                        {formatCartPrice(rawTotalCents, currency, activeLang)}
+                      </span>
+                    )}
                     {localApprox(totalCents) && (
                       <span className="rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
                         {localApprox(totalCents)}

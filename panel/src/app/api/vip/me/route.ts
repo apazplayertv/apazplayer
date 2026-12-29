@@ -17,6 +17,7 @@ import { getExternalVoucherState, type ExternalVoucherState } from "@/lib/vip-ex
 import { resolveVipPassMaps, type VipPassInfo } from "@/lib/vip-pass";
 import { getVipPassesVisibilityState } from "@/lib/vip-visibility";
 import { isVipCatalogNetworkBlocked } from "@/lib/ip-guard";
+import { getAvailableLicenseCredit } from "@/lib/payments/license-credit";
 import { getRequestCountry, isVipRegionBlocked } from "@/lib/vip-region";
 import { getClientIp } from "@/lib/rate-limit";
 
@@ -502,6 +503,9 @@ export async function GET(request: Request) {
   }
 
   const visitorCountry = getRequestCountry(request) || deviceCountry;
+  const resolvedDeviceId =
+    deviceInfo && typeof deviceInfo.id === "string" ? deviceInfo.id : null;
+  const licenseCredit = await getAvailableLicenseCredit(admin, resolvedDeviceId);
 
   return NextResponse.json({
     code: session.code,
@@ -522,5 +526,10 @@ export async function GET(request: Request) {
     vip_region_blocked: vipRegionBlocked,
     mfa_enabled: mfaEnabled,
     has_paid_purchase: hasPaidPurchase,
+    license_credit: {
+      eligible: licenseCredit.eligible,
+      amount_cents: licenseCredit.amountCents,
+      currency: licenseCredit.currency,
+    },
   });
 }

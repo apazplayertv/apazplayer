@@ -1361,6 +1361,9 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
         stripeEnabled={true}
         paypalEnabled={false}
         eligibleForFree1yLicense={eligibleForFree1yLicense}
+        licenseCreditCents={
+          memberMe?.license_credit?.eligible ? memberMe.license_credit.amount_cents : 0
+        }
         hidePill={catalogueOpen}
         countryCode={memberMe?.visitor_country || memberMe?.device?.country_code || null}
         initialContact={{

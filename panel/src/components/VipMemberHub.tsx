@@ -162,6 +162,11 @@ export interface MemberMePayload {
   vip_region_blocked?: boolean;
   mfa_enabled?: boolean;
   has_paid_purchase?: boolean;
+  license_credit?: {
+    eligible: boolean;
+    amount_cents: number;
+    currency: string;
+  } | null;
 }
 
 interface ThreadMessage {
