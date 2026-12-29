@@ -461,10 +461,30 @@ export async function POST(request: Request) {
       ? mergeLiveFavorites(activeBase.live_favorites, incomingLiveFavs, 200)
       : mergeLiveFavorites(activeBase.live_favorites, [], 200);
 
+  const existingHistoryByKey = new Map<string, Record<string, unknown>>();
+  for (const prev of activeBase.watch_history) {
+    const pk = itemKey(prev);
+    if (pk !== "::") existingHistoryByKey.set(pk, prev);
+  }
+
   const removedHistoryKeys = new Set(body.removed_history_keys || []);
   const incomingWatchHistory = (body.watch_history || []).map((item) => {
     const k = itemKey(item);
-    if (k !== "::" && (removedHistoryKeys.has(k) || Boolean(item.deleted))) {
+    if (k === "::") return item;
+    if (Boolean(item.deleted)) {
+      return {
+        ...item,
+        completed: true,
+        deleted: true,
+        position: 0,
+        at: Math.max(itemTimestamp(item), nowMs),
+      };
+    }
+    // Stale client replays send old removed_history_keys forever; never overwrite active playback
+    // and never re-stamp already-deleted tombstones with nowMs.
+    if (removedHistoryKeys.has(k) && !(Number(item.position) > 0)) {
+      const existing = existingHistoryByKey.get(k);
+      if (existing?.deleted) return existing;
       return {
         ...item,
         completed: true,
@@ -482,6 +502,9 @@ export async function POST(request: Request) {
     const [source, kind, id, ...epParts] = parts;
     const episode = epParts.join(":");
     if (!incomingWatchHistory.some((it) => itemKey(it) === key)) {
+      const existing = existingHistoryByKey.get(key);
+      // Skip if already marked deleted (prevents stale replays from bumping tombstone timestamp)
+      if (existing?.deleted) continue;
       incomingWatchHistory.push({
         source,
         kind,

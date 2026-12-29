@@ -330,23 +330,89 @@
     return changed;
   }
 
+  function activeProfileId() {
+    try {
+      const raw = window.localStorage.getItem('apaz-family-profile');
+      if (!raw) return 'principal';
+      const parsed = raw.startsWith('"') ? JSON.parse(raw) : raw;
+      const clean = String(parsed || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      return clean || 'principal';
+    } catch {
+      return 'principal';
+    }
+  }
+
+  function snapshotLocalState() {
+    const pos = {};
+    const series = {};
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith('apaz-position:')) pos[k] = window.localStorage.getItem(k);
+      else if (k && k.startsWith('apaz-series-progress:')) series[k] = window.localStorage.getItem(k);
+    }
+    return {
+      myList: window.localStorage.getItem('apaz-my-list'),
+      liveFavs: window.localStorage.getItem('apaz-live-favorites'),
+      history: window.localStorage.getItem('apaz-watch-history'),
+      meta: window.localStorage.getItem(META_KEY),
+      pos,
+      series,
+    };
+  }
+
+  function restoreLocalState(snap) {
+    applyingRemote = true;
+    try {
+      const toRemove = [];
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (k && (k.startsWith('apaz-position:') || k.startsWith('apaz-series-progress:'))) toRemove.push(k);
+      }
+      for (const k of toRemove) window.localStorage.removeItem(k);
+      const setOrRemove = (k, val) => {
+        if (val === null || val === undefined) window.localStorage.removeItem(k);
+        else origSetItem.call(window.localStorage, k, val);
+      };
+      setOrRemove('apaz-my-list', snap?.myList ?? null);
+      setOrRemove('apaz-live-favorites', snap?.liveFavs ?? null);
+      setOrRemove('apaz-watch-history', snap?.history ?? null);
+      setOrRemove(META_KEY, snap?.meta ?? null);
+      if (snap?.pos) for (const [k, v] of Object.entries(snap.pos)) if (v !== null) origSetItem.call(window.localStorage, k, v);
+      if (snap?.series) for (const [k, v] of Object.entries(snap.series)) if (v !== null) origSetItem.call(window.localStorage, k, v);
+    } finally {
+      applyingRemote = false;
+    }
+  }
+
+  function saveProfilesFromResponse(data) {
+    if (Array.isArray(data?.profiles) && data.profiles.length > 0) {
+      try {
+        origSetItem.call(window.localStorage, 'apaz-family-profiles-list', JSON.stringify(data.profiles));
+        window.dispatchEvent(new CustomEvent('apaz:profiles-updated', { detail: { profiles: data.profiles } }));
+      } catch {}
+    }
+  }
+
   async function pull() {
     if (pulling) return false;
     const headers = getAuthHeaders();
     if (!headers) return false;
+    const profileId = activeProfileId();
     pulling = true;
     try {
-      const res = await fetch(`${PANEL_URL}/api/v1/device/library`, {
+      const qs = `?profile=${encodeURIComponent(profileId)}&include_profiles=1`;
+      const res = await fetch(`${PANEL_URL}/api/v1/device/library${qs}`, {
         method: 'GET',
         headers: { ...headers, Accept: 'application/json' },
         cache: 'no-store',
       });
       if (!res.ok) return false;
       const data = await res.json();
+      saveProfilesFromResponse(data);
       const changed = applyRemoteState(data);
 
       // Push initial state once for devices that already had watch history before linking
-      if (data && data.synced === true && !initialPushDone) {
+      if (data && data.synced === true && !initialPushDone && profileId === 'principal') {
         initialPushDone = true;
         const snapshot = collectSnapshot();
         if (hasLocalData(snapshot)) {
@@ -365,26 +431,71 @@
     if (pushing) return false;
     const headers = getAuthHeaders();
     if (!headers) return false;
+    const profileId = activeProfileId();
     pushing = true;
     try {
       const snapshot = collectSnapshot();
-      const res = await fetch(`${PANEL_URL}/api/v1/device/library`, {
+      const qs = `?profile=${encodeURIComponent(profileId)}`;
+      const res = await fetch(`${PANEL_URL}/api/v1/device/library${qs}`, {
         method: 'POST',
         headers: {
           ...headers,
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        body: JSON.stringify(snapshot),
+        body: JSON.stringify({ ...snapshot, profile: profileId }),
       });
       if (!res.ok) return false;
       const data = await res.json();
+      if (data && data.synced === true) {
+        const meta = readMeta();
+        let metaChanged = false;
+        const prune = (field, sent) => {
+          if (!Array.isArray(sent) || !sent.length || !Array.isArray(meta[field])) return;
+          const sentSet = new Set(sent);
+          const next = meta[field].filter((k) => !sentSet.has(k));
+          if (next.length !== meta[field].length) {
+            meta[field] = next;
+            metaChanged = true;
+          }
+        };
+        prune('removedHistoryKeys', snapshot.removed_history_keys);
+        prune('removedResumeKeys', snapshot.removed_resume_keys);
+        prune('removedMyListKeys', snapshot.removed_my_list_keys);
+        prune('removedLiveFavKeys', snapshot.removed_live_favorite_keys);
+        if (metaChanged) saveMeta(meta);
+      }
+      saveProfilesFromResponse(data);
       return applyRemoteState(data);
     } catch {
       return false;
     } finally {
       pushing = false;
     }
+  }
+
+  async function switchProfile(nextProfileId, explicitPrevId) {
+    const prevId = String(explicitPrevId || activeProfileId() || 'principal').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'principal';
+    const nextId = String(nextProfileId || 'principal').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'principal';
+    if (pushTimer) { window.clearTimeout(pushTimer); pushTimer = 0; }
+    if (prevId !== nextId) {
+      try {
+        origSetItem.call(window.localStorage, 'apaz-prof-snap:' + prevId, JSON.stringify(snapshotLocalState()));
+        const rawNext = window.localStorage.getItem('apaz-prof-snap:' + nextId);
+        restoreLocalState(rawNext ? JSON.parse(rawNext) : null);
+      } catch {}
+    } else if (nextId !== 'principal' && !window.localStorage.getItem('apaz-prof-snap:' + nextId)) {
+      // Safety net if caller persisted profile id first before switching
+      try { restoreLocalState(null); } catch {}
+    }
+    try { origSetItem.call(window.localStorage, 'apaz-family-profile', JSON.stringify(nextId)); } catch {}
+    lastVersion = 0;
+    initialPushDone = true;
+    try {
+      window.dispatchEvent(new CustomEvent('apaz:library-synced', { detail: { version: 0, profile: nextId } }));
+    } catch {}
+    await pull();
+    return true;
   }
 
   function schedulePush() {
@@ -512,6 +623,7 @@
   window.ApazLibrarySync = {
     pull,
     pushNow,
+    switchProfile,
     removeResume,
     removeMyList,
     addMyList,
