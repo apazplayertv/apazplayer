@@ -71,6 +71,7 @@ import { AdminSecurityPanel } from "@/components/AdminSecurityPanel";
 import { analyzePs5IpGroups, type Ps5IpGroupInfo } from "@/lib/ps5-trial-reset";
 import {
   AdminVipOrdersAlert,
+  playCatalogueNotificationChime,
   playMessageNotificationChime,
   playOrderNotificationChime,
   unlockOrderAudio,
@@ -1156,7 +1157,7 @@ export default function AdminPage() {
     });
 
     if (soundEnabledRef.current) {
-      playMessageNotificationChime();
+      playCatalogueNotificationChime();
     }
 
     if (

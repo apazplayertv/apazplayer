@@ -11,6 +11,7 @@ import {
   Clock,
   Copy,
   CreditCard,
+  Eye,
   Gift,
   Loader2,
   Mail,
@@ -256,6 +257,22 @@ export function playMessageNotificationChime(): void {
   ]);
 }
 
+/**
+ * Crisp, bright triple-note chime (~1.8s) for real-time VIP Pass catalogue views.
+ * Distinct from VIP orders (warm C major) and incoming messages (calm G major).
+ */
+export function playCatalogueNotificationChime(): void {
+  playMelodicChime([
+    // Phrase 1: light, curious sparkle (F5 -> A5 -> C6)
+    { freq: 698.46, delay: 0.0, dur: 0.55, peak: 0.15 },
+    { freq: 880.0, delay: 0.12, dur: 0.55, peak: 0.16 },
+    { freq: 1046.5, delay: 0.25, dur: 0.75, peak: 0.17 },
+    // Phrase 2: quick attentive echo (F5 -> C6)
+    { freq: 698.46, delay: 0.78, dur: 0.5, peak: 0.12 },
+    { freq: 1046.5, delay: 0.92, dur: 0.85, peak: 0.15 },
+  ]);
+}
+
 /** Soft, melodic ascending chime for new device arrivals (uses the globally unlocked AudioContext). */
 export function playDeviceArrivalChime(): void {
   if (typeof window === "undefined") return;
@@ -460,6 +477,19 @@ export function AdminVipOrdersAlert({
       >
         <MessageSquare className="h-3 w-3" />
         <span className="hidden sm:inline">Test msg</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => {
+          unlockOrderAudio();
+          playCatalogueNotificationChime();
+        }}
+        title="Tester la sonnerie de consultation catalogue (~1,8 s)"
+        className="inline-flex items-center gap-1 rounded-full border border-violet-400/30 bg-violet-400/10 px-2.5 py-1 text-[11px] font-bold text-violet-200 transition hover:bg-violet-400/20"
+      >
+        <Eye className="h-3 w-3" />
+        <span className="hidden sm:inline">Test cat.</span>
       </button>
 
       {notifPermission === "granted" ? (
