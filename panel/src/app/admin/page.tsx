@@ -3453,6 +3453,7 @@ export default function AdminPage() {
         {/* TAB: VIP ACCESS CODES */}
         {tab === "vip" && (
           <div className="space-y-5">
+            <AdminVipNewsPanel />
             <AdminActiveVipBubble
               onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)}
               onOpenSupportTicket={(ticketId, ticketCode) => {
@@ -3462,7 +3463,6 @@ export default function AdminPage() {
               }}
             />
             <AdminVipAnalyticsPanel onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
-            <AdminVipNewsPanel />
             <AdminVipCodesTab onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
             <AdminVipReviewsPanel onSelectDevice={(deviceId) => setSelectedDeviceId(deviceId)} />
           </div>
