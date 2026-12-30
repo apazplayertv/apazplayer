@@ -230,7 +230,7 @@ final class NativeRepository {
         Uri.Builder builder=Uri.parse(c.getString("server")+"player_api.php").buildUpon().appendQueryParameter("username",c.getString("username")).appendQueryParameter("password",c.getString("password"));
         if(action!=null)builder.appendQueryParameter("action",action);
         if(parameter!=null)builder.appendQueryParameter(parameter,value);
-        return new JSONTokener(new String(download(builder.build().toString(),192*1024*1024),StandardCharsets.UTF_8)).nextValue();
+        return new JSONTokener(new String(download(builder.build().toString(),32*1024*1024),StandardCharsets.UTF_8)).nextValue();
     }
     private JSONObject source(String id)throws Exception {for(int i=0;i<sources.length();i++){JSONObject s=sources.getJSONObject(i);if(s.getString("id").equals(id))return s;}throw new IOException("Source introuvable.");}
     private JSONObject publicItem(JSONObject item)throws Exception {return obj("id",item.getString("id"),"name",item.optString("name"),"category",item.optString("category"),"year",item.optString("year"),"rating",item.optString("rating"),"hasLogo",item.optString("poster").matches("(?i)^https?://.*"),"hasPoster",item.optString("poster").matches("(?i)^https?://.*"),"archive",item.optBoolean("archive",false),"archiveDays",item.optInt("archiveDays",0));}

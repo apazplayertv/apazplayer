@@ -11,6 +11,8 @@ html{scroll-padding-bottom:90px;overflow-x:clip;max-width:100%}body{overflow-x:c
   .sidebar .nav-button[data-id=sources],.sidebar .nav-button[data-id=reglages]{display:none}
   .sidebar .nav-button[aria-current=page]{background:#18344b;color:#9fe7ff;box-shadow:none}
   .workspace{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+  html:not([data-apaz-device=tv]) .feature-hero{padding-top:calc(74px + env(safe-area-inset-top))!important}
+  html:not([data-apaz-device=tv]) .feature-empty{margin-top:calc(58px + env(safe-area-inset-top))}
   .search-button,.round-action,.close-button,.feature-pagination button{min-width:44px;min-height:44px}
   .feature-pagination{gap:2px;bottom:0}
   .feature-pagination button{position:relative;background:none!important;border-radius:0;width:44px!important}
