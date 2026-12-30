@@ -976,7 +976,7 @@ export async function isVipCatalogNetworkBlocked(params: {
     const isHostingNetwork =
       classification.is_datacenter || companyType === "hosting" || asnType === "hosting";
     const isLikelyCleanIspFalsePositive =
-      asnType === "isp" &&
+      isConsumerNetwork &&
       !classification.is_proxy &&
       !classification.is_vpn &&
       !classification.is_tor &&
@@ -986,8 +986,8 @@ export async function isVipCatalogNetworkBlocked(params: {
     const catalogSettings: IpGuardSettings = {
       ...settings,
       block_bogon: true,
-      // Allow legitimate Apple iCloud Private Relay egress and clean ISP IPs
-      // misflagged as datacenter by ipapi.is (e.g. asn_type="isp", no proxy/vpn/tor/abuser).
+      // Allow legitimate Apple iCloud Private Relay egress and clean residential/mobile ISP IPs
+      // misflagged as datacenter by ipapi.is (no proxy/vpn/tor/abuser, risk_score < 70).
       block_datacenter: !isPrivateRelay && !isLikelyCleanIspFalsePositive,
       // Avoid false positives on residential/mobile ISP IPs or consumer private relay flagged as PROXY
       block_proxy: !isPrivateRelay && (!isConsumerNetwork || isHostingNetwork),
