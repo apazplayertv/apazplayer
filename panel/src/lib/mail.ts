@@ -39,11 +39,34 @@ export interface InboxItem {
   messageId: string;
 }
 
-export async function fetchInboxMessages(limit = 30): Promise<{
+const INBOX_CACHE_TTL_MS = 45_000;
+const inboxCache = new Map<
+  number,
+  {
+    expiresAt: number;
+    data: { account: string; unreadCount: number; messages: InboxItem[] };
+  }
+>();
+
+export function invalidateInboxCache(): void {
+  inboxCache.clear();
+}
+
+export async function fetchInboxMessages(
+  limit = 30,
+  opts?: { forceRefresh?: boolean }
+): Promise<{
   account: string;
   unreadCount: number;
   messages: InboxItem[];
 }> {
+  if (!opts?.forceRefresh) {
+    const cached = inboxCache.get(limit);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+  }
+
   const cfg = getMailConfig();
   if (!cfg) {
     throw new Error("Variables SUPPORT_MAIL_USER / SUPPORT_MAIL_PASS non configurées.");
@@ -55,7 +78,9 @@ export async function fetchInboxMessages(limit = 30): Promise<{
   try {
     const total = client.mailbox && typeof client.mailbox !== "boolean" ? client.mailbox.exists : 0;
     if (total === 0) {
-      return { account: cfg.user, unreadCount: 0, messages: [] };
+      const emptyResult = { account: cfg.user, unreadCount: 0, messages: [] as InboxItem[] };
+      inboxCache.set(limit, { expiresAt: Date.now() + INBOX_CACHE_TTL_MS, data: emptyResult });
+      return emptyResult;
     }
     const startSeq = Math.max(1, total - limit + 1);
     const items: InboxItem[] = [];
@@ -79,7 +104,9 @@ export async function fetchInboxMessages(limit = 30): Promise<{
 
     items.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
     const unreadCount = items.filter((m) => !m.seen).length;
-    return { account: cfg.user, unreadCount, messages: items };
+    const result = { account: cfg.user, unreadCount, messages: items };
+    inboxCache.set(limit, { expiresAt: Date.now() + INBOX_CACHE_TTL_MS, data: result });
+    return result;
   } finally {
     lock.release();
     await client.logout().catch(() => {});
@@ -167,6 +194,7 @@ export async function deleteMessageByUid(uid: number): Promise<void> {
   const lock = await client.getMailboxLock("INBOX");
   try {
     await client.messageDelete(String(uid), { uid: true });
+    invalidateInboxCache();
   } finally {
     lock.release();
     await client.logout().catch(() => {});

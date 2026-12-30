@@ -112,7 +112,9 @@ export async function GET(request: Request) {
   if (macs.length > 0) {
     const { data: devs } = await admin
       .from("devices")
-      .select("*")
+      .select(
+        "id, mac_address, last_seen_at, status, local_sources_count, country_code, note, contact_email, contact_name, contact_phone, contact_updated_at"
+      )
       .in("mac_address", macs);
     for (const d of (devs || []) as Array<Record<string, unknown>>) {
       const dMac = typeof d.mac_address === "string" ? d.mac_address : "";

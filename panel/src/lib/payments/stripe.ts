@@ -183,9 +183,20 @@ export interface StripeSessionInspectResult {
   lastErrorCode: string | null;
 }
 
+const STRIPE_SESSION_CACHE_TTL_MS = 60_000;
+const STRIPE_SESSION_EXPIRED_TTL_MS = 5 * 60_000;
+const stripeSessionCache = new Map<
+  string,
+  { expiresAt: number; data: StripeSessionInspectResult }
+>();
+
 export async function retrieveStripeCheckoutSession(
   sessionId: string
 ): Promise<StripeSessionInspectResult> {
+  const cached = stripeSessionCache.get(sessionId);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
   const stripe = getStripe();
   const session = await stripe.checkout.sessions.retrieve(sessionId, {
     expand: ["payment_intent"],
@@ -194,7 +205,7 @@ export async function retrieveStripeCheckoutSession(
     typeof session.payment_intent === "object" && session.payment_intent !== null
       ? session.payment_intent
       : null;
-  return {
+  const result: StripeSessionInspectResult = {
     id: session.id,
     url: session.url ?? null,
     status: session.status ?? null,
@@ -207,6 +218,16 @@ export async function retrieveStripeCheckoutSession(
     lastErrorCode:
       pi?.last_payment_error?.decline_code || pi?.last_payment_error?.code || null,
   };
+  const ttl =
+    result.status === "expired" || result.status === "complete"
+      ? STRIPE_SESSION_EXPIRED_TTL_MS
+      : STRIPE_SESSION_CACHE_TTL_MS;
+  if (stripeSessionCache.size > 100) {
+    const firstKey = stripeSessionCache.keys().next().value;
+    if (firstKey) stripeSessionCache.delete(firstKey);
+  }
+  stripeSessionCache.set(sessionId, { expiresAt: Date.now() + ttl, data: result });
+  return result;
 }
 
 export async function expireStripeCheckoutSession(sessionId: string): Promise<boolean> {
@@ -248,7 +269,7 @@ export interface StripeReconciliationSnapshot {
   refundFeeLostByPaymentId: Record<string, number>;
 }
 
-const STRIPE_RECON_CACHE_TTL_MS = 20_000;
+const STRIPE_RECON_CACHE_TTL_MS = 120_000;
 let stripeReconCache: { expiresAt: number; snapshot: StripeReconciliationSnapshot } | null = null;
 
 export function invalidateStripeReconciliationCache(): void {

@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   Activity,
@@ -48,17 +49,9 @@ import { BrandHeader } from "@/components/BrandHeader";
 import { ApazBirdLoader } from "@/components/ApazBirdLoader";
 import { AdminMfaModal } from "@/components/AdminMfaModal";
 import { AdminThemeSwitcher } from "@/components/AdminThemeSwitcher";
-import { AdminSupportTab } from "@/components/AdminSupportTab";
-import { AdminMailTab } from "@/components/AdminMailTab";
-import { AdminVipCodesTab } from "@/components/AdminVipCodesTab";
-import { AdminVipReviewsPanel } from "@/components/AdminVipReviewsPanel";
-import { AdminVipAnalyticsPanel } from "@/components/AdminVipAnalyticsPanel";
+import { AdminSupportTab, type TicketSummary } from "@/components/AdminSupportTab";
 import { AdminActiveVipBubble } from "@/components/AdminActiveVipBubble";
-import { AdminVipNewsPanel } from "@/components/AdminVipNewsPanel";
-import { AdminWorldMap } from "@/components/AdminWorldMap";
 import { CountryFlag } from "@/components/CountryFlag";
-import { AdminInsightsPanel } from "@/components/AdminInsightsPanel";
-import { AdminPaymentsRevenuePanel } from "@/components/AdminPaymentsRevenuePanel";
 import { AdminDeviceDrawer } from "@/components/AdminDeviceDrawer";
 import { AdminUpdateBroadcastModal } from "@/components/AdminUpdateBroadcastModal";
 import {
@@ -67,8 +60,17 @@ import {
 } from "@/components/AdminCustomerEmailModal";
 import { AdminDailyBrief } from "@/components/AdminDailyBrief";
 import { AdminSupportPresenceControl } from "@/components/AdminSupportPresenceControl";
-import { AdminLivePanel } from "@/components/AdminLivePanel";
-import { AdminSecurityPanel } from "@/components/AdminSecurityPanel";
+
+const AdminMailTab = dynamic(() => import("@/components/AdminMailTab").then((m) => m.AdminMailTab), { ssr: false });
+const AdminVipCodesTab = dynamic(() => import("@/components/AdminVipCodesTab").then((m) => m.AdminVipCodesTab), { ssr: false });
+const AdminVipReviewsPanel = dynamic(() => import("@/components/AdminVipReviewsPanel").then((m) => m.AdminVipReviewsPanel), { ssr: false });
+const AdminVipAnalyticsPanel = dynamic(() => import("@/components/AdminVipAnalyticsPanel").then((m) => m.AdminVipAnalyticsPanel), { ssr: false });
+const AdminVipNewsPanel = dynamic(() => import("@/components/AdminVipNewsPanel").then((m) => m.AdminVipNewsPanel), { ssr: false });
+const AdminWorldMap = dynamic(() => import("@/components/AdminWorldMap").then((m) => m.AdminWorldMap), { ssr: false });
+const AdminInsightsPanel = dynamic(() => import("@/components/AdminInsightsPanel").then((m) => m.AdminInsightsPanel), { ssr: false });
+const AdminPaymentsRevenuePanel = dynamic(() => import("@/components/AdminPaymentsRevenuePanel").then((m) => m.AdminPaymentsRevenuePanel), { ssr: false });
+const AdminLivePanel = dynamic(() => import("@/components/AdminLivePanel").then((m) => m.AdminLivePanel), { ssr: false });
+const AdminSecurityPanel = dynamic(() => import("@/components/AdminSecurityPanel").then((m) => m.AdminSecurityPanel), { ssr: false });
 import { analyzePs5IpGroups, type Ps5IpGroupInfo } from "@/lib/ps5-trial-reset";
 import {
   AdminVipOrdersAlert,
@@ -579,6 +581,7 @@ export default function AdminPage() {
     window.location.reload();
   }, [reloading, tab]);
   const [supportUnread, setSupportUnread] = useState(0);
+  const [cachedTickets, setCachedTickets] = useState<TicketSummary[] | null>(null);
   const [mailUnread, setMailUnread] = useState(0);
   const [liveCountOverride, setLiveCountOverride] = useState<number | null>(null);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | "unsupported">("unsupported");
@@ -632,8 +635,8 @@ export default function AdminPage() {
         const res = await fetch("/api/admin/tickets?status=all", { cache: "no-store" });
         if (!res.ok || !active) return;
         const d = await res.json();
-        const list: Array<{ id: string; updated_at: string; unread_by_admin?: boolean; subject?: string; ticket_code?: string }> =
-          Array.isArray(d?.tickets) ? d.tickets : [];
+        const list: TicketSummary[] = Array.isArray(d?.tickets) ? d.tickets : [];
+        setCachedTickets(list);
         if (typeof d?.unread_count === "number") {
           setSupportUnread(d.unread_count);
         }
@@ -3409,6 +3412,8 @@ export default function AdminPage() {
         {/* TAB: SUPPORT */}
         {tab === "support" && (
           <AdminSupportTab
+            cachedTickets={cachedTickets}
+            onTicketsUpdated={setCachedTickets}
             onUnreadChange={setSupportUnread}
             initialTicketId={selectedSupportTicketId}
             initialTicketCode={selectedSupportTicketCode}

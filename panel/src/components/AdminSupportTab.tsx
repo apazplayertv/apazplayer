@@ -77,7 +77,7 @@ interface TicketContact {
   name: string | null;
 }
 
-interface TicketSummary {
+export interface TicketSummary {
   id: string;
   ticket_code: string;
   email: string;
@@ -417,23 +417,30 @@ function buildAppUpdateMessage(
 }
 
 export function AdminSupportTab({
+  cachedTickets,
+  onTicketsUpdated,
   onUnreadChange,
   initialTicketId,
   initialTicketCode,
   onInitialTicketHandled,
   onOpenDeviceByMac,
 }: {
+  cachedTickets?: TicketSummary[] | null;
+  onTicketsUpdated?: (list: TicketSummary[]) => void;
   onUnreadChange?: (count: number) => void;
   initialTicketId?: string | null;
   initialTicketCode?: string | null;
   onInitialTicketHandled?: () => void;
   onOpenDeviceByMac?: (mac: string) => void;
 }) {
-  const [tickets, setTickets] = useState<TicketSummary[]>([]);
+  const hasCachedTickets = Array.isArray(cachedTickets) && cachedTickets.length > 0;
+  const [tickets, setTickets] = useState<TicketSummary[]>(() =>
+    hasCachedTickets ? cachedTickets! : []
+  );
   const [filter, setFilter] = useState<"all" | "unread" | "open" | "in_progress" | "resolved">("in_progress");
   const [searchQuery, setSearchQuery] = useState("");
   const [focusMode, setFocusMode] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!hasCachedTickets);
   const [selected, setSelected] = useState<TicketSummary | null>(null);
   const [messages, setMessages] = useState<TicketMessage[]>([]);
   const [loadingThread, setLoadingThread] = useState(false);
@@ -505,6 +512,7 @@ export function AdminSupportTab({
           const rawList: TicketSummary[] = data.tickets || [];
           const list = rawList.filter((t) => !deletedTicketIdsRef.current.has(t.id));
           setTickets(list);
+          onTicketsUpdated?.(list);
           onUnreadChange?.(list.filter((t) => t.unread_by_admin).length);
 
           // Check if any previously offline client just came back online on VIP
@@ -577,11 +585,12 @@ export function AdminSupportTab({
         if (!silent && reqId === ticketsReqSeqRef.current) setLoading(false);
       }
     },
-    [onUnreadChange]
+    [onTicketsUpdated, onUnreadChange]
   );
 
   useEffect(() => {
-    void loadTickets(false);
+    void loadTickets(hasCachedTickets);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadTickets]);
 
   // Fetch latest official app versions once for the quick-update button
