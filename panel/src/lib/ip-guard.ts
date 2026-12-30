@@ -982,6 +982,13 @@ export async function isVipCatalogNetworkBlocked(params: {
       !classification.is_tor &&
       !classification.is_abuser &&
       classification.risk_score < 70;
+    const isLikelyCleanConsumerAbuserFalsePositive =
+      isConsumerNetwork &&
+      !isHostingNetwork &&
+      !classification.is_proxy &&
+      !classification.is_vpn &&
+      !classification.is_tor &&
+      classification.risk_score < 70;
 
     const catalogSettings: IpGuardSettings = {
       ...settings,
@@ -993,7 +1000,9 @@ export async function isVipCatalogNetworkBlocked(params: {
       block_proxy: !isPrivateRelay && (!isConsumerNetwork || isHostingNetwork),
       block_tor: true,
       block_vpn: !isPrivateRelay,
-      block_abuser: true,
+      // Shared iCloud Private Relay egress IPs and clean residential/mobile ISP IPs (< 70 risk,
+      // non-hosting, no proxy/vpn/tor) are occasionally flagged as ABUSER by ipapi.is.
+      block_abuser: !isPrivateRelay && !isLikelyCleanConsumerAbuserFalsePositive,
       block_crawler: true,
       block_government: true,
       block_business: false,
