@@ -337,9 +337,7 @@ function buildLicenseActivatedMemberMessage(params: {
           ...(includeVipPerk
             ? [
                 "",
-                isLifetime
-                  ? "🎁 Diskreter Vorteil für Lebenslang-Mitglieder: Ihr privater Zugang zum VIP-Pass-Katalog ist freigeschaltet und ein VIP-Willkommensbonus wartet auf Sie — antworten Sie einfach auf diese Nachricht, um ihn anzufordern (unser Team richtet ihn manuell ein, sobald es Ihre Anfrage bearbeitet)."
-                  : "🎁 Diskreter Mitgliedervorteil: Ihr privater Zugang zum VIP-Pass-Katalog ist jetzt freigeschaltet.",
+                "🎁 Diskreter Mitgliedervorteil: Ihr privater Zugang zum VIP-Pass-Katalog ist jetzt freigeschaltet.",
               ]
             : []),
         ].join("\n"),
@@ -364,9 +362,7 @@ function buildLicenseActivatedMemberMessage(params: {
           ...(includeVipPerk
             ? [
                 "",
-                isLifetime
-                  ? "🎁 Discreet Lifetime Member perk: your private access to the VIP Pass Catalog is unlocked and a VIP welcome bonus is waiting for you — simply reply to this message to request it (our team will review and set it up manually once processed)."
-                  : "🎁 Discreet Member perk: your private access to the VIP Pass Catalog is now unlocked.",
+                "🎁 Discreet Member perk: your private access to the VIP Pass Catalog is now unlocked.",
               ]
             : []),
         ].join("\n"),
@@ -391,9 +387,7 @@ function buildLicenseActivatedMemberMessage(params: {
           ...(includeVipPerk
             ? [
                 "",
-                isLifetime
-                  ? "🎁 Ventaja discreta Miembro De por vida: tu acceso privado al Catálogo Pase VIP está desbloqueado y te espera un bono VIP de bienvenida — responde simplemente a este mensaje para solicitarlo (nuestro equipo lo configurará manualmente en cuanto gestione tu solicitud)."
-                  : "🎁 Ventaja discreta Miembro: tu acceso privado al Catálogo Pase VIP ya está desbloqueado.",
+                "🎁 Ventaja discreta Miembro: tu acceso privado al Catálogo Pase VIP ya está desbloqueado.",
               ]
             : []),
         ].join("\n"),
@@ -418,9 +412,7 @@ function buildLicenseActivatedMemberMessage(params: {
           ...(includeVipPerk
             ? [
                 "",
-                isLifetime
-                  ? "🎁 Benefício discreto Membro Vitalício: seu acesso privado ao Catálogo Passe VIP está desbloqueado e um bônus VIP de boas-vindas espera por você — basta responder a esta mensagem para solicitá-lo (nossa equipe irá analisar e configurar manualmente assim que atender seu pedido)."
-                  : "🎁 Benefício discreto Membro: seu acesso privado ao Catálogo Passe VIP já está desbloqueado.",
+                "🎁 Benefício discreto Membro: seu acesso privado ao Catálogo Passe VIP já está desbloqueado.",
               ]
             : []),
         ].join("\n"),
@@ -445,9 +437,7 @@ function buildLicenseActivatedMemberMessage(params: {
           ...(includeVipPerk
             ? [
                 "",
-                isLifetime
-                  ? "🎁 Vantaggio discreto Membro A Vita: il tuo accesso privato al Catalogo Pass VIP è sbloccato e un bonus VIP di benvenuto ti aspetta — rispondi semplicemente a questo messaggio per richiederlo (il nostro team lo configurerà manualmente non appena avrà preso in carico la richiesta)."
-                  : "🎁 Vantaggio discreto Membro: il tuo accesso privato al Catalogo Pass VIP è ora sbloccato.",
+                "🎁 Vantaggio discreto Membro: il tuo accesso privato al Catalogo Pass VIP è ora sbloccato.",
               ]
             : []),
         ].join("\n"),
@@ -472,9 +462,7 @@ function buildLicenseActivatedMemberMessage(params: {
           ...(includeVipPerk
             ? [
                 "",
-                isLifetime
-                  ? "🎁 Discreet voordeel voor Levenslang-leden: je privétoegang tot de VIP-pas-catalogus is ontgrendeld en er staat een VIP-welkomstbonus voor je klaar — reageer gewoon op dit bericht om hem aan te vragen (ons team stelt hem handmatig in zodra we je aanvraag hebben verwerkt)."
-                  : "🎁 Discreet ledenvoordeel: je privétoegang tot de VIP-pas-catalogus is nu ontgrendeld.",
+                "🎁 Discreet ledenvoordeel: je privétoegang tot de VIP-pas-catalogus is nu ontgrendeld.",
               ]
             : []),
         ].join("\n"),
@@ -499,9 +487,7 @@ function buildLicenseActivatedMemberMessage(params: {
           ...(includeVipPerk
             ? [
                 "",
-                isLifetime
-                  ? "🎁 ميزة حصرية لعضو مدى الحياة: تم فتح وصولك الخاص إلى كتالوج باقات VIP وبانتظارك مكافأة ترحيبية VIP — فقط رد على هذه الرسالة لطلبها (سيقوم فريقنا بمراجعتها وإعدادها يدوياً فور استلام طلبك)."
-                  : "🎁 ميزة حصرية للأعضاء: تم فتح وصولك الخاص إلى كتالوج باقات VIP الآن.",
+                "🎁 ميزة حصرية للأعضاء: تم فتح وصولك الخاص إلى كتالوج باقات VIP الآن.",
               ]
             : []),
         ].join("\n"),
@@ -526,9 +512,7 @@ function buildLicenseActivatedMemberMessage(params: {
           ...(includeVipPerk
             ? [
                 "",
-                isLifetime
-                  ? "🎁 永久会員限定特典：VIP パスカタログへのプライベートアクセスが解放され、VIP ウェルカムボーナスもご用意しております。このメッセージに返信してリクエストしてください（担当チームが確認次第、手動で設定いたします）。"
-                  : "🎁 会員限定特典：VIP パスカタログへのプライベートアクセスが解放されました。",
+                "🎁 会員限定特典：VIP パスカタログへのプライベートアクセスが解放されました。",
               ]
             : []),
         ].join("\n"),
@@ -553,9 +537,7 @@ function buildLicenseActivatedMemberMessage(params: {
           ...(includeVipPerk
             ? [
                 "",
-                isLifetime
-                  ? "🎁 终身会员专属福利：您的 VIP 通行证目录私人访问权限已解锁，还有一份 VIP 欢迎奖励等待着您 — 只需回复此消息即可申请（我们的团队会在处理您的请求后手动为您配置）。"
-                  : "🎁 会员专属福利：您的 VIP 通行证目录私人访问权限现已解锁。",
+                "🎁 会员专属福利：您的 VIP 通行证目录私人访问权限现已解锁。",
               ]
             : []),
         ].join("\n"),
@@ -580,9 +562,7 @@ function buildLicenseActivatedMemberMessage(params: {
           ...(includeVipPerk
             ? [
                 "",
-                isLifetime
-                  ? "🎁 Скрытый бонус для владельцев Пожизненной лицензии: ваш приватный доступ к каталогу VIP-пропусков открыт, и вас ждёт приветственный VIP-бонус — просто ответьте на это сообщение, чтобы запросить его (наша команда настроит его вручную, как только обработает ваш запрос)."
-                  : "🎁 Скрытый бонус участника: ваш приватный доступ к каталогу VIP-пропусков открыт.",
+                "🎁 Скрытый бонус участника: ваш приватный доступ к каталогу VIP-пропусков открыт.",
               ]
             : []),
         ].join("\n"),
@@ -607,9 +587,7 @@ function buildLicenseActivatedMemberMessage(params: {
           ...(includeVipPerk
             ? [
                 "",
-                isLifetime
-                  ? "🎁 Avantage discret Membre À Vie : votre accès privé au Catalogue Pass VIP est débloqué et un bonus VIP de bienvenue vous attend — répondez simplement à ce message pour le demander (notre équipe le configurera manuellement dès la prise en compte de votre demande)."
-                  : "🎁 Avantage discret Membre : votre accès privé au Catalogue Pass VIP est désormais débloqué.",
+                "🎁 Avantage discret Membre : votre accès privé au Catalogue Pass VIP est désormais débloqué.",
               ]
             : []),
         ].join("\n"),

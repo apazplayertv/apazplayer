@@ -43,10 +43,8 @@ function eur(cents: number): string {
  * so the assistant can never contradict the page.
  */
 export function buildVipPassFacts(options?: {
-  includeLifetimeVipBonus?: boolean;
   lang?: PanelLang;
 }): string {
-  const includeLifetimeVipBonus = options?.includeLifetimeVipBonus ?? true;
   const lang = options?.lang ?? "fr";
   const homeTabLabel = HOME_TAB_LABEL[lang] || "Home";
   const sectionLabel = VIP_PASS_SECTION_LABEL[lang] || "VIP Pass";
@@ -75,9 +73,8 @@ export function buildVipPassFacts(options?: {
   const trialLine =
     "  * 48-hour VIP Pass test (ON EXPLICIT REQUEST ONLY): NEVER proactively offer or mention the free 48h test (NOT to beginners, NOT to lost members, NOT to members without a playlist, NOT to members just asking for info/prices). Always guide them first to the 1-Month VIP Pass starter option (one-time payment, no auto-renewal, includes a 1-Year ApazPlayer license voucher, 14-day guarantee) and briefly note the 3, 6 and 12-month options for better value. ONLY if the member EXPLICITLY asks to test/try the service before buying (e.g. \"can I test?\", \"free trial?\", \"essai\", \"tester\", \"prueba\"), warmly confirm a 48h test can be arranged by our team and set should_escalate=true.";
 
-  const lifetimeBonusLine = includeLifetimeVipBonus
-    ? "  * ApazPlayer App Licenses (current promo, one-time payment): 1-Year License is 5.99 EUR (instead of 9.99 EUR, up to 3 playlists) | Lifetime License is 9.99 EUR (instead of 15.99 EUR, up to 10 playlists). BONUS: with a Lifetime license, we can include a 1-month VIP Pass on request (permanent offer)."
-    : "  * ApazPlayer App Licenses (current promo, one-time payment): 1-Year License is 5.99 EUR (instead of 9.99 EUR, up to 3 playlists) | Lifetime License is 9.99 EUR (instead of 15.99 EUR, up to 10 playlists).";
+  const lifetimeBonusLine =
+    "  * ApazPlayer App Licenses (current promo, one-time payment): 1-Year License is 5.99 EUR (instead of 9.99 EUR, up to 3 playlists) | Lifetime License is 9.99 EUR (instead of 15.99 EUR, up to 10 playlists). No free VIP Pass month is included with the Lifetime license.";
 
   const catalogLine =
     `  * Catalogues (DISCREET CHAT RULE — ZERO BRAND NAMES): NEVER write, repeat, or echo ANY TV channel/network brand name or streaming trademark in your reply — NOT EVEN in a refusal (never say "I can't confirm [brand]"). Warmly confirm in general terms (live sports & replays, recent movies & series, local & international channels in 4K, documentaries, kids/family) and direct the member to the "${homeTabLabel}" tab to open the Catalogue / "${sectionLabel}" section and order directly (NEVER say "right below this chat", since they are currently in the Messages tab).`;
@@ -96,8 +93,6 @@ export function buildVipPassFacts(options?: {
     catalogLine,
     `  * Where to find the offers: in the "${homeTabLabel}" tab of the Member Area, open the "${sectionLabel}" section (and the Catalogue button is also directly accessible at the top of the "${homeTabLabel}" tab). Inside you will find the 1, 3, 6 and 12-month VIP Pass cards (pay by card). Always refer to this tab as "${homeTabLabel}" and this section as "${sectionLabel}" in this conversation. NEVER tell the member the offers are "right below this chat".`,
     "  * The old automatic free second-screen voucher no longer exists (only paid 1/3/6/12-month Passes include the ApazPlayer license voucher(s) for other devices). Never promise anything outside these facts.",
-    includeLifetimeVipBonus
-      ? "  * Never invent prices, discounts, or unverified features. For custom activations (e.g. 48h test, specific playlist request, Lifetime + 1-month bonus activation), set should_escalate=true so our team handles it."
-      : "  * Never invent prices, discounts, or unverified features. For custom activations (e.g. 48h test, specific playlist request), set should_escalate=true so our team handles it.",
+    "  * Never invent prices, discounts, or unverified features. For custom activations (e.g. 48h test, specific playlist request), set should_escalate=true so our team handles it.",
   ].join("\n");
 }

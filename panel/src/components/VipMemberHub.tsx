@@ -7106,49 +7106,11 @@ export function MemberHomeTab({
                     <CheckCircle2 className="h-3 w-3" />
                     {c.statusLifetime}
                   </span>
-                  {(shop.licenseLifetimePromo || (totalPl === 0 && !me?.vip_region_blocked && me?.vip_passes_visible !== false)) && (
+                  {shop.licenseLifetimePromo && (
                     <div className="flex shrink-0 flex-col items-end gap-1.5">
-                      {shop.licenseLifetimePromo && (
-                        <span className="inline-flex items-center rounded-full border border-[#7dede5]/30 bg-[#7dede5]/12 px-2.5 py-0.5 text-[10.5px] font-medium text-[#9ef2eb]">
-                          {shop.licenseLifetimePromo}
-                        </span>
-                      )}
-                      {totalPl === 0 && !me?.vip_region_blocked && me?.vip_passes_visible !== false && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-gradient-to-r from-red-600/35 via-amber-500/20 to-red-600/30 px-2.5 py-1 text-[10.5px] font-semibold tracking-tight text-amber-100 shadow-[0_0_20px_-6px_rgba(251,191,36,0.65),inset_0_1px_0_rgba(255,255,255,0.2)]">
-                          <svg
-                            viewBox="0 0 32 32"
-                            fill="none"
-                            aria-hidden="true"
-                            className="h-3.5 w-3.5 shrink-0 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
-                          >
-                            <defs>
-                              <linearGradient id="xmasLicBoxGrad" x1="6" y1="13" x2="26" y2="28" gradientUnits="userSpaceOnUse">
-                                <stop offset="0%" stopColor="#ff5a5f" />
-                                <stop offset="55%" stopColor="#dc2626" />
-                                <stop offset="100%" stopColor="#991b1b" />
-                              </linearGradient>
-                              <linearGradient id="xmasLicLidGrad" x1="4" y1="9" x2="28" y2="15" gradientUnits="userSpaceOnUse">
-                                <stop offset="0%" stopColor="#ff7477" />
-                                <stop offset="60%" stopColor="#ef4444" />
-                                <stop offset="100%" stopColor="#b91c1c" />
-                              </linearGradient>
-                              <linearGradient id="xmasLicGoldGrad" x1="12" y1="4" x2="20" y2="28" gradientUnits="userSpaceOnUse">
-                                <stop offset="0%" stopColor="#fef08a" />
-                                <stop offset="45%" stopColor="#fbbf24" />
-                                <stop offset="100%" stopColor="#d97706" />
-                              </linearGradient>
-                            </defs>
-                            <rect x="6" y="14" width="20" height="13.5" rx="2.5" fill="url(#xmasLicBoxGrad)" />
-                            <rect x="4" y="10.2" width="24" height="5" rx="1.8" fill="url(#xmasLicLidGrad)" />
-                            <rect x="14.1" y="10.2" width="3.8" height="17.3" fill="url(#xmasLicGoldGrad)" />
-                            <rect x="6" y="19.1" width="20" height="3" fill="url(#xmasLicGoldGrad)" opacity="0.92" />
-                            <path d="M16 10.2C14.2 6.2 9.4 5.4 9.2 8.2C9 10.2 12.6 10.6 16 10.2Z" fill="url(#xmasLicGoldGrad)" />
-                            <path d="M16 10.2C17.8 6.2 22.6 5.4 22.8 8.2C23 10.2 19.4 10.6 16 10.2Z" fill="url(#xmasLicGoldGrad)" />
-                            <circle cx="16" cy="10.1" r="1.85" fill="#fde047" />
-                          </svg>
-                          <span>{shop.licenseLifetimeGift}</span>
-                        </span>
-                      )}
+                      <span className="inline-flex items-center rounded-full border border-[#7dede5]/30 bg-[#7dede5]/12 px-2.5 py-0.5 text-[10.5px] font-medium text-[#9ef2eb]">
+                        {shop.licenseLifetimePromo}
+                      </span>
                     </div>
                   )}
                 </div>
