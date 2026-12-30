@@ -120,6 +120,37 @@ function isLocalHostname(host: string): boolean {
 }
 
 /**
+ * Detects URLs that look like a direct M3U playlist link rather than an Xtream server origin,
+ * e.g. GitHub Pages lists (iptv-org.github.io), .m3u/.m3u8 files, or get.php?type=m3u_plus links.
+ */
+export function isLikelyM3uUrl(raw: string): boolean {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed || isMaskedPlaylistUrl(trimmed)) return false;
+  const normalized = normalizePlaylistUrl(trimmed);
+  if (!isValidHttpUrl(normalized)) return false;
+  try {
+    const parsed = new URL(normalized);
+    const host = parsed.hostname.toLowerCase();
+    const path = parsed.pathname.toLowerCase();
+    const typeParam = (parsed.searchParams.get("type") || "").toLowerCase();
+    if (
+      host.endsWith(".github.io") ||
+      host === "raw.githubusercontent.com" ||
+      host === "gist.githubusercontent.com"
+    ) {
+      return true;
+    }
+    if (path.endsWith(".m3u") || path.endsWith(".m3u8")) return true;
+    if (path.endsWith("/get.php") || typeParam === "m3u" || typeParam === "m3u_plus") {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Lightweight, non-blocking client hint for playlist URL / Xtream server inputs.
  * Helps catch common mistakes (shortened links, local LAN addresses, typos, Stremio addons)
  * without cluttering the form or blocking custom domains.

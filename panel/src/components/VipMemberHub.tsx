@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Activity,
   AlertCircle,
   ArrowLeft,
   ArrowRight,
@@ -48,7 +49,7 @@ import {
 } from "@/lib/free-trial-catalogue-card";
 import type { PanelLang } from "@/lib/i18n";
 import { trackVipEvent } from "@/lib/vip-analytics";
-import { classifyPlaylistUrlHint, normalizePlaylistUrl, type PlaylistUrlHint } from "@/lib/playlist-url";
+import { classifyPlaylistUrlHint, isLikelyM3uUrl, normalizePlaylistUrl, type PlaylistUrlHint } from "@/lib/playlist-url";
 import {
   MessageAttachmentsView,
   PendingAttachmentsStrip,
@@ -1142,6 +1143,22 @@ interface VipPlaylistItem {
   updated_at?: string;
 }
 
+const M3U_IN_XTREAM_HINT: Record<PanelLang, { text: string; cta: string }> = {
+  fr: { text: "Cela ressemble à un lien M3U.", cta: "Basculer en M3U" },
+  en: { text: "This looks like an M3U link.", cta: "Switch to M3U" },
+  es: { text: "Esto parece un enlace M3U.", cta: "Cambiar a M3U" },
+  pt: { text: "Isto parece um link M3U.", cta: "Mudar para M3U" },
+  ar: { text: "يبدو أن هذا رابط M3U.", cta: "التبديل إلى M3U" },
+  ja: { text: "M3Uリンクのようです。", cta: "M3Uに切り替え" },
+  zh: { text: "这看起来像是一个 M3U 链接。", cta: "切换到 M3U" },
+  ru: { text: "Похоже, это ссылка M3U.", cta: "Переключить на M3U" },
+  de: { text: "Das sieht nach einem M3U-Link aus.", cta: "Zu M3U wechseln" },
+  it: { text: "Sembra un link M3U.", cta: "Passa a M3U" },
+  nl: { text: "Dit lijkt op een M3U-link.", cta: "Overschakelen naar M3U" },
+  pl: { text: "To wygląda na link M3U.", cta: "Przełącz na M3U" },
+  tr: { text: "Bu bir M3U bağlantısı gibi görünüyor.", cta: "M3U'ya geç" },
+};
+
 const URL_HINT_LABELS: Record<
   PanelLang,
   Record<Exclude<PlaylistUrlHint, "empty" | "ok">, string>
@@ -1994,6 +2011,11 @@ function MemberPlaylistsSection({
   const [password, setPassword] = useState("");
   const [pin, setPin] = useState("");
   const [saving, setSaving] = useState(false);
+  const [testingPlaylist, setTestingPlaylist] = useState(false);
+  const [testResult, setTestResult] = useState<{
+    kind: "ok" | "warn" | "err";
+    text: string;
+  } | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -2195,6 +2217,24 @@ function MemberPlaylistsSection({
 
   useEffect(() => {
     if (!formOpen || editingId) return;
+    const DRAFT_KEY = "apaz-vip-playlist-draft-v1";
+    try {
+      const hasAny = Boolean(name.trim() || url.trim() || server.trim() || username.trim());
+      if (hasAny) {
+        window.sessionStorage.setItem(
+          DRAFT_KEY,
+          JSON.stringify({ type, name, url, server, username })
+        );
+      } else {
+        window.sessionStorage.removeItem(DRAFT_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [formOpen, editingId, type, name, url, server, username]);
+
+  useEffect(() => {
+    if (!formOpen || editingId) return;
     const onPageHide = () => emitFormAbandon("pagehide");
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") emitFormAbandon("hidden");
@@ -2210,14 +2250,28 @@ function MemberPlaylistsSection({
   function openAddForm() {
     formAbandonSentRef.current = false;
     setEditingId(null);
-    setType("xtream");
-    setName("");
-    setUrl("");
-    setServer("");
-    setUsername("");
+    let restored: {
+      type?: "xtream" | "m3u";
+      name?: string;
+      url?: string;
+      server?: string;
+      username?: string;
+    } | null = null;
+    try {
+      const raw = window.sessionStorage.getItem("apaz-vip-playlist-draft-v1");
+      if (raw) restored = JSON.parse(raw);
+    } catch {
+      restored = null;
+    }
+    setType(restored?.type === "m3u" ? "m3u" : "xtream");
+    setName(typeof restored?.name === "string" ? restored.name : "");
+    setUrl(typeof restored?.url === "string" ? restored.url : "");
+    setServer(typeof restored?.server === "string" ? restored.server : "");
+    setUsername(typeof restored?.username === "string" ? restored.username : "");
     setPassword("");
     setPin("");
     setFeedback(null);
+    setTestResult(null);
     setFormOpen(true);
     trackVipEvent({
       event_name: "playlist_form_open",
@@ -2226,6 +2280,7 @@ function MemberPlaylistsSection({
       metadata: {
         existing_cloud: playlists.length,
         existing_local: localSourcesCount,
+        restored_draft: Boolean(restored),
       },
     });
   }
@@ -2240,6 +2295,7 @@ function MemberPlaylistsSection({
     setPassword("");
     setPin("");
     setFeedback(null);
+    setTestResult(null);
     setFormOpen(true);
   }
 
@@ -2249,8 +2305,253 @@ function MemberPlaylistsSection({
     } else if (!editingId) {
       emitFormAbandon("cancel");
     }
+    try {
+      window.sessionStorage.removeItem("apaz-vip-playlist-draft-v1");
+    } catch {
+      // ignore storage errors
+    }
     setFormOpen(false);
     setEditingId(null);
+    setTestResult(null);
+  }
+
+  const testCopy: {
+    btn: string;
+    testing: string;
+    okPrefix: string;
+    expPrefix: string;
+    authError: string;
+    inactive: string;
+    unreachable: string;
+    rateLimited: string;
+    genericError: string;
+    networkError: string;
+  } = (
+    {
+      fr: {
+        btn: "Tester la connexion",
+        testing: "Test en cours…",
+        okPrefix: "Validée",
+        expPrefix: "exp.",
+        authError: "Identifiants refusés par le serveur Xtream.",
+        inactive: "Compte non actif ou expiré",
+        unreachable:
+          "Vérification impossible depuis notre serveur (votre fournisseur bloque peut-être les tests externes). Vous pouvez quand même enregistrer et tester sur votre TV.",
+        rateLimited: "Trop de tests en peu de temps. Patientez quelques secondes.",
+        genericError: "Test échoué.",
+        networkError: "Erreur réseau lors du test.",
+      },
+      en: {
+        btn: "Test connection",
+        testing: "Testing…",
+        okPrefix: "Verified",
+        expPrefix: "exp.",
+        authError: "Credentials rejected by the Xtream server.",
+        inactive: "Account inactive or expired",
+        unreachable:
+          "Unable to verify from our server (your provider may block external checks). You can still save and test on your TV.",
+        rateLimited: "Too many tests. Please wait a few seconds.",
+        genericError: "Test failed.",
+        networkError: "Network error while testing.",
+      },
+      es: {
+        btn: "Probar conexión",
+        testing: "Probando…",
+        okPrefix: "Validada",
+        expPrefix: "exp.",
+        authError: "Credenciales rechazadas por el servidor Xtream.",
+        inactive: "Cuenta inactiva o caducada",
+        unreachable:
+          "No se pudo verificar desde nuestro servidor (tu proveedor quizá bloquea pruebas externas). Puedes guardarla y probar en tu TV.",
+        rateLimited: "Demasiadas pruebas. Espera unos segundos.",
+        genericError: "Prueba fallida.",
+        networkError: "Error de red durante la prueba.",
+      },
+      pt: {
+        btn: "Testar conexão",
+        testing: "Testando…",
+        okPrefix: "Validada",
+        expPrefix: "exp.",
+        authError: "Credenciais recusadas pelo servidor Xtream.",
+        inactive: "Conta inativa ou expirada",
+        unreachable:
+          "Não foi possível verificar pelo nosso servidor (seu provedor pode bloquear testes externos). Você pode salvar e testar na sua TV.",
+        rateLimited: "Muitos testes. Aguarde alguns segundos.",
+        genericError: "Teste falhou.",
+        networkError: "Erro de rede ao testar.",
+      },
+      de: {
+        btn: "Verbindung testen",
+        testing: "Teste…",
+        okPrefix: "Bestätigt",
+        expPrefix: "bis",
+        authError: "Zugangsdaten vom Xtream-Server abgelehnt.",
+        inactive: "Konto inaktiv oder abgelaufen",
+        unreachable:
+          "Prüfung über unseren Server nicht möglich (dein Anbieter blockiert evtl. externe Tests). Du kannst trotzdem speichern und am TV testen.",
+        rateLimited: "Zu viele Tests. Bitte kurz warten.",
+        genericError: "Test fehlgeschlagen.",
+        networkError: "Netzwerkfehler beim Test.",
+      },
+      it: {
+        btn: "Testa connessione",
+        testing: "Test in corso…",
+        okPrefix: "Validata",
+        expPrefix: "scad.",
+        authError: "Credenziali rifiutate dal server Xtream.",
+        inactive: "Account non attivo o scaduto",
+        unreachable:
+          "Impossibile verificare dal nostro server (il fornitore potrebbe bloccare i test esterni). Puoi comunque salvare e provare sulla TV.",
+        rateLimited: "Troppi test. Attendi qualche secondo.",
+        genericError: "Test fallito.",
+        networkError: "Errore di rete durante il test.",
+      },
+      nl: {
+        btn: "Verbinding testen",
+        testing: "Testen…",
+        okPrefix: "Geverifieerd",
+        expPrefix: "verl.",
+        authError: "Inloggegevens geweigerd door de Xtream-server.",
+        inactive: "Account inactief of verlopen",
+        unreachable:
+          "Kan niet verifiëren vanaf onze server (je provider blokkeert mogelijk externe tests). Je kunt wel opslaan en op je TV testen.",
+        rateLimited: "Te veel tests. Wacht even.",
+        genericError: "Test mislukt.",
+        networkError: "Netwerkfout tijdens het testen.",
+      },
+      ar: {
+        btn: "اختبار الاتصال",
+        testing: "جاري الاختبار…",
+        okPrefix: "تم التحقق",
+        expPrefix: "انتهاء",
+        authError: "رفض خادم Xtream بيانات الدخول.",
+        inactive: "الحساب غير نشط أو منتهي الصلاحية",
+        unreachable:
+          "تعذّر التحقق من خادمنا (قد يحظر مزودك الاختبارات الخارجية). يمكنك الحفظ والتجربة مباشرة على التلفاز.",
+        rateLimited: "عدد كبير جداً من الاختبارات. انتظر بضع ثوانٍ.",
+        genericError: "فشل الاختبار.",
+        networkError: "خطأ في الشبكة أثناء الاختبار.",
+      },
+      ja: {
+        btn: "接続テスト",
+        testing: "テスト中…",
+        okPrefix: "確認済み",
+        expPrefix: "期限",
+        authError: "Xtreamサーバーにより認証が拒否されました。",
+        inactive: "アカウントが無効または期限切れです",
+        unreachable:
+          "サーバーから確認できませんでした（外部テストをブロックしている可能性があります）。保存してTVで確認できます。",
+        rateLimited: "テスト回数が多すぎます。数秒お待ちください。",
+        genericError: "テストに失敗しました。",
+        networkError: "テスト中にネットワークエラーが発生しました。",
+      },
+      zh: {
+        btn: "测试连接",
+        testing: "测试中…",
+        okPrefix: "已验证",
+        expPrefix: "到期",
+        authError: "Xtream 服务器拒绝了凭据。",
+        inactive: "账户未激活或已过期",
+        unreachable:
+          "无法从我们的服务器验证（服务商可能屏蔽了外部测试）。您仍可保存并在电视上测试。",
+        rateLimited: "测试过于频繁，请稍后再试。",
+        genericError: "测试失败。",
+        networkError: "测试时发生网络错误。",
+      },
+      ru: {
+        btn: "Проверить подключение",
+        testing: "Проверка…",
+        okPrefix: "Проверено",
+        expPrefix: "до",
+        authError: "Сервер Xtream отклонил данные входа.",
+        inactive: "Аккаунт неактивен или истёк",
+        unreachable:
+          "Не удалось проверить с нашего сервера (провайдер может блокировать внешние проверки). Вы всё равно можете сохранить и проверить на ТВ.",
+        rateLimited: "Слишком много проверок. Подождите несколько секунд.",
+        genericError: "Проверка не удалась.",
+        networkError: "Ошибка сети при проверке.",
+      },
+    } as Record<
+      PanelLang,
+      {
+        btn: string;
+        testing: string;
+        okPrefix: string;
+        expPrefix: string;
+        authError: string;
+        inactive: string;
+        unreachable: string;
+        rateLimited: string;
+        genericError: string;
+        networkError: string;
+      }
+    >
+  )[lang];
+
+  async function handleTestXtream() {
+    if (!server.trim() || !username.trim()) return;
+    if (!password && !editingId) return;
+    setTestingPlaylist(true);
+    setTestResult(null);
+    try {
+      const res = await fetch("/api/vip/playlists/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          server: normalizePlaylistUrl(server),
+          username: username.trim(),
+          password,
+          ...(editingId && !password ? { playlist_id: editingId } : {}),
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        kind?: string;
+        status?: string;
+        active_cons?: string;
+        max_connections?: string;
+        exp_date?: string | null;
+        ms?: number;
+        error?: string | null;
+      };
+      if (res.status === 429 || json.kind === "rate_limited") {
+        setTestResult({ kind: "warn", text: testCopy.rateLimited });
+        return;
+      }
+      if (json.ok) {
+        const expTxt = json.exp_date
+          ? ` · ${testCopy.expPrefix} ${new Date(json.exp_date).toLocaleDateString(lang === "fr" ? "fr-FR" : lang)}`
+          : "";
+        const consTxt =
+          json.active_cons && json.max_connections
+            ? ` (${json.active_cons}/${json.max_connections})`
+            : "";
+        setTestResult({
+          kind: "ok",
+          text: `${testCopy.okPrefix} · ${json.status || "Active"}${consTxt}${expTxt} · ${json.ms ?? "?"} ms`,
+        });
+      } else if (json.kind === "auth_error") {
+        setTestResult({ kind: "err", text: testCopy.authError });
+      } else if (json.kind === "inactive") {
+        setTestResult({
+          kind: "err",
+          text: json.status
+            ? `${testCopy.inactive} (${json.status})`
+            : testCopy.inactive,
+        });
+      } else if (json.kind === "blocked_or_unreachable") {
+        setTestResult({ kind: "warn", text: testCopy.unreachable });
+      } else {
+        setTestResult({
+          kind: "err",
+          text: json.error || testCopy.genericError,
+        });
+      }
+    } catch {
+      setTestResult({ kind: "warn", text: testCopy.networkError });
+    } finally {
+      setTestingPlaylist(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -2539,27 +2840,37 @@ function MemberPlaylistsSection({
             if (isEmptyCanAdd) openAddForm();
           }}
           aria-expanded={false}
-          className="group flex w-full flex-col items-center justify-center gap-3 rounded-[24px] border border-white/[0.09] bg-white/[0.03] px-5 py-4 text-center backdrop-blur-2xl transition hover:border-white/20 hover:bg-white/[0.05] sm:flex-row sm:justify-between sm:px-6"
+          className="playlists-sparkle group relative flex w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-[24px] border border-[#7dede5]/25 bg-[#050a14] px-5 py-4 text-center backdrop-blur-2xl transition hover:border-[#7dede5]/55 sm:flex-row sm:justify-between sm:px-6"
         >
-          <div className="flex items-center justify-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#7dede5]/25 bg-[#7dede5]/10 text-[#7dede5]">
+          <img
+            src="/vip/playlists-horizon-bg.jpg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-bottom opacity-95 transition duration-500 group-hover:scale-[1.03] group-hover:opacity-100"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#050a14]/30 via-[#050a14]/10 to-[#040812]/25"
+          />
+          <div className="relative z-10 flex items-center justify-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#7dede5]/25 bg-[#7dede5]/10 text-[#7dede5] backdrop-blur-md">
               <ListVideo className="h-4 w-4" />
             </div>
             <h2 className="bg-gradient-to-r from-white via-amber-100 to-amber-200 bg-clip-text text-base font-semibold tracking-tight text-transparent">
               {p.title}
             </h2>
-            <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] font-medium text-[#c5d9e8]">
+            <span className="rounded-full bg-white/[0.1] px-2 py-0.5 text-[11px] font-medium text-[#d4e4f2]">
               {totalCount}
             </span>
           </div>
 
           {isEmptyCanAdd ? (
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#060911] transition group-hover:bg-white/90">
+            <span className="relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#060911] transition group-hover:bg-white/90">
               <Plus className="h-3.5 w-3.5" />
               <span>{p.addBtn}</span>
             </span>
           ) : (
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-4 py-1.5 text-xs font-medium text-white transition group-hover:border-white/25 group-hover:bg-white/[0.12]">
+            <span className="relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-[#0d1626]/75 px-4 py-1.5 text-xs font-medium text-white backdrop-blur-md transition group-hover:border-white/30 group-hover:bg-[#132036]/85">
               <span>{manageLabel}</span>
               <ChevronDown className="h-3.5 w-3.5" />
             </span>
@@ -2571,8 +2882,19 @@ function MemberPlaylistsSection({
 
   return (
     <section
-      className="rounded-[28px] border border-white/[0.08] bg-white/[0.025] p-5 backdrop-blur-2xl sm:p-6"
+      className="relative overflow-hidden rounded-[28px] border border-[#7dede5]/15 bg-[#050a14] p-5 backdrop-blur-2xl sm:p-6"
     >
+      <img
+        src="/vip/playlists-horizon-bg.jpg"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-bottom opacity-45"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#050a14]/55 via-[#050a14]/70 to-[#040812]/80"
+      />
+      <div className="relative z-10">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <ListVideo className="h-4 w-4 shrink-0 text-[#7dede5]" />
@@ -2998,6 +3320,8 @@ function MemberPlaylistsSection({
               );
             })() : (() => {
               const serverHint = classifyPlaylistUrlHint(server);
+              const looksLikeM3u = isLikelyM3uUrl(server);
+              const m3uHint = M3U_IN_XTREAM_HINT[lang] || M3U_IN_XTREAM_HINT.en;
               const warn =
                 serverHint === "invalid" ||
                 serverHint === "shortener" ||
@@ -3024,7 +3348,10 @@ function MemberPlaylistsSection({
                         spellCheck={false}
                         required
                         value={server}
-                        onChange={(e) => setServer(e.target.value)}
+                        onChange={(e) => {
+                          setServer(e.target.value);
+                          setTestResult(null);
+                        }}
                         placeholder={p.serverPlaceholder}
                         className={`w-full rounded-xl border bg-white/[0.03] py-2.5 pl-3.5 pr-9 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:bg-white/[0.05] ${
                           warn
@@ -3050,6 +3377,22 @@ function MemberPlaylistsSection({
                     {warn && (
                       <p className="mt-1 text-[10px] text-amber-300/85">{hintText}</p>
                     )}
+                    {!warn && looksLikeM3u && (
+                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-2.5 py-1.5 text-[10px] text-amber-200">
+                        <span>{m3uHint.text}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUrl(server.trim());
+                            setType("m3u");
+                            setTestResult(null);
+                          }}
+                          className="rounded-md border border-amber-300/40 bg-amber-400/15 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-400/25"
+                        >
+                          {m3uHint.cta}
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label className="block text-[11px] font-medium text-[#8e9bb5]">
@@ -3059,7 +3402,10 @@ function MemberPlaylistsSection({
                       type="text"
                       required
                       value={username}
-                      onChange={(e) => setUsername(e.target.value)}
+                      onChange={(e) => {
+                        setUsername(e.target.value);
+                        setTestResult(null);
+                      }}
                       className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
                     />
                   </div>
@@ -3071,10 +3417,57 @@ function MemberPlaylistsSection({
                       type="password"
                       required={!editingId}
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setTestResult(null);
+                      }}
                       placeholder={editingId ? p.passKeepPlaceholder : "••••••••"}
                       className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 font-mono text-xs text-white placeholder-[#5a6882] outline-none transition focus:border-cyan-300/45 focus:bg-white/[0.05]"
                     />
+                  </div>
+                  <div className="col-span-2 flex flex-wrap items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      disabled={
+                        testingPlaylist ||
+                        !server.trim() ||
+                        !username.trim() ||
+                        (!password && !editingId)
+                      }
+                      onClick={handleTestXtream}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/25 bg-cyan-500/10 px-3 py-1.5 text-[11px] font-medium text-cyan-200 transition hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      {testingPlaylist ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Activity className="h-3.5 w-3.5" />
+                      )}
+                      <span>{testingPlaylist ? testCopy.testing : testCopy.btn}</span>
+                    </button>
+                    {testResult && (
+                      <div
+                        role="status"
+                        className={`inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium ${
+                          testResult.kind === "ok"
+                            ? "border-emerald-400/35 bg-emerald-500/10 text-emerald-200"
+                            : testResult.kind === "warn"
+                              ? "border-amber-400/35 bg-amber-500/10 text-amber-200"
+                              : "border-rose-400/35 bg-rose-500/10 text-rose-200"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-2 w-2 shrink-0 rounded-full ${
+                            testResult.kind === "ok"
+                              ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"
+                              : testResult.kind === "warn"
+                                ? "bg-amber-400"
+                                : "bg-rose-400"
+                          }`}
+                        />
+                        <span className="leading-snug">{testResult.text}</span>
+                      </div>
+                    )}
                   </div>
                 </>
               );
@@ -3268,6 +3661,7 @@ function MemberPlaylistsSection({
             </button>
           </div>
         )}
+      </div>
       </div>
     </section>
   );
@@ -3754,7 +4148,7 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yBtn: "Activer 1 An — 5,99 €",
     license1yFeatDevices: "2 appareils inclus (cet appareil + 1 clé offerte)",
     license1yFeatPlaylists: "Jusqu'à 3 playlists + ajout local (Mode Privé)",
-    license1yFeatCatalog: "Bonus membre & support prioritaire 7j/7",
+    license1yFeatCatalog: "Support prioritaire 7j/7",
     licenseLifetimeTitle: "Licence À Vie",
     licenseLifetimeBadge: "Recommandée",
     licenseLifetimePromo: "",
@@ -3765,7 +4159,7 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeBtn: "Activer À Vie — 9,99 €",
     licenseLifetimeFeatDevices: "4 appareils inclus (cet appareil + 3 clés offertes)",
     licenseLifetimeFeatPlaylists: "Jusqu'à 10 playlists + ajout local (Mode Privé)",
-    licenseLifetimeFeatCatalog: "Bonus membre & support prioritaire 7j/7",
+    licenseLifetimeFeatCatalog: "Support prioritaire 7j/7",
     licenseFeatCloudSync: "Synchro cloud & reprise de lecture multi-écrans",
     licenseBonusNote:
       "Clés valables sur Windows, Android, Android TV et PS5 (bientôt LG, Samsung, Fire Stick).",
@@ -3817,7 +4211,7 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yBtn: "Activate 1 Year — 5.99 €",
     license1yFeatDevices: "2 devices included (this device + 1 free key)",
     license1yFeatPlaylists: "Up to 3 playlists + local add (Private Mode)",
-    license1yFeatCatalog: "Member bonus & priority 7/7 support",
+    license1yFeatCatalog: "Priority 7/7 support",
     licenseLifetimeTitle: "Lifetime License",
     licenseLifetimeBadge: "Recommended",
     licenseLifetimePromo: "",
@@ -3828,7 +4222,7 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeBtn: "Activate Lifetime — 9.99 €",
     licenseLifetimeFeatDevices: "4 devices included (this device + 3 free keys)",
     licenseLifetimeFeatPlaylists: "Up to 10 playlists + local add (Private Mode)",
-    licenseLifetimeFeatCatalog: "Member bonus & priority 7/7 support",
+    licenseLifetimeFeatCatalog: "Priority 7/7 support",
     licenseFeatCloudSync: "Cloud sync & cross-device resume",
     licenseBonusNote:
       "Keys work on Windows, Android, Android TV and PS5 (soon LG, Samsung, Fire Stick).",
@@ -3880,7 +4274,7 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yBtn: "Activar 1 Año — 5,99 €",
     license1yFeatDevices: "2 dispositivos incluidos (este dispositivo + 1 clave gratis)",
     license1yFeatPlaylists: "Hasta 3 listas + añadido local (Modo Privado)",
-    license1yFeatCatalog: "Bono de miembro y soporte prioritario 7/7",
+    license1yFeatCatalog: "Soporte prioritario 7/7",
     licenseLifetimeTitle: "Licencia De Por Vida",
     licenseLifetimeBadge: "Recomendada",
     licenseLifetimePromo: "",
@@ -3891,7 +4285,7 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeBtn: "Activar De Por Vida — 9,99 €",
     licenseLifetimeFeatDevices: "4 dispositivos incluidos (este dispositivo + 3 claves gratis)",
     licenseLifetimeFeatPlaylists: "Hasta 10 listas + añadido local (Modo Privado)",
-    licenseLifetimeFeatCatalog: "Bono de miembro y soporte prioritario 7/7",
+    licenseLifetimeFeatCatalog: "Soporte prioritario 7/7",
     licenseFeatCloudSync: "Sincronización en la nube y reanudación multi-pantalla",
     licenseBonusNote:
       "Claves válidas en Windows, Android, Android TV y PS5 (pronto LG, Samsung, Fire Stick).",
@@ -3943,7 +4337,7 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yBtn: "Ativar 1 Ano — 5,99 €",
     license1yFeatDevices: "2 dispositivos incluídos (este dispositivo + 1 chave grátis)",
     license1yFeatPlaylists: "Até 3 playlists + adição local (Modo Privado)",
-    license1yFeatCatalog: "Bônus de membro e suporte prioritário 7/7",
+    license1yFeatCatalog: "Suporte prioritário 7/7",
     licenseLifetimeTitle: "Licença Vitalícia",
     licenseLifetimeBadge: "Recomendada",
     licenseLifetimePromo: "",
@@ -3954,7 +4348,7 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeBtn: "Ativar Vitalícia — 9,99 €",
     licenseLifetimeFeatDevices: "4 dispositivos incluídos (este dispositivo + 3 chaves grátis)",
     licenseLifetimeFeatPlaylists: "Até 10 playlists + adição local (Modo Privado)",
-    licenseLifetimeFeatCatalog: "Bônus de membro e suporte prioritário 7/7",
+    licenseLifetimeFeatCatalog: "Suporte prioritário 7/7",
     licenseFeatCloudSync: "Sincronização na nuvem e retomada multi-tela",
     licenseBonusNote:
       "Chaves válidas em Windows, Android, Android TV e PS5 (em breve LG, Samsung, Fire Stick).",
@@ -4006,7 +4400,7 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yBtn: "تفعيل سنة — 5,99 €",
     license1yFeatDevices: "جهازان مشمولان (هذا الجهاز + مفتاح مجاني واحد)",
     license1yFeatPlaylists: "حتى 3 قوائم تشغيل + إضافة محلية (الوضع الخاص)",
-    license1yFeatCatalog: "مكافأة العضو ودعم ذو أولوية 7/7",
+    license1yFeatCatalog: "دعم ذو أولوية 7/7",
     licenseLifetimeTitle: "ترخيص مدى الحياة",
     licenseLifetimeBadge: "موصى به",
     licenseLifetimePromo: "",
@@ -4017,7 +4411,7 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeBtn: "تفعيل مدى الحياة — 9,99 €",
     licenseLifetimeFeatDevices: "4 أجهزة مشمولة (هذا الجهاز + 3 مفاتيح مجانية)",
     licenseLifetimeFeatPlaylists: "حتى 10 قوائم تشغيل + إضافة محلية (الوضع الخاص)",
-    licenseLifetimeFeatCatalog: "مكافأة العضو ودعم ذو أولوية 7/7",
+    licenseLifetimeFeatCatalog: "دعم ذو أولوية 7/7",
     licenseFeatCloudSync: "مزامنة سحابية واستئناف التشغيل عبر الأجهزة",
     licenseBonusNote:
       "المفاتيح صالحة على Windows وAndroid وAndroid TV وPS5 (وقريباً LG وSamsung وFire Stick).",
@@ -4069,7 +4463,7 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yBtn: "1年を有効化 — 5.99 €",
     license1yFeatDevices: "2台対応（このデバイス + 無料キー1本）",
     license1yFeatPlaylists: "最大3個のプレイリスト + ローカル追加（プライベートモード）",
-    license1yFeatCatalog: "メンバー特典・7/7 優先サポート",
+    license1yFeatCatalog: "7/7 優先サポート",
     licenseLifetimeTitle: "永久ライセンス",
     licenseLifetimeBadge: "おすすめ",
     licenseLifetimePromo: "",
@@ -4080,7 +4474,7 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeBtn: "永久を有効化 — 9.99 €",
     licenseLifetimeFeatDevices: "4台対応（このデバイス + 無料キー3本）",
     licenseLifetimeFeatPlaylists: "最大10個のプレイリスト + ローカル追加（プライベートモード）",
-    licenseLifetimeFeatCatalog: "メンバー特典・7/7 優先サポート",
+    licenseLifetimeFeatCatalog: "7/7 優先サポート",
     licenseFeatCloudSync: "クラウド同期・複数端末での続き再生",
     licenseBonusNote:
       "キーはWindows・Android・Android TV・PS5対応（LG・Samsung・Fire Stick近日対応）。",
@@ -4132,7 +4526,7 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yBtn: "激活 1 年 — 5.99 €",
     license1yFeatDevices: "包含 2 台设备（当前设备 + 1 个免费密钥）",
     license1yFeatPlaylists: "最多 3 个播放列表 + 本地添加（隐私模式）",
-    license1yFeatCatalog: "会员福利与 7/7 优先支持",
+    license1yFeatCatalog: "7/7 优先支持",
     licenseLifetimeTitle: "终身许可证",
     licenseLifetimeBadge: "推荐",
     licenseLifetimePromo: "",
@@ -4143,7 +4537,7 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeBtn: "激活终身 — 9.99 €",
     licenseLifetimeFeatDevices: "包含 4 台设备（当前设备 + 3 个免费密钥）",
     licenseLifetimeFeatPlaylists: "最多 10 个播放列表 + 本地添加（隐私模式）",
-    licenseLifetimeFeatCatalog: "会员福利与 7/7 优先支持",
+    licenseLifetimeFeatCatalog: "7/7 优先支持",
     licenseFeatCloudSync: "云端同步与多设备断点续播",
     licenseBonusNote:
       "密钥支持 Windows、Android、Android TV、PS5（即将支持 LG、Samsung、Fire Stick）。",
@@ -4193,7 +4587,7 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yBtn: "Активировать на 1 год — 5,99 €",
     license1yFeatDevices: "2 устройства включено (это устройство + 1 бесплатный ключ)",
     license1yFeatPlaylists: "До 3 плейлистов + локальное добавление (приватный режим)",
-    license1yFeatCatalog: "Бонус участника и приоритетная поддержка 7/7",
+    license1yFeatCatalog: "Приоритетная поддержка 7/7",
     licenseLifetimeTitle: "Пожизненная лицензия",
     licenseLifetimeBadge: "Рекомендуем",
     licenseLifetimePromo: "",
@@ -4204,7 +4598,7 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeBtn: "Активировать навсегда — 9,99 €",
     licenseLifetimeFeatDevices: "4 устройства включено (это устройство + 3 бесплатных ключа)",
     licenseLifetimeFeatPlaylists: "До 10 плейлистов + локальное добавление (приватный режим)",
-    licenseLifetimeFeatCatalog: "Бонус участника и приоритетная поддержка 7/7",
+    licenseLifetimeFeatCatalog: "Приоритетная поддержка 7/7",
     licenseFeatCloudSync: "Облачная синхронизация и продолжение на любом экране",
     licenseBonusNote:
       "Ключи для Windows, Android, Android TV и PS5 (скоро LG, Samsung, Fire Stick).",
@@ -4254,7 +4648,7 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yBtn: "Aktiviere 1 Jahr — 5,99 €",
     license1yFeatDevices: "2 Geräte inklusive (dieses Gerät + 1 Gratis-Schlüssel)",
     license1yFeatPlaylists: "Bis zu 3 Playlists + lokal hinzufügen (Privatmodus)",
-    license1yFeatCatalog: "Mitgliederbonus & Prioritäts-Support 7/7",
+    license1yFeatCatalog: "Prioritäts-Support 7/7",
     licenseLifetimeTitle: "Lebenslange Lizenz",
     licenseLifetimeBadge: "Empfohlen",
     licenseLifetimePromo: "",
@@ -4265,7 +4659,7 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeBtn: "Aktiviere lebenslang — 9,99 €",
     licenseLifetimeFeatDevices: "4 Geräte inklusive (dieses Gerät + 3 Gratis-Schlüssel)",
     licenseLifetimeFeatPlaylists: "Bis zu 10 Playlists + lokal hinzufügen (Privatmodus)",
-    licenseLifetimeFeatCatalog: "Mitgliederbonus & Prioritäts-Support 7/7",
+    licenseLifetimeFeatCatalog: "Prioritäts-Support 7/7",
     licenseFeatCloudSync: "Cloud-Sync & geräteübergreifendes Weiterspielen",
     licenseBonusNote:
       "Schlüssel für Windows, Android, Android TV und PS5 (bald LG, Samsung, Fire Stick).",
@@ -4317,7 +4711,7 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yBtn: "Attiva 1 anno — 5,99 €",
     license1yFeatDevices: "2 dispositivi inclusi (questo dispositivo + 1 chiave omaggio)",
     license1yFeatPlaylists: "Fino a 3 playlist + aggiunta locale (Modalità Privata)",
-    license1yFeatCatalog: "Bonus membro e supporto prioritario 7/7",
+    license1yFeatCatalog: "Supporto prioritario 7/7",
     licenseLifetimeTitle: "Licenza a vita",
     licenseLifetimeBadge: "Consigliata",
     licenseLifetimePromo: "",
@@ -4328,7 +4722,7 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeBtn: "Attiva a vita — 9,99 €",
     licenseLifetimeFeatDevices: "4 dispositivi inclusi (questo dispositivo + 3 chiavi omaggio)",
     licenseLifetimeFeatPlaylists: "Fino a 10 playlist + aggiunta locale (Modalità Privata)",
-    licenseLifetimeFeatCatalog: "Bonus membro e supporto prioritario 7/7",
+    licenseLifetimeFeatCatalog: "Supporto prioritario 7/7",
     licenseFeatCloudSync: "Sincronizzazione cloud e ripresa multi-schermo",
     licenseBonusNote:
       "Chiavi per Windows, Android, Android TV e PS5 (presto LG, Samsung, Fire Stick).",
@@ -4380,7 +4774,7 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yBtn: "Activeer 1 Jaar — 5,99 €",
     license1yFeatDevices: "2 apparaten inbegrepen (dit apparaat + 1 gratis sleutel)",
     license1yFeatPlaylists: "Tot 3 afspeellijsten + lokaal toevoegen (Privémodus)",
-    license1yFeatCatalog: "Ledenbonus & prioritaire 7/7 ondersteuning",
+    license1yFeatCatalog: "Prioritaire 7/7 ondersteuning",
     licenseLifetimeTitle: "Levenslange Licentie",
     licenseLifetimeBadge: "Aanbevolen",
     licenseLifetimePromo: "",
@@ -4391,7 +4785,7 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeBtn: "Activeer Levenslang — 9,99 €",
     licenseLifetimeFeatDevices: "4 apparaten inbegrepen (dit apparaat + 3 gratis sleutels)",
     licenseLifetimeFeatPlaylists: "Tot 10 afspeellijsten + lokaal toevoegen (Privémodus)",
-    licenseLifetimeFeatCatalog: "Ledenbonus & prioritaire 7/7 ondersteuning",
+    licenseLifetimeFeatCatalog: "Prioritaire 7/7 ondersteuning",
     licenseFeatCloudSync: "Cloudsync & verderkijken op elk apparaat",
     licenseBonusNote:
       "Sleutels voor Windows, Android, Android TV en PS5 (binnenkort LG, Samsung, Fire Stick).",
@@ -4441,7 +4835,7 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yBtn: "Aktywuj 1 rok — 5,99 €",
     license1yFeatDevices: "2 urządzenia w zestawie (to urządzenie + 1 darmowy klucz)",
     license1yFeatPlaylists: "Do 3 list + dodawanie lokalne (tryb prywatny)",
-    license1yFeatCatalog: "Bonusy członkowskie i priorytetowe wsparcie 7/7",
+    license1yFeatCatalog: "Priorytetowe wsparcie 7/7",
     licenseLifetimeTitle: "Licencja dożywotnia",
     licenseLifetimeBadge: "Polecana",
     licenseLifetimePromo: "",
@@ -4451,7 +4845,7 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeBtn: "Aktywuj dożywotnią — 9,99 €",
     licenseLifetimeFeatDevices: "4 urządzenia w zestawie (to urządzenie + 3 darmowe klucze)",
     licenseLifetimeFeatPlaylists: "Do 10 list + dodawanie lokalne (tryb prywatny)",
-    licenseLifetimeFeatCatalog: "Bonusy członkowskie i priorytetowe wsparcie 7/7",
+    licenseLifetimeFeatCatalog: "Priorytetowe wsparcie 7/7",
     licenseFeatCloudSync: "Synchronizacja w chmurze i wznawianie na każdym urządzeniu",
     licenseBonusNote: "Klucze działają na Windows, Android, Android TV i PS5 (wkrótce LG, Samsung, Fire Stick).",
     vipGateBadge: "DOSTĘP VIP",
@@ -4498,7 +4892,7 @@ const MEMBER_COMMERCE_COPY: Record<
     license1yBtn: "1 Yıl Etkinleştir — 5,99 €",
     license1yFeatDevices: "2 cihaz dahil (bu cihaz + 1 ücretsiz anahtar)",
     license1yFeatPlaylists: "3 listeye kadar + yerel ekleme (Özel mod)",
-    license1yFeatCatalog: "Üye avantajları ve öncelikli 7/7 destek",
+    license1yFeatCatalog: "Öncelikli 7/7 destek",
     licenseLifetimeTitle: "Ömür Boyu Lisans",
     licenseLifetimeBadge: "Önerilen",
     licenseLifetimePromo: "",
@@ -4508,7 +4902,7 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeBtn: "Ömür Boyu Etkinleştir — 9,99 €",
     licenseLifetimeFeatDevices: "4 cihaz dahil (bu cihaz + 3 ücretsiz anahtar)",
     licenseLifetimeFeatPlaylists: "10 listeye kadar + yerel ekleme (Özel mod)",
-    licenseLifetimeFeatCatalog: "Üye avantajları ve öncelikli 7/7 destek",
+    licenseLifetimeFeatCatalog: "Öncelikli 7/7 destek",
     licenseFeatCloudSync: "Bulut eşitleme ve her cihazda kaldığın yerden devam",
     licenseBonusNote: "Anahtarlar Windows, Android, Android TV ve PS5'te geçerlidir (yakında LG, Samsung, Fire Stick).",
     vipGateBadge: "VIP ERİŞİMİ",

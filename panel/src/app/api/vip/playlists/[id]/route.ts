@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAccountLinkForDevice, syncAccountPlaylistsFromDevice } from "@/lib/account-sync";
+import {
+  getAccountLinkForDevice,
+  syncAccountPlaylistsFromDevice,
+  type AccountPlaylistRow,
+} from "@/lib/account-sync";
 import { writeAuditLog } from "@/lib/auth";
 import { decryptJson, encryptJson, extractHostPreview, hashSecret } from "@/lib/crypto";
 import {
@@ -68,7 +72,30 @@ export async function PATCH(
     .eq("device_id", device.id)
     .maybeSingle();
 
-  const existing = existingData as DevicePlaylistRow | null;
+  let existing: (DevicePlaylistRow | AccountPlaylistRow) | null =
+    (existingData as DevicePlaylistRow | null) ?? null;
+  let isSyncedAccountPlaylist = false;
+  let syncedAccountId: string | null = null;
+
+  if (!existing) {
+    // Fallback : modification directe d'une playlist partagée dans account_playlists (Sync ON)
+    const link = await getAccountLinkForDevice(admin, device.id);
+    if (link && link.sync_enabled) {
+      const { data: syncedRow } = await admin
+        .from("account_playlists")
+        .select("*")
+        .eq("id", id)
+        .eq("account_id", link.account_id)
+        .is("deleted_at", null)
+        .maybeSingle();
+      if (syncedRow) {
+        existing = syncedRow as AccountPlaylistRow;
+        isSyncedAccountPlaylist = true;
+        syncedAccountId = link.account_id;
+      }
+    }
+  }
+
   if (!existing) {
     return NextResponse.json(
       { error: "Playlist not found.", error_code: "playlist_not_found" },
@@ -193,6 +220,67 @@ export async function PATCH(
   }
 
   const encrypted = encryptJson(payload);
+  const nextHostPreview = extractHostPreview(payload);
+  const nextPinHash = body.pin ? hashSecret(body.pin) : existing.pin_hash;
+
+  if (isSyncedAccountPlaylist && syncedAccountId) {
+    const nowIso = new Date().toISOString();
+    const { error } = await admin
+      .from("account_playlists")
+      .update({
+        name: body.name,
+        payload_enc: encrypted.enc,
+        payload_iv: encrypted.iv,
+        payload_tag: encrypted.tag,
+        pin_hash: nextPinHash,
+        updated_at: nowIso,
+      })
+      .eq("id", id)
+      .eq("account_id", syncedAccountId);
+
+    if (error) {
+      console.error("[vip/playlists PATCH] account_playlists update failed:", { id, syncedAccountId, error });
+      return NextResponse.json(
+        { error: "Failed to update playlist.", error_code: "playlist_update_failed" },
+        { status: 500 }
+      );
+    }
+
+    const { data: account } = await admin
+      .from("apaz_accounts")
+      .select("playlists_version")
+      .eq("id", syncedAccountId)
+      .maybeSingle();
+    const nextVersion = Number(account?.playlists_version || device.playlists_version || 0) + 1;
+    await admin
+      .from("apaz_accounts")
+      .update({ playlists_version: nextVersion, updated_at: nowIso })
+      .eq("id", syncedAccountId);
+
+    const { data: peers } = await admin
+      .from("account_devices")
+      .select("device_id")
+      .eq("account_id", syncedAccountId)
+      .eq("sync_enabled", true);
+    const peerIds = (peers || []).map((p) => p.device_id);
+    if (peerIds.length > 0) {
+      await admin
+        .from("devices")
+        .update({ playlists_version: nextVersion })
+        .in("id", peerIds);
+    }
+
+    await writeAuditLog({
+      actorRole: "b2c_device",
+      action: "vip.playlist.update_synced",
+      targetType: "device",
+      targetId: device.id,
+      metadata: { playlist_id: id, account_id: syncedAccountId, type: body.type },
+    });
+
+    return NextResponse.json({ ok: true });
+  }
+
   const { error } = await admin
     .from("device_playlists")
     .update({
@@ -201,13 +289,14 @@ export async function PATCH(
       payload_enc: encrypted.enc,
       payload_iv: encrypted.iv,
       payload_tag: encrypted.tag,
-      host_preview: extractHostPreview(payload),
-      pin_hash: body.pin ? hashSecret(body.pin) : existing.pin_hash,
+      host_preview: nextHostPreview,
+      pin_hash: nextPinHash,
     })
     .eq("id", id)
     .eq("device_id", device.id);
 
   if (error) {
+    console.error("[vip/playlists PATCH] device_playlists update failed:", { id, deviceId: device.id, error });
     return NextResponse.json(
       { error: "Failed to update playlist.", error_code: "playlist_update_failed" },
       { status: 500 }
