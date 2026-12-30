@@ -600,6 +600,24 @@ export async function POST(request: Request) {
           currency: pi.currency,
         },
       });
+
+      const failedAmount = ((pi.amount || 0) / 100).toFixed(2).replace(".", ",");
+      const failedCurrency = (pi.currency || "eur").toUpperCase();
+      await sendAdminTelegramAlert({
+        title: `⚠️ Échec paiement Stripe (${failedAmount} ${failedCurrency})${macAddress ? ` · ${macAddress}` : ""}`,
+        lines: [
+          `Client : ${customerEmail || "Non renseigné"}`,
+          macAddress ? `MAC : ${macAddress}` : null,
+          declineCode ? `Refus : ${declineCode}` : null,
+          errorCode ? `Code erreur : ${errorCode}` : null,
+          errorMessage ? `Détail : ${errorMessage}` : null,
+          matchedPaymentId ? `Payment ID : ${matchedPaymentId}` : `PaymentIntent : ${pi.id}`,
+        ],
+        ctaLabel: "Ouvrir le panel Admin",
+        ctaUrl: "https://panel.apazplayer.com/admin",
+      }).catch((err) => {
+        console.error("[stripe webhook] payment_failed telegram alert failed:", err);
+      });
     } else if (event.type === "charge.refunded") {
       const charge = event.data.object;
       const currency = (charge.currency || "eur").toUpperCase();

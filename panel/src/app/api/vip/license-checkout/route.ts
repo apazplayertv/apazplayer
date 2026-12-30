@@ -478,6 +478,7 @@ export async function POST(request: Request) {
       amountCents: totalCents,
       currency,
       customerEmail: cleanContact.email || undefined,
+      locale: clientLang,
       successUrl: `${baseUrl}/api/portal/stripe-return?session_id={CHECKOUT_SESSION_ID}&from=vip`,
       cancelUrl: `${baseUrl}/vip?canceled=1`,
       metadata: {

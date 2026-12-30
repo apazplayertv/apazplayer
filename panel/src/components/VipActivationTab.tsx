@@ -33,6 +33,11 @@ import { VipLinkedDevicesCard } from "@/components/VipLinkedDevicesCard";
 import { getChristmasFlashSaleStatus, getPortalMultiPacks } from "@/lib/portal-packs";
 import { formatAppVersionLabel } from "@/lib/app-version";
 import { trackVipEvent } from "@/lib/vip-analytics";
+import {
+  formatLocalApproxPrice,
+  LOCAL_CURRENCY_NOTE,
+  resolveLocalCurrency,
+} from "@/lib/local-currency";
 
 interface Copy {
   badge: string;
@@ -1455,6 +1460,10 @@ export function VipActivationTab({
     lang === "fr" || lang === "de" || lang === "es" || lang === "pt" || lang === "it" || lang === "nl";
   const fmtEur = (cents: number) =>
     `${(cents / 100).toFixed(2).replace(".", commaSep ? "," : ".")} €`;
+  const effectiveCountry = me?.visitor_country || me?.device?.country_code || null;
+  const localCurrencyInfo = resolveLocalCurrency(effectiveCountry);
+  const localPrice1y = formatLocalApproxPrice(599, effectiveCountry, lang);
+  const localPriceLifetime = formatLocalApproxPrice(999, effectiveCountry, lang);
   const fromVipPrice = lowestVipPack ? fmtEur(lowestVipPack.priceCents) : "24,99 €";
 
   const remoteBuyCopy =
@@ -2450,87 +2459,110 @@ export function VipActivationTab({
                       <span>{remoteBuyCopy.alreadyLifetime}</span>
                     </div>
                   ) : (
-                    <div className="grid gap-3 pt-1 sm:grid-cols-2">
-                      {/* 1-Year License Card */}
-                      <div className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 text-left">
-                        <div>
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-sm font-semibold text-white">
-                              {remoteBuyCopy.plan1yTitle}
-                            </span>
-                            <span className="text-lg font-bold tabular-nums text-white">
-                              {fmtEur(599)}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-[11px] text-[#8e9bb5]">
-                            {remoteBuyCopy.plan1yDesc}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={
-                            buyBusy !== null ||
-                            !MEMBER_CODE_RE.test(memberCode.trim().toUpperCase()) ||
-                            Boolean(previewError)
-                          }
-                          onClick={() => void handleRemoteLicenseCheckout("b2c_1y")}
-                          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.12] disabled:cursor-not-allowed disabled:opacity-45"
-                        >
-                          {buyBusy === "b2c_1y" ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <CreditCard className="h-3.5 w-3.5 opacity-80" />
-                          )}
-                          <span>
-                            {buyBusy === "b2c_1y"
-                              ? remoteBuyCopy.redirecting
-                              : remoteBuyCopy.plan1yBtn}
-                          </span>
-                        </button>
-                      </div>
-
-                      {/* Lifetime License Card */}
-                      <div className="flex flex-col justify-between rounded-2xl border border-cyan-300/25 bg-gradient-to-b from-cyan-400/[0.07] to-white/[0.02] p-4 text-left">
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
+                    <div className="space-y-2.5 pt-1">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {/* 1-Year License Card */}
+                        <div className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 text-left">
+                          <div>
+                            <div className="flex items-start justify-between gap-2">
                               <span className="text-sm font-semibold text-white">
-                                {remoteBuyCopy.planLifeTitle}
+                                {remoteBuyCopy.plan1yTitle}
                               </span>
-                              <span className="rounded-full bg-cyan-300/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-200">
-                                {remoteBuyCopy.planLifeBadge}
-                              </span>
+                              <div className="text-right">
+                                <span className="block text-lg font-bold leading-tight tabular-nums text-white">
+                                  {fmtEur(599)}
+                                </span>
+                                {localPrice1y && (
+                                  <span className="block text-[10.5px] font-medium tabular-nums text-cyan-200/80">
+                                    {localPrice1y}
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                            <span className="text-lg font-bold tabular-nums text-white">
-                              {fmtEur(999)}
-                            </span>
+                            <p className="mt-1 text-[11px] text-[#8e9bb5]">
+                              {remoteBuyCopy.plan1yDesc}
+                            </p>
                           </div>
-                          <p className="mt-1 text-[11px] text-[#a8bcd6]">
-                            {remoteBuyCopy.planLifeDesc}
-                          </p>
+                          <button
+                            type="button"
+                            disabled={
+                              buyBusy !== null ||
+                              !MEMBER_CODE_RE.test(memberCode.trim().toUpperCase()) ||
+                              Boolean(previewError)
+                            }
+                            onClick={() => void handleRemoteLicenseCheckout("b2c_1y")}
+                            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.12] disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            {buyBusy === "b2c_1y" ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <CreditCard className="h-3.5 w-3.5 opacity-80" />
+                            )}
+                            <span>
+                              {buyBusy === "b2c_1y"
+                                ? remoteBuyCopy.redirecting
+                                : remoteBuyCopy.plan1yBtn}
+                            </span>
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          disabled={
-                            buyBusy !== null ||
-                            !MEMBER_CODE_RE.test(memberCode.trim().toUpperCase()) ||
-                            Boolean(previewError)
-                          }
-                          onClick={() => void handleRemoteLicenseCheckout("b2c_lifetime")}
-                          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 text-xs font-semibold text-[#060911] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-45"
-                        >
-                          {buyBusy === "b2c_lifetime" ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <CreditCard className="h-3.5 w-3.5 opacity-80" />
-                          )}
-                          <span>
-                            {buyBusy === "b2c_lifetime"
-                              ? remoteBuyCopy.redirecting
-                              : remoteBuyCopy.planLifeBtn}
-                          </span>
-                        </button>
+
+                        {/* Lifetime License Card */}
+                        <div className="flex flex-col justify-between rounded-2xl border border-cyan-300/25 bg-gradient-to-b from-cyan-400/[0.07] to-white/[0.02] p-4 text-left">
+                          <div>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-semibold text-white">
+                                  {remoteBuyCopy.planLifeTitle}
+                                </span>
+                                <span className="rounded-full bg-cyan-300/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-200">
+                                  {remoteBuyCopy.planLifeBadge}
+                                </span>
+                              </div>
+                              <div className="text-right">
+                                <span className="block text-lg font-bold leading-tight tabular-nums text-white">
+                                  {fmtEur(999)}
+                                </span>
+                                {localPriceLifetime && (
+                                  <span className="block text-[10.5px] font-medium tabular-nums text-cyan-200/80">
+                                    {localPriceLifetime}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <p className="mt-1 text-[11px] text-[#a8bcd6]">
+                              {remoteBuyCopy.planLifeDesc}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={
+                              buyBusy !== null ||
+                              !MEMBER_CODE_RE.test(memberCode.trim().toUpperCase()) ||
+                              Boolean(previewError)
+                            }
+                            onClick={() => void handleRemoteLicenseCheckout("b2c_lifetime")}
+                            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 text-xs font-semibold text-[#060911] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            {buyBusy === "b2c_lifetime" ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <CreditCard className="h-3.5 w-3.5 opacity-80" />
+                            )}
+                            <span>
+                              {buyBusy === "b2c_lifetime"
+                                ? remoteBuyCopy.redirecting
+                                : remoteBuyCopy.planLifeBtn}
+                            </span>
+                          </button>
+                        </div>
                       </div>
+                      {localCurrencyInfo && (
+                        <p className="text-center text-[10.5px] text-[#7f8fa8]">
+                          {(LOCAL_CURRENCY_NOTE[lang] || LOCAL_CURRENCY_NOTE.en)(
+                            localCurrencyInfo.currency
+                          )}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
