@@ -279,7 +279,7 @@ export function AdminLivePanel({
       if (document.visibilityState === "visible") {
         void fetchLive(true);
       }
-    }, 45_000);
+    }, 60_000);
     const onVis = () => {
       if (document.visibilityState === "visible") void fetchLive(true);
     };

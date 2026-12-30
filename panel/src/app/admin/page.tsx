@@ -706,10 +706,10 @@ export default function AdminPage() {
     pollMail();
     const ticketTimer = window.setInterval(() => {
       if (!document.hidden) void pollTickets();
-    }, 15_000);
+    }, 30_000);
     const ticketBgTimer = window.setInterval(() => {
       if (document.hidden) void pollTickets();
-    }, 25_000);
+    }, 120_000);
     const mailTimer = window.setInterval(() => {
       if (!document.hidden) pollMail();
     }, 120_000);
@@ -1096,13 +1096,13 @@ export default function AdminPage() {
       if (!document.hidden) void loadOverview({ skipStripe: false });
     }, 1500);
     const id = window.setInterval(() => {
-      // Poll every 20s when visible (matches "Live 20s" badge)
+      // Poll every 60s when visible to avoid overloading Supabase
       if (!document.hidden) void loadOverview();
-    }, 20_000);
+    }, 60_000);
     const bgId = window.setInterval(() => {
-      // Keep polling every 30s in the background so messages/catalogue/VIP orders alert promptly
+      // Keep polling gently every 3min in the background so alerts still arrive without hammering the DB
       if (document.hidden) void loadOverview({ skipStripe: true });
-    }, 30_000);
+    }, 180_000);
     const onVis = () => {
       if (!document.hidden) void loadOverview({ skipStripe: true });
     };

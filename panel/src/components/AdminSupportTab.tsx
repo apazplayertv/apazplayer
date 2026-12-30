@@ -641,11 +641,11 @@ export function AdminSupportTab({
     };
   }, [updateMenuOpen]);
 
-  // Live 30s polling while tab is visible for VIP presence LEDs & read receipts
+  // Live 45s polling while tab is visible for VIP presence LEDs & read receipts
   useEffect(() => {
     const id = window.setInterval(() => {
       if (!document.hidden) void loadTickets(true);
-    }, 30_000);
+    }, 45_000);
     const onVis = () => {
       if (!document.hidden) void loadTickets(true);
     };
