@@ -71,12 +71,12 @@
           }catch{/* Les entrées non résolues sont conservées pour une prochaine visite. */}
           if(validTitle(title)){item.title=title;item.name=title;changed=true;}
         }
-        if(item.kind!=='channels'&&!item.deleted&&!item.completed&&!item.posterUrl&&!posterTried.has(rkey)){
+        const hasUnsafeHttpPoster=typeof item.posterUrl==='string'&&/^http:\/\//i.test(item.posterUrl);
+        if(item.kind!=='channels'&&!item.deleted&&!item.completed&&(!item.posterUrl||hasUnsafeHttpPoster)&&!posterTried.has(rkey)){
           posterTried.add(rkey);
-          const remotePoster=item.poster_url||item.poster||'';
-          if(/^https?:\/\//i.test(remotePoster)){item.posterUrl=remotePoster;changed=true;continue;}
+          if(hasUnsafeHttpPoster)delete item.posterUrl;
           const known=c[item.kind]?.find(i=>i.id===item.id);
-          if(known?.posterUrl){item.posterUrl=known.posterUrl;changed=true;continue;}
+          if(known?.posterUrl&&!/^http:\/\//i.test(known.posterUrl)){item.posterUrl=known.posterUrl;changed=true;continue;}
           const raw=String(item.title||item.name||'').trim();
           const seriesCandidates=item.kind==='series'?[
             raw.split(' / ')[0],
@@ -85,6 +85,7 @@
             clean(raw.replace(/^[^·]*·\s*/,'').replace(/\s*[-—–]\s*S\d{1,2}\s*E\d{1,3}\b.*$/i,'')).replace(/\s*\([A-Z]{2,3}\)\s*$/,'')
           ]:[raw];
           const seenQ=new Set();
+          let foundLocal=false;
           for(const cand of seriesCandidates){
             const q=String(cand||'').trim();
             if(q.length<2||seenQ.has(q.toLowerCase()))continue;
@@ -94,15 +95,19 @@
               const norm=s=>String(s||'').trim().toLowerCase();
               const target=norm(q);
               const match=(data.items||[]).find(i=>norm(i.name)===target)||(data.items||[])[0];
-              if(match?.id){item.posterUrl=match.posterUrl||`/api/sources/${item.source}/${item.kind}/${match.id}/poster`;changed=true;break;}
+              if(match?.id){item.posterUrl=(match.posterUrl&&!/^http:\/\//i.test(match.posterUrl))?match.posterUrl:`/api/sources/${item.source}/${item.kind}/${match.id}/poster`;changed=true;foundLocal=true;break;}
             }catch{/* Conservé sans jaquette si la recherche échoue. */}
+          }
+          if(!foundLocal){
+            const remotePoster=item.poster_url||item.poster||'';
+            if(/^https:\/\//i.test(remotePoster)){item.posterUrl=remotePoster;changed=true;}
           }
         }
       }
       if(changed){save('apaz-watch-history',history);if(hooks.active()?.id===source.id)hooks.paint();}
     }finally{c.historyRepairing=false;}
   }
-  function poster(item){return item.kind==='channels'?'':item.posterUrl||item.poster_url||`/api/sources/${item.source}/${item.kind}/${item.id}/poster`;}
+  function poster(item){if(item.kind==='channels')return '';const u=item.posterUrl||item.poster_url||'';if(u&&!/^http:\/\//i.test(u))return u;return `/api/sources/${item.source}/${item.kind}/${item.id}/poster`;}
   function artwork(item,cls=''){return `<div class="stream-art ${cls}">${item.hasPoster!==false&&poster(item)?`<img loading="lazy" src="${poster(item)}" alt="">`:''}<i aria-hidden="true">▶</i></div>`;}
   function card(item,action='detail'){const p=progress(item);return `<button class="stream-card" data-focus data-experience="${action}" data-source="${item.source}" data-kind="${item.kind}" data-id="${item.id}" ${item.episode?`data-episode="${item.episode}"`:''} aria-label="${action==='resume'?'Reprendre':'Découvrir'} ${esc(clean(item.name||item.title))}">${action==='resume'?`<div class="stream-art resume-art">${item.hasPoster!==false&&poster(item)?`<img loading="lazy" src="${poster(item)}" alt="">`:''}<span class="resume-play-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.14v14l11-7-11-7z"/></svg></span></div>`:artwork(item)}${action==='resume'&&p.duration>0?`<span class="resume-progress" aria-hidden="true"><i style="width:${Math.min(100,p.position/p.duration*100)}%"></i></span>`:''}<strong>${esc(clean(item.name||item.title))}</strong><small>${action==='resume'?esc(resumeLabel(item)):esc(item.category||item.year||(item.kind==='series'?'Série':'Film'))}</small></button>`;}
   function resumeCard(item){const attrs=`data-source="${item.source}" data-kind="${item.kind}" data-id="${item.id}" data-episode="${item.episode||''}"`;return `<article class="resume-card">${card(item,'resume')}<div class="resume-actions"><button class="resume-icon-btn resume-restart-btn" data-focus data-experience="restart" ${attrs} title="Du début" aria-label="Recommencer ${esc(historyTitle(item))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6.5 12 11V8a5 5 0 1 1-4.58 3H5.35A7 7 0 1 0 12 5z"/></svg></button><button class="resume-icon-btn resume-remove-btn" data-focus data-experience="remove-resume" ${attrs} title="Retirer" aria-label="Retirer ${esc(historyTitle(item))} de la reprise"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.3 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3z"/></svg></button></div></article>`;}
