@@ -3,6 +3,8 @@ package fr.apaz.player;
 import android.content.Context;
 import android.net.Uri;
 import android.util.AtomicFile;
+import android.util.JsonReader;
+import android.util.JsonToken;
 import org.json.*;
 import java.io.*;
 import java.net.*;
@@ -157,9 +159,25 @@ final class NativeRepository {
     }
     private void save()throws Exception {
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key());
-        byte[] encrypted=cipher.doFinal(sources.toString().getBytes(StandardCharsets.UTF_8));
         FileOutputStream stream=file.startWrite();
-        try{stream.write(cipher.getIV());stream.write(encrypted);file.finishWrite(stream);}catch(Exception e){file.failWrite(stream);throw e;}
+        try{
+            stream.write(cipher.getIV());
+            BufferedOutputStream bos=new BufferedOutputStream(stream,16384);
+            OutputStream nonClosing=new FilterOutputStream(bos){
+                @Override public void write(byte[] b,int off,int len)throws IOException{out.write(b,off,len);}
+                @Override public void close()throws IOException{out.flush();}
+            };
+            try(CipherOutputStream cos=new CipherOutputStream(nonClosing,cipher);
+                Writer writer=new OutputStreamWriter(cos,StandardCharsets.UTF_8)){
+                writer.write(sources.toString());
+                writer.flush();
+            }
+            bos.flush();
+            file.finishWrite(stream);
+        }catch(Exception e){
+            file.failWrite(stream);
+            throw e;
+        }
     }
     static JSONObject obj(Object... pairs)throws JSONException {JSONObject o=new JSONObject();for(int i=0;i<pairs.length;i+=2)o.put((String)pairs[i],pairs[i+1]);return o;}
     static String sha256Hex(String value)throws Exception {byte[] bytes=MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));StringBuilder b=new StringBuilder();for(byte v:bytes)b.append(String.format(Locale.ROOT,"%02x",v&255));return b.toString();}
@@ -226,21 +244,85 @@ final class NativeRepository {
         if(s.has("account"))m.put("account",s.getJSONObject("account"));
         return m;
     }
+    private HttpURLConnection openConnection(String address)throws Exception {
+        String next=http(address);
+        for(int hop=0;hop<6;hop++){
+            HttpURLConnection c=(HttpURLConnection)new URL(next).openConnection();
+            c.setConnectTimeout(15000);c.setReadTimeout(60000);c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent","ApazPlayer/0.5.1 Android");c.setRequestProperty("Accept-Encoding","gzip");
+            int status=c.getResponseCode();
+            if(status>=300&&status<400){String location=c.getHeaderField("Location");c.disconnect();if(location==null)throw new IOException("Redirection invalide.");next=http(new URI(next).resolve(location).toString());continue;}
+            if(status<200||status>=300){c.disconnect();throw new IOException("Le fournisseur a refusé la connexion (HTTP "+status+").");}
+            return c;
+        }throw new IOException("Trop de redirections.");
+    }
+    private static String readJsonScalar(JsonReader reader)throws IOException {
+        JsonToken t=reader.peek();
+        if(t==JsonToken.NULL){reader.nextNull();return "";}
+        if(t==JsonToken.BOOLEAN)return String.valueOf(reader.nextBoolean());
+        if(t==JsonToken.NUMBER||t==JsonToken.STRING)return reader.nextString();
+        reader.skipValue();
+        return "";
+    }
     private JSONArray xtreamRows(JSONObject s,String kind)throws Exception {
         String action=kind.equals("channels")?"get_live_streams":kind.equals("movies")?"get_vod_streams":"get_series";
-        Object raw=api(s,action,null,null);if(!(raw instanceof JSONArray))throw new IOException("Catalogue invalide fourni par le serveur.");
-        JSONArray rows=(JSONArray)raw;if(rows.length()>300000)throw new IOException("Catalogue trop volumineux.");
+        String idField=kind.equals("series")?"series_id":"stream_id";
+        String posterField=kind.equals("series")?"cover":"stream_icon";
         Map<String,String> groups=new HashMap<>();
-        try{Object list=api(s,kind.equals("channels")?"get_live_categories":kind.equals("movies")?"get_vod_categories":"get_series_categories",null,null);if(list instanceof JSONArray)for(int i=0;i<((JSONArray)list).length();i++){JSONObject g=((JSONArray)list).optJSONObject(i);if(g!=null)groups.put(g.optString("category_id"),g.optString("category_name","Autres"));}}catch(Exception ignored){}
-        JSONArray result=new JSONArray();Set<String> seen=new HashSet<>();
-        for(int i=0;i<rows.length();i++){
-            JSONObject row=rows.optJSONObject(i);if(row==null)continue;
-            String provider=row.optString(kind.equals("series")?"series_id":"stream_id","");if(provider.isEmpty()||!seen.add(provider))continue;
-            long addedVal=0;try{addedVal=Long.parseLong(row.optString("added",row.optString("last_modified","0")).replaceAll("\\..*",""));}catch(Exception ignored){}
-            boolean arch="1".equals(row.optString("tv_archive","0"))||row.optBoolean("tv_archive",false);
-            int archDays=row.optInt("tv_archive_duration",0);
-            result.put(obj("id",hash(s.getString("id")+"\0"+kind+"\0"+provider),"providerId",provider,"name",row.optString("name","Sans titre"),"category",groups.getOrDefault(row.optString("category_id"),"Autres"),"year",row.optString("year",row.optString("releaseDate",row.optString("release_date"))),"rating",row.optString("rating"),"poster",row.optString(kind.equals("series")?"cover":"stream_icon"),"extension",row.optString("container_extension","mp4"),"added",addedVal,"archive",arch,"archiveDays",archDays));
-        }return result;
+        try{
+            Object list=api(s,kind.equals("channels")?"get_live_categories":kind.equals("movies")?"get_vod_categories":"get_series_categories",null,null);
+            if(list instanceof JSONArray)for(int i=0;i<((JSONArray)list).length();i++){
+                JSONObject g=((JSONArray)list).optJSONObject(i);
+                if(g!=null)groups.put(g.optString("category_id"),g.optString("category_name","Autres"));
+            }
+        }catch(Exception ignored){}
+        JSONObject c=s.getJSONObject("credentials");
+        Uri.Builder builder=Uri.parse(c.getString("server")+"player_api.php").buildUpon()
+            .appendQueryParameter("username",c.getString("username"))
+            .appendQueryParameter("password",c.getString("password"))
+            .appendQueryParameter("action",action);
+        HttpURLConnection conn=openConnection(builder.build().toString());
+        JSONArray result=new JSONArray();
+        Set<String> seen=new HashSet<>();
+        try{
+            InputStream raw=conn.getInputStream();
+            if("gzip".equalsIgnoreCase(conn.getContentEncoding()))raw=new GZIPInputStream(raw);
+            try(JsonReader reader=new JsonReader(new BufferedReader(new InputStreamReader(raw,StandardCharsets.UTF_8),16384))){
+                reader.setLenient(true);
+                if(reader.peek()!=JsonToken.BEGIN_ARRAY)throw new IOException("Catalogue invalide fourni par le serveur.");
+                reader.beginArray();
+                String sourceId=s.getString("id");
+                while(reader.hasNext()){
+                    if(reader.peek()!=JsonToken.BEGIN_OBJECT){reader.skipValue();continue;}
+                    reader.beginObject();
+                    String provider="",name="Sans titre",catId="",year="",rating="",poster="",ext="mp4",addedStr="0";
+                    boolean arch=false;int archDays=0;
+                    while(reader.hasNext()){
+                        String field=reader.nextName();
+                        if(field.equals(idField))provider=readJsonScalar(reader);
+                        else if(field.equals("name"))name=readJsonScalar(reader);
+                        else if(field.equals("category_id"))catId=readJsonScalar(reader);
+                        else if(field.equals("year")||field.equals("releaseDate")||field.equals("release_date")){String v=readJsonScalar(reader);if(year.isEmpty()&&!v.isEmpty())year=v;}
+                        else if(field.equals("rating"))rating=readJsonScalar(reader);
+                        else if(field.equals(posterField))poster=readJsonScalar(reader);
+                        else if(field.equals("container_extension"))ext=readJsonScalar(reader);
+                        else if(field.equals("added")||field.equals("last_modified")){String v=readJsonScalar(reader);if("0".equals(addedStr)&&!v.isEmpty())addedStr=v;}
+                        else if(field.equals("tv_archive")){String v=readJsonScalar(reader);arch="1".equals(v)||"true".equalsIgnoreCase(v);}
+                        else if(field.equals("tv_archive_duration")){try{archDays=Integer.parseInt(readJsonScalar(reader));}catch(Exception ignored){}}
+                        else reader.skipValue();
+                    }
+                    reader.endObject();
+                    if(provider.isEmpty()||!seen.add(provider))continue;
+                    if(result.length()>=300000)throw new IOException("Catalogue trop volumineux.");
+                    long addedVal=0;try{addedVal=Long.parseLong(addedStr.replaceAll("\\..*",""));}catch(Exception ignored){}
+                    result.put(obj("id",hash(sourceId+"\0"+kind+"\0"+provider),"providerId",provider,"name",name.isEmpty()?"Sans titre":name,"category",groups.getOrDefault(catId,"Autres"),"year",year,"rating",rating,"poster",poster,"extension",ext.isEmpty()?"mp4":ext,"added",addedVal,"archive",arch,"archiveDays",archDays));
+                }
+                reader.endArray();
+            }
+        }finally{
+            conn.disconnect();
+        }
+        return result;
     }
     static JSONArray parseM3u(String text,String base,String sourceId)throws Exception {
         text=text.replace("\uFEFF","");

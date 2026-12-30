@@ -180,7 +180,7 @@ public final class MainActivity extends AppCompatActivity {
         @JavascriptInterface public void call(String id,String path,String method,String body){
             if(id==null||!id.matches("[0-9]{1,9}"))return;
             if(path==null||!(path.startsWith("/api/sources")||path.startsWith("/api/license"))||path.length()>4096||body==null||body.length()>64*1024*1024){try{result(id,400,NativeRepository.obj("error","Requête invalide."));}catch(Exception ignored){}return;}
-            io.execute(()->{try{JSONObject answer=repository.call(path,method,new JSONObject(body.isEmpty()?"{}":body));result(id,200,answer);}catch(Exception e){try{result(id,400,NativeRepository.obj("error",safe(e)));}catch(Exception ignored){}}});
+            io.execute(()->{try{JSONObject answer=repository.call(path,method,new JSONObject(body.isEmpty()?"{}":body));result(id,200,answer);}catch(OutOfMemoryError oom){try{System.gc();result(id,503,NativeRepository.obj("error","Catalogue trop volumineux pour la mémoire de cet appareil."));}catch(Throwable ignored){}}catch(Throwable e){try{result(id,400,NativeRepository.obj("error",e instanceof Exception?safe((Exception)e):"Erreur interne de l’application."));}catch(Throwable ignored){}}});
         }
         @JavascriptInterface public void play(String json){
             try{JSONObject item=new JSONObject(json);main.post(()->openPlayer(item));}catch(Exception ignored){}

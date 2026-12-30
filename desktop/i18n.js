@@ -7,9 +7,9 @@
  const CHOSEN_KEY='apaz-lang-chosen-v1';
  const PROMPT_VER_KEY='apaz-lang-prompt-ver-v1';
  const PROMPT_VERSION='1.0.10';
- const supported=['fr','en','es','pt','ar','ja','zh','ru','de','it','nl'];
- const LOCALES={fr:'fr-FR',en:'en-GB',es:'es-ES',pt:'pt-PT',ar:'ar-SA',ja:'ja-JP',zh:'zh-CN',ru:'ru-RU',de:'de-DE',it:'it-IT',nl:'nl-NL'};
- const LANGUAGES=[['fr','Français'],['en','English'],['es','Español'],['pt','Português'],['ar','العربية'],['ja','日本語'],['zh','中文'],['ru','Русский'],['de','Deutsch'],['it','Italiano'],['nl','Nederlands']];
+ const supported=['fr','en','es','pt','ar','ja','zh','ru','de','it','nl','pl','tr'];
+ const LOCALES={fr:'fr-FR',en:'en-GB',es:'es-ES',pt:'pt-PT',ar:'ar-SA',ja:'ja-JP',zh:'zh-CN',ru:'ru-RU',de:'de-DE',it:'it-IT',nl:'nl-NL',pl:'pl-PL',tr:'tr-TR'};
+ const LANGUAGES=[['fr','Français'],['en','English'],['es','Español'],['pt','Português'],['ar','العربية'],['ja','日本語'],['zh','中文'],['ru','Русский'],['de','Deutsch'],['it','Italiano'],['nl','Nederlands'],['pl','Polski'],['tr','Türkçe']];
  const read=k=>{try{return localStorage.getItem(k);}catch{return null;}};
  const write=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
  const system=()=>{
@@ -438,9 +438,108 @@
   'Serveur d’activation injoignable. Vérifiez votre connexion Internet.':'Activatieserver niet bereikbaar. Controleer uw internetverbinding.'
  };
 
- const DICTS={en:D_EN,es:D_ES,pt:D_PT,ar:D_AR,ja:D_JA,zh:D_ZH,ru:D_RU,de:D_DE,it:D_IT,nl:D_NL};
+ const D_PL={
+  'Accueil':'Start','Films':'Filmy','Séries':'Seriale','Ma liste':'Moja lista','Sources':'Źródła','Paramètres':'Ustawienia','TV en direct':'TV na żywo',
+  'Catégories':'Kategorie','Rechercher':'Szukaj','Fermer':'Zamknij','Annuler':'Anuluj','Actualiser':'Odśwież','Retirer':'Usuń','Réessayer':'Spróbuj ponownie',
+  'Ajouter une source':'Dodaj źródło','+ Ajouter une source':'+ Dodaj źródło','QR Code · Smartphone / Licence':'Kod QR · Telefon / Licencja','+ Ajouter ma première source':'+ Dodaj pierwsze źródło',
+  'Ajouter ma source':'Dodaj źródło','Gérer mes sources':'Zarządzaj źródłami','Voir mes sources':'Zobacz źródła','Vos sources':'Twoje źródła',
+  'Mon espace':'Moja przestrzeń','Votre espace':'Twoja przestrzeń','Aucune source':'Brak źródła','Aucune source connectée':'Brak połączonego źródła',
+  'Playlist M3U':'Playlista M3U','Compte Xtream':'Konto Xtream','Nom de la source':'Nazwa źródła','Adresse du serveur':'Adres serwera',
+  'Nom d’utilisateur':'Nazwa użytkownika','Mot de passe':'Hasło','Vérifier et ajouter':'Sprawdź i dodaj','Adresse de la playlist M3U':'URL playlisty M3U',
+  'Toutes les chaînes':'Wszystkie kanały','Vos chaînes':'Twoje kanały','Mes chaînes favorites':'Ulubione kanały','Rechercher une chaîne':'Szukaj kanału',
+  'Rechercher un titre':'Szukaj tytułu','Toutes les catégories':'Wszystkie kategorie','Catégorie':'Kategoria','Trier':'Sortuj','En direct':'Na żywo',
+  'Qualité':'Jakość','Toutes':'Wszystkie','Toutes les qualités':'Wszystkie jakości','Gérer catégories':'Zarządzaj kategoriami','⚙ Gérer catégories':'⚙ Zarządzaj kategoriami',
+  '▶ Regarder':'▶ Oglądaj','▶ Lire le film':'▶ Odtwórz film','▶ Lire':'▶ Odtwórz','Regarder':'Oglądaj','Reprendre':'Wznów','Reprendre la lecture':'Wznów odtwarzanie','Recommencer':'Od początku',
+  'Découvrir':'Odkryj','Favoris':'Ulubione','Vos favoris':'Twoje ulubione','+ Ma liste':'+ Moja lista','✓ Dans Ma liste':'✓ Na mojej liście',
+  'Personnalisez ApazPlayer':'Dostosuj ApazPlayer','Couleur du thème':'Kolor motywu','Couleurs classiques':'Klasyczne kolory','Votre lecture':'Odtwarzanie','Langue de l’application':'Język aplikacji',
+  'Langue audio préférée':'Preferowany język audio','Sous-titres préférés':'Preferowane napisy','Désactivé':'Wyłączone','Désactivés':'Wyłączone','Automatique':'Automatycznie',
+  'Enchaîner automatiquement l’épisode suivant':'Automatycznie odtwarzaj następny odcinek','Version et mises à jour':'Wersja i aktualizacje','Version installée':'Zainstalowana wersja',
+  'Nouvelle version disponible':'Dostępna nowa wersja','Naviguer':'Nawiguj','Entrée':'OK','Choisir':'Wybierz','Échap':'Wstecz','Retour':'Wstecz','Guide TV':'Przewodnik TV','Programme':'Program',
+  'Tous':'Wszystkie','Film':'Film','Série':'Serial','SÉRIE':'SERIAL','À la une':'Polecane','Voir la fiche':'Szczegóły','On reprend ?':'Oglądamy dalej?',
+  'Ordre du fournisseur':'Kolejność dostawcy','Ajouts récents':'Ostatnio dodane','Nom A–Z':'Nazwa A–Z','Année récente':'Najnowsze',
+  '← Précédent':'← Poprzednia','Suivant →':'Następna →','Confidentialité':'Prywatność','Licences des composants':'Licencje',
+  'Contrôle parental':'Kontrola rodzicielska','Masquer les contenus adultes (+18)':'Ukryj treści dla dorosłych (+18)','Code Membre':'Kod członkowski','Ouvrir mon Espace Membre':'Otwórz strefę członka',
+  'Principal':'Główny','Famille':'Rodzina','Invité':'Gość','Enfants':'Dzieci',
+  'Qu’allez-vous regarder ?':'Co chcesz obejrzeć?','VOTRE ESPACE APAZPLAYER':'TWOJA PRZESTRZEŃ APAZPLAYER','Préparation de votre sélection…':'Przygotowywanie wyboru…',
+  'Retrouvez votre télévision en direct et gérez vos sources.':'Oglądaj telewizję na żywo i zarządzaj źródłami.','Explorer le direct →':'Przeglądaj TV na żywo →',
+  'Nouveautés':'Nowości','Des films pour votre soirée':'Filmy na wieczór','Votre prochaine série':'Twój następny serial','Votre télévision, en direct':'Twoja TV na żywo',
+  'Tout voir ›':'Zobacz wszystko ›','Toutes les chaînes ›':'Wszystkie kanały ›','Chaînes récemment regardées':'Ostatnio oglądane kanały',
+  '✕ Réinitialiser':'✕ Resetuj','Genres de films':'Gatunki filmów','Genres de séries':'Gatunki seriali','Catégories TV':'Kategorie TV',
+  'Chargement du catalogue… Le premier import peut prendre quelques instants.':'Ładowanie katalogu… Pierwszy import może chwilę potrwać.',
+  'Aucun titre ne correspond à cette sélection.':'Brak tytułów spełniających kryteria.','Chargement de la fiche…':'Ładowanie szczegółów…',
+  'Synopsis non renseigné par le fournisseur.':'Brak opisu od dostawcy.','Réalisation :':'Reżyseria:','Distribution :':'Obsada:','Saison':'Sezon',
+  'Voir les épisodes ↓':'Zobacz odcinki ↓','Découvrir les épisodes':'Odkryj odcinki',
+  'Licence À vie':'Licencja dożywotnia','Licence 1 An':'Licencja roczna','Appareil suspendu':'Urządzenie zawieszone',
+  'Votre période d’essai gratuit est terminée':'Okres próbny zakończył się','Activation & Portail ApazPlayer':'Aktywacja i portal ApazPlayer',
+  'LICENCE À VIE':'DOŻYWOTNIA','LICENCE 1 AN':'1 ROK','ESSAI 14 JOURS':'14 DNI PRÓBY','ACTIVATION REQUISE':'WYMAGANA AKTYWACJA',
+  'Scannez avec votre téléphone':'Zeskanuj telefonem','ADRESSE MAC':'ADRES MAC','DEVICE KEY':'KLUCZ URZĄDZENIA','Portail :':'Portal:',
+  'Continuer l’essai':'Kontynuuj próbę','Vérification…':'Sprawdzanie…','Activer maintenant':'Aktywuj teraz',
+  'Serveur d’activation injoignable. Vérifiez votre connexion Internet.':'Serwer aktywacji niedostępny. Sprawdź połączenie.',
+  'Catalogue trop volumineux pour la mémoire de cet appareil.':'Katalog jest zbyt duży dla pamięci tego urządzenia.',
+  'Filtre basé sur les libellés du fournisseur — certains titres sans tag peuvent aussi proposer cette langue en lecture.':'Filtr na podstawie etykiet dostawcy — niektóre tytuły bez tagu mogą również oferować ten język podczas odtwarzania.',
+  'APAZPLAYER · VOTRE LECTEUR ANDROID':'APAZPLAYER · TWÓJ ODTWARZACZ ANDROID',
+  '↑ ↓ ← → Naviguer · OK Choisir / saisir · Retour Revenir':'↑ ↓ ← → Nawiguj · OK Wybierz / wpisz · Wstecz Powrót'
+ };
+
+ const D_TR={
+  'Accueil':'Ana Sayfa','Films':'Filmler','Séries':'Diziler','Ma liste':'Listem','Sources':'Kaynaklar','Paramètres':'Ayarlar','TV en direct':'Canlı TV',
+  'Catégories':'Kategoriler','Rechercher':'Ara','Fermer':'Kapat','Annuler':'İptal','Actualiser':'Yenile','Retirer':'Kaldır','Réessayer':'Tekrar dene',
+  'Ajouter une source':'Kaynak ekle','+ Ajouter une source':'+ Kaynak ekle','QR Code · Smartphone / Licence':'QR Kod · Telefon / Lisans','+ Ajouter ma première source':'+ İlk kaynağımı ekle',
+  'Ajouter ma source':'Kaynak ekle','Gérer mes sources':'Kaynakları yönet','Voir mes sources':'Kaynakları gör','Vos sources':'Kaynaklarınız',
+  'Mon espace':'Alanım','Votre espace':'Alanınız','Aucune source':'Kaynak yok','Aucune source connectée':'Bağlı kaynak yok',
+  'Playlist M3U':'M3U Listesi','Compte Xtream':'Xtream Hesabı','Nom de la source':'Kaynak adı','Adresse du serveur':'Sunucu adresi',
+  'Nom d’utilisateur':'Kullanıcı adı','Mot de passe':'Şifre','Vérifier et ajouter':'Kontrol et ve ekle','Adresse de la playlist M3U':'M3U listesi URL',
+  'Toutes les chaînes':'Tüm kanallar','Vos chaînes':'Kanallarınız','Mes chaînes favorites':'Favori kanallarım','Rechercher une chaîne':'Kanal ara',
+  'Rechercher un titre':'Başlık ara','Toutes les catégories':'Tüm kategoriler','Catégorie':'Kategori','Trier':'Sırala','En direct':'Canlı',
+  'Qualité':'Kalite','Toutes':'Tümü','Toutes les qualités':'Tüm kaliteler','Gérer catégories':'Kategorileri yönet','⚙ Gérer catégories':'⚙ Kategorileri yönet',
+  '▶ Regarder':'▶ İzle','▶ Lire le film':'▶ Filmi oynat','▶ Lire':'▶ Oynat','Regarder':'İzle','Reprendre':'Devam et','Reprendre la lecture':'İzlemeye devam et','Recommencer':'Baştan başlat',
+  'Découvrir':'Keşfet','Favoris':'Favoriler','Vos favoris':'Favorileriniz','+ Ma liste':'+ Listem','✓ Dans Ma liste':'✓ Listemde',
+  'Personnalisez ApazPlayer':'ApazPlayer’ı kişiselleştir','Couleur du thème':'Tema rengi','Couleurs classiques':'Klasik renkler','Votre lecture':'Oynatma','Langue de l’application':'Uygulama dili',
+  'Langue audio préférée':'Tercih edilen ses dili','Sous-titres préférés':'Tercih edilen altyazılar','Désactivé':'Kapalı','Désactivés':'Kapalı','Automatique':'Otomatik',
+  'Enchaîner automatiquement l’épisode suivant':'Sonraki bölümü otomatik oynat','Version et mises à jour':'Sürüm ve güncellemeler','Version installée':'Yüklü sürüm',
+  'Nouvelle version disponible':'Yeni sürüm mevcut','Naviguer':'Gezin','Entrée':'OK','Choisir':'Seç','Échap':'Geri','Retour':'Geri','Guide TV':'TV Rehberi','Programme':'Program',
+  'Tous':'Tümü','Film':'Film','Série':'Dizi','SÉRIE':'DİZİ','À la une':'Öne çıkanlar','Voir la fiche':'Detaylar','On reprend ?':'Devam edelim mi?',
+  'Ordre du fournisseur':'Sağlayıcı sırası','Ajouts récents':'Yeni eklenenler','Nom A–Z':'Ad A–Z','Année récente':'En yeni yıl',
+  '← Précédent':'← Önceki','Suivant →':'Sonraki →','Confidentialité':'Gizlilik','Licences des composants':'Lisanslar',
+  'Contrôle parental':'Ebeveyn kontrolü','Masquer les contenus adultes (+18)':'Yetişkin içerikleri (+18) gizle','Code Membre':'Üye Kodu','Ouvrir mon Espace Membre':'Üye Alanımı aç',
+  'Principal':'Ana Profil','Famille':'Aile','Invité':'Misafir','Enfants':'Çocuklar',
+  'Qu’allez-vous regarder ?':'Ne izlemek istersiniz?','VOTRE ESPACE APAZPLAYER':'APAZPLAYER ALANINIZ','Préparation de votre sélection…':'Seçiminiz hazırlanıyor…',
+  'Retrouvez votre télévision en direct et gérez vos sources.':'Canlı TV kanallarınızı izleyin ve kaynaklarınızı yönetin.','Explorer le direct →':'Canlı TV’yi keşfet →',
+  'Nouveautés':'Yeni Eklenenler','Des films pour votre soirée':'Bu akşam için filmler','Votre prochaine série':'Sıradaki diziniz','Votre télévision, en direct':'Canlı televizyonunuz',
+  'Tout voir ›':'Tümünü gör ›','Toutes les chaînes ›':'Tüm kanallar ›','Chaînes récemment regardées':'Son izlenen kanallar',
+  '✕ Réinitialiser':'✕ Sıfırla','Genres de films':'Film türleri','Genres de séries':'Dizi türleri','Catégories TV':'TV kategorileri',
+  'Chargement du catalogue… Le premier import peut prendre quelques instants.':'Katalog yükleniyor… İlk içe aktarma biraz zaman alabilir.',
+  'Aucun titre ne correspond à cette sélection.':'Bu seçime uygun başlık bulunamadı.','Chargement de la fiche…':'Detaylar yükleniyor…',
+  'Synopsis non renseigné par le fournisseur.':'Sağlayıcı tarafından özet belirtilmedi.','Réalisation :':'Yönetmen:','Distribution :':'Oyuncular:','Saison':'Sezon',
+  'Voir les épisodes ↓':'Bölümleri gör ↓','Découvrir les épisodes':'Bölümleri keşfet',
+  'Licence À vie':'Ömür Boyu Lisans','Licence 1 An':'1 Yıllık Lisans','Appareil suspendu':'Cihaz askıya alındı',
+  'Votre période d’essai gratuit est terminée':'Ücretsiz deneme süreniz sona erdi','Activation & Portail ApazPlayer':'ApazPlayer Aktivasyon ve Portal',
+  'LICENCE À VIE':'ÖMÜR BOYU','LICENCE 1 AN':'1 YIL','ESSAI 14 JOURS':'14 GÜN DENEME','ACTIVATION REQUISE':'AKTİVASYON GEREKLİ',
+  'Scannez avec votre téléphone':'Telefonunuzla tarayın','ADRESSE MAC':'MAC ADRESİ','DEVICE KEY':'CİHAZ ANAHTARI','Portail :':'Portal:',
+  'Continuer l’essai':'Denemeye devam et','Vérification…':'Kontrol ediliyor…','Activer maintenant':'Şimdi etkinleştir',
+  'Serveur d’activation injoignable. Vérifiez votre connexion Internet.':'Aktivasyon sunucusuna ulaşılamıyor. İnternet bağlantınızı kontrol edin.',
+  'Catalogue trop volumineux pour la mémoire de cet appareil.':'Katalog bu cihazın belleği için çok büyük.',
+  'Filtre basé sur les libellés du fournisseur — certains titres sans tag peuvent aussi proposer cette langue en lecture.':'Sağlayıcı etiketlerine dayalı filtre — etiketi olmayan bazı içeriklerde de bu dil mevcut olabilir.',
+  'APAZPLAYER · VOTRE LECTEUR ANDROID':'APAZPLAYER · ANDROID OYNATICINIZ',
+  '↑ ↓ ← → Naviguer · OK Choisir / saisir · Retour Revenir':'↑ ↓ ← → Gezin · OK Seç / yaz · Geri Dön'
+ };
+
+ const PROFILE_AND_HOME={
+  en:{'Principal':'Main','Famille':'Family','Invité':'Guest','Enfants':'Kids','Qu’allez-vous regarder ?':'What are you going to watch?','VOTRE ESPACE APAZPLAYER':'YOUR APAZPLAYER SPACE','Explorer le direct →':'Explore live TV →','Toutes les qualités':'All qualities','Ajouts récents':'Recently added','Année récente':'Newest year','✕ Réinitialiser':'✕ Reset','Genres de films':'Movie genres','Genres de séries':'Series genres','Catégories TV':'TV categories','Chargement du catalogue… Le premier import peut prendre quelques instants.':'Loading catalogue… The first import may take a moment.','Catalogue trop volumineux pour la mémoire de cet appareil.':'Catalogue is too large for this device memory.','Filtre basé sur les libellés du fournisseur — certains titres sans tag peuvent aussi proposer cette langue en lecture.':'Filter based on provider labels — some untagged titles may also include this audio language.'},
+  de:{'Principal':'Hauptprofil','Famille':'Familie','Invité':'Gast','Enfants':'Kinder','Qu’allez-vous regarder ?':'Was möchtest du ansehen?','VOTRE ESPACE APAZPLAYER':'DEIN APAZPLAYER-BEREICH','Préparation de votre sélection…':'Deine Auswahl wird vorbereitet…','Retrouvez votre télévision en direct et gérez vos sources.':'Finde dein Live-TV und verwalte deine Quellen.','Explorer le direct →':'Live-TV entdecken →','Nouveautés':'Neuheiten','Des films pour votre soirée':'Filme für deinen Abend','Votre prochaine série':'Deine nächste Serie','Votre télévision, en direct':'Dein Live-TV','Tout voir ›':'Alle ansehen ›','Toutes les chaînes ›':'Alle Sender ›','Chaînes récemment regardées':'Zuletzt angesehene Sender','Explorer les films':'Filme entdecken','Toutes les qualités':'Alle Qualitäten','Ajouts récents':'Zuletzt hinzugefügt','Année récente':'Neuestes Jahr','✕ Réinitialiser':'✕ Zurücksetzen','Genres de films':'Filmgenres','Genres de séries':'Seriengenres','Catégories TV':'TV-Kategorien','Chargement du catalogue… Le premier import peut prendre quelques instants.':'Katalog wird geladen… Der erste Import kann einen Moment dauern.','Aucun titre ne correspond à cette sélection.':'Keine Titel entsprechen dieser Auswahl.','Chargement de la fiche…':'Details werden geladen…','Synopsis non renseigné par le fournisseur.':'Keine Beschreibung vom Anbieter.','Réalisation :':'Regie:','Distribution :':'Besetzung:','Saison':'Staffel','Voir les épisodes ↓':'Folgen ansehen ↓','Découvrir les épisodes':'Folgen entdecken','▶ Lire':'▶ Abspielen','Catalogue trop volumineux pour la mémoire de cet appareil.':'Katalog ist zu groß für den Speicher dieses Geräts.','Filtre basé sur les libellés du fournisseur — certains titres sans tag peuvent aussi proposer cette langue en lecture.':'Filter basiert auf Anbieter-Labels — manche Titel ohne Tag bieten diese Sprache dennoch beim Abspielen.'},
+  nl:{'Principal':'Hoofdprofiel','Famille':'Familie','Invité':'Gast','Enfants':'Kinderen','Qu’allez-vous regarder ?':'Wat wil je kijken?','VOTRE ESPACE APAZPLAYER':'JOUW APAZPLAYER-RUIMTE','Préparation de votre sélection…':'Je selectie wordt voorbereid…','Retrouvez votre télévision en direct et gérez vos sources.':'Vind je live tv en beheer je bronnen.','Explorer le direct →':'Ontdek live tv →','Nouveautés':'Nieuw','Des films pour votre soirée':'Films voor vanavond','Votre prochaine série':'Je volgende serie','Votre télévision, en direct':'Jouw live tv','Tout voir ›':'Alles bekijken ›','Toutes les chaînes ›':'Alle zenders ›','Chaînes récemment regardées':'Recent bekeken zenders','Explorer les films':'Films ontdekken','Toutes les qualités':'Alle kwaliteiten','Ajouts récents':'Recent toegevoegd','Année récente':'Nieuwste jaar','✕ Réinitialiser':'✕ Resetten','Genres de films':'Filmgenres','Genres de séries':'Seriegenres','Catégories TV':'TV-categorieën','Chargement du catalogue… Le premier import peut prendre quelques instants.':'Catalogus laden… De eerste import kan even duren.','Aucun titre ne correspond à cette sélection.':'Geen titels gevonden voor deze selectie.','Chargement de la fiche…':'Details laden…','Synopsis non renseigné par le fournisseur.':'Geen beschrijving door provider opgegeven.','Réalisation :':'Regie:','Distribution :':'Cast:','Saison':'Seizoen','Voir les épisodes ↓':'Afleveringen bekijken ↓','Découvrir les épisodes':'Afleveringen ontdekken','▶ Lire':'▶ Afspelen','Catalogue trop volumineux pour la mémoire de cet appareil.':'Catalogus is te groot voor het geheugen van dit apparaat.','Filtre basé sur les libellés du fournisseur — certains titres sans tag peuvent aussi proposer cette langue en lecture.':'Filter op basis van providerlabels — sommige titels zonder tag bieden deze taal toch bij afspelen.'},
+  es:{'Principal':'Principal','Famille':'Familia','Invité':'Invitado','Enfants':'Niños','Qu’allez-vous regarder ?':'¿Qué vas a ver?','VOTRE ESPACE APAZPLAYER':'TU ESPACIO APAZPLAYER','Explorer le direct →':'Explorar TV en vivo →'},
+  pt:{'Principal':'Principal','Famille':'Família','Invité':'Convidado','Enfants':'Crianças','Qu’allez-vous regarder ?':'O que vai assistir?','VOTRE ESPACE APAZPLAYER':'SEU ESPAÇO APAZPLAYER','Explorer le direct →':'Explorar TV ao vivo →'},
+  it:{'Principal':'Principale','Famille':'Famiglia','Invité':'Ospite','Enfants':'Bambini','Qu’allez-vous regarder ?':'Cosa vuoi guardare?','VOTRE ESPACE APAZPLAYER':'IL TUO SPAZIO APAZPLAYER','Explorer le direct →':'Esplora la diretta →'},
+  ar:{'Principal':'الرئيسي','Famille':'العائلة','Invité':'ضيف','Enfants':'الأطفال','Qu’allez-vous regarder ?':'ماذا ستشاهد؟','VOTRE ESPACE APAZPLAYER':'مساحة APAZPLAYER الخاصة بك','Explorer le direct →':'استكشف البث المباشر ←'},
+  ja:{'Principal':'メイン','Famille':'ファミリー','Invité':'ゲスト','Enfants':'キッズ','Qu’allez-vous regarder ?':'何を見ますか？','VOTRE ESPACE APAZPLAYER':'APAZPLAYER スペース','Explorer le direct →':'ライブTVを見る →'},
+  zh:{'Principal':'主配置','Famille':'家庭','Invité':'访客','Enfants':'儿童','Qu’allez-vous regarder ?':'想看点什么？','VOTRE ESPACE APAZPLAYER':'您的 APAZPLAYER 空间','Explorer le direct →':'探索直播 →'},
+  ru:{'Principal':'Основной','Famille':'Семья','Invité':'Гость','Enfants':'Дети','Qu’allez-vous regarder ?':'Что будем смотреть?','VOTRE ESPACE APAZPLAYER':'ВАШЕ ПРОСТРАНСТВО APAZPLAYER','Explorer le direct →':'Смотреть прямой эфир →'}
+ };
+ const DICTS={en:D_EN,es:D_ES,pt:D_PT,ar:D_AR,ja:D_JA,zh:D_ZH,ru:D_RU,de:D_DE,it:D_IT,nl:D_NL,pl:D_PL,tr:D_TR};
+ for(const [k,extra] of Object.entries(PROFILE_AND_HOME)){if(DICTS[k])Object.assign(DICTS[k],extra);}
  const D=DICTS[lang]||null;
- const THEMES={en:{'Aurore':'Aurora','Noir OLED':'OLED Black','Obsidian Or':'Obsidian Gold','Cinéma Rouge':'Cinema Red','Chill Lo-Fi':'Chill Lo-Fi','Tropical':'Tropical','Zen Forêt':'Zen Forest','Vice Sunset':'Vice Sunset','Océan':'Ocean','Violet':'Purple','Coucher de soleil':'Sunset','Forêt':'Forest','Rose':'Pink'},es:{'Aurore':'Aurora','Noir OLED':'Negro OLED','Obsidian Or':'Obsidiana Oro','Cinéma Rouge':'Cine Rojo','Chill Lo-Fi':'Chill Lo-Fi','Tropical':'Tropical','Zen Forêt':'Bosque Zen','Vice Sunset':'Vice Sunset','Océan':'Océano','Violet':'Violeta','Coucher de soleil':'Atardecer','Forêt':'Bosque','Rose':'Rosa'},pt:{'Aurore':'Aurora','Noir OLED':'Preto OLED','Obsidian Or':'Obsidiana Ouro','Cinéma Rouge':'Cinema Vermelho','Chill Lo-Fi':'Chill Lo-Fi','Tropical':'Tropical','Zen Forêt':'Floresta Zen','Vice Sunset':'Vice Sunset','Océan':'Oceano','Violet':'Roxo','Coucher de soleil':'Pôr do sol','Forêt':'Floresta','Rose':'Rosa'},ar:{'Aurore':'شفق','Noir OLED':'أسود OLED','Obsidian Or':'أوبسيديان ذهبي','Cinéma Rouge':'سينما أحمر','Chill Lo-Fi':'تشييل لو-فاي','Tropical':'استوائي','Zen Forêt':'غابة زِن','Vice Sunset':'غروب فايس','Océan':'محيط','Violet':'بنفسجي','Coucher de soleil':'غروب','Forêt':'غابة','Rose':'وردي'},ja:{'Aurore':'オーロラ','Noir OLED':'OLEDブラック','Obsidian Or':'オブシディアンゴールド','Cinéma Rouge':'シネマレッド','Chill Lo-Fi':'チルLo-Fi','Tropical':'トロピカル','Zen Forêt':'ゼンフォレスト','Vice Sunset':'バイスサンセット','Océan':'オーシャン','Violet':'バイオレット','Coucher de soleil':'サンセット','Forêt':'フォレスト','Rose':'ローズ'},zh:{'Aurore':'极光','Noir OLED':'OLED 纯黑','Obsidian Or':'黑曜金','Cinéma Rouge':'影院红','Chill Lo-Fi':'惬意 Lo-Fi','Tropical':'热带','Zen Forêt':'禅意森林','Vice Sunset':'迈阿密日落','Océan':'海洋','Violet':'紫色','Coucher de soleil':'日落','Forêt':'森林','Rose':'粉色'},ru:{'Aurore':'Аврора','Noir OLED':'OLED Чёрный','Obsidian Or':'Обсидиан Золото','Cinéma Rouge':'Кино Красный','Chill Lo-Fi':'Чилл Lo-Fi','Tropical':'Тропики','Zen Forêt':'Дзен Лес','Vice Sunset':'Vice Закат','Océan':'Океан','Violet':'Фиолетовый','Coucher de soleil':'Закат','Forêt':'Лес','Rose':'Розовый'},de:{'Aurore':'Aurora','Noir OLED':'OLED Schwarz','Obsidian Or':'Obsidian Gold','Cinéma Rouge':'Kino Rot','Chill Lo-Fi':'Chill Lo-Fi','Tropical':'Tropisch','Zen Forêt':'Zen Wald','Vice Sunset':'Vice Sunset','Océan':'Ozean','Violet':'Violett','Coucher de soleil':'Sonnenuntergang','Forêt':'Wald','Rose':'Rosa'},it:{'Aurore':'Aurora','Noir OLED':'Nero OLED','Obsidian Or':'Ossidiana Oro','Cinéma Rouge':'Cinema Rosso','Chill Lo-Fi':'Chill Lo-Fi','Tropical':'Tropicale','Zen Forêt':'Foresta Zen','Vice Sunset':'Vice Sunset','Océan':'Oceano','Violet':'Viola','Coucher de soleil':'Tramonto','Forêt':'Foresta','Rose':'Rosa'},nl:{'Aurore':'Aurora','Noir OLED':'OLED Zwart','Obsidian Or':'Obsidiaan Goud','Cinéma Rouge':'Cinema Rood','Chill Lo-Fi':'Chill Lo-Fi','Tropical':'Tropisch','Zen Forêt':'Zen Bos','Vice Sunset':'Vice Sunset','Océan':'Oceaan','Violet':'Paars','Coucher de soleil':'Zonsondergang','Forêt':'Bos','Rose':'Roze'}}[lang]||{};
+ const THEMES={en:{'Aurore':'Aurora','Noir OLED':'OLED Black','Obsidian Or':'Obsidian Gold','Cinéma Rouge':'Cinema Red','Chill Lo-Fi':'Chill Lo-Fi','Tropical':'Tropical','Zen Forêt':'Zen Forest','Vice Sunset':'Vice Sunset','Océan':'Ocean','Violet':'Purple','Coucher de soleil':'Sunset','Forêt':'Forest','Rose':'Pink'},es:{'Aurore':'Aurora','Noir OLED':'Negro OLED','Obsidian Or':'Obsidiana Oro','Cinéma Rouge':'Cine Rojo','Chill Lo-Fi':'Chill Lo-Fi','Tropical':'Tropical','Zen Forêt':'Bosque Zen','Vice Sunset':'Vice Sunset','Océan':'Océano','Violet':'Violeta','Coucher de soleil':'Atardecer','Forêt':'Bosque','Rose':'Rosa'},pt:{'Aurore':'Aurora','Noir OLED':'Preto OLED','Obsidian Or':'Obsidiana Ouro','Cinéma Rouge':'Cinema Vermelho','Chill Lo-Fi':'Chill Lo-Fi','Tropical':'Tropical','Zen Forêt':'Floresta Zen','Vice Sunset':'Vice Sunset','Océan':'Oceano','Violet':'Roxo','Coucher de soleil':'Pôr do sol','Forêt':'Floresta','Rose':'Rosa'},ar:{'Aurore':'شفق','Noir OLED':'أسود OLED','Obsidian Or':'أوبسيديان ذهبي','Cinéma Rouge':'سينما أحمر','Chill Lo-Fi':'تشييل لو-فاي','Tropical':'استوائي','Zen Forêt':'غابة زِن','Vice Sunset':'غروب فايس','Océan':'محيط','Violet':'بنفسجي','Coucher de soleil':'غروب','Forêt':'غابة','Rose':'وردي'},ja:{'Aurore':'オーロラ','Noir OLED':'OLEDブラック','Obsidian Or':'オブシディアンゴールド','Cinéma Rouge':'シネマレッド','Chill Lo-Fi':'チルLo-Fi','Tropical':'トロピカル','Zen Forêt':'ゼンフォレスト','Vice Sunset':'バイスサンセット','Océan':'オーシャン','Violet':'バイオレット','Coucher de soleil':'サンセット','Forêt':'フォレスト','Rose':'ローズ'},zh:{'Aurore':'极光','Noir OLED':'OLED 纯黑','Obsidian Or':'黑曜金','Cinéma Rouge':'影院红','Chill Lo-Fi':'惬意 Lo-Fi','Tropical':'热带','Zen Forêt':'禅意森林','Vice Sunset':'迈阿密日落','Océan':'海洋','Violet':'紫色','Coucher de soleil':'日落','Forêt':'森林','Rose':'粉色'},ru:{'Aurore':'Аврора','Noir OLED':'OLED Чёрный','Obsidian Or':'Обсидиан Золото','Cinéma Rouge':'Кино Красный','Chill Lo-Fi':'Чилл Lo-Fi','Tropical':'Тропики','Zen Forêt':'Дзен Лес','Vice Sunset':'Vice Закат','Océan':'Океан','Violet':'Фиолетовый','Coucher de soleil':'Закат','Forêt':'Лес','Rose':'Розовый'},de:{'Aurore':'Aurora','Noir OLED':'OLED Schwarz','Obsidian Or':'Obsidian Gold','Cinéma Rouge':'Kino Rot','Chill Lo-Fi':'Chill Lo-Fi','Tropical':'Tropisch','Zen Forêt':'Zen Wald','Vice Sunset':'Vice Sunset','Océan':'Ozean','Violet':'Violett','Coucher de soleil':'Sonnenuntergang','Forêt':'Wald','Rose':'Rosa'},it:{'Aurore':'Aurora','Noir OLED':'Nero OLED','Obsidian Or':'Ossidiana Oro','Cinéma Rouge':'Cinema Rosso','Chill Lo-Fi':'Chill Lo-Fi','Tropical':'Tropicale','Zen Forêt':'Foresta Zen','Vice Sunset':'Vice Sunset','Océan':'Oceano','Violet':'Viola','Coucher de soleil':'Tramonto','Forêt':'Foresta','Rose':'Rosa'},nl:{'Aurore':'Aurora','Noir OLED':'OLED Zwart','Obsidian Or':'Obsidiaan Goud','Cinéma Rouge':'Cinema Rood','Chill Lo-Fi':'Chill Lo-Fi','Tropical':'Tropisch','Zen Forêt':'Zen Bos','Vice Sunset':'Vice Sunset','Océan':'Oceaan','Violet':'Paars','Coucher de soleil':'Zonsondergang','Forêt':'Bos','Rose':'Roze'},pl:{'Aurore':'Zorza','Noir OLED':'Czerń OLED','Obsidian Or':'Obsydianowe Złoto','Cinéma Rouge':'Kinowa Czerwień','Chill Lo-Fi':'Chill Lo-Fi','Tropical':'Tropikalny','Zen Forêt':'Las Zen','Vice Sunset':'Zachód Vice','Océan':'Ocean','Violet':'Fiolet','Coucher de soleil':'Zachód słońca','Forêt':'Las','Rose':'Róż'},tr:{'Aurore':'Aurora','Noir OLED':'OLED Siyah','Obsidian Or':'Obsidyen Altın','Cinéma Rouge':'Sinema Kırmızısı','Chill Lo-Fi':'Chill Lo-Fi','Tropical':'Tropikal','Zen Forêt':'Zen Ormanı','Vice Sunset':'Vice Gün Batımı','Océan':'Okyanus','Violet':'Mor','Coucher de soleil':'Gün Batımı','Forêt':'Orman','Rose':'Pembe'}}[lang]||{};
  const plural=(n,a,b)=>one(n)?a:b;
  const R_EN=[
   [new RegExp('^('+NUM+') résultats?$'),(m,n)=>n+' '+plural(n,'result','results')],
@@ -498,6 +597,42 @@
    [/^Essai gratuit actif : (\d+) jour\(s\) restant\(s\) \(fin le (.*)\)\.$/,(m,d,dt)=>'無料トライアル中：残り'+d+'日（'+dt+'まで）。'],
    [/^(\d+) jour\(s\) restant\(s\)$/,(m,d)=>'残り'+d+'日'],
    [/^Version d’essai 30 jours :$/,(m)=>'無料トライアル：']
+  ],
+  de:[
+   [new RegExp('^('+NUM+') résultats?$'),(m,n)=>n+' '+plural(n,'Ergebnis','Ergebnisse')],
+   [new RegExp('^('+NUM+') épisodes?$'),(m,n)=>n+' '+plural(n,'Folge','Folgen')],
+   [new RegExp('^Saison (.+) · ('+NUM+') épisodes?$'),(m,s,n)=>'Staffel '+s+' · '+n+' '+plural(n,'Folge','Folgen')],
+   [/^Version installée : (.*)\.$/,(m,v)=>'Installierte Version: '+v+'.'],
+   [/^Profil actif : (.*)$/,(m,n)=>'Aktives Profil: '+tr(n)],
+   [/^Licence 1 An active jusqu’au (.*)\.$/,(m,d)=>'1-Jahres-Lizenz aktiv bis '+d+'.'],
+   [/^(\d+) jour\(s\) restant\(s\)$/,(m,d)=>d+' Tag(e) verbleibend']
+  ],
+  nl:[
+   [new RegExp('^('+NUM+') résultats?$'),(m,n)=>n+' '+plural(n,'resultaat','resultaten')],
+   [new RegExp('^('+NUM+') épisodes?$'),(m,n)=>n+' '+plural(n,'aflevering','afleveringen')],
+   [new RegExp('^Saison (.+) · ('+NUM+') épisodes?$'),(m,s,n)=>'Seizoen '+s+' · '+n+' '+plural(n,'aflevering','afleveringen')],
+   [/^Version installée : (.*)\.$/,(m,v)=>'Geïnstalleerde versie: '+v+'.'],
+   [/^Profil actif : (.*)$/,(m,n)=>'Actief profiel: '+tr(n)],
+   [/^Licence 1 An active jusqu’au (.*)\.$/,(m,d)=>'1-jarig abonnement actief tot '+d+'.'],
+   [/^(\d+) jour\(s\) restant\(s\)$/,(m,d)=>d+' dag(en) resterend']
+  ],
+  pl:[
+   [new RegExp('^('+NUM+') résultats?$'),(m,n)=>n+' wyników'],
+   [new RegExp('^('+NUM+') épisodes?$'),(m,n)=>n+' odcinków'],
+   [new RegExp('^Saison (.+) · ('+NUM+') épisodes?$'),(m,s,n)=>'Sezon '+s+' · '+n+' odc.'],
+   [/^Version installée : (.*)\.$/,(m,v)=>'Zainstalowana wersja: '+v+'.'],
+   [/^Profil actif : (.*)$/,(m,n)=>'Aktywny profil: '+tr(n)],
+   [/^Licence 1 An active jusqu’au (.*)\.$/,(m,d)=>'Licencja roczna aktywna do '+d+'.'],
+   [/^(\d+) jour\(s\) restant\(s\)$/,(m,d)=>d+' dni pozostało']
+  ],
+  tr:[
+   [new RegExp('^('+NUM+') résultats?$'),(m,n)=>n+' sonuç'],
+   [new RegExp('^('+NUM+') épisodes?$'),(m,n)=>n+' bölüm'],
+   [new RegExp('^Saison (.+) · ('+NUM+') épisodes?$'),(m,s,n)=>'Sezon '+s+' · '+n+' bölüm'],
+   [/^Version installée : (.*)\.$/,(m,v)=>'Yüklü sürüm: '+v+'.'],
+   [/^Profil actif : (.*)$/,(m,n)=>'Aktif profil: '+tr(n)],
+   [/^Licence 1 An active jusqu’au (.*)\.$/,(m,d)=>'1 Yıllık lisans '+d+' tarihine kadar aktif.'],
+   [/^(\d+) jour\(s\) restant\(s\)$/,(m,d)=>d+' gün kaldı']
   ]
  };
  const R=lang==='en'?R_EN:(R_LICENSE[lang]||[]);
