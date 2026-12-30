@@ -18,6 +18,36 @@ import {
 import { resolveVipPassMaps } from "@/lib/vip-pass";
 import { getVipPassesVisibilityState } from "@/lib/vip-visibility";
 
+type CachedRefResult = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  data: any[];
+  error: null;
+  expiresAt: number;
+};
+
+let cachedPlans: CachedRefResult | null = null;
+let cachedApps: CachedRefResult | null = null;
+let cachedProfiles: CachedRefResult | null = null;
+
+const REF_CACHE_TTL_MS = 5 * 60_000;
+const PROFILES_CACHE_TTL_MS = 60_000;
+
+async function fetchCachedRef<T>(
+  current: CachedRefResult | null,
+  ttlMs: number,
+  loader: () => PromiseLike<{ data: T[] | null; error: unknown }>,
+  assign: (next: CachedRefResult) => void
+) {
+  if (current && Date.now() < current.expiresAt) {
+    return { data: current.data as T[], error: null };
+  }
+  const res = await loader();
+  if (!res.error && Array.isArray(res.data)) {
+    assign({ data: res.data, error: null, expiresAt: Date.now() + ttlMs });
+  }
+  return res;
+}
+
 export async function GET(request: Request) {
   const auth = await requirePanelUser(["super_admin"]);
   if ("error" in auth) {
@@ -60,10 +90,18 @@ export async function GET(request: Request) {
       .order("last_seen_at", { ascending: false })
       .limit(300),
     admin.rpc("rpc_admin_overview_kpis"),
-    admin
-      .from("profiles")
-      .select("id, email, display_name, role, parent_id, credits_balance, is_suspended, notes, created_at")
-      .order("created_at", { ascending: false }),
+    fetchCachedRef(
+      cachedProfiles,
+      PROFILES_CACHE_TTL_MS,
+      () =>
+        admin
+          .from("profiles")
+          .select("id, email, display_name, role, parent_id, credits_balance, is_suspended, notes, created_at")
+          .order("created_at", { ascending: false }),
+      (next) => {
+        cachedProfiles = next;
+      }
+    ),
     admin
       .from("payments")
       .select(
@@ -104,14 +142,22 @@ export async function GET(request: Request) {
       .select("id, code, app_id, plan, redeemed_by_device_id, redeemed_at, expires_at, note, created_at")
       .order("created_at", { ascending: false })
       .limit(100),
-    admin
-      .from("pricing_plans")
-      .select("*")
-      .order("sort_order", { ascending: true }),
-    admin
-      .from("apps")
-      .select("*")
-      .order("created_at", { ascending: true }),
+    fetchCachedRef(
+      cachedPlans,
+      REF_CACHE_TTL_MS,
+      () => admin.from("pricing_plans").select("*").order("sort_order", { ascending: true }),
+      (next) => {
+        cachedPlans = next;
+      }
+    ),
+    fetchCachedRef(
+      cachedApps,
+      REF_CACHE_TTL_MS,
+      () => admin.from("apps").select("*").order("created_at", { ascending: true }),
+      (next) => {
+        cachedApps = next;
+      }
+    ),
     admin
       .from("audit_logs")
       .select("id, actor_role, action, target_type, target_id, metadata, ip_address, created_at")

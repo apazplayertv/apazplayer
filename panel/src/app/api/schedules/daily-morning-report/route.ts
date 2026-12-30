@@ -28,6 +28,26 @@ export const POST = handleSchedule(async (metadata) => {
   }
 
   const admin = createSupabaseAdmin();
+
+  if (slot === "morning") {
+    try {
+      const { data: deletedEvents, error: cleanupErr } = await admin.rpc(
+        "cleanup_old_vip_analytics_events",
+        { p_retention_days: 90 }
+      );
+      if (cleanupErr) {
+        console.warn("[schedule:cleanup_vip_analytics] error:", cleanupErr.message);
+      } else {
+        console.log(`[schedule:cleanup_vip_analytics] deleted=${deletedEvents ?? 0}`);
+      }
+    } catch (err) {
+      console.warn(
+        "[schedule:cleanup_vip_analytics] exception:",
+        err instanceof Error ? err.message : String(err)
+      );
+    }
+  }
+
   const { result, stats } = await sendDailyMorningTelegramReport(admin, {
     now: metadata.scheduledAt,
     slot,
