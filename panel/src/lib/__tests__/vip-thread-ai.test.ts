@@ -147,3 +147,23 @@ test("isThreadAiActive stays active with AI replies and stops after human reply 
   assert.equal(isThreadHandedToHuman(afterHumanAdminReply), true);
   assert.equal(isThreadAiActive(subject, afterHumanAdminReply), false);
 });
+
+test("isThreadAiActive covers new catalogue/member threads without human replies and excludes Boutique orders", () => {
+  const catalogueSubject = "[Membre APZ-NHDMV7] باقة VIP والعروض";
+  const catalogueMsgs = [
+    { sender: "user", body: "Bonjour, avez-vous un test 48h ?" },
+  ];
+  assert.equal(isThreadAiActive(catalogueSubject, catalogueMsgs), true);
+
+  const afterHuman = [
+    ...catalogueMsgs,
+    { sender: "admin", body: "Bonjour, oui je m'en occupe." },
+  ];
+  assert.equal(isThreadAiActive(catalogueSubject, afterHuman), false);
+
+  const boutiqueSubject = "[Boutique] VIP Pass 12 Months · BON-QG9C-SJ6C";
+  assert.equal(
+    isThreadAiActive(boutiqueSubject, [{ sender: "user", body: "Commande VIP" }]),
+    false
+  );
+});

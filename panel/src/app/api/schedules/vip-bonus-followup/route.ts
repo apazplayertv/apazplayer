@@ -5,6 +5,7 @@ import { processFreeMonthFollowups } from "@/lib/free-month-followup";
 import { processPreAuthExpiryReminders } from "@/lib/stripe-preauth-reminder";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import { processAbandonedVipCheckouts } from "@/lib/vip-abandoned-cart";
+import { processPendingVipAiAutoReplies } from "@/lib/vip-ai-autoreply-sweep";
 import {
   processEndingSoonVip24hAlerts,
   processExpiredVip24hFollowups,
@@ -25,6 +26,7 @@ export const POST = handleSchedule(async (metadata) => {
     freeMonthFollowupSummary,
     catalogueFollowupSummary,
     expiredCheckoutFollowupSummary,
+    vipAiAutoReplySummary,
   ] = await Promise.all([
     processExpiredVip24hFollowups(admin, {
       executionId: metadata.executionId,
@@ -48,6 +50,9 @@ export const POST = handleSchedule(async (metadata) => {
     processExpiredCheckoutFollowups(admin, {
       executionId: metadata.executionId,
     }),
+    processPendingVipAiAutoReplies(admin, {
+      executionId: metadata.executionId,
+    }),
   ]);
   console.log(
     `[schedule:${metadata.name}] run=${metadata.executionId} scheduledAt=${metadata.scheduledAt.toISOString()}`,
@@ -60,6 +65,7 @@ export const POST = handleSchedule(async (metadata) => {
       freeMonthFollowups: freeMonthFollowupSummary,
       catalogueFollowups: catalogueFollowupSummary,
       expiredCheckoutFollowups: expiredCheckoutFollowupSummary,
+      vipAiAutoReplies: vipAiAutoReplySummary,
     }
   );
 });

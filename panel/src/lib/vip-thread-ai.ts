@@ -85,7 +85,9 @@ export function isThreadAiActive(
   subject: string,
   messages: Array<{ sender: string; body: string }>
 ): boolean {
-  return isAutoTrialThread(subject, messages) && !isThreadHandedToHuman(messages);
+  const s = String(subject || "").trim();
+  if (/^\[Boutique\]/i.test(s)) return false;
+  return !isThreadHandedToHuman(messages);
 }
 
 export function hasPendingAiEscalation(
