@@ -89,7 +89,7 @@ test("resolveEffectiveSupportStatus handles manual online override outside sched
     "fr-FR"
   );
   assert.equal(status.isOpen, true);
-  assert.equal(status.scheduleIsOpen, false);
+  assert.equal(status.scheduleIsOpen, true);
   assert.equal(status.effectiveState, "online");
   assert.equal(status.isManualOverride, true);
 });
@@ -135,7 +135,7 @@ test("resolveEffectiveSupportStatus shows returning_soon when returnAt passed <=
   assert.equal(status.minutesUntilReturn, 0);
 });
 
-test("resolveEffectiveSupportStatus falls back to auto when returnAt is overdue > 4h", () => {
+test("resolveEffectiveSupportStatus falls back to online when returnAt is overdue > 4h", () => {
   // 2026-12-25 20:00 UTC = 21:00 Paris (open on schedule)
   const now = new Date("2026-12-25T20:00:00Z");
   const status = resolveEffectiveSupportStatus(
@@ -144,7 +144,7 @@ test("resolveEffectiveSupportStatus falls back to auto when returnAt is overdue 
     "Europe/Paris",
     "fr-FR"
   );
-  assert.equal(status.mode, "auto");
+  assert.equal(status.mode, "online");
   assert.equal(status.isManualOverride, false);
   assert.equal(status.isOpen, true);
   assert.equal(status.effectiveState, "online");

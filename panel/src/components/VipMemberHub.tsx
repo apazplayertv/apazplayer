@@ -7375,15 +7375,70 @@ export function MemberMessagesTab({
     loadThreads();
   }, [loadThreads]);
 
-  // Live 30s auto-refresh while the Messages tab is visible
+  // Track which user message IDs already triggered an auto-reply grace check
+  const autoReplyAttemptedRef = useRef<Set<string>>(new Set());
+
+  // Compute whether the active thread is actively waiting for a reply (recent user message)
+  const activeWaitingThread = threads.find((t) => t.id === selectedId) || null;
+  const lastActiveMsg =
+    activeWaitingThread && activeWaitingThread.messages.length > 0
+      ? activeWaitingThread.messages[activeWaitingThread.messages.length - 1]
+      : null;
+  const isActivelyWaitingForReply = Boolean(
+    lastActiveMsg &&
+      lastActiveMsg.sender === "user" &&
+      !stripAiMarkers(lastActiveMsg.body).isEscalatedNote &&
+      Date.now() - Date.parse(lastActiveMsg.created_at) < 10 * 60_000
+  );
+
+  // Fast 6s polling while awaiting a reply (otherwise 30s) when the Messages tab is visible
   useEffect(() => {
+    const intervalMs = isActivelyWaitingForReply ? 6_000 : 30_000;
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         loadThreads();
       }
-    }, 30_000);
+    }, intervalMs);
     return () => window.clearInterval(id);
-  }, [loadThreads]);
+  }, [loadThreads, isActivelyWaitingForReply]);
+
+  // Automatic AI takeover after a 70s grace period on eligible threads if human support hasn't replied yet
+  useEffect(() => {
+    if (!activeWaitingThread || !lastActiveMsg) return;
+    if (lastActiveMsg.sender !== "user") return;
+    if (stripAiMarkers(lastActiveMsg.body).isEscalatedNote) return;
+    if (!isThreadAiActive(activeWaitingThread.subject, activeWaitingThread.messages)) return;
+    if (autoReplyAttemptedRef.current.has(lastActiveMsg.id)) return;
+
+    const elapsedMs = Date.now() - Date.parse(lastActiveMsg.created_at);
+    if (!Number.isFinite(elapsedMs) || elapsedMs > 10 * 60_000) return;
+
+    const delayMs = Math.max(1_000, 70_000 - elapsedMs);
+    const ticketId = activeWaitingThread.id;
+    const msgId = lastActiveMsg.id;
+
+    const timer = window.setTimeout(async () => {
+      if (autoReplyAttemptedRef.current.has(msgId)) return;
+      autoReplyAttemptedRef.current.add(msgId);
+      try {
+        const res = await fetch("/api/vip/messages/auto-reply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ticket_id: ticketId, lang }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.ai_handled) {
+            await loadThreads();
+          }
+        }
+      } catch {
+        // Silent retry isn't needed; human support still sees the unread message.
+      }
+    }, delayMs);
+
+    return () => window.clearTimeout(timer);
+  }, [activeWaitingThread, lastActiveMsg, lang, loadThreads]);
 
   useEffect(() => {
     if (defaultEmail && !email) setEmail(defaultEmail);
@@ -8823,6 +8878,29 @@ export function MemberMessagesTab({
                       </div>
                     );
                   })}
+                  {isActivelyWaitingForReply && !sending && (
+                    <div className="flex justify-center pt-1">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7dede5]/20 bg-[#7dede5]/[0.05] px-3 py-1 text-[10.5px] font-medium text-[#b8ebe8]">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#7dede5]" />
+                        {({
+                          fr: "Bien reçu — un conseiller arrive (relais IA auto après ~1 min si besoin).",
+                          en: "Got it — an advisor is coming (auto AI reply after ~1 min if needed).",
+                          de: "Erhalten — ein Berater kommt gleich (auto. KI-Antwort nach ~1 Min.).",
+                          es: "Recibido — un asesor llega en breve (respuesta IA tras ~1 min si hace falta).",
+                          pt: "Recebido — um atendente já chega (resposta IA após ~1 min se precisar).",
+                          it: "Ricevuto — un consulente sta arrivando (risposta IA dopo ~1 min se serve).",
+                          nl: "Ontvangen — een adviseur komt eraan (auto AI-antwoord na ~1 min indien nodig).",
+                          ar: "تم الاستلام — سيصل المستشار قريباً (رد آلي بعد دقيقة تقريباً عند الحاجة).",
+                          ja: "受信しました — 担当者が対応します（必要に応じて約1分後にAIが返信します）。",
+                          zh: "已收到 — 顾问即将回复（如有需要约1分钟后由AI自动跟进）。",
+                          ru: "Получено — консультант скоро ответит (автоответ ИИ через ~1 мин при необходимости).",
+                          pl: "Otrzymano — doradca zaraz odpowie (auto-odpowiedź AI po ~1 min w razie potrzeby).",
+                          tr: "Alındı — bir danışman geliyor (gerekirse ~1 dk sonra otomatik AI yanıtı).",
+                        } as Record<PanelLang, string>)[lang] ||
+                          "Got it — an advisor is coming (auto AI reply after ~1 min if needed)."}
+                      </span>
+                    </div>
+                  )}
                   {sending && threadAiActive && (
                     <div className="flex items-center gap-2.5">
                       <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#7dede5]/30 bg-[#7dede5]/10">

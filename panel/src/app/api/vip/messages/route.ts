@@ -580,6 +580,8 @@ export async function POST(request: Request) {
         safeAttachments.length > 0 ? `📎 ${safeAttachments.length} pièce(s) jointe(s)` : null,
         "",
         ...replyBodyLines,
+        "",
+        "↩️ Glisse sur ce message pour répondre direct (traduit auto).",
       ],
       ctaLabel: "Répondre dans le panel Admin",
       ctaUrl: "https://panel.apazplayer.com/admin",

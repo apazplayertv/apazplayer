@@ -684,7 +684,11 @@ export function AdminSupportTab({
     setLoadingThread(true);
     setErr("");
     setReply("");
-    setNotifyEmailOnSend(false);
+    const hasDeliverableEmail =
+      Boolean(t.email) &&
+      t.email.includes("@") &&
+      !t.email.toLowerCase().endsWith("@member.apazplayer.local");
+    setNotifyEmailOnSend(hasDeliverableEmail);
     setPushingEmailMsgId(null);
     setEmailedMsgIds({});
     setTranslatedSubject(null);
@@ -901,7 +905,11 @@ export function AdminSupportTab({
           )
         );
         setReply("");
-        setNotifyEmailOnSend(false);
+        const hasDeliverableEmail =
+          Boolean(selected.email) &&
+          selected.email.includes("@") &&
+          !selected.email.toLowerCase().endsWith("@member.apazplayer.local");
+        setNotifyEmailOnSend(hasDeliverableEmail);
         setPendingAttachments([]);
         setAiInstruction("");
         setAiReplyFr(null);
