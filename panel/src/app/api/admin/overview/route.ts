@@ -10,6 +10,7 @@ import { backfillMissingMemberCodes } from "@/lib/vip-device";
 import { detectReviewBot } from "@/lib/review-bot-detector";
 import {
   fetchStripeReconciliationSnapshot,
+  getCachedStripeReconciliationSnapshot,
   isStripeConfigured,
   retrieveStripeChargeFeeDetails,
   retrieveStripeCheckoutSession,
@@ -26,6 +27,7 @@ export async function GET(request: Request) {
   const admin = createSupabaseAdmin();
   const url = new URL(request.url);
   const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+  const includeStripe = url.searchParams.get("stripe") !== "0";
 
   const [
     devicesRes,
@@ -179,7 +181,11 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false })
       .limit(250),
     getVipPassesVisibilityState(admin),
-    isStripeConfigured() ? fetchStripeReconciliationSnapshot() : Promise.resolve(null),
+    isStripeConfigured()
+      ? includeStripe
+        ? fetchStripeReconciliationSnapshot()
+        : Promise.resolve(getCachedStripeReconciliationSnapshot())
+      : Promise.resolve(null),
     admin
       .from("vip_analytics_events")
       .select("id, device_id, vip_code, country_code, created_at")
@@ -640,7 +646,7 @@ export async function GET(request: Request) {
     return null;
   };
 
-  if (isStripeConfigured()) {
+  if (includeStripe && isStripeConfigured()) {
     const missingFeeRows: Array<{
       id: string;
       provider: string;
@@ -768,7 +774,7 @@ export async function GET(request: Request) {
     }
   >();
 
-  if (isStripeConfigured() && rawPendingStripe.length > 0) {
+  if (includeStripe && isStripeConfigured() && rawPendingStripe.length > 0) {
     const toInspect = rawPendingStripe
       .filter((p) => typeof p.provider_order_id === "string" && p.provider_order_id.startsWith("cs_"))
       .slice(0, 15);

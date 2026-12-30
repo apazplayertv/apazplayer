@@ -276,6 +276,13 @@ export function invalidateStripeReconciliationCache(): void {
   stripeReconCache = null;
 }
 
+export function getCachedStripeReconciliationSnapshot(): StripeReconciliationSnapshot | null {
+  if (stripeReconCache && stripeReconCache.expiresAt > Date.now()) {
+    return stripeReconCache.snapshot;
+  }
+  return null;
+}
+
 export async function retrieveStripeChargeFeeDetails(params: {
   chargeId?: string | null;
   paymentIntentId?: string | null;

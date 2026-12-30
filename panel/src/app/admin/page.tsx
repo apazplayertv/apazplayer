@@ -1044,16 +1044,27 @@ export default function AdminPage() {
     [handleSaveVipBlockedCountries, vipBlockedCountries, vipCustomCountryInput]
   );
 
-  const loadOverview = useCallback(async () => {
+  const loadOverview = useCallback(async (opts?: { skipStripe?: boolean }) => {
     if (overviewInFlightRef.current) return;
     overviewInFlightRef.current = true;
     try {
-      const res = await fetch("/api/admin/overview", { cache: "no-store" });
+      const endpoint = opts?.skipStripe
+        ? "/api/admin/overview?stripe=0"
+        : "/api/admin/overview";
+      const res = await fetch(endpoint, { cache: "no-store" });
       if (res.status === 401 || res.status === 403) {
         router.push("/login?space=admin");
         return;
       }
-      if (res.ok) setData(await res.json());
+      if (res.ok) {
+        const json = (await res.json()) as AdminOverview;
+        setData(json);
+        try {
+          window.sessionStorage.setItem("apaz_admin_overview_cache_v1", JSON.stringify(json));
+        } catch {
+          // Ignore quota or storage errors
+        }
+      }
     } catch {
       // Ignore transient network errors during background polling
     } finally {
@@ -1062,21 +1073,42 @@ export default function AdminPage() {
     }
   }, [router]);
 
+  // Hydrate immediately from sessionStorage so reloads render in 0ms while refreshing silently
   useEffect(() => {
-    loadOverview();
+    try {
+      const raw = window.sessionStorage.getItem("apaz_admin_overview_cache_v1");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as AdminOverview;
+      if (parsed && parsed.kpis && Array.isArray(parsed.devices)) {
+        setData((prev) => prev ?? parsed);
+        setLoading(false);
+      }
+    } catch {
+      // Ignore corrupted cache
+    }
+  }, []);
+
+  useEffect(() => {
+    // First load skips slow Stripe API pagination so the panel responds immediately
+    void loadOverview({ skipStripe: true });
+    // Sync Stripe quietly shortly after first paint
+    const stripeWarmupId = window.setTimeout(() => {
+      if (!document.hidden) void loadOverview({ skipStripe: false });
+    }, 1500);
     const id = window.setInterval(() => {
       // Poll every 20s when visible (matches "Live 20s" badge)
-      if (!document.hidden) loadOverview();
+      if (!document.hidden) void loadOverview();
     }, 20_000);
     const bgId = window.setInterval(() => {
       // Keep polling every 30s in the background so messages/catalogue/VIP orders alert promptly
-      if (document.hidden) loadOverview();
+      if (document.hidden) void loadOverview({ skipStripe: true });
     }, 30_000);
     const onVis = () => {
-      if (!document.hidden) loadOverview();
+      if (!document.hidden) void loadOverview({ skipStripe: true });
     };
     document.addEventListener("visibilitychange", onVis);
     return () => {
+      window.clearTimeout(stripeWarmupId);
       window.clearInterval(id);
       window.clearInterval(bgId);
       document.removeEventListener("visibilitychange", onVis);
