@@ -29,6 +29,7 @@ import { VipCatalogueSpotlightTeaser } from "@/components/VipCatalogueSpotlightT
 import { VipActivationTab } from "@/components/VipActivationTab";
 import { VipChristmasSnow } from "@/components/VipChristmasSnow";
 import { VipMfaModal } from "@/components/VipMfaModal";
+import { VipUpdateModal } from "@/components/VipUpdateModal";
 import {
   MemberHomeTab,
   MemberMessagesTab,
@@ -1344,6 +1345,8 @@ export function VipCatalogClient({ initialAuthenticated }: VipCatalogClientProps
         onClose={() => setMfaModalOpen(false)}
         onStatusChange={(next) => setMfaEnabled(next)}
       />
+
+      <VipUpdateModal lang={lang} device={memberMe?.device} />
 
       <PortalCartDrawer
         key={`cart:${memberMe?.code || "loading"}`}
