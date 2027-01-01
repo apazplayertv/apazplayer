@@ -21,6 +21,7 @@ import {
 import { createSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
 import { getVipSession } from "@/lib/vip-auth";
+import { computeCartVipCredits, getVipCreditsAvailability } from "@/lib/vip-credits";
 import { findDeviceByMemberCode } from "@/lib/vip-device";
 import { normalizeLang } from "@/lib/i18n";
 
@@ -31,7 +32,6 @@ const PlanCodeEnum = z.enum([
   "b2c_lifetime",
   "b2c_vip_1m",
   "b2c_family_5",
-  "b2c_home_10",
   "b2c_pro_20",
 ]);
 
@@ -184,7 +184,8 @@ export async function POST(request: Request) {
     );
   }
 
-  if (licenseCode && device.status === "active_lifetime") {
+  const currentEffectiveLicense = computeEffectiveLicense(device);
+  if (licenseCode && currentEffectiveLicense.status === "active_lifetime") {
     return NextResponse.json(
       {
         error: "Cet appareil dispose déjà d'une licence À Vie.",
@@ -192,6 +193,19 @@ export async function POST(request: Request) {
       },
       { status: 400 }
     );
+  }
+  if (licenseCode === "b2c_1y" && !hasLifetime && currentEffectiveLicense.status === "active_1y") {
+    const daysRemaining = currentEffectiveLicense.daysRemaining ?? 0;
+    if (daysRemaining > 300) {
+      return NextResponse.json(
+        {
+          error:
+            "Cet appareil dispose déjà d'une licence 1 An récemment activée. Vous pouvez passer à la licence À Vie si souhaité.",
+          error_code: "already_active_1y",
+        },
+        { status: 400 }
+      );
+    }
   }
 
   const cleanContact = {
@@ -262,7 +276,7 @@ export async function POST(request: Request) {
       if (!dbPlan) {
         return NextResponse.json({ error: "Offre tarifaire introuvable." }, { status: 404 });
       }
-      const unitCents = code === "b2c_lifetime" ? 999 : dbPlan.price_cents;
+      const unitCents = dbPlan.price_cents;
       totalCents += unitCents;
       currency = dbPlan.currency || "EUR";
       lineItems.push({
@@ -289,6 +303,37 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Panier vide." }, { status: 400 });
   }
 
+  // Enforce global VIP pass credit stock (1 credit = 1 month) before creating any payment / Stripe session.
+  const requestedVipCredits = computeCartVipCredits(
+    cartSummary.map((c) => ({ code: c.code, quantity: c.quantity }))
+  );
+  if (requestedVipCredits > 0) {
+    const stock = await getVipCreditsAvailability(admin);
+    if (
+      stock.tracking_enabled &&
+      stock.credits_remaining !== null &&
+      requestedVipCredits > stock.credits_remaining
+    ) {
+      const errMsg =
+        stock.credits_remaining <= 0
+          ? isFr
+            ? "Nos Pass VIP sont temporairement épuisés. Revenez très bientôt !"
+            : "Our VIP Passes are temporarily sold out. Please check back soon!"
+          : isFr
+            ? `Stock insuffisant pour ce panier (${requestedVipCredits} mois demandés, ${stock.credits_remaining} mois disponibles).`
+            : `Not enough stock for this cart (${requestedVipCredits} months requested, ${stock.credits_remaining} months available).`;
+      return NextResponse.json(
+        {
+          error: errMsg,
+          code: "vip_stock_insufficient",
+          credits_remaining: stock.credits_remaining,
+          passes_available: stock.passes_available,
+        },
+        { status: 409 }
+      );
+    }
+  }
+
   const hasBoutique = boutiqueLabels.length > 0;
   const effectiveLicense = computeEffectiveLicense(device);
   const deviceHasActiveLicense =
@@ -300,10 +345,10 @@ export async function POST(request: Request) {
   const includeFree1yLicense = includeFreeLicense && !has12mPass;
 
   // Aligned with PortalCartDrawer.tsx and fulfillment.ts:
-  // - 12 months (b2c_pro_20) : Lifetime App License on main device + 3 Lifetime vouchers
+  // - 12 months (b2c_pro_20) : Lifetime App License on main device + 2 Lifetime vouchers
   // - 6 months  (b2c_home_10): 1-Year App License on main device + 2 1-Year vouchers
   // - 1/3 months             : 1-Year App License on main device + 1 1-Year voucher
-  const giftVoucherCount = has12mPass ? 3 : has6mPass ? 2 : 1;
+  const giftVoucherCount = has12mPass ? 2 : has6mPass ? 2 : 1;
   const giftVoucherPlan: "1y" | "lifetime" = has12mPass ? "lifetime" : "1y";
 
   if (hasBoutique && lineItems.length > 0) {
@@ -350,23 +395,32 @@ export async function POST(request: Request) {
       ? "b2c_lifetime"
       : includeFree1yLicense
         ? "b2c_1y"
-        : "b2c_lifetime");
+        : has12mPass
+          ? "b2c_lifetime"
+          : "b2c_1y");
   const skipLicenseActivation = !licenseCode && !includeFreeLicense;
 
-  // Option A: automatic one-time credit (up to 5.99 €) for devices with a standalone paid 1-Year license
-  // buying a 3, 6, or 12-month VIP Pass (never multiplied by quantity).
+  // Automatic one-time credit for devices with a standalone paid Lifetime license (up to 9.99 € on 12m Pass)
+  // or 1-Year license (up to 5.99 € on 3/6/12m Pass), never multiplied by quantity.
   let appliedCreditCents = 0;
   let creditSourcePaymentId: string | null = null;
+  let appliedCreditKind: "b2c_1y" | "b2c_lifetime" | null = null;
   const hasEligibleCreditPack =
     !body.target_member_code &&
     Array.from(mergedMap.keys()).some((c) => isLicenseCreditEligiblePack(c));
 
   if (hasEligibleCreditPack) {
     const credit = await getAvailableLicenseCredit(admin, device.id);
-    if (credit.eligible && credit.currency === currency.toUpperCase() && credit.sourcePaymentId) {
+    if (
+      credit.eligible &&
+      credit.licenseKind &&
+      credit.currency === currency.toUpperCase() &&
+      credit.sourcePaymentId
+    ) {
       const calc = computeLicenseCreditDiscount(
         cartSummary.map((c) => ({ code: c.code, unitCents: c.unit_cents, quantity: c.quantity })),
-        credit.amountCents
+        credit.amountCents,
+        credit.licenseKind
       );
       if (calc.discountCents > 0 && calc.targetCode) {
         const targetEntry = cartSummary.find((c) => c.code === calc.targetCode);
@@ -374,8 +428,9 @@ export async function POST(request: Request) {
         if (targetEntry && lineIdx !== -1 && lineItems[lineIdx]) {
           appliedCreditCents = calc.discountCents;
           creditSourcePaymentId = credit.sourcePaymentId;
+          appliedCreditKind = credit.licenseKind;
           totalCents = Math.max(100, totalCents - appliedCreditCents);
-          const creditDesc = `${getLicenseCreditLabel(clientLang)} (-${(appliedCreditCents / 100).toFixed(2).replace(".", clientLang === "en" || clientLang === "ja" || clientLang === "zh" ? "." : ",")} €)`;
+          const creditDesc = `${getLicenseCreditLabel(clientLang, credit.licenseKind)} (-${(appliedCreditCents / 100).toFixed(2).replace(".", clientLang === "en" || clientLang === "ja" || clientLang === "zh" ? "." : ",")} €)`;
           const targetLine = lineItems[lineIdx];
           if (targetLine.quantity > 1) {
             const remainderQty = targetLine.quantity - 1;
@@ -458,6 +513,7 @@ export async function POST(request: Request) {
               license_credit_applied: true,
               license_credit_cents: appliedCreditCents,
               license_credit_source_payment_id: creditSourcePaymentId,
+              ...(appliedCreditKind ? { license_credit_kind: appliedCreditKind } : {}),
             }
           : {}),
       },

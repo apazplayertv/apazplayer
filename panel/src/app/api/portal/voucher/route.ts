@@ -29,9 +29,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Format de code invalide." }, { status: 400 });
   }
 
+  const normalizedCode = body.code.toUpperCase();
+  if (normalizedCode.startsWith("BON-")) {
+    return NextResponse.json(
+      {
+        error:
+          "Ce code est un numéro de suivi de commande, pas un code d'activation de licence. Utilisez votre clé APAZ-...",
+      },
+      { status: 400 }
+    );
+  }
+
   const admin = createSupabaseAdmin();
   const { data, error } = await admin.rpc("rpc_redeem_voucher", {
-    p_code: body.code.toUpperCase(),
+    p_code: normalizedCode,
     p_device_id: device.id,
   });
 
@@ -47,7 +58,7 @@ export async function POST(request: Request) {
     action: "portal.voucher.redeem",
     targetType: "device",
     targetId: device.id,
-    metadata: { code: body.code.toUpperCase(), result: data },
+    metadata: { code: normalizedCode, result: data },
     ipAddress: ip,
   });
 

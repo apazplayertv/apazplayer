@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { computeEffectiveLicense } from "@/lib/crypto";
 import { fetchLatestAppVersions, resolveDeviceVersionStatus } from "@/lib/app-version";
 import { extractDeviceContact } from "@/lib/device-contact";
-import { canDeviceClaimFreeYear, hasDeviceClaimedFreeOffer } from "@/lib/free-offer";
+import {
+  canDeviceClaimFreeYear,
+  canDeviceClaimNoPlaylistTrialExtension,
+  hasDeviceClaimedFreeOffer,
+  hasDeviceClaimedNoPlaylistTrialExtension,
+} from "@/lib/free-offer";
 import { createSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
 import type { DeviceRow } from "@/lib/types";
 import {
@@ -16,10 +21,13 @@ import { findDeviceByMemberCode } from "@/lib/vip-device";
 import { getExternalVoucherState, type ExternalVoucherState } from "@/lib/vip-external-voucher";
 import { resolveVipPassMaps, type VipPassInfo } from "@/lib/vip-pass";
 import { getVipPassesVisibilityState } from "@/lib/vip-visibility";
+import { getVipCreditsAvailability, toPublicVipPassStock } from "@/lib/vip-credits";
 import { isVipCatalogNetworkBlocked } from "@/lib/ip-guard";
 import { getAvailableLicenseCredit } from "@/lib/payments/license-credit";
 import { getRequestCountry, isVipRegionBlocked } from "@/lib/vip-region";
 import { getClientIp } from "@/lib/rate-limit";
+import { formatCountdown, resolveEffectiveSupportStatus } from "@/lib/support-hours";
+import { getSupportPresenceConfig } from "@/lib/support-presence";
 
 export const runtime = "nodejs";
 
@@ -43,7 +51,7 @@ export async function GET(request: Request) {
 
   let rawDevice: Record<string, unknown> | null = null;
   const baseSelect =
-    "id, app_id, mac_address, device_key_enc, device_key_iv, device_key_tag, platform, app_version, country_code, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, local_sources_count, local_xtream_count, local_m3u_count, last_seen_at, note";
+    "id, app_id, mac_address, device_key_enc, device_key_iv, device_key_tag, platform, app_version, country_code, status, trial_starts_at, trial_ends_at, license_activated_at, license_expires_at, local_sources_count, local_xtream_count, local_m3u_count, last_playback_at, last_seen_at, note";
   const fullSelect = `${baseSelect}, contact_email, contact_name, contact_phone, contact_updated_at`;
   if (session.deviceId) {
     let { data, error } = await admin.from("devices").select(fullSelect).eq("id", session.deviceId).maybeSingle();
@@ -107,7 +115,11 @@ export async function GET(request: Request) {
     const eff = computeEffectiveLicense(d, new Date());
 
     const [plRes, payRes, tktRes, bonusRes, mfaRes, extVoucherRes, passAuditsRes, latestVersions] = await Promise.all([
-      admin.from("device_playlists").select("id", { count: "exact", head: true }).eq("device_id", d.id),
+      admin
+        .from("device_playlists")
+        .select("id, created_at", { count: "exact" })
+        .eq("device_id", d.id)
+        .order("created_at", { ascending: false }),
       admin
         .from("payments")
         .select("id, provider, status, device_id, customer_email, metadata, created_at, completed_at")
@@ -148,8 +160,28 @@ export async function GET(request: Request) {
       payments: allPaysForPass,
     });
     const macNorm = (d.mac_address || "").trim().toUpperCase();
-    activeVipPass =
+    const latestPlaylistAtMs = (plRes.data || []).reduce((max, row) => {
+      const ms = Date.parse(String((row as { created_at?: string | null }).created_at || ""));
+      return Number.isFinite(ms) && ms > max ? ms : max;
+    }, 0);
+    const latestManualVipPassAtMs = (passAuditsRes.data || []).reduce((max, a) => {
+      if (a.action !== "admin.device.set_vip_pass") return max;
+      const ms = Date.parse(String(a.created_at || ""));
+      return Number.isFinite(ms) && ms > max ? ms : max;
+    }, 0);
+    const rawActiveVipPass =
       passMaps.byDeviceId.get(d.id) || (macNorm ? passMaps.byMac.get(macNorm) : undefined) || null;
+    const isOrderActivatedByAdmin = (orderCreatedAt: string) => {
+      const orderMs = Date.parse(orderCreatedAt);
+      if (!Number.isFinite(orderMs)) return latestManualVipPassAtMs > 0;
+      return latestManualVipPassAtMs >= orderMs || latestPlaylistAtMs >= orderMs;
+    };
+    const isLatestPassActivatedByAdmin = rawActiveVipPass
+      ? isOrderActivatedByAdmin(rawActiveVipPass.activated_at)
+      : false;
+    // Never show a VIP Pass as "active" on the member profile until an admin
+    // manually sets it OR adds a portal playlist AFTER the order was placed.
+    activeVipPass = isLatestPassActivatedByAdmin ? rawActiveVipPass : null;
 
     const allPays = (payRes.data || []) as Array<{
       id: string;
@@ -359,7 +391,7 @@ export async function GET(request: Request) {
       (a, b) => Date.parse(b.created_at || "") - Date.parse(a.created_at || "")
     );
 
-    vipOrders = allPays
+    const pendingOrderRows = allPays
       .filter((p) => {
         const meta = (p.metadata || {}) as Record<string, unknown>;
         if (!meta.order_voucher) return false;
@@ -369,26 +401,77 @@ export async function GET(request: Request) {
           Boolean(meta.paypal_me_declared)
         );
       })
-      .slice(0, 3)
-      .map((p) => {
-        const meta = (p.metadata || {}) as Record<string, unknown>;
-        const label =
-          typeof meta.pack_label === "string" && meta.pack_label.trim()
-            ? meta.pack_label.trim()
-            : "Pass VIP";
-        const orderCode =
-          typeof meta.order_ticket_code === "string" && meta.order_ticket_code.trim()
-            ? meta.order_ticket_code.trim()
-            : null;
-        return {
-          id: p.id,
-          pack_label: label,
-          order_code: orderCode,
-          status: p.status === "completed" ? ("validated" as const) : ("validating" as const),
-          gift_voucher_code: giftByPaymentId.get(p.id) || null,
-          created_at: p.created_at,
-        };
-      });
+      .slice(0, 3);
+
+    let supportEtaStatus: ReturnType<typeof resolveEffectiveSupportStatus> | null = null;
+    if (
+      pendingOrderRows.some(
+        (p) => p.status !== "completed" || !isOrderActivatedByAdmin(p.created_at)
+      )
+    ) {
+      try {
+        const presenceCfg = await getSupportPresenceConfig(admin);
+        supportEtaStatus = resolveEffectiveSupportStatus(presenceCfg, new Date());
+      } catch {
+        supportEtaStatus = null;
+      }
+    }
+
+    const nowMs = Date.now();
+    vipOrders = pendingOrderRows.map((p) => {
+      const meta = (p.metadata || {}) as Record<string, unknown>;
+      const label =
+        typeof meta.pack_label === "string" && meta.pack_label.trim()
+          ? meta.pack_label.trim()
+          : "Pass VIP";
+      const orderCode =
+        typeof meta.order_ticket_code === "string" && meta.order_ticket_code.trim()
+          ? meta.order_ticket_code.trim()
+          : null;
+      const isValidated =
+        p.status === "completed" && isOrderActivatedByAdmin(p.created_at);
+      let estimatedActivationAt: string | null = null;
+      let etaCountdown: string | null = null;
+      let progressPct: number | null = null;
+      let supportIsOnline: boolean | null = null;
+
+      if (!isValidated) {
+        const startMs = Date.parse(p.created_at) || nowMs;
+        supportIsOnline = supportEtaStatus ? supportEtaStatus.isOpen : true;
+        let etaMs: number;
+        if (supportEtaStatus && !supportEtaStatus.isOpen) {
+          const retMs = supportEtaStatus.returnAt ? Date.parse(supportEtaStatus.returnAt) : NaN;
+          const nextMs = supportEtaStatus.nextChangeDate?.getTime() ?? NaN;
+          etaMs = Number.isFinite(retMs) && retMs > nowMs
+            ? retMs
+            : Number.isFinite(nextMs) && nextMs > nowMs
+              ? nextMs
+              : nowMs + 2 * 3_600_000;
+        } else {
+          etaMs = startMs + 30 * 60_000;
+          if (etaMs <= nowMs) etaMs = nowMs + 10 * 60_000;
+        }
+        estimatedActivationAt = new Date(etaMs).toISOString();
+        const minsLeft = Math.max(1, Math.round((etaMs - nowMs) / 60_000));
+        etaCountdown = formatCountdown(minsLeft);
+        const totalSpan = Math.max(60_000, etaMs - startMs);
+        const elapsed = Math.max(0, nowMs - startMs);
+        progressPct = Math.min(92, Math.max(14, Math.round((elapsed / totalSpan) * 100)));
+      }
+
+      return {
+        id: p.id,
+        pack_label: label,
+        order_code: orderCode,
+        status: isValidated ? ("validated" as const) : ("validating" as const),
+        gift_voucher_code: giftByPaymentId.get(p.id) || null,
+        created_at: p.created_at,
+        estimated_activation_at: estimatedActivationAt,
+        eta_countdown: etaCountdown,
+        progress_pct: progressPct,
+        support_is_online: supportIsOnline,
+      };
+    });
     for (const t of tktRes.data || []) {
       ticketMap.set(t.id, Boolean(t.unread_by_user));
     }
@@ -416,6 +499,16 @@ export async function GET(request: Request) {
         note: d.note,
       }),
       free_offer_claimed: hasDeviceClaimedFreeOffer({ note: d.note }),
+      no_playlist_extension_claimable: canDeviceClaimNoPlaylistTrialExtension({
+        platform: d.platform,
+        status: d.status,
+        effective_status: eff.status,
+        note: d.note,
+        playlists_count: plRes.count || 0,
+        local_sources_count: Number(d.local_sources_count || 0),
+        last_playback_at: (rawDevice.last_playback_at as string | null | undefined) ?? null,
+      }),
+      no_playlist_extension_claimed: hasDeviceClaimedNoPlaylistTrialExtension({ note: d.note }),
       playlists_count: plRes.count || 0,
       local_sources_count: Number(d.local_sources_count || 0),
       portal_url: portalUrl,
@@ -434,7 +527,11 @@ export async function GET(request: Request) {
     phone: savedContact.phone || null,
   };
 
-  const vipVisibility = await getVipPassesVisibilityState(admin);
+  const [vipVisibility, vipCreditsAvailability] = await Promise.all([
+    getVipPassesVisibilityState(admin),
+    getVipCreditsAvailability(admin),
+  ]);
+  const vipPassStock = toPublicVipPassStock(vipCreditsAvailability);
   const deviceCountry =
     deviceInfo && typeof deviceInfo.country_code === "string" ? deviceInfo.country_code : null;
   const vipGeoBlocked = isVipRegionBlocked({
@@ -523,6 +620,7 @@ export async function GET(request: Request) {
     external_voucher: externalVoucherState,
     boutique_unlocked: boutiqueUnlocked,
     vip_passes_visible: vipPassesVisible,
+    vip_pass_stock: vipPassStock,
     vip_region_blocked: vipRegionBlocked,
     mfa_enabled: mfaEnabled,
     has_paid_purchase: hasPaidPurchase,
@@ -530,6 +628,7 @@ export async function GET(request: Request) {
       eligible: licenseCredit.eligible,
       amount_cents: licenseCredit.amountCents,
       currency: licenseCredit.currency,
+      kind: licenseCredit.licenseKind,
     },
   });
 }

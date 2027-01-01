@@ -13,6 +13,8 @@ import { deriveDeviceMemberCode } from "../vip-auth";
 import { postVipThreadMessage } from "../vip-bonus-email";
 import { isVipRegionBlocked } from "../vip-region";
 import { getVipPassesVisibilityState } from "../vip-visibility";
+import { getSupportPresenceConfig } from "../support-presence";
+import { formatSupportPresenceNoteForOrderConfirmation } from "../support-hours";
 import {
   localizeVipPassLabel,
   normalizeMailLocale,
@@ -370,7 +372,7 @@ function buildLicenseActivatedMemberMessage(params: {
     case "es":
       return {
         subject: isLifetime
-          ? "Licencia De por vida activada + 3 claves gratis"
+          ? "Licencia De por vida activada + 2 claves gratis"
           : "Licencia 1 Año activada + 1 clave gratis",
         body: [
           `${name ? `Hola ${name}` : "Hola"} 👋`,
@@ -395,7 +397,7 @@ function buildLicenseActivatedMemberMessage(params: {
     case "pt":
       return {
         subject: isLifetime
-          ? "Licença Vitalícia ativada + 3 chaves grátis"
+          ? "Licença Vitalícia ativada + 2 chaves grátis"
           : "Licença 1 Ano ativada + 1 chave grátis",
         body: [
           `${name ? `Olá ${name}` : "Olá"} 👋`,
@@ -570,7 +572,7 @@ function buildLicenseActivatedMemberMessage(params: {
     default:
       return {
         subject: isLifetime
-          ? "Licence À Vie activée + 3 clés offertes"
+          ? "Licence À Vie activée + 2 clés offertes"
           : "Licence 1 An activée + 1 clé offerte",
         body: [
           `Bonjour${name ? ` ${name}` : ""} 👋`,
@@ -733,7 +735,7 @@ function buildVipActivatedMemberMessage(params: {
         return [
           "",
           `🎁 Bonus included — Your ${isPlural ? `${giftCount} ` : ""}FREE ${isLt ? "Lifetime" : "1-Year"} ApazPlayer License Voucher${isPlural ? "s" : ""}: ${gift}`,
-          `Use ${isPlural ? "them" : "it"} on any other screen${isPlural ? "s" : ""} (Windows, Android TV, Fire Stick, Smart TV, Mac…) or gift ${isPlural ? "them" : "it"} to friends at https://panel.apazplayer.com/portal`,
+          `Use ${isPlural ? "them" : "it"} on ANOTHER screen (Windows, Android TV, Fire Stick, Smart TV, Mac…) or gift ${isPlural ? "them" : "it"} to friends at https://panel.apazplayer.com/portal (do NOT redeem on this already-activated device).`,
           "Need to install ApazPlayer on that device? Find the latest version (Windows, Android APK, Downloader code for Android TV/Fire Stick…) directly in the “Official Apps” section at the bottom of your VIP Member Area.",
         ];
       case "es":
@@ -803,7 +805,7 @@ function buildVipActivatedMemberMessage(params: {
         return [
           "",
           `🎁 Cadeau inclus — ${isPlural ? `Vos ${giftCount} codes vouchers` : "Votre code voucher"} Licence ApazPlayer ${isLt ? "À Vie" : "1 An"} offerte${isPlural ? "s" : ""} : ${gift}`,
-          "Utilisable sur d'autres appareils de votre choix (Windows, Android TV, Fire Stick, Smart TV, Mac…) ou à offrir à vos proches sur https://panel.apazplayer.com/portal",
+          "Utilisable uniquement sur un AUTRE appareil (Windows, Android TV, Fire Stick, Smart TV, Mac…) ou à offrir sur https://panel.apazplayer.com/portal (ne pas saisir sur cet appareil déjà activé).",
           "Besoin d'installer ApazPlayer sur cet appareil ? Retrouvez toujours la dernière version (Windows .exe, APK Android, code Downloader Android TV / Fire Stick…) dans la section « Applications officielles » tout en bas de votre Espace Membre VIP.",
         ];
     }
@@ -814,8 +816,8 @@ function buildVipActivatedMemberMessage(params: {
   switch (locale) {
     case "en":
       return [
-        `✅ All set! Your ${pack}${withLic ? ` + FREE ${withLifetime ? "Lifetime" : "1-Year"} ApazPlayer License` : ""} is now active on your device.`,
-        "No configuration required: simply restart or refresh ApazPlayer and enjoy!",
+        `✅ Payment confirmed! Your ${pack}${withLic ? ` + FREE ${withLifetime ? "Lifetime" : "1-Year"} ApazPlayer License` : ""} is confirmed (your ApazPlayer app license is already active).`,
+        "Our team is finalizing the activation of your VIP Pass channels on your device right now and will notify you here as soon as everything is ready — no action is needed from you.",
         ...extra,
         "If you need anything, reply right here anytime.",
       ].join("\n");
@@ -884,8 +886,8 @@ function buildVipActivatedMemberMessage(params: {
       ].join("\n");
     default:
       return [
-        `✅ Tout est prêt ! Votre ${pack}${withLic ? ` + votre Licence ApazPlayer ${withLifetime ? "À Vie" : "1 An"} offerte` : ""} est activé à distance sur votre appareil.`,
-        "Aucune configuration nécessaire : relancez simplement ApazPlayer et profitez immédiatement !",
+        `✅ Paiement confirmé ! Votre ${pack}${withLic ? ` + votre Licence ApazPlayer ${withLifetime ? "À Vie" : "1 An"} offerte` : ""} est validé (votre licence ApazPlayer est déjà active).`,
+        "Notre équipe finalise actuellement l'activation de vos chaînes Pass VIP sur votre appareil et vous préviendra directement ici dès que tout est prêt — aucune manipulation n'est nécessaire de votre côté.",
         ...extra,
         "Besoin de quoi que ce soit ? Répondez-nous directement ici 7j/7.",
       ].join("\n");
@@ -1221,11 +1223,11 @@ export async function fulfillCompletedPayment(params: {
       free1yLicenseIncluded = !freeLifetimeLicenseIncluded && Boolean(meta.free_1y_license_included);
       // Standard license purchases include bonus multi-device keys:
       // 1-Year license -> +1 bonus 1y key (2 screens total)
-      // Lifetime license -> +3 bonus lifetime keys (4 screens total)
+      // Lifetime license -> +2 bonus lifetime keys (3 screens total)
       const extraCount =
         !isOrderVoucher && rawExtraCount === 0
           ? payment.kind === "b2c_lifetime"
-            ? 3
+            ? 2
             : payment.kind === "b2c_1y"
               ? 1
               : 0
@@ -1247,7 +1249,20 @@ export async function fulfillCompletedPayment(params: {
       if (typeof meta.detected_country === "string" && meta.detected_country.trim()) {
         detectedCountry = meta.detected_country.trim().toUpperCase();
       }
-      if (Number.isInteger(extraCount) && extraCount > 0 && extraCount <= 50) {
+      if (isOrderVoucher) {
+        // Boutique / VIP Pass order tracking codes (BON-...) are ONLY order/ticket IDs
+        // and must NEVER be inserted into the redeemable `vouchers` table.
+        const orderCode = preAuthTicketCode || generateVoucherCode("BON");
+        if (!preAuthTicketCode) {
+          preAuthTicketCode = orderCode;
+          const nextMeta = { ...meta, order_ticket_code: orderCode };
+          await admin
+            .from("payments")
+            .update({ metadata: nextMeta })
+            .eq("id", payment.id);
+        }
+        generatedVoucherCodes = [orderCode];
+      } else if (Number.isInteger(extraCount) && extraCount > 0 && extraCount <= 50) {
         const noteTag = `pack:${payment.id}`;
         const { data: existingVouchers } = await admin
           .from("vouchers")
@@ -1257,7 +1272,7 @@ export async function fulfillCompletedPayment(params: {
           generatedVoucherCodes = existingVouchers.map((v) => v.code);
         } else {
           const rows = Array.from({ length: extraCount }, () => ({
-            code: generateVoucherCode(isOrderVoucher ? "BON" : "APAZ"),
+            code: generateVoucherCode("APAZ"),
             app_id: "apazplayer",
             plan: bonusVoucherPlan,
             note: noteTag,
@@ -1271,9 +1286,9 @@ export async function fulfillCompletedPayment(params: {
       }
 
       // Pour tout achat de Pass VIP :
-      // - 3 mois (b2c_family_5) : 1 code voucher Licence 1 An
+      // - 1/3 mois (b2c_vip_1m / b2c_family_5) : 1 code voucher Licence 1 An
       // - 6 mois (b2c_home_10)  : 2 codes vouchers Licence 1 An
-      // - 12 mois (b2c_pro_20)  : 3 codes vouchers Licence À Vie (aligné sur la Licence À Vie 1+3)
+      // - 12 mois (b2c_pro_20)  : 2 codes vouchers Licence À Vie (+ 1 appareil principal = 3 écrans à vie)
       if (isOrderVoucher) {
         const cartItems = Array.isArray(meta.cart_items)
           ? (meta.cart_items as Array<{ code?: string }>)
@@ -1287,12 +1302,12 @@ export async function fulfillCompletedPayment(params: {
           (meta.plan_code === "b2c_home_10" ||
             cartItems.some((i) => i?.code === "b2c_home_10") ||
             /6\s*(mois|month|m|mes|monat|meses|maand)/i.test(packLabel || ""));
-        const giftCount = has12m ? 3 : has6m ? 2 : 1;
+        const giftCount = has12m ? 2 : has6m ? 2 : 1;
         const giftPlan: "1y" | "lifetime" = has12m ? "lifetime" : "1y";
         giftVoucherCount = giftCount;
         giftVoucherPlan = giftPlan;
         const giftNoteTag = has12m
-          ? `gift_vip_3x_lt:${payment.id}`
+          ? `gift_vip_2x_lt:${payment.id}`
           : has6m
             ? `gift_vip_2x_1y:${payment.id}`
             : `gift_1y:${payment.id}`;
@@ -1858,6 +1873,22 @@ export async function recordAuthorizedBoutiquePayment(params: {
 
     if (createdTicket?.id) {
       const nowMs = Date.now();
+      const orderLang = typeof prevMeta.lang === "string" ? prevMeta.lang : null;
+      const presenceConfig = await getSupportPresenceConfig(admin).catch(() => null);
+      const presenceNote = formatSupportPresenceNoteForOrderConfirmation(
+        presenceConfig,
+        orderLang,
+        new Date(nowMs)
+      );
+      const baseMemberBody = buildVipOrderReceivedMemberMessage({
+        lang: orderLang,
+        countryCode,
+        packLabel,
+        orderCode,
+        amountLabel: amountStr,
+        clientName: contactName,
+        free1yLicenseIncluded: Boolean(prevMeta.free_1y_license_included),
+      });
       await admin.from("support_messages").insert([
         {
           ticket_id: createdTicket.id,
@@ -1868,15 +1899,7 @@ export async function recordAuthorizedBoutiquePayment(params: {
         {
           ticket_id: createdTicket.id,
           sender: "admin",
-          body: buildVipOrderReceivedMemberMessage({
-            lang: typeof prevMeta.lang === "string" ? prevMeta.lang : null,
-            countryCode,
-            packLabel,
-            orderCode,
-            amountLabel: amountStr,
-            clientName: contactName,
-            free1yLicenseIncluded: Boolean(prevMeta.free_1y_license_included),
-          }),
+          body: presenceNote ? `${baseMemberBody}\n\n${presenceNote}` : baseMemberBody,
           created_at: new Date(nowMs + 1000).toISOString(),
         },
       ]);
@@ -1950,18 +1973,28 @@ export async function recordAuthorizedBoutiquePayment(params: {
         console.error("[fulfillment] pre-auth email alert failed:", err);
       }),
       contactEmail
-        ? sendVipPassRequestEmail({
-            to: contactEmail,
-            orderCode,
-            packLabel,
-            amountCents: payment.amount_cents,
-            currency: payment.currency,
-            macAddress,
-            countryCode,
-            lang: typeof prevMeta.lang === "string" ? prevMeta.lang : null,
-            clientName: contactName,
-            free1yLicenseIncluded: Boolean(prevMeta.free_1y_license_included),
-          }).catch((err) => {
+        ? (async () => {
+            const orderLang = typeof prevMeta.lang === "string" ? prevMeta.lang : null;
+            const presenceConfig = await getSupportPresenceConfig(admin).catch(() => null);
+            const presenceNote = formatSupportPresenceNoteForOrderConfirmation(
+              presenceConfig,
+              orderLang,
+              new Date()
+            );
+            return sendVipPassRequestEmail({
+              to: contactEmail,
+              orderCode,
+              packLabel,
+              amountCents: payment.amount_cents,
+              currency: payment.currency,
+              macAddress,
+              countryCode,
+              lang: orderLang,
+              clientName: contactName,
+              free1yLicenseIncluded: Boolean(prevMeta.free_1y_license_included),
+              presenceNote,
+            });
+          })().catch((err) => {
             console.error("[fulfillment] vip pass request email failed:", err);
           })
         : Promise.resolve(),

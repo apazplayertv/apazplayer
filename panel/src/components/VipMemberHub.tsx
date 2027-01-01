@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { PromoCountdown } from "@/components/PromoCountdown";
 import {
   Activity,
   AlertCircle,
@@ -80,7 +81,9 @@ import {
 } from "@/lib/vip-thread-ai";
 import type { BonusState } from "@/components/VipBonusBubble";
 import { VipFreeYearCard } from "@/components/VipFreeYearCard";
+import { VipNoPlaylistTrialCard } from "@/components/VipNoPlaylistTrialCard";
 import { VipSyncPlaylistBanner } from "@/components/VipSyncPlaylistBanner";
+import { getVipStockCopy, type VipPassStockPublic } from "@/lib/vip-credits-rules";
 import { VipPassPodiumCarousel } from "@/components/VipPassPodiumCarousel";
 import { VipCatalogueSpotlightTeaser } from "@/components/VipCatalogueSpotlightTeaser";
 import { AppDownloadsSection } from "@/components/AppDownloadsSection";
@@ -114,6 +117,8 @@ export interface MemberDeviceSummary {
   license_expires_at: string | null;
   free_year_claimable?: boolean;
   free_offer_claimed?: boolean;
+  no_playlist_extension_claimable?: boolean;
+  no_playlist_extension_claimed?: boolean;
   playlists_count: number;
   local_sources_count: number;
   portal_url: string;
@@ -132,6 +137,10 @@ export interface MemberVipOrder {
   status: "validating" | "validated";
   gift_voucher_code: string | null;
   created_at: string;
+  estimated_activation_at?: string | null;
+  eta_countdown?: string | null;
+  progress_pct?: number | null;
+  support_is_online?: boolean | null;
 }
 
 export interface MemberMePayload {
@@ -161,6 +170,7 @@ export interface MemberMePayload {
   external_voucher?: ExternalVoucherState | null;
   boutique_unlocked?: boolean;
   vip_passes_visible?: boolean;
+  vip_pass_stock?: VipPassStockPublic | null;
   vip_region_blocked?: boolean;
   mfa_enabled?: boolean;
   has_paid_purchase?: boolean;
@@ -168,6 +178,7 @@ export interface MemberMePayload {
     eligible: boolean;
     amount_cents: number;
     currency: string;
+    kind?: "b2c_1y" | "b2c_lifetime" | null;
   } | null;
 }
 
@@ -3008,17 +3019,17 @@ function MemberPlaylistsSection({
               {autoActivatedFreeMonth
                 ? (
                     {
-                      fr: "Playlist prête · Essai lecteur +14 j activé",
+                      fr: "Playlist prête · Essai lecteur +7 j activé",
                       en: "Playlist ready · +14d player trial active",
                       es: "Lista lista · Prueba reproductor +14 d activa",
                       pt: "Playlist pronta · Teste leitor +14 d ativo",
                       de: "Playlist bereit · +14 T. Player-Test aktiv",
                       it: "Playlist pronta · Prova player +14 gg attiva",
                       nl: "Afspeellijst klaar · +14 dgn speler-proef actief",
-                      ar: "القائمة جاهزة · تجربة المشغل +14 يوماً مفعلة",
-                      ja: "プレイリスト準備完了 · +14日プレーヤー体験有効",
-                      zh: "播放列表已就绪 · +14 天播放器试用已激活",
-                      ru: "Плейлист готов · +14 дн. пробы плеера активны",
+                      ar: "القائمة جاهزة · تجربة المشغل +7 يوماً مفعلة",
+                      ja: "プレイリスト準備完了 · +7日プレーヤー体験有効",
+                      zh: "播放列表已就绪 · +7 天播放器试用已激活",
+                      ru: "Плейлист готов · +7 дн. пробы плеера активны",
                     } as Record<PanelLang, string>
                   )[lang]
                 : (
@@ -3083,17 +3094,17 @@ function MemberPlaylistsSection({
           >
             {(
               {
-                fr: "Prolonger l'essai gratuit du lecteur (+14 j, sans contenu) →",
+                fr: "Prolonger l'essai gratuit du lecteur (+7 j, sans contenu) →",
                 en: "Extend free player trial (+14d, no content) →",
                 es: "Ampliar prueba gratuita de la app (+14 d, sin contenido) →",
                 pt: "Prolongar teste gratuito do leitor (+14 d, sem conteúdo) →",
                 de: "Kostenlosen Player-Test verlängern (+14 T., ohne Inhalte) →",
                 it: "Estendi prova gratuita player (+14 gg, senza contenuti) →",
                 nl: "Gratis speler-proef verlengen (+14 dgn, zonder inhoud) →",
-                ar: "تمديد تجربة المشغل المجانية (+14 يوماً بدون محتوى) ←",
-                ja: "プレーヤー無料体験を延長（+14日・コンテンツ不含）→",
-                zh: "延长播放器免费试用（+14 天，不含内容）→",
-                ru: "Продлить пробу плеера (+14 дн., без контента) →",
+                ar: "تمديد تجربة المشغل المجانية (+7 يوماً بدون محتوى) ←",
+                ja: "プレーヤー無料体験を延長（+7日・コンテンツ不含）→",
+                zh: "延长播放器免费试用（+7 天，不含内容）→",
+                ru: "Продлить пробу плеера (+7 дн., без контента) →",
               } as Record<PanelLang, string>
             )[lang]}
           </button>
@@ -3107,17 +3118,17 @@ function MemberPlaylistsSection({
             <span className="truncate">
               {(
                 {
-                  fr: "Playlist prête ! Prolongez votre essai lecteur (+14 j offerts, sans contenu).",
-                  en: "Playlist ready! Extend your free app trial (+14 days, no content).",
-                  es: "¡Lista lista! Amplía tu prueba de la app (+14 días gratis, sin contenido).",
-                  pt: "Playlist pronta! Prolongue seu teste da app (+14 dias grátis, sem conteúdo).",
-                  de: "Playlist bereit! Verlängere deinen App-Test (+14 Tage gratis, ohne Inhalte).",
-                  it: "Playlist pronta! Estendi la prova dell'app (+14 giorni gratis, senza contenuti).",
-                  nl: "Afspeellijst klaar! Verleng je app-proef (+14 dagen gratis, zonder inhoud).",
-                  ar: "القائمة جاهزة! مدّد تجربة التطبيق المجانية (+14 يوماً بدون محتوى).",
-                  ja: "プレイリスト準備完了！アプリ無料体験を+14日延長できます（コンテンツ不含）。",
-                  zh: "播放列表已就绪！可延长应用免费试用（+14 天，不含内容）。",
-                  ru: "Плейлист готов! Продлите пробу приложения (+14 дн., без контента).",
+                  fr: "Playlist prête ! Prolongez votre essai lecteur (+7 j offerts, sans contenu).",
+                  en: "Playlist ready! Extend your free app trial (+7 days, no content).",
+                  es: "¡Lista lista! Amplía tu prueba de la app (+7 días gratis, sin contenido).",
+                  pt: "Playlist pronta! Prolongue seu teste da app (+7 dias grátis, sem conteúdo).",
+                  de: "Playlist bereit! Verlängere deinen App-Test (+7 Tage gratis, ohne Inhalte).",
+                  it: "Playlist pronta! Estendi la prova dell'app (+7 giorni gratis, senza contenuti).",
+                  nl: "Afspeellijst klaar! Verleng je app-proef (+7 dagen gratis, zonder inhoud).",
+                  ar: "القائمة جاهزة! مدّد تجربة التطبيق المجانية (+7 يوماً بدون محتوى).",
+                  ja: "プレイリスト準備完了！アプリ無料体験を+7日延長できます（コンテンツ不含）。",
+                  zh: "播放列表已就绪！可延长应用免费试用（+7 天，不含内容）。",
+                  ru: "Плейлист готов! Продлите пробу приложения (+7 дн., без контента).",
                 } as Record<PanelLang, string>
               )[lang]}
             </span>
@@ -3138,17 +3149,17 @@ function MemberPlaylistsSection({
             <span>
               {(
                 {
-                  fr: "Prolonger (+14 j)",
+                  fr: "Prolonger (+7 j)",
                   en: "Extend (+14d)",
                   es: "Ampliar (+14 d)",
                   pt: "Prolongar (+14 d)",
                   de: "Verlängern (+14 T.)",
                   it: "Estendi (+14 gg)",
                   nl: "Verlengen (+14 d)",
-                  ar: "تمديد (+14 يوماً)",
-                  ja: "延長（+14日）",
-                  zh: "延长 (+14天)",
-                  ru: "Продлить (+14 дн.)",
+                  ar: "تمديد (+7 يوماً)",
+                  ja: "延長（+7日）",
+                  zh: "延长 (+7天)",
+                  ru: "Продлить (+7 дн.)",
                 } as Record<PanelLang, string>
               )[lang]}
             </span>
@@ -4100,6 +4111,8 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeFeatPlaylists: string;
     licenseLifetimeFeatCatalog: string;
     licenseFeatCloudSync: string;
+    licenseFeatUpdates: string;
+  licenseFeatFriends: string;
     licenseBonusNote: string;
     vipGateBadge: string;
     vipGateDesc: string;
@@ -4137,12 +4150,12 @@ const MEMBER_COMMERCE_COPY: Record<
     trialDaysLeft: (d) => `J-${d}`,
     licensesHeading: "Licences ApazPlayer",
     licensesBadge: "Activation automatique instantanée",
-    licensePromoBanner: "Offre de lancement jusqu'au 31 déc.",
+    licensePromoBanner: "Offre de lancement jusqu'au 3 janv.",
     licensesSub: (mac) =>
       `Débloquez immédiatement le lecteur sur cet appareil (${mac}) en un paiement unique, sans renouvellement automatique.`,
     license1yTitle: "Licence 1 An",
     license1yBadge: "2 appareils",
-    license1yPromo: "-40% · Jusqu'au 31 déc.",
+    license1yPromo: "",
     license1yDesc: (mac) =>
       `Lecteur activé 12 mois · MAC : ${mac}.`,
     license1yBtn: "Activer 1 An — 5,99 €",
@@ -4157,18 +4170,20 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeDesc: (mac) =>
       `Lecteur activé à vie · Sans renouvellement.`,
     licenseLifetimeBtn: "Activer À Vie — 9,99 €",
-    licenseLifetimeFeatDevices: "4 appareils inclus (cet appareil + 3 clés offertes)",
+    licenseLifetimeFeatDevices: "3 appareils inclus (cet appareil + 2 clés offertes)",
     licenseLifetimeFeatPlaylists: "Jusqu'à 10 playlists + ajout local (Mode Privé)",
     licenseLifetimeFeatCatalog: "Support prioritaire 7j/7",
     licenseFeatCloudSync: "Synchro cloud & reprise de lecture multi-écrans",
+    licenseFeatUpdates: "Mises à jour régulières & nouveautés incluses",
+    licenseFeatFriends: "Espace Amis & recommandations entre proches",
     licenseBonusNote:
       "Clés valables sur Windows, Android, Android TV et PS5 (bientôt LG, Samsung, Fire Stick).",
     vipGateBadge: "ACCÈS VIP",
     vipGateDesc: "Activez une Licence pour accéder aux Pass VIP.",
     vipGateBtn: "Activer ma Licence",
     vipGateFreeMonthBadge: "CATALOGUE PASS VIP",
-    vipGateFreeMonthDesc: "Prolongez d'abord l'essai du lecteur ApazPlayer (+14 j offerts, sans contenu inclus) pour afficher le catalogue des Pass VIP.",
-    vipGateFreeMonthBtn: "Prolonger mon essai lecteur (+14 j)",
+    vipGateFreeMonthDesc: "Prolongez d'abord l'essai du lecteur ApazPlayer (+7 j offerts, sans contenu inclus) pour afficher le catalogue des Pass VIP.",
+    vipGateFreeMonthBtn: "Prolonger mon essai lecteur (+7 j)",
     oneTimePayment: "paiement unique",
     redirecting: "Redirection…",
     boutiqueHeading: "Assistance Utilisateur",
@@ -4200,12 +4215,12 @@ const MEMBER_COMMERCE_COPY: Record<
     trialDaysLeft: (d) => `${d}d left`,
     licensesHeading: "ApazPlayer Licenses",
     licensesBadge: "Instant automatic activation",
-    licensePromoBanner: "Launch offer until Dec 31",
+    licensePromoBanner: "Launch offer until Jan 3",
     licensesSub: (mac) =>
       `Unlock the player immediately on this device (${mac}) with a one-time payment and no automatic renewal.`,
     license1yTitle: "1-Year License",
     license1yBadge: "2 devices",
-    license1yPromo: "-40% · Until Dec 31",
+    license1yPromo: "",
     license1yDesc: (mac) =>
       `Player active 12 months · MAC: ${mac}.`,
     license1yBtn: "Activate 1 Year — 5.99 €",
@@ -4220,18 +4235,20 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeDesc: (mac) =>
       `Player active for life · No renewal.`,
     licenseLifetimeBtn: "Activate Lifetime — 9.99 €",
-    licenseLifetimeFeatDevices: "4 devices included (this device + 3 free keys)",
+    licenseLifetimeFeatDevices: "3 devices included (this device + 2 free keys)",
     licenseLifetimeFeatPlaylists: "Up to 10 playlists + local add (Private Mode)",
     licenseLifetimeFeatCatalog: "Priority 7/7 support",
     licenseFeatCloudSync: "Cloud sync & cross-device resume",
+    licenseFeatUpdates: "Regular updates & new features included",
+    licenseFeatFriends: "Friends space & recommendations sharing",
     licenseBonusNote:
       "Keys work on Windows, Android, Android TV and PS5 (soon LG, Samsung, Fire Stick).",
     vipGateBadge: "VIP ACCESS",
     vipGateDesc: "Activate a License to access VIP Passes.",
     vipGateBtn: "Activate my License",
     vipGateFreeMonthBadge: "VIP PASS CATALOGUE",
-    vipGateFreeMonthDesc: "Extend your ApazPlayer app trial (+14 free days, no content included) to unlock the VIP Pass catalogue.",
-    vipGateFreeMonthBtn: "Extend app trial (+14 days)",
+    vipGateFreeMonthDesc: "Extend your ApazPlayer app trial (+7 free days, no content included) to unlock the VIP Pass catalogue.",
+    vipGateFreeMonthBtn: "Extend app trial (+7 days)",
     oneTimePayment: "one-time payment",
     redirecting: "Redirecting…",
     boutiqueHeading: "User Assistance",
@@ -4263,12 +4280,12 @@ const MEMBER_COMMERCE_COPY: Record<
     trialDaysLeft: (d) => `${d}d restantes`,
     licensesHeading: "Licencias ApazPlayer",
     licensesBadge: "Activación automática instantánea",
-    licensePromoBanner: "Oferta de lanzamiento hasta el 31 dic.",
+    licensePromoBanner: "Oferta de lanzamiento hasta el 3 ene.",
     licensesSub: (mac) =>
       `Desbloquea el reproductor al instante en este dispositivo (${mac}) con un pago único, sin renovación automática.`,
     license1yTitle: "Licencia 1 Año",
     license1yBadge: "2 dispositivos",
-    license1yPromo: "-40% · Hasta 31 dic.",
+    license1yPromo: "",
     license1yDesc: (mac) =>
       `Reproductor activo 12 meses · MAC: ${mac}.`,
     license1yBtn: "Activar 1 Año — 5,99 €",
@@ -4283,18 +4300,20 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeDesc: (mac) =>
       `Reproductor activo de por vida · Sin renovación.`,
     licenseLifetimeBtn: "Activar De Por Vida — 9,99 €",
-    licenseLifetimeFeatDevices: "4 dispositivos incluidos (este dispositivo + 3 claves gratis)",
+    licenseLifetimeFeatDevices: "3 dispositivos incluidos (este dispositivo + 2 claves gratis)",
     licenseLifetimeFeatPlaylists: "Hasta 10 listas + añadido local (Modo Privado)",
     licenseLifetimeFeatCatalog: "Soporte prioritario 7/7",
     licenseFeatCloudSync: "Sincronización en la nube y reanudación multi-pantalla",
+    licenseFeatUpdates: "Actualizaciones periódicas y novedades incluidas",
+    licenseFeatFriends: "Espacio Amigos y recomendaciones compartidas",
     licenseBonusNote:
       "Claves válidas en Windows, Android, Android TV y PS5 (pronto LG, Samsung, Fire Stick).",
     vipGateBadge: "ACCESO VIP",
     vipGateDesc: "Activa una Licencia para ver los Pases VIP.",
     vipGateBtn: "Activar mi Licencia",
     vipGateFreeMonthBadge: "CATÁLOGO PASES VIP",
-    vipGateFreeMonthDesc: "Amplía la prueba de la app ApazPlayer (+14 días gratis, sin contenido incluido) para ver los Pases VIP.",
-    vipGateFreeMonthBtn: "Ampliar prueba app (+14 días)",
+    vipGateFreeMonthDesc: "Amplía la prueba de la app ApazPlayer (+7 días gratis, sin contenido incluido) para ver los Pases VIP.",
+    vipGateFreeMonthBtn: "Ampliar prueba app (+7 días)",
     oneTimePayment: "pago único",
     redirecting: "Redirigiendo…",
     boutiqueHeading: "Asistencia Usuario",
@@ -4326,12 +4345,12 @@ const MEMBER_COMMERCE_COPY: Record<
     trialDaysLeft: (d) => `${d}d restantes`,
     licensesHeading: "Licenças ApazPlayer",
     licensesBadge: "Ativação automática instantânea",
-    licensePromoBanner: "Oferta de lançamento até 31 dez.",
+    licensePromoBanner: "Oferta de lançamento até 3 jan.",
     licensesSub: (mac) =>
       `Desbloqueie imediatamente o player neste dispositivo (${mac}) com pagamento único, sem renovação automática.`,
     license1yTitle: "Licença 1 Ano",
     license1yBadge: "2 dispositivos",
-    license1yPromo: "-40% · Até 31 dez.",
+    license1yPromo: "",
     license1yDesc: (mac) =>
       `Player ativo 12 meses · MAC: ${mac}.`,
     license1yBtn: "Ativar 1 Ano — 5,99 €",
@@ -4346,18 +4365,20 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeDesc: (mac) =>
       `Player ativo para sempre · Sem renovação.`,
     licenseLifetimeBtn: "Ativar Vitalícia — 9,99 €",
-    licenseLifetimeFeatDevices: "4 dispositivos incluídos (este dispositivo + 3 chaves grátis)",
+    licenseLifetimeFeatDevices: "3 dispositivos incluídos (este dispositivo + 2 chaves grátis)",
     licenseLifetimeFeatPlaylists: "Até 10 playlists + adição local (Modo Privado)",
     licenseLifetimeFeatCatalog: "Suporte prioritário 7/7",
     licenseFeatCloudSync: "Sincronização na nuvem e retomada multi-tela",
+    licenseFeatUpdates: "Atualizações regulares e novidades incluídas",
+    licenseFeatFriends: "Espaço Amigos e recomendações entre amigos",
     licenseBonusNote:
       "Chaves válidas em Windows, Android, Android TV e PS5 (em breve LG, Samsung, Fire Stick).",
     vipGateBadge: "ACESSO VIP",
     vipGateDesc: "Ative uma Licença para ver os Passes VIP.",
     vipGateBtn: "Ativar minha Licença",
     vipGateFreeMonthBadge: "CATÁLOGO PASSES VIP",
-    vipGateFreeMonthDesc: "Prolongue o teste da app ApazPlayer (+14 dias grátis, sem conteúdo incluído) para ver os Passes VIP.",
-    vipGateFreeMonthBtn: "Prolongar teste app (+14 dias)",
+    vipGateFreeMonthDesc: "Prolongue o teste da app ApazPlayer (+7 dias grátis, sem conteúdo incluído) para ver os Passes VIP.",
+    vipGateFreeMonthBtn: "Prolongar teste app (+7 dias)",
     oneTimePayment: "pagamento único",
     redirecting: "Redirecionando…",
     boutiqueHeading: "Assistência Utilizador",
@@ -4389,12 +4410,12 @@ const MEMBER_COMMERCE_COPY: Record<
     trialDaysLeft: (d) => `${d} يوم متبقٍ`,
     licensesHeading: "تراخيص ApazPlayer",
     licensesBadge: "تفعيل تلقائي فوري",
-    licensePromoBanner: "عرض الإطلاق حتى 31 ديسمبر",
+    licensePromoBanner: "عرض الإطلاق حتى 3 يناير",
     licensesSub: (mac) =>
       `افتح المشغل فوراً على هذا الجهاز (${mac}) بدفعة واحدة فقط وبدون تجديد تلقائي.`,
     license1yTitle: "ترخيص سنة واحدة",
     license1yBadge: "جهازان",
-    license1yPromo: "خصم 40% · حتى 31 ديسمبر",
+    license1yPromo: "",
     license1yDesc: (mac) =>
       `مشغل مفعّل 12 شهراً · MAC: ${mac}.`,
     license1yBtn: "تفعيل سنة — 5,99 €",
@@ -4409,18 +4430,20 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeDesc: (mac) =>
       `مشغل مفعّل مدى الحياة · بدون تجديد.`,
     licenseLifetimeBtn: "تفعيل مدى الحياة — 9,99 €",
-    licenseLifetimeFeatDevices: "4 أجهزة مشمولة (هذا الجهاز + 3 مفاتيح مجانية)",
+    licenseLifetimeFeatDevices: "3 أجهزة مشمولة (هذا الجهاز + مفتاحان مجانيان)",
     licenseLifetimeFeatPlaylists: "حتى 10 قوائم تشغيل + إضافة محلية (الوضع الخاص)",
     licenseLifetimeFeatCatalog: "دعم ذو أولوية 7/7",
     licenseFeatCloudSync: "مزامنة سحابية واستئناف التشغيل عبر الأجهزة",
+    licenseFeatUpdates: "تحديثات منتظمة وميزات جديدة مشمولة",
+    licenseFeatFriends: "مساحة الأصدقاء ومشاركة التوصيات",
     licenseBonusNote:
       "المفاتيح صالحة على Windows وAndroid وAndroid TV وPS5 (وقريباً LG وSamsung وFire Stick).",
     vipGateBadge: "وصول VIP",
     vipGateDesc: "فعّل ترخيصاً للوصول إلى باقات VIP.",
     vipGateBtn: "تفعيل الترخيص",
     vipGateFreeMonthBadge: "كتالوج باقات VIP",
-    vipGateFreeMonthDesc: "مدّد تجربة تطبيق ApazPlayer المجانية (+14 يوماً بدون محتوى) لعرض باقات VIP.",
-    vipGateFreeMonthBtn: "تمديد تجربة التطبيق (+14 يوماً)",
+    vipGateFreeMonthDesc: "مدّد تجربة تطبيق ApazPlayer المجانية (+7 يوماً بدون محتوى) لعرض باقات VIP.",
+    vipGateFreeMonthBtn: "تمديد تجربة التطبيق (+7 يوماً)",
     oneTimePayment: "دفعة واحدة",
     redirecting: "جاري التحويل…",
     boutiqueHeading: "مساعدة المستخدم",
@@ -4452,12 +4475,12 @@ const MEMBER_COMMERCE_COPY: Record<
     trialDaysLeft: (d) => `残り${d}日`,
     licensesHeading: "ApazPlayer ライセンス",
     licensesBadge: "即時自動アクティベーション",
-    licensePromoBanner: "12月31日までのローンチ特価",
+    licensePromoBanner: "1月3日までのローンチ特価",
     licensesSub: (mac) =>
       `このデバイス (${mac}) のプレーヤーを買い切り決済で即座にロック解除（自動更新なし）。`,
     license1yTitle: "1年ライセンス",
     license1yBadge: "2台",
-    license1yPromo: "40%オフ · 12月31日まで",
+    license1yPromo: "",
     license1yDesc: (mac) =>
       `12ヶ月有効 · MAC: ${mac}`,
     license1yBtn: "1年を有効化 — 5.99 €",
@@ -4472,18 +4495,20 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeDesc: (mac) =>
       `永久有効 · 更新不要`,
     licenseLifetimeBtn: "永久を有効化 — 9.99 €",
-    licenseLifetimeFeatDevices: "4台対応（このデバイス + 無料キー3本）",
+    licenseLifetimeFeatDevices: "3台対応（このデバイス + 無料キー2本）",
     licenseLifetimeFeatPlaylists: "最大10個のプレイリスト + ローカル追加（プライベートモード）",
     licenseLifetimeFeatCatalog: "7/7 優先サポート",
     licenseFeatCloudSync: "クラウド同期・複数端末での続き再生",
+    licenseFeatUpdates: "定期アップデートと新機能が含まれます",
+    licenseFeatFriends: "フレンド機能・おすすめ作品シェア",
     licenseBonusNote:
       "キーはWindows・Android・Android TV・PS5対応（LG・Samsung・Fire Stick近日対応）。",
     vipGateBadge: "VIPアクセス",
     vipGateDesc: "ライセンスを有効化してVIPパスを表示。",
     vipGateBtn: "ライセンスを有効化",
     vipGateFreeMonthBadge: "VIPパスカタログ",
-    vipGateFreeMonthDesc: "ApazPlayerアプリ無料体験（+14日・コンテンツ不含）を延長してVIPパスを表示します。",
-    vipGateFreeMonthBtn: "アプリ無料体験を延長（+14日）",
+    vipGateFreeMonthDesc: "ApazPlayerアプリ無料体験（+7日・コンテンツ不含）を延長してVIPパスを表示します。",
+    vipGateFreeMonthBtn: "アプリ無料体験を延長（+7日）",
     oneTimePayment: "買い切り決済",
     redirecting: "移動中…",
     boutiqueHeading: "ユーザーサポート",
@@ -4515,12 +4540,12 @@ const MEMBER_COMMERCE_COPY: Record<
     trialDaysLeft: (d) => `剩余 ${d} 天`,
     licensesHeading: "ApazPlayer 许可证",
     licensesBadge: "即时自动激活",
-    licensePromoBanner: "首发特惠截止至 12 月 31 日",
+    licensePromoBanner: "首发特惠截止至 1 月 3 日",
     licensesSub: (mac) =>
       `一次性买断，立即解锁此设备 (${mac}) 的播放器，无自动续费。`,
     license1yTitle: "1 年许可证",
     license1yBadge: "2 台设备",
-    license1yPromo: "立省 40% · 截止至 12 月 31 日",
+    license1yPromo: "",
     license1yDesc: (mac) =>
       `12 个月有效 · MAC: ${mac}`,
     license1yBtn: "激活 1 年 — 5.99 €",
@@ -4535,18 +4560,20 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeDesc: (mac) =>
       `永久有效 · 无需续费`,
     licenseLifetimeBtn: "激活终身 — 9.99 €",
-    licenseLifetimeFeatDevices: "包含 4 台设备（当前设备 + 3 个免费密钥）",
+    licenseLifetimeFeatDevices: "包含 3 台设备（当前设备 + 2 个免费密钥）",
     licenseLifetimeFeatPlaylists: "最多 10 个播放列表 + 本地添加（隐私模式）",
     licenseLifetimeFeatCatalog: "7/7 优先支持",
     licenseFeatCloudSync: "云端同步与多设备断点续播",
+    licenseFeatUpdates: "包含定期更新与新功能",
+    licenseFeatFriends: "好友空间与影片推荐分享",
     licenseBonusNote:
       "密钥支持 Windows、Android、Android TV、PS5（即将支持 LG、Samsung、Fire Stick）。",
     vipGateBadge: "VIP 访问",
     vipGateDesc: "激活许可证即可查看 VIP 通行证。",
     vipGateBtn: "激活许可证",
     vipGateFreeMonthBadge: "VIP 通行证目录",
-    vipGateFreeMonthDesc: "先延长 ApazPlayer 应用免费试用（+14 天，不含内容）即可查看 VIP 通行证。",
-    vipGateFreeMonthBtn: "延长应用试用（+14 天）",
+    vipGateFreeMonthDesc: "先延长 ApazPlayer 应用免费试用（+7 天，不含内容）即可查看 VIP 通行证。",
+    vipGateFreeMonthBtn: "延长应用试用（+7 天）",
     oneTimePayment: "一次性付款",
     redirecting: "正在跳转…",
     boutiqueHeading: "用户技术协助",
@@ -4576,12 +4603,12 @@ const MEMBER_COMMERCE_COPY: Record<
     trialDaysLeft: (d) => `осталось ${d} дн.`,
     licensesHeading: "Лицензии ApazPlayer",
     licensesBadge: "Мгновенная автоактивация",
-    licensePromoBanner: "Стартовая скидка до 31 дек.",
+    licensePromoBanner: "Стартовая скидка до 3 янв.",
     licensesSub: (mac) =>
       `Мгновенно разблокируйте плеер на этом устройстве (${mac}) разовым платежом без автопродления.`,
     license1yTitle: "Лицензия на 1 год",
     license1yBadge: "2 устройства",
-    license1yPromo: "-40% · До 31 дек.",
+    license1yPromo: "",
     license1yDesc: (mac) =>
       `Активен 12 месяцев · MAC: ${mac}.`,
     license1yBtn: "Активировать на 1 год — 5,99 €",
@@ -4596,18 +4623,20 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeDesc: (mac) =>
       `Активен навсегда · Без продлений.`,
     licenseLifetimeBtn: "Активировать навсегда — 9,99 €",
-    licenseLifetimeFeatDevices: "4 устройства включено (это устройство + 3 бесплатных ключа)",
+    licenseLifetimeFeatDevices: "3 устройства включено (это устройство + 2 бесплатных ключа)",
     licenseLifetimeFeatPlaylists: "До 10 плейлистов + локальное добавление (приватный режим)",
     licenseLifetimeFeatCatalog: "Приоритетная поддержка 7/7",
     licenseFeatCloudSync: "Облачная синхронизация и продолжение на любом экране",
+    licenseFeatUpdates: "Регулярные обновления и новые функции включены",
+    licenseFeatFriends: "Раздел «Друзья» и обмен рекомендациями",
     licenseBonusNote:
       "Ключи для Windows, Android, Android TV и PS5 (скоро LG, Samsung, Fire Stick).",
     vipGateBadge: "ДОСТУП VIP",
     vipGateDesc: "Активируйте лицензию, чтобы открыть VIP-пропуска.",
     vipGateBtn: "Активировать лицензию",
     vipGateFreeMonthBadge: "КАТАЛОГ VIP-ПРОПУСКОВ",
-    vipGateFreeMonthDesc: "Продлите пробу приложения ApazPlayer (+14 дн. бесплатно, без контента), чтобы открыть VIP-пропуска.",
-    vipGateFreeMonthBtn: "Продлить пробу приложения (+14 дн.)",
+    vipGateFreeMonthDesc: "Продлите пробу приложения ApazPlayer (+7 дн. бесплатно, без контента), чтобы открыть VIP-пропуска.",
+    vipGateFreeMonthBtn: "Продлить пробу приложения (+7 дн.)",
     oneTimePayment: "разовый платёж",
     redirecting: "Переход…",
     boutiqueHeading: "Помощь пользователям",
@@ -4637,12 +4666,12 @@ const MEMBER_COMMERCE_COPY: Record<
     trialDaysLeft: (d) => `${d} Tage übrig`,
     licensesHeading: "ApazPlayer Lizenzen",
     licensesBadge: "Sofortige automatische Aktivierung",
-    licensePromoBanner: "Einführungsangebot bis 31. Dezember",
+    licensePromoBanner: "Einführungsangebot bis 3. Januar",
     licensesSub: (mac) =>
       `Entsperre den Player sofort auf diesem Gerät (${mac}) mit einer einmaligen Zahlung und ohne automatische Verlängerung.`,
     license1yTitle: "1-Jahres-Lizenz",
     license1yBadge: "2 Geräte",
-    license1yPromo: "-40% · Bis 31. Dezember",
+    license1yPromo: "",
     license1yDesc: (mac) =>
       `12 Monate aktiv · MAC: ${mac}.`,
     license1yBtn: "Aktiviere 1 Jahr — 5,99 €",
@@ -4657,17 +4686,19 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeDesc: (mac) =>
       `Lebenslang aktiv · Ohne Verlängerung.`,
     licenseLifetimeBtn: "Aktiviere lebenslang — 9,99 €",
-    licenseLifetimeFeatDevices: "4 Geräte inklusive (dieses Gerät + 3 Gratis-Schlüssel)",
+    licenseLifetimeFeatDevices: "3 Geräte inklusive (dieses Gerät + 2 Gratis-Schlüssel)",
     licenseLifetimeFeatPlaylists: "Bis zu 10 Playlists + lokal hinzufügen (Privatmodus)",
     licenseLifetimeFeatCatalog: "Prioritäts-Support 7/7",
     licenseFeatCloudSync: "Cloud-Sync & geräteübergreifendes Weiterspielen",
+    licenseFeatUpdates: "Regelmäßige Updates & neue Funktionen inklusive",
+    licenseFeatFriends: "Freundebereich & Empfehlungen teilen",
     licenseBonusNote:
       "Schlüssel für Windows, Android, Android TV und PS5 (bald LG, Samsung, Fire Stick).",
     vipGateBadge: "VIP-ZUGANG",
     vipGateDesc: "Aktiviere eine Lizenz für die VIP-Pässe.",
     vipGateBtn: "Lizenz aktivieren",
     vipGateFreeMonthBadge: "VIP-PASS-KATALOG",
-    vipGateFreeMonthDesc: "Verlängere zuerst deinen ApazPlayer-App-Test (+14 Tage gratis, ohne Inhalte), um die VIP-Pässe zu sehen.",
+    vipGateFreeMonthDesc: "Verlängere zuerst deinen ApazPlayer-App-Test (+7 Tage gratis, ohne Inhalte), um die VIP-Pässe zu sehen.",
     vipGateFreeMonthBtn: "App-Test verlengen (+14 T.)",
     oneTimePayment: "einmalige Zahlung",
     redirecting: "Weiterleitung…",
@@ -4700,12 +4731,12 @@ const MEMBER_COMMERCE_COPY: Record<
     trialDaysLeft: (d) => `${d} giorni rimasti`,
     licensesHeading: "Licenze ApazPlayer",
     licensesBadge: "Attivazione automatica istantanea",
-    licensePromoBanner: "Offerta di lancio fino al 31 dicembre",
+    licensePromoBanner: "Offerta di lancio fino al 3 gennaio",
     licensesSub: (mac) =>
       `Sblocca il lettore immediatamente su questo dispositivo (${mac}) con un pagamento una tantum e senza rinnovo automatico.`,
     license1yTitle: "Licenza di 1 anno",
     license1yBadge: "2 dispositivos",
-    license1yPromo: "-40% · Fino al 31 dicembre",
+    license1yPromo: "",
     license1yDesc: (mac) =>
       `Attivo 12 mesi · MAC: ${mac}.`,
     license1yBtn: "Attiva 1 anno — 5,99 €",
@@ -4720,17 +4751,19 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeDesc: (mac) =>
       `Attivo a vita · Senza rinnovo.`,
     licenseLifetimeBtn: "Attiva a vita — 9,99 €",
-    licenseLifetimeFeatDevices: "4 dispositivi inclusi (questo dispositivo + 3 chiavi omaggio)",
+    licenseLifetimeFeatDevices: "3 dispositivi inclusi (questo dispositivo + 2 chiavi omaggio)",
     licenseLifetimeFeatPlaylists: "Fino a 10 playlist + aggiunta locale (Modalità Privata)",
     licenseLifetimeFeatCatalog: "Supporto prioritario 7/7",
     licenseFeatCloudSync: "Sincronizzazione cloud e ripresa multi-schermo",
+    licenseFeatUpdates: "Aggiornamenti regolari e novità inclusi",
+    licenseFeatFriends: "Spazio Amici e condivisione consigli",
     licenseBonusNote:
       "Chiavi per Windows, Android, Android TV e PS5 (presto LG, Samsung, Fire Stick).",
     vipGateBadge: "ACCESSO VIP",
     vipGateDesc: "Attiva una Licenza per vedere i Pass VIP.",
     vipGateBtn: "Attiva Licenza",
     vipGateFreeMonthBadge: "CATALOGO PASS VIP",
-    vipGateFreeMonthDesc: "Estendi la prova dell'app ApazPlayer (+14 giorni gratis, senza contenuti inclusi) per vedere i Pass VIP.",
+    vipGateFreeMonthDesc: "Estendi la prova dell'app ApazPlayer (+7 giorni gratis, senza contenuti inclusi) per vedere i Pass VIP.",
     vipGateFreeMonthBtn: "Estendi prova app (+14 gg)",
     oneTimePayment: "pagamento una tantum",
     redirecting: "Reindirizzamento…",
@@ -4763,12 +4796,12 @@ const MEMBER_COMMERCE_COPY: Record<
     trialDaysLeft: (d) => `${d}d over`,
     licensesHeading: "ApazPlayer Licenties",
     licensesBadge: "Directe automatische activatie",
-    licensePromoBanner: "Lancering aanbieding tot 31 dec.",
+    licensePromoBanner: "Lancering aanbieding tot 3 jan.",
     licensesSub: (mac) =>
       `Ontgrendel de speler onmiddellijk op dit apparaat (${mac}) met een eenmalige betaling en zonder automatische verlenging.`,
     license1yTitle: "1-Jaar Licentie",
     license1yBadge: "2 apparaten",
-    license1yPromo: "-40% · Tot 31 dec.",
+    license1yPromo: "",
     license1yDesc: (mac) =>
       `12 maanden actief · MAC: ${mac}.`,
     license1yBtn: "Activeer 1 Jaar — 5,99 €",
@@ -4783,17 +4816,19 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeDesc: (mac) =>
       `Levenslang actief · Zonder verlenging.`,
     licenseLifetimeBtn: "Activeer Levenslang — 9,99 €",
-    licenseLifetimeFeatDevices: "4 apparaten inbegrepen (dit apparaat + 3 gratis sleutels)",
+    licenseLifetimeFeatDevices: "3 apparaten inbegrepen (dit apparaat + 2 gratis sleutels)",
     licenseLifetimeFeatPlaylists: "Tot 10 afspeellijsten + lokaal toevoegen (Privémodus)",
     licenseLifetimeFeatCatalog: "Prioritaire 7/7 ondersteuning",
     licenseFeatCloudSync: "Cloudsync & verderkijken op elk apparaat",
+    licenseFeatUpdates: "Regelmatige updates & nieuwe functies inbegrepen",
+    licenseFeatFriends: "Vriendenruimte & aanbevelingen delen",
     licenseBonusNote:
       "Sleutels voor Windows, Android, Android TV en PS5 (binnenkort LG, Samsung, Fire Stick).",
     vipGateBadge: "VIP-TOEGANG",
     vipGateDesc: "Activeer een Licentie om de VIP-passen te zien.",
     vipGateBtn: "Licentie activeren",
     vipGateFreeMonthBadge: "VIP-PASSENCATALOGUS",
-    vipGateFreeMonthDesc: "Verleng eerst je ApazPlayer app-proef (+14 dagen gratis, zonder inhoud) om de VIP-passen te zien.",
+    vipGateFreeMonthDesc: "Verleng eerst je ApazPlayer app-proef (+7 dagen gratis, zonder inhoud) om de VIP-passen te zien.",
     vipGateFreeMonthBtn: "App-proef verlengen (+14 dgn)",
     oneTimePayment: "eenmalige betaling",
     redirecting: "Doorverwijzen…",
@@ -4826,11 +4861,11 @@ const MEMBER_COMMERCE_COPY: Record<
     trialDaysLeft: (d) => `${d} dni zostało`,
     licensesHeading: "Licencje ApazPlayer",
     licensesBadge: "Natychmiastowa automatyczna aktywacja",
-    licensePromoBanner: "Oferta specjalna do 31 grudnia",
+    licensePromoBanner: "Oferta specjalna do 3 stycznia",
     licensesSub: (mac) => `Odblokuj odtwarzacz natychmiast na tym urządzeniu (${mac}) jednorazową płatnością bez automatycznego odnawiania.`,
     license1yTitle: "Licencja 1 rok",
     license1yBadge: "2 urządzenia",
-    license1yPromo: "-40% · Do 31 gru.",
+    license1yPromo: "",
     license1yDesc: (mac) => `Aktywna przez 12 miesięcy · MAC: ${mac}.`,
     license1yBtn: "Aktywuj 1 rok — 5,99 €",
     license1yFeatDevices: "2 urządzenia w zestawie (to urządzenie + 1 darmowy klucz)",
@@ -4843,17 +4878,19 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeGiftPerk: "W zestawie: 1 miesiąc VIP Pass gratis",
     licenseLifetimeDesc: () => `Aktywna na zawsze · Bez odnowień.`,
     licenseLifetimeBtn: "Aktywuj dożywotnią — 9,99 €",
-    licenseLifetimeFeatDevices: "4 urządzenia w zestawie (to urządzenie + 3 darmowe klucze)",
+    licenseLifetimeFeatDevices: "3 urządzenia w zestawie (to urządzenie + 2 darmowe klucze)",
     licenseLifetimeFeatPlaylists: "Do 10 list + dodawanie lokalne (tryb prywatny)",
     licenseLifetimeFeatCatalog: "Priorytetowe wsparcie 7/7",
     licenseFeatCloudSync: "Synchronizacja w chmurze i wznawianie na każdym urządzeniu",
+    licenseFeatUpdates: "Regularne aktualizacje i nowe funkcje w cenie",
+    licenseFeatFriends: "Strefa Znajomych i polecanie tytułów",
     licenseBonusNote: "Klucze działają na Windows, Android, Android TV i PS5 (wkrótce LG, Samsung, Fire Stick).",
     vipGateBadge: "DOSTĘP VIP",
     vipGateDesc: "Aktywuj licencję, aby zobaczyć pakiety VIP Pass.",
     vipGateBtn: "Aktywuj licencję",
     vipGateFreeMonthBadge: "KATALOG VIP PASS",
-    vipGateFreeMonthDesc: "Przedłuż test aplikacji ApazPlayer (+14 dni gratis, bez treści), aby zobaczyć pakiety VIP Pass.",
-    vipGateFreeMonthBtn: "Przedłuż test aplikacji (+14 dni)",
+    vipGateFreeMonthDesc: "Przedłuż test aplikacji ApazPlayer (+7 dni gratis, bez treści), aby zobaczyć pakiety VIP Pass.",
+    vipGateFreeMonthBtn: "Przedłuż test aplikacji (+7 dni)",
     oneTimePayment: "płatność jednorazowa",
     redirecting: "Przekierowanie…",
     boutiqueHeading: "Pomoc techniczna",
@@ -4883,11 +4920,11 @@ const MEMBER_COMMERCE_COPY: Record<
     trialDaysLeft: (d) => `${d} gün kaldı`,
     licensesHeading: "ApazPlayer Lisansları",
     licensesBadge: "Anında otomatik aktivasyon",
-    licensePromoBanner: "31 Aralık'a kadar özel teklif",
+    licensePromoBanner: "3 Ocak'a kadar özel teklif",
     licensesSub: (mac) => `Otomatik yenileme olmadan tek seferlik ödeme ile bu cihazda (${mac}) oynatıcının kilidini hemen açın.`,
     license1yTitle: "1 Yıllık Lisans",
     license1yBadge: "2 cihaz",
-    license1yPromo: "-%40 · 31 Ara'ya kadar",
+    license1yPromo: "",
     license1yDesc: (mac) => `12 ay aktif · MAC: ${mac}.`,
     license1yBtn: "1 Yıl Etkinleştir — 5,99 €",
     license1yFeatDevices: "2 cihaz dahil (bu cihaz + 1 ücretsiz anahtar)",
@@ -4900,17 +4937,19 @@ const MEMBER_COMMERCE_COPY: Record<
     licenseLifetimeGiftPerk: "Dahil: 1 ay ücretsiz VIP Pass",
     licenseLifetimeDesc: () => `Ömür boyu aktif · Yenileme yok.`,
     licenseLifetimeBtn: "Ömür Boyu Etkinleştir — 9,99 €",
-    licenseLifetimeFeatDevices: "4 cihaz dahil (bu cihaz + 3 ücretsiz anahtar)",
+    licenseLifetimeFeatDevices: "3 cihaz dahil (bu cihaz + 2 ücretsiz anahtar)",
     licenseLifetimeFeatPlaylists: "10 listeye kadar + yerel ekleme (Özel mod)",
     licenseLifetimeFeatCatalog: "Öncelikli 7/7 destek",
     licenseFeatCloudSync: "Bulut eşitleme ve her cihazda kaldığın yerden devam",
+    licenseFeatUpdates: "Düzenli güncellemeler ve yeni özellikler dahil",
+    licenseFeatFriends: "Arkadaşlar alanı ve öneri paylaşımı",
     licenseBonusNote: "Anahtarlar Windows, Android, Android TV ve PS5'te geçerlidir (yakında LG, Samsung, Fire Stick).",
     vipGateBadge: "VIP ERİŞİMİ",
     vipGateDesc: "VIP Pass'ları görmek için bir lisans etkinleştirin.",
     vipGateBtn: "Lisans etkinleştir",
     vipGateFreeMonthBadge: "VIP PASS KATALOĞU",
-    vipGateFreeMonthDesc: "VIP Pass kataloğunu görmek için önce ApazPlayer uygulama denemenizi uzatın (+14 gün ücretsiz, içerik dahil değil).",
-    vipGateFreeMonthBtn: "Uygulama denemesini uzat (+14 gün)",
+    vipGateFreeMonthDesc: "VIP Pass kataloğunu görmek için önce ApazPlayer uygulama denemenizi uzatın (+7 gün ücretsiz, içerik dahil değil).",
+    vipGateFreeMonthBtn: "Uygulama denemesini uzat (+7 gün)",
     oneTimePayment: "tek seferlik ödeme",
     redirecting: "Yönlendiriliyor…",
     boutiqueHeading: "Kullanıcı desteği",
@@ -5524,6 +5563,7 @@ export function MemberHomeTab({
     if (me?.vip_avatar) setVipAvatar(me.vip_avatar);
   }, [me?.vip_avatar]);
   const [freeYearClaimedThisSession, setFreeYearClaimedThisSession] = useState(false);
+  const [noPlaylistTrialClaimedThisSession, setNoPlaylistTrialClaimedThisSession] = useState(false);
   const [claimingInlineFreeMonth, setClaimingInlineFreeMonth] = useState(false);
   const [inlineFreeMonthError, setInlineFreeMonthError] = useState<string | null>(null);
 
@@ -6171,8 +6211,34 @@ export function MemberHomeTab({
       <VipNewsBubble
         lang={lang}
         catalogBlocked={Boolean(me?.vip_region_blocked || me?.vip_passes_visible === false)}
-        onOpenCatalog={() => onOpenCatalogue("b2c_pro_20", "vip_news_offer")}
+        onOpenCatalog={() => onOpenCatalogue("b2c_vip_1m", "vip_news_offer")}
       />
+
+      {/* Second-chance +14d trial card for expired devices with 0 playlists and 0 playback */}
+      {me &&
+        dev &&
+        !dev.free_year_claimable &&
+        !freeYearClaimedThisSession &&
+        (dev.no_playlist_extension_claimable || noPlaylistTrialClaimedThisSession) && (
+          <VipNoPlaylistTrialCard
+            lang={lang}
+            platform={dev.platform}
+            onClaimed={() => {
+              setNoPlaylistTrialClaimedThisSession(true);
+              trackVipEvent({
+                event_name: "no_playlist_trial_claimed",
+                category: "engagement",
+                label: dev.platform || "unknown",
+              });
+              onDeviceLinked?.();
+            }}
+            onAddPlaylist={() => {
+              document
+                .getElementById("member-playlists-section")
+                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
+        )}
 
       {/* Free +1-month activation hero card (72h trial -> +30d free in 1 click, all platforms) */}
       {me && dev && (dev.free_year_claimable || freeYearClaimedThisSession) && (
@@ -6190,9 +6256,6 @@ export function MemberHomeTab({
               label: dev.platform || "unknown",
             });
             onDeviceLinked?.();
-            setTimeout(() => {
-              onOpenMessages();
-            }, 1400);
           }}
           onAddPlaylist={() => {
             document
@@ -6303,6 +6366,35 @@ export function MemberHomeTab({
                           ? vipOrderStatusCopy.validatedSub
                           : vipOrderStatusCopy.validatingSub}
                       </p>
+                      {!isValidated && order.eta_countdown && (
+                        <div className="mt-3 max-w-md space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-medium text-amber-200">
+                              {lang === "fr"
+                                ? `Activation estimée dans ${order.eta_countdown}`
+                                : `Estimated activation in ${order.eta_countdown}`}
+                            </span>
+                            <span className="font-mono text-[10.5px] text-amber-100/80">
+                              {Math.min(95, Math.max(10, order.progress_pct ?? 20))}%
+                            </span>
+                          </div>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-300 transition-all duration-700"
+                              style={{ width: `${Math.min(95, Math.max(10, order.progress_pct ?? 20))}%` }}
+                            />
+                          </div>
+                          <div className="text-[10.5px] text-[#9eb2cc]">
+                            {order.support_is_online === false
+                              ? lang === "fr"
+                                ? "Notre équipe est temporairement absente — activation dès son retour, aucune action requise."
+                                : "Our team is temporarily away — activation will complete automatically upon return, no action needed."
+                              : lang === "fr"
+                                ? "Paiement confirmé — notre équipe finalise l'activation de vos chaînes."
+                                : "Payment confirmed — our team is finalizing your channels right now."}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                   <button
@@ -6359,11 +6451,6 @@ export function MemberHomeTab({
       )}
 
       {/* 24h Pass active/pending/expired bubble moved to the Activation tab to keep Home clean */}
-
-      {/* Install ApazPlayer Web App bubble (mobile only, auto-hides when installed) */}
-      <div className="order-4 empty:hidden">
-        <VipInstallAppBanner lang={lang} memberCode={me?.code} />
-      </div>
 
       {/* Quick-access playlists button removed: playlists section is directly visible below */}
 
@@ -7065,6 +7152,7 @@ export function MemberHomeTab({
             <VipPassPodiumCarousel
               lang={lang}
               cartItems={cartItems}
+              vipPassStock={me?.vip_pass_stock ?? null}
               onAddToCart={onAddToCart}
               onOpenCart={onOpenCart}
               onOpenCatalogue={onOpenCatalogue}
@@ -7171,64 +7259,117 @@ export function MemberHomeTab({
                           {croCopy.saveAmount(fmtEur(realSavingsCents))}
                         </span>
                       )}
+                      {(() => {
+                        const stock = me?.vip_pass_stock;
+                        const avail =
+                          stock?.tracking_enabled &&
+                          stock.passes_available &&
+                          typeof stock.passes_available[pack.code] === "number"
+                            ? stock.passes_available[pack.code]
+                            : null;
+                        if (
+                          avail === null ||
+                          avail > 5 ||
+                          (!stock?.show_stock && avail > 0)
+                        ) {
+                          return null;
+                        }
+                        const stockCopy = getVipStockCopy(lang);
+                        return (
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${
+                              avail <= 0
+                                ? "border-rose-400/45 bg-rose-500/20 text-rose-200"
+                                : avail <= 5
+                                  ? "border-amber-300/45 bg-amber-400/15 text-amber-200"
+                                  : "border-white/15 bg-white/[0.06] text-[#d5e3f4]"
+                            }`}
+                          >
+                            {avail <= 0 ? stockCopy.soldOut : stockCopy.leftShort(avail)}
+                          </span>
+                        );
+                      })()}
                     </div>
                   </div>
 
                   {/* Single full-width CTA right under the price */}
                   <div className="mt-4 flex flex-1 flex-col gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        trackVipEvent({
-                          event_name: "cart_add",
-                          category: "commerce",
-                          label: pack.code,
-                          metadata: {
-                            source: "pass_card",
-                            price_cents: pack.priceCents,
-                            months: pack.months,
-                          },
-                        });
-                        onAddToCart({
-                          code: pack.code,
-                          label: pack.shortLabel,
-                          subtitle: pack.productTag,
-                          image: pack.image,
-                          unitCents: pack.priceCents,
-                          currency: pack.currency,
-                          isLicense: false,
-                        });
-                        onOpenCart();
-                      }}
-                      className={`flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-[13px] font-semibold transition ${
-                        pack.highlighted
-                          ? "bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 text-[#090d16] shadow-[0_12px_26px_-10px_rgba(251,191,36,0.55)] hover:brightness-105"
-                          : "border border-white/15 bg-white/[0.07] text-white hover:border-[#7dede5]/45 hover:bg-white/[0.12]"
-                      }`}
-                    >
-                      <span className="truncate">
-                        {(() => {
-                          const qty = cartItems.find((i) => i.code === pack.code)?.quantity || 0;
-                          if (qty > 0) return shop.inCartAddOne(qty);
-                          const baseLabel = (
-                            {
-                              fr: "Choisir",
-                              en: "Select",
-                              es: "Elegir",
-                              pt: "Escolher",
-                              de: "Auswählen",
-                              it: "Scegli",
-                              nl: "Kiezen",
-                              ar: "اختيار",
-                              ja: "選択",
-                              zh: "选择",
-                              ru: "Выбрать",
-                            } as Record<PanelLang, string>
-                          )[lang];
-                          return `${baseLabel} · ${priceStr}`;
-                        })()}
-                      </span>
-                    </button>
+                    {(() => {
+                      const stock = me?.vip_pass_stock;
+                      const avail =
+                        stock?.tracking_enabled &&
+                        stock.passes_available &&
+                        typeof stock.passes_available[pack.code] === "number"
+                          ? stock.passes_available[pack.code]
+                          : null;
+                      const qty = cartItems.find((i) => i.code === pack.code)?.quantity || 0;
+                      const isSoldOut = avail !== null && avail <= 0;
+                      const isMaxInCart = avail !== null && qty >= avail;
+                      const stockCopy = getVipStockCopy(lang);
+                      return (
+                        <button
+                          type="button"
+                          disabled={isSoldOut || isMaxInCart}
+                          onClick={() => {
+                            if (isSoldOut || isMaxInCart) return;
+                            trackVipEvent({
+                              event_name: "cart_add",
+                              category: "commerce",
+                              label: pack.code,
+                              metadata: {
+                                source: "pass_card",
+                                price_cents: pack.priceCents,
+                                months: pack.months,
+                              },
+                            });
+                            onAddToCart({
+                              code: pack.code,
+                              label: pack.shortLabel,
+                              subtitle: pack.productTag,
+                              image: pack.image,
+                              unitCents: pack.priceCents,
+                              currency: pack.currency,
+                              isLicense: false,
+                            });
+                            onOpenCart();
+                          }}
+                          className={`flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-55 ${
+                            isSoldOut
+                              ? "border border-rose-400/35 bg-rose-500/15 text-rose-200"
+                              : pack.highlighted
+                                ? "bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 text-[#090d16] shadow-[0_12px_26px_-10px_rgba(251,191,36,0.55)] hover:brightness-105"
+                                : "border border-white/15 bg-white/[0.07] text-white hover:border-[#7dede5]/45 hover:bg-white/[0.12]"
+                          }`}
+                        >
+                          <span className="truncate">
+                            {isSoldOut
+                              ? stockCopy.outOfStock
+                              : isMaxInCart
+                                ? stockCopy.maxReached(qty)
+                                : qty > 0
+                                  ? shop.inCartAddOne(qty)
+                                  : (() => {
+                                      const baseLabel = (
+                                        {
+                                          fr: "Choisir",
+                                          en: "Select",
+                                          es: "Elegir",
+                                          pt: "Escolher",
+                                          de: "Auswählen",
+                                          it: "Scegli",
+                                          nl: "Kiezen",
+                                          ar: "اختيار",
+                                          ja: "選択",
+                                          zh: "选择",
+                                          ru: "Выбрать",
+                                        } as Record<PanelLang, string>
+                                      )[lang];
+                                      return `${baseLabel} · ${priceStr}`;
+                                    })()}
+                          </span>
+                        </button>
+                      );
+                    })()}
                     {cartItems.some((i) => i.code === pack.code) && (
                       <button
                         type="button"
@@ -7283,8 +7424,8 @@ export function MemberHomeTab({
                         <span>
                           {pack.code === "b2c_pro_20"
                             ? lang === "fr"
-                              ? "+ 3 Licences À Vie offertes (29,97 €)"
-                              : "+ 3 free Lifetime Licenses (€29.97)"
+                              ? "+ 2 Licences À Vie offertes (31,98 €)"
+                              : "+ 2 free Lifetime Licenses (€31.98)"
                             : pack.code === "b2c_home_10"
                               ? lang === "fr"
                                 ? "+ 2 Licences 1 An offertes (19,98 €)"
@@ -7382,12 +7523,15 @@ export function MemberHomeTab({
             </div>
           )}
 
+          <PromoCountdown />
+
           <div className="grid gap-4 sm:grid-cols-2">
             {(() => {
               const is1yAlreadyActive = dev.effective_status === "active_1y";
               return (
                 <div
-                  className={`group flex flex-col justify-between overflow-hidden rounded-[26px] border p-5 backdrop-blur-2xl transition sm:p-6 ${
+                  id="member-license-1y"
+                  className={`group flex scroll-mt-24 flex-col justify-between overflow-hidden rounded-[26px] border p-5 backdrop-blur-2xl transition sm:p-6 ${
                     is1yAlreadyActive
                       ? "border-emerald-400/30 bg-emerald-500/[0.04]"
                       : "border-white/[0.09] bg-white/[0.03] hover:border-white/20 hover:bg-white/[0.045]"
@@ -7427,15 +7571,23 @@ export function MemberHomeTab({
                         <span>{shop.licenseFeatCloudSync}</span>
                       </li>
                       <li className="flex items-center gap-2">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-cyan-300/90" />
+                        <span>{shop.licenseFeatUpdates}</span>
+                      </li>
+                      <li className="flex items-center gap-2">
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-amber-300/85" />
                         <span>{shop.license1yFeatCatalog}</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-violet-300/85" />
+                        <span>{shop.licenseFeatFriends}</span>
                       </li>
                     </ul>
                     <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                       <span className="text-3xl font-semibold tracking-tight text-white">
                         {lang === "en" || lang === "ja" || lang === "zh" ? "5.99 €" : "5,99 €"}
                       </span>
-                      <span className="text-sm text-[#6e7e99] line-through">
+                      <span className="text-sm text-[#7e8ea8] line-through">
                         {lang === "en" || lang === "ja" || lang === "zh" ? "9.99 €" : "9,99 €"}
                       </span>
                       {localPrice(599) && (
@@ -7522,15 +7674,23 @@ export function MemberHomeTab({
                     <span>{shop.licenseFeatCloudSync}</span>
                   </li>
                   <li className="flex items-center gap-2">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                    <span>{shop.licenseFeatUpdates}</span>
+                  </li>
+                  <li className="flex items-center gap-2">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                     <span>{shop.licenseLifetimeFeatCatalog}</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-violet-300" />
+                    <span>{shop.licenseFeatFriends}</span>
                   </li>
                 </ul>
                 <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <span className="text-3xl font-semibold tracking-tight text-white">
                     {lang === "en" || lang === "ja" || lang === "zh" ? "9.99 €" : "9,99 €"}
                   </span>
-                  <span className="text-sm text-[#6e7e99] line-through">
+                  <span className="text-sm text-[#7e8ea8] line-through">
                     {lang === "en" || lang === "ja" || lang === "zh" ? "15.99 €" : "15,99 €"}
                   </span>
                   {localPrice(999) && (
@@ -7582,7 +7742,7 @@ export function MemberHomeTab({
         <div className="order-6">
           <VipCatalogueSpotlightTeaser
             lang={lang}
-            onOpen={() => onOpenCatalogue("b2c_pro_20", "home_spotlight_teaser")}
+            onOpen={() => onOpenCatalogue("b2c_vip_1m", "home_spotlight_teaser")}
           />
         </div>
       )}
@@ -7614,6 +7774,11 @@ export function MemberHomeTab({
         </button>
       </section>
       )}
+
+      {/* Install ApazPlayer Web App bubble (mobile only, auto-hides when installed) — placed at the very bottom */}
+      <div className="order-[14] empty:hidden">
+        <VipInstallAppBanner lang={lang} memberCode={me?.code} />
+      </div>
         </>
       )}
     </div>
@@ -8939,17 +9104,17 @@ export function MemberMessagesTab({
                 const threadHasUserMsg = activeThread.messages.some((m) => m.sender === "user");
                 const aiBadgeLabel: string = (
                   {
-                    fr: "Assistant ApazPlayer",
-                    en: "ApazPlayer Assistant",
-                    es: "Asistente ApazPlayer",
-                    pt: "Assistente ApazPlayer",
-                    de: "ApazPlayer Assistent",
-                    it: "Assistente ApazPlayer",
-                    nl: "ApazPlayer Assistent",
-                    ar: "مساعد ApazPlayer",
-                    ja: "ApazPlayer アシスタント",
-                    zh: "ApazPlayer 助手",
-                    ru: "Ассистент ApazPlayer",
+                    fr: "Assistant",
+                    en: "Assistant",
+                    es: "Asistente",
+                    pt: "Assistente",
+                    de: "Assistent",
+                    it: "Assistente",
+                    nl: "Assistent",
+                    ar: "المساعد",
+                    ja: "アシスタント",
+                    zh: "助手",
+                    ru: "Ассистент",
                   } as Record<PanelLang, string>
                 )[lang];
                 const escalateTitleLabel: string = (

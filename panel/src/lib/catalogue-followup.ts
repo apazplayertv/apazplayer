@@ -145,7 +145,7 @@ export async function processCatalogueFollowups(
         getVipPassesVisibilityState(admin),
         admin
           .from("devices")
-          .select("id, mac_address, member_code, platform, country_code, local_sources_count, contact_email, contact_name")
+          .select("id, mac_address, member_code, platform, country_code, local_sources_count, contact_email, contact_name, last_ip")
           .in("id", deviceIds),
         admin
           .from("audit_logs")
@@ -185,6 +185,44 @@ export async function processCatalogueFollowups(
       nowMs,
     });
 
+    // Cross-device guard: skip commercial follow-ups if the same household/IP
+    // already completed a VIP Pass / boutique order in the last 30 days on another device.
+    const paidSameIpSet = new Set<string>();
+    const candidateIps = [
+      ...new Set(
+        [...devMap.values()]
+          .map((d) => (typeof d.last_ip === "string" ? d.last_ip.trim() : ""))
+          .filter(Boolean)
+      ),
+    ];
+    if (candidateIps.length > 0) {
+      const { data: sameIpDevs } = await admin
+        .from("devices")
+        .select("id, last_ip")
+        .in("last_ip", candidateIps);
+      const ipByDevId = new Map<string, string>();
+      for (const sd of sameIpDevs || []) {
+        const ip = typeof sd.last_ip === "string" ? sd.last_ip.trim() : "";
+        if (ip) ipByDevId.set(String(sd.id), ip);
+      }
+      const relatedIds = [...ipByDevId.keys()].filter((id) => !deviceIds.includes(id));
+      if (relatedIds.length > 0) {
+        const { data: relatedPays } = await admin
+          .from("payments")
+          .select("device_id, metadata")
+          .eq("status", "completed")
+          .gte("created_at", new Date(nowMs - 30 * 24 * 3_600_000).toISOString())
+          .in("device_id", relatedIds);
+        for (const rp of relatedPays || []) {
+          const rMeta = (rp.metadata || {}) as Record<string, unknown>;
+          if (rMeta.order_voucher || rMeta.pack_label || rMeta.vip_pass) {
+            const ip = ipByDevId.get(String(rp.device_id));
+            if (ip) paidSameIpSet.add(ip);
+          }
+        }
+      }
+    }
+
     for (const c of candidates) {
       if (alreadySent.has(c.deviceId)) {
         summary.skipped++;
@@ -197,7 +235,12 @@ export async function processCatalogueFollowups(
       }
       const mac = String(d.mac_address || "").trim();
       const macNorm = mac.toUpperCase();
-      if (passMaps.byDeviceId.has(c.deviceId) || (macNorm && passMaps.byMac.has(macNorm))) {
+      const devIp = typeof d.last_ip === "string" ? d.last_ip.trim() : "";
+      if (
+        passMaps.byDeviceId.has(c.deviceId) ||
+        (macNorm && passMaps.byMac.has(macNorm)) ||
+        (devIp && paidSameIpSet.has(devIp))
+      ) {
         summary.skipped++;
         continue;
       }
@@ -213,6 +256,7 @@ export async function processCatalogueFollowups(
 
       const countryCode = (d.country_code as string | null) || c.countryCode || null;
       if (
+        !vipVisibility.visible ||
         isVipRegionBlocked({
           deviceCountry: countryCode,
           sessionCode: memberCode,
@@ -283,6 +327,7 @@ export async function processCatalogueFollowups(
           subject,
           body,
           category: "support",
+          bumpThread: false,
         });
         await writeAuditLog({
           actorRole: "system",

@@ -2,6 +2,7 @@ import { handleSchedule } from "@vercel/schedules";
 import { processCatalogueFollowups } from "@/lib/catalogue-followup";
 import { processExpiredCheckoutFollowups } from "@/lib/expired-checkout-followup";
 import { processFreeMonthFollowups } from "@/lib/free-month-followup";
+import { processPs5UpdateNudges } from "@/lib/ps5-update-nudge";
 import { processPreAuthExpiryReminders } from "@/lib/stripe-preauth-reminder";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import { processAbandonedVipCheckouts } from "@/lib/vip-abandoned-cart";
@@ -27,6 +28,7 @@ export const POST = handleSchedule(async (metadata) => {
     catalogueFollowupSummary,
     expiredCheckoutFollowupSummary,
     vipAiAutoReplySummary,
+    ps5UpdateNudgeSummary,
   ] = await Promise.all([
     processExpiredVip24hFollowups(admin, {
       executionId: metadata.executionId,
@@ -53,6 +55,9 @@ export const POST = handleSchedule(async (metadata) => {
     processPendingVipAiAutoReplies(admin, {
       executionId: metadata.executionId,
     }),
+    processPs5UpdateNudges(admin, {
+      executionId: metadata.executionId,
+    }),
   ]);
   console.log(
     `[schedule:${metadata.name}] run=${metadata.executionId} scheduledAt=${metadata.scheduledAt.toISOString()}`,
@@ -66,6 +71,7 @@ export const POST = handleSchedule(async (metadata) => {
       catalogueFollowups: catalogueFollowupSummary,
       expiredCheckoutFollowups: expiredCheckoutFollowupSummary,
       vipAiAutoReplies: vipAiAutoReplySummary,
+      ps5UpdateNudges: ps5UpdateNudgeSummary,
     }
   );
 });

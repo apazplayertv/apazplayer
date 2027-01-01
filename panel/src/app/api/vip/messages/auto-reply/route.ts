@@ -13,6 +13,7 @@ import { getVipSession } from "@/lib/vip-auth";
 import { findDeviceByMemberCode } from "@/lib/vip-device";
 import {
   formatAiMessageBody,
+  hasPendingAiEscalation,
   isThreadAiActive,
   stripAiMarkers,
 } from "@/lib/vip-thread-ai";
@@ -123,6 +124,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, skipped: true, reason: "human_owned_thread" });
   }
 
+  if (hasPendingAiEscalation(threadMsgs)) {
+    return NextResponse.json({ ok: true, skipped: true, reason: "already_escalated" });
+  }
+
   const elapsedMs = Date.now() - Date.parse(lastMsg.created_at);
   if (!Number.isFinite(elapsedMs) || elapsedMs < GRACE_PERIOD_MS) {
     return NextResponse.json({
@@ -219,7 +224,7 @@ export async function POST(request: Request) {
     ],
     ctaLabel: "Ouvrir dans Admin",
     ctaUrl: "https://panel.apazplayer.com/admin",
-    silent: !aiResult.should_escalate,
+    silent: false,
   }).catch((err) => {
     console.error("[vip/messages/auto-reply] telegram alert failed:", err);
   });

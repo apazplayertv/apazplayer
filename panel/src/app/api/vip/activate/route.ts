@@ -131,6 +131,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: msg || "Données invalides." }, { status: 400 });
   }
 
+  if (body.voucher_code.startsWith("BON-")) {
+    return NextResponse.json(
+      {
+        error:
+          "Ce code est un numéro de suivi de commande, pas un code d'activation de licence. Utilisez votre clé APAZ-...",
+      },
+      { status: 400 }
+    );
+  }
+
   const admin = createSupabaseAdmin();
   const target = await findDeviceByMemberCode<Record<string, unknown>>(
     admin,

@@ -10,7 +10,7 @@
   },
   "schedules": {
     "vip-bonus-followup": {
-      "schedule": "*/15 * * * *",
+      "schedule": "*/5 * * * *",
       "function": "api/schedules/vip-bonus-followup"
     },
     "daily-morning-report": {

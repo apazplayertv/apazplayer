@@ -11,6 +11,7 @@ import { translateToFrenchIfNeeded } from "@/lib/telegram-translate";
 import { findDeviceByMemberCode } from "@/lib/vip-device";
 import {
   formatAiMessageBody,
+  hasPendingAiEscalation,
   isThreadAiActive,
   stripAiMarkers,
 } from "@/lib/vip-thread-ai";
@@ -107,6 +108,11 @@ export async function processPendingVipAiAutoReplies(
       }
 
       if (!isThreadAiActive(ticket.subject, threadMsgs)) {
+        summary.skipped += 1;
+        continue;
+      }
+
+      if (hasPendingAiEscalation(threadMsgs)) {
         summary.skipped += 1;
         continue;
       }
@@ -216,7 +222,7 @@ export async function processPendingVipAiAutoReplies(
         ],
         ctaLabel: "Ouvrir dans Admin",
         ctaUrl: "https://panel.apazplayer.com/admin",
-        silent: !aiResult.should_escalate,
+        silent: false,
       }).catch((err) => {
         console.error("[vip-ai-sweep] telegram alert failed:", err);
       });

@@ -135,31 +135,32 @@ export async function GET(request: Request) {
 
   // Throttled live VIP presence ping (at most once every 2 minutes per member/MAC)
   if (resolvedMac || session.code) {
-    const twoMinAgo = new Date(Date.now() - 2 * 60_000).toISOString();
-    const filterMeta = resolvedMac ? { mac: resolvedMac } : { code: session.code };
-    admin
-      .from("audit_logs")
-      .select("id")
-      .in("action", ["vip.member_login", "vip.code_login", "vip.member_ping"])
-      .gte("created_at", twoMinAgo)
-      .contains("metadata", filterMeta)
-      .limit(1)
-      .then(({ data: recent }) => {
-        if (!recent || recent.length === 0) {
-          void admin.from("audit_logs").insert({
-            actor_role: "device",
-            action: "vip.member_ping",
-            target_type: "device",
-            target_id: session.deviceId || null,
-            metadata: {
-              mac: resolvedMac || null,
-              mac_address: resolvedMac || null,
-              code: session.code,
-            },
-          });
-        }
-      })
-      .then(undefined, () => {});
+    try {
+      const twoMinAgo = new Date(Date.now() - 2 * 60_000).toISOString();
+      const filterMeta = resolvedMac ? { mac: resolvedMac } : { code: session.code };
+      const { data: recent } = await admin
+        .from("audit_logs")
+        .select("id")
+        .in("action", ["vip.member_login", "vip.code_login", "vip.member_ping"])
+        .gte("created_at", twoMinAgo)
+        .contains("metadata", filterMeta)
+        .limit(1);
+      if (!recent || recent.length === 0) {
+        await admin.from("audit_logs").insert({
+          actor_role: "device",
+          action: "vip.member_ping",
+          target_type: "device",
+          target_id: session.deviceId || null,
+          metadata: {
+            mac: resolvedMac || null,
+            mac_address: resolvedMac || null,
+            code: session.code,
+          },
+        });
+      }
+    } catch {
+      // Non-blocking presence ping
+    }
   }
 
   const ticketIds = list.map((t) => t.id);
@@ -423,17 +424,21 @@ export async function POST(request: Request) {
     }
 
     // Record immediate VIP presence ping when member replies
-    void admin.from("audit_logs").insert({
-      actor_role: "device",
-      action: "vip.member_ping",
-      target_type: "device",
-      target_id: session.deviceId || null,
-      metadata: {
-        mac: resolvedMac || null,
-        mac_address: resolvedMac || null,
-        code: session.code,
-      },
-    });
+    try {
+      await admin.from("audit_logs").insert({
+        actor_role: "device",
+        action: "vip.member_ping",
+        target_type: "device",
+        target_id: session.deviceId || null,
+        metadata: {
+          mac: resolvedMac || null,
+          mac_address: resolvedMac || null,
+          code: session.code,
+        },
+      });
+    } catch {
+      // Non-blocking presence ping
+    }
 
     // Sub-case 1B: AI assistant automatically takes over replies inside active +7d / +30d trial threads
     // ONLY when human support is currently offline/absent. When human support is online, the AI pauses
@@ -532,7 +537,7 @@ export async function POST(request: Request) {
           ],
           ctaLabel: "Voir l'échange dans Admin",
           ctaUrl: "https://panel.apazplayer.com/admin",
-          silent: true,
+          silent: false,
         }).catch((err) => {
           console.error("[vip/messages] ai-reply telegram alert failed:", err);
         });

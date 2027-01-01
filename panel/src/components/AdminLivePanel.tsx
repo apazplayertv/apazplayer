@@ -527,7 +527,7 @@ export function AdminLivePanel({
 
       {/* 24H AUDIENCE CHART */}
       {hourly24h.length > 0 && (
-        <section className="glass-card rounded-3xl border border-white/10 p-5">
+        <section className="glass-card overflow-hidden rounded-3xl border border-white/10 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex items-center gap-2 text-xs font-bold text-white">
               <Activity className="h-4 w-4 text-emerald-400" />
@@ -551,7 +551,7 @@ export function AdminLivePanel({
           </div>
 
           <div
-            className="mt-4 flex h-28 items-end gap-1"
+            className="mt-4 flex h-28 w-full items-end gap-[2px] sm:gap-1"
             onMouseLeave={() => setHoveredHourIdx(null)}
           >
             {hourly24h.map((bucket, idx) => {
@@ -560,6 +560,7 @@ export function AdminLivePanel({
                 bucket.count > 0 ? Math.round((bucket.with_playlist / bucket.count) * 100) : 0;
               const isHovered = hoveredHourIdx === idx;
               const isCurrent = idx === hourly24h.length - 1;
+              const showLabel = idx % 4 === 0 || isCurrent;
               return (
                 <button
                   key={bucket.iso_hour}
@@ -567,7 +568,7 @@ export function AdminLivePanel({
                   onMouseEnter={() => setHoveredHourIdx(idx)}
                   onFocus={() => setHoveredHourIdx(idx)}
                   title={`${bucket.label} UTC — ${bucket.count} actif(s), ${bucket.with_playlist} avec playlist`}
-                  className="group flex h-full flex-1 flex-col items-center justify-end gap-1.5 outline-none"
+                  className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5 outline-none"
                 >
                   <div className="relative flex w-full flex-1 items-end justify-center">
                     <div
@@ -589,15 +590,15 @@ export function AdminLivePanel({
                     </div>
                   </div>
                   <span
-                    className={`text-[9px] tabular-nums ${
-                      idx % 3 === 0 || isCurrent
+                    className={`h-3 whitespace-nowrap text-[9px] leading-none tabular-nums ${
+                      showLabel
                         ? isCurrent
                           ? "font-bold text-emerald-300"
                           : "text-[#7e8ea8]"
                         : "text-transparent"
                     }`}
                   >
-                    {bucket.label}
+                    {showLabel ? bucket.label : ""}
                   </span>
                 </button>
               );
